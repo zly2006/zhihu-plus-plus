@@ -174,6 +174,7 @@ private val settingsSearchEntries = buildList {
     add(appearanceEntry("appearance.mathFont", "公式字体", "导入并选择 OpenType 数学字体。", "selectedMathFont", listOf("公式", "数学", "字体", "OTF", "TTF")))
     add(appearanceEntry("appearance.showFeedThumbnail", "显示 Feed 卡片缩略图", "控制信息流卡片图片显示。", "showFeedThumbnail", listOf("图片", "封面")))
     add(appearanceEntry("appearance.showRefreshFab", "显示刷新 FAB 按钮", "控制首页和列表的浮动刷新按钮。", "showRefreshFab", listOf("刷新按钮", "浮动按钮")))
+    add(appearanceEntry("appearance.fabSize", "悬浮按钮大小", "调整刷新、翻页和创作等悬浮按钮的大小。", PREF_FAB_SIZE, listOf("FAB", "浮动按钮", "按钮大小")))
     add(appearanceEntry("appearance.feedCardStyle", "信息流样式", "切换卡片或分割线样式。", "feedCardStyle", listOf("Feed", "列表样式", "卡片样式", "分割线")))
     add(appearanceEntry("appearance.webviewRender", "使用 WebView 显示文章", "切换文章、回答、想法正文渲染方式。", ARTICLE_USE_WEBVIEW_PREFERENCE_KEY))
     add(appearanceEntry("appearance.titleAutoHide", "自动隐藏回答标题", "阅读时自动收起顶部标题。", "titleAutoHide", listOf("标题栏")))

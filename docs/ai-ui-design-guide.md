@@ -71,6 +71,7 @@ URL 解析集中在 `resolveContent()`。支持知乎问题、回答、文章、
 | `contentFontSize`, `contentLineHeight`, `contentBlockSpacing` | 字号、行高、段间距 | 正文字号/行高、分段文本样式和 Markdown 正文块间距 | 查 `SegmentedText` 和 Markdown 渲染路径 |
 | `showFeedThumbnail` | Feed 卡片缩略图 | 信息流卡片是否显示图 | 由复用 `FeedCard` 的页面读取 |
 | `showRefreshFab` | 刷新 FAB | 首页/列表可拖动刷新按钮显示 | 123Duo3 总开关会关闭它 |
+| `fabSize` | 悬浮按钮大小 | 刷新/下一个回答、翻页、首页创作按钮的直径和图标，70%–150%，默认 100% | 与 `fabOpacity` 相同：翻页按钮实时生效，其余按钮重新进入页面后生效；经 `AppFloatingActionButton(scale)` 缩放，拖动边界按实际尺寸计算 |
 | `feedCardStyle` | 信息流样式 | `card` 或 `divider` | 影响 FeedCard 外层布局 |
 | `webviewRender` | 使用 WebView 显示文章 | 文章、问题详情、想法正文渲染路径 | 常量名是 `ARTICLE_USE_WEBVIEW_PREFERENCE_KEY` |
 | `webviewCustomFontName` | WebView 自定义字体 | WebView 注入字体 | 仅 WebView 路径 |

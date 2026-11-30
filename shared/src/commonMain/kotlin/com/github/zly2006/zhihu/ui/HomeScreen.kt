@@ -150,7 +150,10 @@ import com.github.zly2006.zhihu.ui.components.feedKeywordExtractionAvailable
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_OPACITY
+import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_SIZE
+import com.github.zly2006.zhihu.ui.subscreens.FAB_SIZE_RANGE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FAB_OPACITY
+import com.github.zly2006.zhihu.ui.subscreens.PREF_FAB_SIZE
 import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
 import com.github.zly2006.zhihu.ui.subscreens.rememberSystemUpdateState
 import com.github.zly2006.zhihu.util.Log
@@ -1104,6 +1107,9 @@ fun HomeScreen(
             val createFabOpacity = remember(settings) {
                 settings.getInt(PREF_FAB_OPACITY, DEFAULT_FAB_OPACITY).coerceIn(10, 100) / 100f
             }
+            val createFabScale = remember(settings) {
+                settings.getInt(PREF_FAB_SIZE, DEFAULT_FAB_SIZE).coerceIn(FAB_SIZE_RANGE) / 100f
+            }
             AppFloatingActionButton(
                 modifier = Modifier.testTag(HOME_CREATE_FAB_TAG),
                 onClick = { showCreateMenu = !showCreateMenu },
@@ -1115,6 +1121,7 @@ fun HomeScreen(
                 } else {
                     FloatingActionButtonDefaults.elevation()
                 },
+                scale = createFabScale,
             ) {
                 Icon(Icons.Default.Add, contentDescription = "创作")
             }

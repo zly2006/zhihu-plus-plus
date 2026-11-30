@@ -30,12 +30,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -44,7 +46,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_OPACITY
+import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_SIZE
+import com.github.zly2006.zhihu.ui.subscreens.FAB_SIZE_RANGE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FAB_OPACITY
+import com.github.zly2006.zhihu.ui.subscreens.PREF_FAB_SIZE
 import kotlin.math.roundToInt
 
 /**
@@ -79,6 +84,12 @@ fun DraggableRefreshButton(
     }
     var offsetY by remember { mutableFloatStateOf(settings.getFloat("$preferenceName-y", Float.MAX_VALUE)) }
     var pressing by remember { mutableStateOf(false) }
+    val fabScale = remember(settings) {
+        settings.getInt(PREF_FAB_SIZE, DEFAULT_FAB_SIZE).coerceIn(FAB_SIZE_RANGE) / 100f
+    }
+    // 按钮直径随界面风格不同（Miuix 的 FloatingActionButtonDefaults.MinWidth 是 60dp，其余 56dp），
+    // 拖动边界以 onSizeChanged 实测宽度为准；初值按 56dp 估计，只用于首次测量前避免按钮先出现在屏幕外。
+    var fabWidth by remember { mutableIntStateOf(with(density) { (56.dp * fabScale).roundToPx() }) }
     val maxStoredOffsetY = with(density) {
         (screenSize.height - 250.dp.toPx()).coerceAtLeast(0f)
     }
@@ -87,10 +98,14 @@ fun DraggableRefreshButton(
     }
 
     fun adjustFabPosition() {
-        with(density) {
-            offsetX = offsetX.coerceIn(0f, screenSize.width - 56.dp.toPx())
-            offsetY = offsetY.coerceIn(0f, maxStoredOffsetY)
+        val maxOffsetX = (screenSize.width - fabWidth).coerceAtLeast(0).toFloat()
+        offsetX = when {
+            pressing -> offsetX.coerceIn(0f, maxOffsetX)
+            // 松手后只停靠左右两侧；按当前宽度重新贴边，按钮大小改变后不会离开右边缘。
+            offsetX < screenSize.width / 2f -> 0f
+            else -> maxOffsetX
         }
+        offsetY = offsetY.coerceIn(0f, maxStoredOffsetY)
     }
 
     adjustFabPosition()
@@ -123,8 +138,10 @@ fun DraggableRefreshButton(
         } else {
             FloatingActionButtonDefaults.elevation()
         },
+        scale = fabScale,
         modifier = modifier
             .offset { IntOffset(displayedOffsetX.roundToInt(), displayedOffsetY.roundToInt()) }
+            .onSizeChanged { fabWidth = it.width }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = {
@@ -136,15 +153,6 @@ fun DraggableRefreshButton(
                     onDragEnd = {
                         pressing = false
                         adjustFabPosition()
-                        val screenWidth = screenSize.width.toFloat()
-                        with(density) {
-                            offsetX =
-                                if (offsetX < screenWidth / 2) {
-                                    0f
-                                } else {
-                                    screenWidth - 56.dp.toPx()
-                                }
-                        }
                         settings.putFloat("$preferenceName-x", offsetX)
                         settings.putFloat("$preferenceName-y", offsetY)
                     },

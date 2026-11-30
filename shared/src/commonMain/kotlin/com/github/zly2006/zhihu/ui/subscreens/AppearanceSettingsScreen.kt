@@ -143,6 +143,9 @@ const val PREF_LINE_HEIGHT = "contentLineHeight"
 const val PREF_BLOCK_SPACING = "contentBlockSpacing"
 const val PREF_FAB_OPACITY = "fabOpacity"
 const val DEFAULT_FAB_OPACITY = 100
+const val PREF_FAB_SIZE = "fabSize"
+const val DEFAULT_FAB_SIZE = 100
+val FAB_SIZE_RANGE = 70..150
 const val PREF_PAGE_TURN_PERCENT = "pageTurnPercent"
 const val DEFAULT_PAGE_TURN_PERCENT = 90
 const val PREF_PAGE_TURN_SWITCH_ANSWER = "pageTurnSwitchAnswer"
@@ -747,6 +750,30 @@ fun AppearanceSettingsScreen(
                             },
                             valueRange = 10f..100f,
                             steps = 17,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
+                    },
+                )
+
+                var fabSize by remember {
+                    mutableIntStateOf(settings.getInt(PREF_FAB_SIZE, DEFAULT_FAB_SIZE).coerceIn(FAB_SIZE_RANGE))
+                }
+                SettingItem(
+                    title = { Text("悬浮按钮大小") },
+                    description = { Text("控制所有悬浮按钮的大小 ($fabSize%)。") },
+                    settingKey = PREF_FAB_SIZE,
+                    highlightedKey = settingKey,
+                    bringIntoViewRequester = requesterFor(PREF_FAB_SIZE),
+                    bottomAction = {
+                        AppSlider(
+                            value = fabSize.toFloat(),
+                            onValueChange = {
+                                val v = (it / 10).roundToInt() * 10
+                                fabSize = v
+                                settings.putInt(PREF_FAB_SIZE, v)
+                            },
+                            valueRange = FAB_SIZE_RANGE.first.toFloat()..FAB_SIZE_RANGE.last.toFloat(),
+                            steps = (FAB_SIZE_RANGE.last - FAB_SIZE_RANGE.first) / 10 - 1,
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         )
                     },

@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +54,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
@@ -69,6 +72,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
+import top.yukonga.miuix.kmp.basic.FloatingActionButtonDefaults as MiuixFloatingActionButtonDefaults
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 
 @Composable
@@ -588,6 +592,12 @@ fun AppFilledTonalIconButton(
     }
 }
 
+/**
+ * 统一风格的悬浮按钮。
+ *
+ * [scale] 以各风格的默认尺寸为基准等比缩放按钮、内边距和内容；内容先按原始尺寸测量再缩放，
+ * 因此缩小后图标和加载圈不会被内边距挤压变形。
+ */
 @Composable
 fun AppFloatingActionButton(
     onClick: () -> Unit,
@@ -597,19 +607,23 @@ fun AppFloatingActionButton(
     contentColor: Color = contentColorFor(containerColor),
     elevation: FloatingActionButtonElevation = FloatingActionButtonDefaults.elevation(),
     interactionSource: MutableInteractionSource? = null,
+    scale: Float = 1f,
     content: @Composable () -> Unit,
 ) {
+    val scaledContent: @Composable () -> Unit = {
+        Box(Modifier.wrapContentSize(unbounded = true).scale(scale)) { content() }
+    }
     when (LocalUiStyle.current) {
         UiStyle.Material3 -> {
             androidx.compose.material3.FloatingActionButton(
                 onClick = onClick,
-                modifier = modifier,
+                modifier = modifier.size(56.dp * scale),
                 shape = shape,
                 containerColor = containerColor,
                 contentColor = contentColor,
                 elevation = elevation,
                 interactionSource = interactionSource,
-                content = content,
+                content = scaledContent,
             )
         }
         UiStyle.Miuix -> {
@@ -627,23 +641,23 @@ fun AppFloatingActionButton(
             }
             MiuixFloatingActionButton(
                 onClick = onClick,
-                modifier = modifier,
+                modifier = modifier.size(MiuixFloatingActionButtonDefaults.MinWidth * scale),
                 containerColor = resolvedContainer,
                 content = {
-                    CompositionLocalProvider(LocalContentColor provides resolvedContent, content = content)
+                    CompositionLocalProvider(LocalContentColor provides resolvedContent, content = scaledContent)
                 },
             )
         }
         UiStyle.LiquidGlass -> {
             LiquidButton(
                 onClick = onClick,
-                modifier = modifier.defaultMinSize(minWidth = 56.dp, minHeight = 56.dp),
+                modifier = modifier.size(56.dp * scale),
                 enabled = true,
                 containerColor = containerColor,
                 contentColor = contentColor,
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(16.dp * scale),
             ) {
-                content()
+                scaledContent()
             }
         }
     }
