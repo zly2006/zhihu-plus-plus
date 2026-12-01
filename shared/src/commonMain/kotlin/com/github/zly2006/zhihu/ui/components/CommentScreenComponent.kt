@@ -46,7 +46,6 @@ import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.Typography
 import com.github.zly2006.zhihu.ui.CommentScreen
@@ -143,6 +142,8 @@ fun CommentScreenComponent(
     }
 
     if (commentsVisible) {
+        // 独立窗口会盖住主窗口里的全局翻页按钮，因此用独立窗口时要在弹层内显示翻页按钮。
+        val rootUsesPlatformWindow = content !is Article
         MyModalBottomSheet(
             onDismissRequest = { dismissRootComments() },
             sheetState = rootSheetState,
@@ -152,7 +153,7 @@ fun CommentScreenComponent(
                 shouldDismissOnClickOutside = true,
             ),
             dragHandle = { DragHandleTitle("评论") },
-            usePlatformWindow = content !is Article,
+            usePlatformWindow = rootUsesPlatformWindow,
         ) {
             CommentScreen(
                 content = { content },
@@ -167,10 +168,9 @@ fun CommentScreenComponent(
                 onCommentInputChange = { updateCommentDraft(contentStateKey, it) },
                 listState = rootListState,
                 pageTurnEnabled =
-                    (content is Article || content is Pin) &&
-                        activeChildComment == null &&
+                    activeChildComment == null &&
                         (authorCommentPolicyAcknowledged || !isZhPlusAuthorContent),
-                showPageTurnFab = content is Pin,
+                showPageTurnFab = rootUsesPlatformWindow,
                 onInitialChildCommentResolved = { rootComment, childComment ->
                     pendingChildComment = childComment
                     activeChildComment = rootComment
@@ -180,6 +180,7 @@ fun CommentScreenComponent(
     }
 
     if (commentsVisible && activeChildComment != null && childTarget != null && childDraftKey != null) {
+        val childUsesPlatformWindow = childTarget.article !is Article
         MyModalBottomSheet(
             onDismissRequest = {
                 pendingChildComment = null
@@ -193,7 +194,7 @@ fun CommentScreenComponent(
                 shouldDismissOnClickOutside = true,
             ),
             dragHandle = { DragHandleTitle("回复") },
-            usePlatformWindow = childTarget.article !is Article,
+            usePlatformWindow = childUsesPlatformWindow,
         ) {
             CommentScreen(
                 content = { childTarget },
@@ -203,8 +204,8 @@ fun CommentScreenComponent(
                 onCommentInputChange = { updateCommentDraft(childDraftKey, it) },
                 listState = childListState,
                 initialComment = pendingChildComment,
-                pageTurnEnabled = childTarget.article is Article || childTarget.article is Pin,
-                showPageTurnFab = childTarget.article is Pin,
+                pageTurnEnabled = true,
+                showPageTurnFab = childUsesPlatformWindow,
             )
         }
     }
