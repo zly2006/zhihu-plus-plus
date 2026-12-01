@@ -194,13 +194,17 @@ internal fun rememberPageTurnRuntimeState(): PageTurnRuntimeState {
     return state
 }
 
-/** Registers the target only while its owning page is active and consumes commands in composition scope. */
+/**
+ * Registers the target only while its owning page is active and consumes commands in composition scope.
+ * Deactivating the target also clears its page guide, since it no longer marks the reading position.
+ */
 @Composable
 private fun PageTurnTargetRegistrationEffect(
-    dispatcher: PageTurnDispatcher,
+    state: PageTurnRuntimeState,
     active: Boolean,
     onCommand: suspend (PageTurnCommand) -> Unit,
 ) {
+    val dispatcher = state.dispatcher
     val currentHandler by rememberUpdatedState(onCommand)
     var registration by remember(dispatcher) { mutableStateOf<PageTurnTargetRegistration?>(null) }
 
@@ -209,6 +213,7 @@ private fun PageTurnTargetRegistrationEffect(
         onDispose {
             registration?.close()
             registration = null
+            state.guideLineOffset = null
         }
     }
     registration?.let { target ->
@@ -477,7 +482,7 @@ fun rememberPageTurnTarget(
             if (scrolling && !state.pageTurnScrollInProgress) state.guideLineOffset = null
         }
     }
-    PageTurnTargetRegistrationEffect(state.dispatcher, enabled && isPageTurnSupported) { command ->
+    PageTurnTargetRegistrationEffect(state, enabled && isPageTurnSupported) { command ->
         state.guideLineOffset = null
         state.pageTurnScrollInProgress = true
         try {
@@ -518,7 +523,7 @@ fun rememberPageTurnTarget(
             if (scrolling && !state.pageTurnScrollInProgress) state.guideLineOffset = null
         }
     }
-    PageTurnTargetRegistrationEffect(state.dispatcher, enabled && isPageTurnSupported) { command ->
+    PageTurnTargetRegistrationEffect(state, enabled && isPageTurnSupported) { command ->
         state.guideLineOffset = null
         state.pageTurnScrollInProgress = true
         try {
