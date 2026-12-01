@@ -38,9 +38,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -261,6 +263,7 @@ fun RenderMarkdown(
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
     useTiqianRenderer: Boolean = false,
+    onSegmentCommentsVisibleChange: (Boolean) -> Unit = {},
 ) {
     val document = remember(html) { htmlToMdAst(html) }
     RenderMarkdownDocument(
@@ -273,6 +276,7 @@ fun RenderMarkdown(
         header = header,
         footer = footer,
         useTiqianRenderer = useTiqianRenderer,
+        onSegmentCommentsVisibleChange = onSegmentCommentsVisibleChange,
     )
 }
 
@@ -312,6 +316,7 @@ private fun RenderMarkdownDocument(
     header: (@Composable () -> Unit)?,
     footer: (@Composable () -> Unit)?,
     useTiqianRenderer: Boolean,
+    onSegmentCommentsVisibleChange: (Boolean) -> Unit = {},
 ) {
     val previewImageUrls = remember(document) { document.previewImageUrls() }
     val navigator = LocalNavigator.current
@@ -320,11 +325,18 @@ private fun RenderMarkdownDocument(
     val fontSize = settings.getInt(PREF_FONT_SIZE, 100)
     val lineHeight = settings.getInt(PREF_LINE_HEIGHT, 160)
     val blockSpacing = settings.getInt(PREF_BLOCK_SPACING, 100)
+    // 段评开关要在事件回调里同步通知调用方：若延后到 effect，调用方会晚一帧恢复自己的翻页目标，
+    // 这一帧没有任何翻页目标，全局翻页按钮会被移除再重建。
     var segmentCommentTarget by remember { mutableStateOf<SegmentCommentHolder?>(null) }
+    val currentOnSegmentCommentsVisibleChange by rememberUpdatedState(onSegmentCommentsVisibleChange)
+    DisposableEffect(Unit) {
+        onDispose { if (segmentCommentTarget != null) currentOnSegmentCommentsVisibleChange(false) }
+    }
     var segmentActionSheetState by remember { mutableStateOf<SegmentActionSheetState?>(null) }
     CompositionLocalProvider(
         LocalSegmentCommentHost provides { target ->
             segmentCommentTarget = target
+            onSegmentCommentsVisibleChange(true)
         },
         LocalSegmentActionSheetHost provides { state -> segmentActionSheetState = state },
     ) {
@@ -392,7 +404,10 @@ private fun RenderMarkdownDocument(
     }
     CommentScreenComponent(
         showComments = segmentCommentTarget != null,
-        onDismiss = { segmentCommentTarget = null },
+        onDismiss = {
+            segmentCommentTarget = null
+            onSegmentCommentsVisibleChange(false)
+        },
         content = segmentCommentTarget ?: SegmentCommentHolder("dummy", "dummy", "dummy", "", "", 0, 0),
     )
     segmentActionSheetState?.let { state ->
