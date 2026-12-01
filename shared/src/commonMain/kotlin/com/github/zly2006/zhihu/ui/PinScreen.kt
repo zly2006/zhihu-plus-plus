@@ -510,7 +510,7 @@ private fun PinContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .pageTurnViewportWithGuide(pageTurnTarget)
+            .pageTurnViewportWithGuide(pageTurnTarget, contentPadding)
             .verticalScroll(scrollState)
             .testTag(PIN_SCREEN_SCROLL_TAG)
             .padding(contentPadding)

@@ -366,18 +366,22 @@ fun DailyScreen(
                 }
 
                 else -> {
+                    val obscuredPadding = PaddingValues(
+                        top = scaffoldPadding.calculateTopPadding(),
+                        bottom = maxOf(
+                            scaffoldPadding.calculateBottomPadding(),
+                            navigationPadding.calculateBottomPadding(),
+                        ),
+                    )
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .pageTurnViewportWithGuide(pageTurnTarget)
+                            .pageTurnViewportWithGuide(pageTurnTarget, obscuredPadding)
                             .testTag(DAILY_SCREEN_LIST_TAG),
                         contentPadding = PaddingValues(
-                            top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                            bottom = maxOf(
-                                scaffoldPadding.calculateBottomPadding(),
-                                navigationPadding.calculateBottomPadding(),
-                            ) + 8.dp,
+                            top = obscuredPadding.calculateTopPadding() + 8.dp,
+                            bottom = obscuredPadding.calculateBottomPadding() + 8.dp,
                         ),
                     ) {
                         viewModel.sections.forEach { section ->

@@ -144,7 +144,7 @@ fun NotificationTimelineScreen(
                 listState = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .pageTurnViewportWithGuide(pageTurnTarget),
+                    .pageTurnViewportWithGuide(pageTurnTarget, paddingValues),
                 contentPadding = paddingValues,
                 footer = ProgressIndicatorFooter,
                 key = { it.stableId },

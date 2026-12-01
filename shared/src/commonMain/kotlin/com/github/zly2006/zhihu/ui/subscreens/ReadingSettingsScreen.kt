@@ -171,7 +171,7 @@ fun ReadingSettingsScreen() {
                 .fillMaxSize()
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
-                .pageTurnViewportWithGuide(pageTurnTarget)
+                .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                 .verticalScroll(scrollState)
                 .testTag(READING_SETTINGS_SCROLL_TAG)
                 .padding(innerPadding)

@@ -563,7 +563,7 @@ fun SearchScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pageTurnViewportWithGuide(pageTurnTarget)
+                            .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                             .verticalScroll(suggestionScrollState)
                             .padding(innerPadding)
                             .padding(16.dp)
@@ -737,7 +737,7 @@ fun SearchScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pageTurnViewportWithGuide(pageTurnTarget),
+                        .pageTurnViewportWithGuide(pageTurnTarget, innerPadding),
                     contentPadding = innerPadding,
                     state = resultListState,
                 ) {
@@ -823,7 +823,7 @@ fun SearchScreen(
                         listState = generalListState,
                         onLoadMore = { viewModel.loadMore(paginationEnvironment) },
                         modifier = Modifier
-                            .pageTurnViewportWithGuide(pageTurnTarget)
+                            .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                             .testTag("search_general_results"),
                         contentPadding = innerPadding,
                         topContent = {

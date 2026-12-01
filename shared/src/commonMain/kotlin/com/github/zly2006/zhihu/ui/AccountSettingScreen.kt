@@ -212,7 +212,7 @@ fun AccountSettingScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag(ACCOUNT_SETTINGS_SCROLL_TAG)
-                .pageTurnViewportWithGuide(pageTurnTarget)
+                .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                 .verticalScroll(scrollState)
                 .padding(innerPadding),
         ) {

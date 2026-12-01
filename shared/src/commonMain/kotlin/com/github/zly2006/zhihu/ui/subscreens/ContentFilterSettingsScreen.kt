@@ -153,7 +153,7 @@ fun ContentFilterSettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .pageTurnViewportWithGuide(pageTurnTarget)
+                .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                 .verticalScroll(scrollState)
                 .testTag("contentFilterSettings:scroll")
                 .padding(innerPadding)

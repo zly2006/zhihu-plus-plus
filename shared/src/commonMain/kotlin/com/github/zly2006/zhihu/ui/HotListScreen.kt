@@ -115,7 +115,7 @@ fun HotListScreen(
                 listState = listState,
                 onLoadMore = { viewModel.loadMore(environment) },
                 modifier = Modifier
-                    .pageTurnViewportWithGuide(pageTurnTarget)
+                    .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                     .testTag(HOT_LIST_LIST_TAG),
                 contentPadding = innerPadding,
                 isEnd = { viewModel.isEnd },
