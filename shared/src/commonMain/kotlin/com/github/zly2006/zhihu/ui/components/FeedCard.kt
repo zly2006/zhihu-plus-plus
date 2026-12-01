@@ -43,6 +43,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -509,6 +510,7 @@ private fun FeedCardContent(
                 Text(
                     text = parseEmphasizedHtmlTextWithTheme(item.title),
                     fontSize = 16.sp * fontSizePercent / 100,
+                    lineHeight = LocalTextStyle.current.lineHeight * fontSizePercent / 100,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

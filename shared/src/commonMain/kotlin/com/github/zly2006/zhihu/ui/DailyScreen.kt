@@ -76,6 +76,7 @@ import com.github.zly2006.zhihu.data.DailyStory
 import com.github.zly2006.zhihu.data.fetchDailyStoryDestination
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.platform.isLiteVariant
+import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppCircularProgressIndicator
 import com.github.zly2006.zhihu.ui.components.AppIconButton
@@ -84,6 +85,7 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.AppTopAppBar
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
+import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.util.formatDailyDate
 import com.github.zly2006.zhihu.util.twoDigitString
 import com.github.zly2006.zhihu.viewmodel.DailyViewModel
@@ -475,6 +477,8 @@ fun DailyStoryCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val settings = rememberSettingsStore()
+    val fontSizePercent = remember { settings.getInt(PREF_FONT_SIZE, 100) }
     com.github.zly2006.zhihu.ui.components.AppCard(
         modifier = modifier
             .fillMaxWidth()
@@ -514,7 +518,8 @@ fun DailyStoryCard(
                     text = story.title,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                        fontSize = 16.sp * fontSizePercent / 100,
+                        lineHeight = MaterialTheme.typography.titleMedium.lineHeight * fontSizePercent / 100,
                     ),
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
