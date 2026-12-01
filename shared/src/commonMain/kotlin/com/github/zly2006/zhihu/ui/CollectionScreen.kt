@@ -139,6 +139,13 @@ fun CollectionScreen(
             }
         },
     ) { innerPadding ->
+        val listPadding = PaddingValues(
+            top = innerPadding.calculateTopPadding(),
+            bottom = maxOf(
+                innerPadding.calculateBottomPadding(),
+                contentPadding.calculateBottomPadding(),
+            ),
+        )
         PaginatedList(
             items = collections,
             onLoadMore = {
@@ -150,15 +157,9 @@ fun CollectionScreen(
             listState = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .pageTurnViewportWithGuide(pageTurnTarget)
+                .pageTurnViewportWithGuide(pageTurnTarget, listPadding)
                 .testTag(COLLECTION_SCREEN_LIST_TAG),
-            contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding(),
-                bottom = maxOf(
-                    innerPadding.calculateBottomPadding(),
-                    contentPadding.calculateBottomPadding(),
-                ),
-            ),
+            contentPadding = listPadding,
             footer = ProgressIndicatorFooter,
         ) { collection ->
             AppCard(

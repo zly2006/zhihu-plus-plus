@@ -765,15 +765,19 @@ fun HomeScreen(
             }
 
             FeedPullToRefresh(viewModel, PaddingValues(top = scaffoldPadding.calculateTopPadding())) {
+                val obscuredPadding = PaddingValues(
+                    top = scaffoldPadding.calculateTopPadding(),
+                    bottom = innerPadding.calculateBottomPadding() + readingPlayerOverlayPadding,
+                )
                 PaginatedList(
                     items = viewModel.displayItems,
                     listState = listState,
                     modifier = Modifier
-                        .pageTurnViewportWithGuide(pageTurnTarget)
+                        .pageTurnViewportWithGuide(pageTurnTarget, obscuredPadding)
                         .testTag(HOME_FEED_LIST_TAG),
                     contentPadding = PaddingValues(
-                        top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                        bottom = innerPadding.calculateBottomPadding() + readingPlayerOverlayPadding,
+                        top = obscuredPadding.calculateTopPadding() + 8.dp,
+                        bottom = obscuredPadding.calculateBottomPadding(),
                     ),
                     onLoadMore = { viewModel.loadMore(paginationEnvironment) },
                     footer = ProgressIndicatorFooter,

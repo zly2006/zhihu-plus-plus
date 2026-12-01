@@ -55,7 +55,7 @@ fun LegacyLocalHistoryScreen(
     FeedPullToRefresh(viewModel, environment, padding = innerPadding) {
         PaginatedList(
             modifier = Modifier
-                .pageTurnViewportWithGuide(pageTurnTarget),
+                .pageTurnViewportWithGuide(pageTurnTarget, innerPadding),
             contentPadding = innerPadding,
             items = viewModel.displayItems,
             listState = listState,

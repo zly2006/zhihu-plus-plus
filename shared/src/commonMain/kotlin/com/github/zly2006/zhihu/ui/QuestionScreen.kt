@@ -260,6 +260,10 @@ fun QuestionScreen(
             viewModel,
             padding = PaddingValues(top = innerPadding.calculateTopPadding()),
         ) {
+            val listPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding(),
+                bottom = innerPadding.calculateBottomPadding() + readingPlayerOverlayPadding,
+            )
             PaginatedList(
                 items = viewModel.displayItems,
                 onLoadMore = { viewModel.loadMore(paginationEnvironment) },
@@ -267,12 +271,9 @@ fun QuestionScreen(
                 key = { it.stableKey },
                 listState = listState,
                 modifier = Modifier
-                    .pageTurnViewportWithGuide(pageTurnTarget)
+                    .pageTurnViewportWithGuide(pageTurnTarget, listPadding)
                     .testTag(QUESTION_SCREEN_LIST_TAG),
-                contentPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding(),
-                    bottom = innerPadding.calculateBottomPadding() + readingPlayerOverlayPadding,
-                ),
+                contentPadding = listPadding,
                 footer = ProgressIndicatorFooter,
                 topContent = {
                     item {

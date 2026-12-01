@@ -364,7 +364,7 @@ fun SettingsSearchScreen() {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .pageTurnViewportWithGuide(pageTurnTarget)
+                .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                 .testTag(SETTINGS_SEARCH_RESULTS_TAG),
             contentPadding = innerPadding,
             state = listState,

@@ -26,6 +26,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,7 +154,9 @@ internal class PageTurnRuntimeState(
 ) {
     var pageTurnPercent by mutableIntStateOf(pageTurnPercent)
     var showGuide by mutableStateOf(showGuide)
-    var lastPageTurnDirection by mutableIntStateOf(0)
+
+    /** Distance from the visible top to the previous page's edge after the latest page turn; null hides the guide. */
+    var guideLineOffset by mutableStateOf<Float?>(null)
     var pageTurnScrollInProgress by mutableStateOf(false)
 }
 
@@ -182,7 +185,7 @@ internal fun rememberPageTurnRuntimeState(): PageTurnRuntimeState {
                 PREF_SHOW_PAGE_TURN_GUIDE ->
                     state.showGuide =
                         settings.getBoolean(PREF_SHOW_PAGE_TURN_GUIDE, DEFAULT_SHOW_PAGE_TURN_GUIDE).also { showGuide ->
-                            if (!showGuide) state.lastPageTurnDirection = 0
+                            if (!showGuide) state.guideLineOffset = null
                         }
             }
         }
@@ -383,30 +386,36 @@ class PageTurnTarget internal constructor(
     internal val state: PageTurnRuntimeState,
 ) {
     internal val nestedScrollDispatcher = NestedScrollDispatcher()
+
+    /** Height of the unobscured part of the viewport; one page turn scrolls a fraction of it. */
     internal var viewportHeight = 0f
 }
 
 private val NoOpNestedScrollConnection = object : NestedScrollConnection {}
 
 /**
- * Reports this scroll surface's visible height to [target] and, when enabled in settings, draws the
+ * Reports this scroll surface's visible region to [target] and, when enabled in settings, draws the
  * overlap guide left by the latest page turn. This modifier must wrap the actual scrolling viewport.
  * It also attaches the nested scroll dispatch node through which page turns emit synthetic scroll
  * events to outer connections (see [dispatchPageTurnScroll]).
+ *
+ * When the viewport extends under bars that overlay it (typically the Scaffold padding that is also
+ * passed as the list's content padding), pass their heights as [obscuredPadding] so page distance and
+ * the guide only use the part the reader can see.
  */
-fun Modifier.pageTurnViewportWithGuide(target: PageTurnTarget): Modifier =
+fun Modifier.pageTurnViewportWithGuide(
+    target: PageTurnTarget,
+    obscuredPadding: PaddingValues = PaddingValues(),
+): Modifier =
     nestedScroll(NoOpNestedScrollConnection, target.nestedScrollDispatcher)
         .drawWithContent {
             drawContent()
-            target.viewportHeight = size.height
+            val top = obscuredPadding.calculateTopPadding().toPx()
+            target.viewportHeight = (size.height - top - obscuredPadding.calculateBottomPadding().toPx()).coerceAtLeast(0f)
             val state = target.state
-            if (state.showGuide && state.lastPageTurnDirection != 0) {
-                val overlapFraction = 1f - state.pageTurnPercent / 100f
-                val y = if (state.lastPageTurnDirection > 0) {
-                    overlapFraction * size.height
-                } else {
-                    state.pageTurnPercent / 100f * size.height
-                }
+            val offset = state.guideLineOffset
+            if (state.showGuide && offset != null) {
+                val y = top + offset
                 drawLine(
                     color = state.guideColor,
                     start = Offset(0f, y),
@@ -465,11 +474,11 @@ fun rememberPageTurnTarget(
     val currentMaxScrollValue by rememberUpdatedState(maxScrollValue)
     LaunchedEffect(state, scrollState) {
         snapshotFlow { scrollState.isScrollInProgress }.collect { scrolling ->
-            if (scrolling && !state.pageTurnScrollInProgress) state.lastPageTurnDirection = 0
+            if (scrolling && !state.pageTurnScrollInProgress) state.guideLineOffset = null
         }
     }
     PageTurnTargetRegistrationEffect(state.dispatcher, enabled && isPageTurnSupported) { command ->
-        state.lastPageTurnDirection = command.scrollDirection.takeIf { state.showGuide } ?: 0
+        state.guideLineOffset = null
         state.pageTurnScrollInProgress = true
         try {
             when (command) {
@@ -485,13 +494,7 @@ fun rememberPageTurnTarget(
                     when {
                         reachedStart && currentOnPageUpAtStart != null -> currentOnPageUpAtStart?.invoke()
                         reachedEnd && currentOnPageDownAtEnd != null -> currentOnPageDownAtEnd?.invoke()
-                        target.viewportHeight > 0f -> {
-                            val scrolled = target.nestedScrollDispatcher.dispatchPageTurnScroll(
-                                scrollState,
-                                target.viewportHeight * state.pageTurnPercent / 100f * command.scrollDirection,
-                            )
-                            if (scrolled == 0f) state.lastPageTurnDirection = 0
-                        }
+                        target.viewportHeight > 0f -> target.turnPage(scrollState, command.scrollDirection)
                     }
                 }
             }
@@ -512,11 +515,11 @@ fun rememberPageTurnTarget(
     val target = remember(state) { PageTurnTarget(state) }
     LaunchedEffect(state, listState) {
         snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-            if (scrolling && !state.pageTurnScrollInProgress) state.lastPageTurnDirection = 0
+            if (scrolling && !state.pageTurnScrollInProgress) state.guideLineOffset = null
         }
     }
     PageTurnTargetRegistrationEffect(state.dispatcher, enabled && isPageTurnSupported) { command ->
-        state.lastPageTurnDirection = command.scrollDirection.takeIf { state.showGuide } ?: 0
+        state.guideLineOffset = null
         state.pageTurnScrollInProgress = true
         try {
             when (command) {
@@ -528,13 +531,7 @@ fun rememberPageTurnTarget(
                 PageTurnCommand.PageUp,
                 PageTurnCommand.PageDown,
                 -> {
-                    if (target.viewportHeight > 0f) {
-                        val scrolled = target.nestedScrollDispatcher.dispatchPageTurnScroll(
-                            listState,
-                            target.viewportHeight * state.pageTurnPercent / 100f * command.scrollDirection,
-                        )
-                        if (scrolled == 0f) state.lastPageTurnDirection = 0
-                    }
+                    if (target.viewportHeight > 0f) target.turnPage(listState, command.scrollDirection)
                 }
             }
         } finally {
@@ -542,6 +539,25 @@ fun rememberPageTurnTarget(
         }
     }
     return target
+}
+
+/**
+ * Scrolls one page of the visible region and records where the previous page's edge ended up, measured
+ * from the visible top. The actual scrolled distance is used because the content may stop early at an
+ * end or outer connections (collapsing bars) may consume part of the delta; offsets measured from the
+ * visible top stay valid while those bars change the viewport afterwards.
+ */
+private suspend fun PageTurnTarget.turnPage(scrollState: ScrollableState, direction: Int) {
+    val pageHeight = viewportHeight
+    val scrolled = nestedScrollDispatcher.dispatchPageTurnScroll(
+        scrollState,
+        pageHeight * state.pageTurnPercent / 100f * direction,
+    )
+    state.guideLineOffset = when {
+        !state.showGuide || scrolled == 0f -> null
+        scrolled > 0f -> pageHeight - scrolled
+        else -> -scrolled
+    }
 }
 
 private val PageTurnCommand.scrollDirection: Int

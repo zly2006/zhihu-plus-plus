@@ -471,7 +471,7 @@ fun TopicScreen(topic: Topic) {
             listState = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .pageTurnViewportWithGuide(pageTurnTarget),
+                .pageTurnViewportWithGuide(pageTurnTarget, padding),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding(),
                 bottom = padding.calculateBottomPadding() + 24.dp,

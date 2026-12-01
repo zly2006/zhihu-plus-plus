@@ -178,7 +178,7 @@ fun CollectionContentScreen(
             collectionId = collectionId,
             modifier = Modifier
                 .fillMaxSize()
-                .pageTurnViewportWithGuide(pageTurnTarget),
+                .pageTurnViewportWithGuide(pageTurnTarget, innerPadding),
             contentPadding = innerPadding,
             listState = listState,
             tagPrefix = "collection_content",

@@ -402,13 +402,14 @@ fun FollowRecommendScreen(
 
     Column {
         FeedPullToRefresh(viewModel, environment) {
+            val listPadding = PaddingValues(bottom = bottomPadding)
             PaginatedList(
                 items = viewModel.displayItems,
                 listState = listState,
                 modifier = Modifier
-                    .pageTurnViewportWithGuide(pageTurnTarget)
+                    .pageTurnViewportWithGuide(pageTurnTarget, listPadding)
                     .testTag(FOLLOW_RECOMMEND_LIST_TAG),
-                contentPadding = PaddingValues(bottom = bottomPadding),
+                contentPadding = listPadding,
                 topContent = {
                     item {
                         FollowingUsersRow()
@@ -558,13 +559,14 @@ fun FollowDynamicScreen(
 
     Column {
         FeedPullToRefresh(viewModel, environment) {
+            val listPadding = PaddingValues(bottom = bottomPadding)
             PaginatedList(
                 items = viewModel.displayItems,
                 listState = listState,
                 modifier = Modifier
-                    .pageTurnViewportWithGuide(pageTurnTarget)
+                    .pageTurnViewportWithGuide(pageTurnTarget, listPadding)
                     .testTag(FOLLOW_DYNAMIC_LIST_TAG),
-                contentPadding = PaddingValues(bottom = bottomPadding),
+                contentPadding = listPadding,
                 onLoadMore = { viewModel.loadMore(environment) },
                 topContent = {
                     item {

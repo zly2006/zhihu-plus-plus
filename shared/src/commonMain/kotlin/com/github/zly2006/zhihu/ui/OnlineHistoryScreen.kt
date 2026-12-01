@@ -199,7 +199,7 @@ fun OnlineHistoryScreen(
             PaginatedList(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pageTurnViewportWithGuide(pageTurnTarget)
+                    .pageTurnViewportWithGuide(pageTurnTarget, listPadding)
                     .testTag("online_history_list"),
                 contentPadding = listPadding,
                 items = viewModel.displayItems,

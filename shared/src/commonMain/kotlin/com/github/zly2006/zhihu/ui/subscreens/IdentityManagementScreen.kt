@@ -218,7 +218,7 @@ fun IdentityManagementScreen() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pageTurnViewportWithGuide(pageTurnTarget)
+                    .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                     .verticalScroll(scrollState)
                     .padding(innerPadding)
                     .padding(vertical = 16.dp),

@@ -120,7 +120,7 @@ fun BlockedFeedHistoryScreen() {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pageTurnViewportWithGuide(pageTurnTarget)
+                    .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
                     .testTag("blocked_feed_history_list"),
                 contentPadding = innerPadding,
                 state = listState,
