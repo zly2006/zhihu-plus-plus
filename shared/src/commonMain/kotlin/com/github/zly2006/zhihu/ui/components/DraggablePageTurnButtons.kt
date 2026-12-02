@@ -83,10 +83,13 @@ import com.github.zly2006.zhihu.platform.isPageTurnSupported
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.rememberObservedSetting
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_OPACITY
+import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_SIZE
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_PAGE_TURN_PERCENT
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_SHOW_CONTENT_END_MARKER
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_SHOW_PAGE_TURN_GUIDE
+import com.github.zly2006.zhihu.ui.subscreens.FAB_SIZE_RANGE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FAB_OPACITY
+import com.github.zly2006.zhihu.ui.subscreens.PREF_FAB_SIZE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_PAGE_TURN_PERCENT
 import com.github.zly2006.zhihu.ui.subscreens.PREF_SHOW_CONTENT_END_MARKER
 import com.github.zly2006.zhihu.ui.subscreens.PREF_SHOW_PAGE_TURN_FAB
@@ -231,23 +234,33 @@ fun DraggablePageTurnButtons(
     val density = LocalDensity.current
     val screenSize = LocalWindowInfo.current.containerSize
     val settings = rememberSettingsStore()
-    val buttonSize = 56.dp
+    val fabSizeValue by rememberObservedSetting(settings, PREF_FAB_SIZE) {
+        getInt(PREF_FAB_SIZE, DEFAULT_FAB_SIZE)
+    }
+    val buttonSize = 56.dp * fabSizeValue.coerceIn(FAB_SIZE_RANGE) / 100
     val gap = 4.dp
     val columnHeight = buttonSize * 2 + gap
     val defaultY = with(density) { screenSize.height - columnHeight.toPx() - 80.dp.toPx() }
     var offsetX by remember(preferenceName) { mutableFloatStateOf(settings.getFloat("$preferenceName-x", 0f)) }
     var offsetY by remember(preferenceName) { mutableFloatStateOf(settings.getFloat("$preferenceName-y", defaultY)) }
 
+    var dragging by remember { mutableStateOf(false) }
+
     fun clampPositionToViewport() {
         with(density) {
             val maxX = (screenSize.width - buttonSize.toPx()).coerceAtLeast(0f)
             val maxY = (screenSize.height - columnHeight.toPx()).coerceAtLeast(0f)
-            offsetX = offsetX.coerceIn(0f, maxX)
+            offsetX = when {
+                dragging -> offsetX.coerceIn(0f, maxX)
+                // 松手后只停靠左右两侧；按当前尺寸重新贴边，按钮大小改变后不会离开右边缘。
+                offsetX < screenSize.width / 2f -> 0f
+                else -> maxX
+            }
             offsetY = offsetY.coerceIn(0f, maxY)
         }
     }
 
-    LaunchedEffect(screenSize, density, preferenceName) {
+    LaunchedEffect(screenSize, density, preferenceName, buttonSize) {
         clampPositionToViewport()
     }
     val hapticFeedback = LocalHapticFeedback.current
@@ -257,12 +270,11 @@ fun DraggablePageTurnButtons(
     val opacityFraction = fabOpacityValue.coerceIn(10, 100) / 100f
     val fabColor = FloatingActionButtonDefaults.containerColor.copy(alpha = opacityFraction)
     val iconTint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = opacityFraction)
-    var dragging by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
-            .pointerInput(screenSize, density, preferenceName) {
+            .pointerInput(screenSize, density, preferenceName, buttonSize) {
                 detectDragGestures(
                     onDragStart = {
                         dragging = true
@@ -271,11 +283,6 @@ fun DraggablePageTurnButtons(
                     onDragEnd = {
                         dragging = false
                         clampPositionToViewport()
-                        offsetX = if (offsetX < screenSize.width / 2f) {
-                            0f
-                        } else {
-                            with(density) { (screenSize.width - buttonSize.toPx()).coerceAtLeast(0f) }
-                        }
                         settings.putFloat("$preferenceName-x", offsetX)
                         settings.putFloat("$preferenceName-y", offsetY)
                     },
@@ -326,7 +333,7 @@ private fun PageTurnButton(
         ),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Icon(icon, contentDescription = description, tint = iconTint)
+            Icon(icon, contentDescription = description, tint = iconTint, modifier = Modifier.size(size * 24 / 56))
         }
     }
 }
