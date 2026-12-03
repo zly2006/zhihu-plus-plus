@@ -1,0 +1,7 @@
+Zhihu++ is a third-party Android client for Zhihu.
+
+The app filters advertisements, advertorials, and low-quality content for a more focused reading experience.
+
+It supports keyword and regular expression blocking, blocking users and topics, reading answers and articles, comments and notifications, browsing history and favorites, and more.
+
+For more information, visit GitHub: https://github.com/zly2006/zhihu-plus-plus
