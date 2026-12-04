@@ -122,7 +122,7 @@ fun RenderImage(
             model = rememberMarkdownImageModel(data.url),
             contentDescription = data.altText,
             modifier = modifier
-                .fillMaxWidth(0.8f)
+                .fillMaxWidth()
                 .then(
                     if (imageAspectRatio != null) {
                         Modifier.aspectRatio(imageAspectRatio)
