@@ -15,6 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+// JNI 导出符号编码了原包名；改名会断开已发布的原生绑定。
+@file:Suppress("ktlint:standard:package-name")
+
 package com.ml.shubham0204.sentence_embeddings
 
 import org.json.JSONObject
@@ -28,31 +31,29 @@ class HFTokenizer(
         val tokenTypeIds: LongArray = longArrayOf(),
     )
 
-    private val tokenizerPtr: Long = createTokenizer(tokenizerBytes)
+    private var tokenizerPtr: Long = createTokenizer(tokenizerBytes).also {
+        check(it != 0L) { "Tokenizer initialization failed" }
+    }
 
+    @Synchronized
     fun tokenize(text: String): Result {
+        check(tokenizerPtr != 0L) { "Tokenizer is closed" }
         val output = tokenize(tokenizerPtr, text)
         val jsonObject = JSONObject(output)
         val idsArray = jsonObject.getJSONArray("ids")
-        val ids = LongArray(idsArray.length())
-        for (i in 0 until idsArray.length()) {
-            ids[i] = (idsArray.get(i) as Int).toLong()
-        }
+        val ids = LongArray(idsArray.length()) { (idsArray.get(it) as Int).toLong() }
         val attentionMaskArray = jsonObject.getJSONArray("attention_mask")
-        val attentionMask = LongArray(attentionMaskArray.length())
-        for (i in 0 until attentionMaskArray.length()) {
-            attentionMask[i] = (attentionMaskArray.get(i) as Int).toLong()
-        }
+        val attentionMask = LongArray(attentionMaskArray.length()) { (attentionMaskArray.get(it) as Int).toLong() }
         val tokenTypeIdsArray = jsonObject.getJSONArray("token_type_ids")
-        val tokenTypeIds = LongArray(tokenTypeIdsArray.length())
-        for (i in 0 until tokenTypeIdsArray.length()) {
-            tokenTypeIds[i] = (tokenTypeIdsArray.get(i) as Int).toLong()
-        }
+        val tokenTypeIds = LongArray(tokenTypeIdsArray.length()) { (tokenTypeIdsArray.get(it) as Int).toLong() }
         return Result(ids, attentionMask, tokenTypeIds)
     }
 
+    @Synchronized
     fun close() {
-        deleteTokenizer(tokenizerPtr)
+        val pointer = tokenizerPtr
+        tokenizerPtr = 0L
+        if (pointer != 0L) deleteTokenizer(pointer)
     }
 
     private external fun createTokenizer(tokenizerBytes: ByteArray): Long

@@ -17,21 +17,9 @@
 
 package com.github.zly2006.zhihu.viewmodel.filter
 
-import androidx.room.Room
+import androidx.room3.Room
 import java.io.File
 
-fun desktopContentFilterDatabaseFile(): File =
-    File(File(System.getProperty("user.home"), ".zhihu-plus"), "content-filter.db")
-
-private val desktopContentFilterDatabase by lazy {
-    getContentFilterDatabase(desktopContentFilterDatabaseFile().also { it.parentFile?.mkdirs() })
-}
-
-actual fun getContentFilterDatabase(): ContentFilterDatabase = desktopContentFilterDatabase
-
-fun getContentFilterDatabase(databaseFile: File): ContentFilterDatabase =
-    buildContentFilterDatabase(
-        Room.databaseBuilder<ContentFilterDatabase>(
-            name = databaseFile.absolutePath,
-        ),
-    )
+fun openContentFilterDatabase(databaseFile: File): RoomContentFilterDatabase = buildContentFilterDatabase(
+    Room.databaseBuilder<RoomContentFilterDatabase>(name = databaseFile.absolutePath),
+)

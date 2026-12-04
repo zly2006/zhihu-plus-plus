@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "Zhihu++";
+"CFBundleName" = "Zhihu++";
+"NSMicrophoneUsageDescription" = "Record voice comments you choose to send.";
+"NSCameraUsageDescription" = "Scan a QR code or take a photo when you choose to use the camera.";
+"NSPhotoLibraryAddUsageDescription" = "Save selected images and exported articles to Photos.";

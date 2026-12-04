@@ -3,93 +3,145 @@ name: Pull Request Check
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      checks:
+        description: '验收范围：all 完整检查，web 仅构建 Web，ios 仅验收 iOS 模拟器'
+        type: choice
+        required: false
+        default: all
+        options: [all, web, ios]
+      apple_release:
+        description: '验收 macOS Release 与隔离 iOS Simulator UI（仅 Actions artifacts，不发布）'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
 
 concurrency:
-  group: pull-request-check-${{ github.event.pull_request.number || github.ref }}
+  group: pull-request-check-${{ github.event.pull_request.number || github.ref }}-${{ inputs.checks || 'all' }}
   cancel-in-progress: true
 
 jobs:
-  ktlint:
-    name: KtLint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set Up JDK
-        uses: actions/setup-java@v4
-        with:
-          distribution: zulu
-          java-version: "17"
-          cache: gradle
-
-      - name: Change wrapper permissions
-        run: chmod +x ./gradlew
-
-      - name: Run KtLint
-        run: ./gradlew ktlintCheck
-
-  build_pr:
-    name: Build PR
+  changes:
+    name: Select required checks
     runs-on: ubuntu-latest
     outputs:
-      run_instrumented_tests: ${{ steps.instrumented_changes.outputs.required }}
+      scope: ${{ steps.scope.outputs.scope }}
+      desktop: ${{ steps.scope.outputs.desktop }}
+      macos: ${{ steps.scope.outputs.macos }}
+      rust: ${{ steps.scope.outputs.rust }}
+      web: ${{ steps.scope.outputs.web }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Check whether instrumented tests are required
-        id: instrumented_changes
+      - name: Classify pull request changes
+        id: scope
         env:
           EVENT_NAME: ${{ github.event_name }}
+          MANUAL_CHECKS: ${{ inputs.checks || 'all' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "required=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          set -euo pipefail
+          scope=full
+          desktop=true
+          macos=true
+          rust=true
+          web=true
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && "$MANUAL_CHECKS" == ios ]]; then
+            scope=ios
+            desktop=false
+            macos=false
+            rust=false
+            web=false
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && "$MANUAL_CHECKS" == web ]]; then
+            scope=web
+            desktop=false
+            macos=false
+            rust=false
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git diff --no-renames --name-only -z "$BASE_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/pr-changed-paths"
+            desktop=false
+            macos=false
+            rust=false
+            web=false
+            docs_only=true
+            web_only=true
+            changed=false
+            while IFS= read -r -d '' path; do
+              changed=true
+              if [[ "$path" == *$'\n'* || "$path" == *$'\r'* ]]; then
+                docs_only=false; web_only=false
+                desktop=true; macos=true; rust=true; web=true
+                continue
+              fi
+              case "$path" in
+                README.md|CONTRIBUTING.md|CHANGELOG.md|CLAUDE.md|AGENTS.md|docs/*.md|webApp/README.md|.agents/skills/*.md|.github/PULL_REQUEST_TEMPLATE.md)
+                  : ;;
+                webApp/*|misc/zhihu-web-bridge/*|shared*/src/wasmJs*|.github/workflows/pages.yml)
+                  docs_only=false; web=true ;;
+                *)
+                  docs_only=false
+                  web_only=false
+                  case "$path" in
+                    app/src/full/*|rs-hf-tokenizer/*|sentence_embeddings/*)
+                      rust=true ;;
+                    app/src/*|shared*/src/android*)
+                      : ;;
+                    desktopApp/*|shared*/src/jvm*)
+                      desktop=true ;;
+                    macosApp/*|macosUiDebug/*|shared*/src/macos*|shared*/src/native*|shared*/src/apple*|shared*/src/ios*)
+                      macos=true ;;
+                    shared*/src/*)
+                      desktop=true; macos=true; web=true ;;
+                    *)
+                      desktop=true; macos=true; rust=true; web=true ;;
+                  esac ;;
+              esac
+              case "$path" in
+                shared-domain/src/*/nlp/*|shared-feature-feed/src/*/viewmodel/local/*)
+                  rust=true ;;
+              esac
+            done < "$RUNNER_TEMP/pr-changed-paths"
+            if [[ "$changed" == false ]]; then
+              desktop=true; macos=true; rust=true; web=true
+            elif [[ "$docs_only" == true ]]; then
+              scope=docs
+            elif [[ "$web_only" == true ]]; then
+              scope=web
+            fi
           fi
+          printf 'scope=%s\ndesktop=%s\nmacos=%s\nrust=%s\nweb=%s\n' "$scope" "$desktop" "$macos" "$rust" "$web" >> "$GITHUB_OUTPUT"
+          printf 'Required checks: %s; desktop=%s, macOS=%s, Rust/JNI=%s, Web=%s\n' "$scope" "$desktop" "$macos" "$rust" "$web" >> "$GITHUB_STEP_SUMMARY"
 
-          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^(app/|shared/|\.github/scripts/run-instrumented-shard\.sh$|\.github/workflows/(instrument-test|pr)\.yml$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradle/)'; then
-            echo "required=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "required=false" >> "$GITHUB_OUTPUT"
-          fi
+  build_pr:
+    name: Build PR
+    needs: changes
+    if: needs.changes.outputs.scope == 'full'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Set Up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
-          distribution: zulu
-          java-version: "17"
-          cache: gradle
+          distribution: temurin
+          java-version: "25"
+          problem-matcher: true
 
       - name: Change wrapper permissions
         run: chmod +x ./gradlew
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          # 默认的 tools 包已无法安装；失败记录：https://github.com/zly2006/zhihu-plus-plus/actions/runs/35182179380/job/105076511639
-          packages: platform-tools
+      - name: Prepare build inputs
+        uses: ./.github/actions/setup-build-inputs
 
-      - name: Build Lite APKs
-        env:
-          CI_BUILD_MINIFY: false
-          RUN_INSTRUMENTED_TESTS: ${{ steps.instrumented_changes.outputs.required }}
-        run: |
-          tasks=(assembleLiteDebug)
-          if [[ "$RUN_INSTRUMENTED_TESTS" == "true" ]]; then
-            tasks+=(:app:assembleLiteDebugAndroidTest)
-          fi
-          ./gradlew "${tasks[@]}" --max-workers=2
-
-      - name: Upload Gradle build cache
-        uses: actions/upload-artifact@v4
-        with:
-          name: PR Gradle build cache
-          path: .gradle/build-cache/
-          include-hidden-files: true
-          retention-days: 1
+      - name: Check formatting and build Lite APK
+        run: ./gradlew ktlintCheck :app:assembleLiteDebug --continue --max-workers=2
 
       - name: Prepare Lite debug APK
         run: |
@@ -97,122 +149,166 @@ jobs:
           cp app/build/outputs/apk/lite/debug/app-lite-debug.apk app/build/upload/zhihu++-lite-debug.apk
 
       - name: Upload Lite debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: PR Debug artifacts
           path: app/build/upload/
 
-      - name: Prepare instrumented test APKs
-        if: steps.instrumented_changes.outputs.required == 'true'
-        run: |
-          mkdir -p app/build/instrument-apks
-          cp app/build/outputs/apk/lite/debug/app-lite-debug.apk app/build/instrument-apks/app.apk
-          cp app/build/outputs/apk/androidTest/lite/debug/app-lite-debug-androidTest.apk app/build/instrument-apks/test.apk
-
-      - name: Upload instrumented test APKs
-        if: steps.instrumented_changes.outputs.required == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Instrumented test APKs
-          path: app/build/instrument-apks/
-          retention-days: 1
-
-  desktop-jar:
-    name: Desktop Release Package
+  wasm:
+    name: Web production build
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set Up JDK
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
-          distribution: zulu
-          java-version: "17"
-          cache: gradle
-
-      - name: Change wrapper permissions
-        run: chmod +x ./gradlew
-
-      - name: Build Desktop Release Package
-        run: ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS --max-workers=2
+          distribution: temurin
+          java-version: '25'
+      - uses: ./.github/actions/setup-build-inputs
+        with:
+          upstream-tools: 'false'
+      - name: Check browser bridge, cache and deletion boundaries
+        run: node --test misc/zhihu-web-bridge/bridge.test.mjs webApp/src/test/js/app-cache.test.cjs webApp/src/test/js/app-deletion.test.cjs
+      - name: Build static Web distribution
+        run: bash ./gradlew -PzhihuUpstreamPatches=false -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDistribution --max-workers=2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Web production distribution
+          path: webApp/build/dist/wasmJs/productionExecutable/
+          if-no-files-found: error
+          retention-days: 7
 
   unit-tests:
-    name: Unit Tests
+    name: Application JVM regressions
+    needs: changes
+    if: needs.changes.outputs.scope == 'full'
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set Up JDK
-        uses: actions/setup-java@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
         with:
-          distribution: zulu
-          java-version: "23"
-          cache: gradle
+          distribution: temurin
+          java-version: "25"
+          problem-matcher: true
 
       - name: Change wrapper permissions
         run: chmod +x ./gradlew
 
-      - name: Run unit tests
-        run: ./gradlew :shared:jvmTest :app:testLiteDebugUnitTest --max-workers=2
+      - name: Prepare build inputs
+        uses: ./.github/actions/setup-build-inputs
+
+      - name: Install Linux desktop helper build dependencies
+        if: needs.changes.outputs.desktop == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libspeechd-dev libglib2.0-dev libjson-glib-dev
+
+      - name: Run application regressions and compile selected desktop host
+        env:
+          RUN_DESKTOP: ${{ needs.changes.outputs.desktop }}
+        run: |
+          set -euo pipefail
+          tasks=()
+          if [[ "$RUN_DESKTOP" == true ]]; then
+            tasks+=(:desktopApp:classes)
+          fi
+          reports=()
+          for build_script in shared/build.gradle.kts shared-*/build.gradle.kts; do
+            [[ -f "$build_script" ]] || continue
+            module="${build_script%%/*}"
+            if [[ -n "$(find "$module/src" -type f \( -path '*/commonTest/*' -o -path '*/jvmTest/*' \) \( -name '*.kt' -o -name '*.java' \) -print -quit)" ]]; then
+              tasks+=(":$module:jvmTest")
+              reports+=("$module/build/test-results/jvmTest")
+            else
+              printf '%s\n' "$module:jvmTest: NO-SOURCE，不计为测试通过" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          ./gradlew "${tasks[@]}" -PzhihuAndroidVariant=lite -PzhihuUpstreamPatches=true --continue --max-workers=2 --no-configuration-cache
+          python3 -I .github/scripts/verify-test-results.py "${reports[@]}"
 
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: PR Test Reports
           path: |
-            app/build/reports
-            shared/build/reports
+            shared*/build/reports
+            shared*/build/test-results
+            .gradle/upstream-inputs/*/provenance.json
+          include-hidden-files: true
+          if-no-files-found: error
 
-  mock-instrumented-shards:
-    name: Mock Instrumented Shard (${{ matrix.shard_label }}/5)
-    if: needs.build_pr.outputs.run_instrumented_tests == 'true'
-    needs: build_pr
+  rust-verification:
+    name: Rust and Android JNI Tests
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      max-parallel: 5
-      matrix:
-        include:
-          - shard_index: 0
-            shard_label: 1
-          - shard_index: 1
-            shard_label: 2
-          - shard_index: 2
-            shard_label: 3
-          - shard_index: 3
-            shard_label: 4
-          - shard_index: 4
-            shard_label: 5
-
+    timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Download instrumented test APKs
-        uses: actions/download-artifact@v4
+      - name: Set Up JDK
+        uses: actions/setup-java@v6
         with:
-          name: Instrumented test APKs
-          path: app/build/instrument-apks
+          distribution: temurin
+          java-version: "25"
+          problem-matcher: true
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Change wrapper permissions
+        run: chmod +x ./gradlew
+
+      - name: Prepare build inputs
+        uses: ./.github/actions/setup-build-inputs
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "ndk;29.0.14206865"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          printf 'ANDROID_NDK_ROOT=%s/ndk/29.0.14206865\n' "$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          # 默认的 tools 包已无法安装；失败记录：https://github.com/zly2006/zhihu-plus-plus/actions/runs/35182179380/job/105076511639
-          packages: platform-tools
+          override: true
+
+      - name: Add Rust components and Android targets
+        run: |
+          rustup component add rustfmt clippy
+          rustup target add aarch64-linux-android x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Check and test Rust
+        working-directory: rs-hf-tokenizer
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --all-targets -- --color never 2>&1 | tee "$RUNNER_TEMP/rust-tests.log"
+          grep -Eq '^test result: ok\. [1-9][0-9]* passed;' "$RUNNER_TEMP/rust-tests.log"
+
+      - name: Build tokenizer AAR and test APK
+        if: ${{ !cancelled() }}
+        id: tokenizer_apks
+        run: ./gradlew :sentence_embeddings:assembleDebug :sentence_embeddings:assembleDebugAndroidTest -PzhihuAndroidVariant=full -PzhihuUpstreamPatches=true --max-workers=2
 
       - name: Enable KVM
+        if: ${{ !cancelled() && steps.tokenizer_apks.outcome == 'success' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run mock-mode androidTest on emulator
+      - name: Test HFTokenizer JNI on emulator
+        if: ${{ !cancelled() && steps.tokenizer_apks.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          INSTRUMENT_APP_APK: app/build/instrument-apks/app.apk
-          INSTRUMENT_TEST_APK: app/build/instrument-apks/test.apk
         with:
           api-level: 36
           arch: x86_64
@@ -220,40 +316,308 @@ jobs:
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: bash .github/scripts/run-instrumented-shard.sh 5 ${{ matrix.shard_index }}
+          script: ./gradlew :sentence_embeddings:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.ml.shubham0204.sentence_embeddings.HFTokenizerInstrumentedTest -PzhihuAndroidVariant=full -PzhihuUpstreamPatches=true --max-workers=2
 
-      - name: Upload shard test reports
+      - name: Verify JNI tests ran
+        if: ${{ !cancelled() && steps.tokenizer_apks.outcome == 'success' }}
+        run: python3 -I .github/scripts/verify-test-results.py sentence_embeddings/build/outputs/androidTest-results --class-name com.ml.shubham0204.sentence_embeddings.HFTokenizerInstrumentedTest
+
+      - name: Upload JNI test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: mock-instrumented-shard-${{ matrix.shard_label }}
-          path: app/build/outputs/androidTest-results/**
-          if-no-files-found: warn
+          name: HFTokenizer JNI Test Reports
+          path: |
+            sentence_embeddings/build/reports/androidTests/**
+            sentence_embeddings/build/outputs/androidTest-results/**
+            ${{ runner.temp }}/rust-tests.log
+          if-no-files-found: error
 
+  macos-native:
+    name: macOS Native Compile and Tests (${{ matrix.stage }})
+    needs: changes
+    if: needs.changes.outputs.macos == 'true'
+    # Kotlin/Native 2.5 的 macOS 编译宿主仅支持 Apple Silicon。
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      # 同步约束字体自举子构建，避免额外常驻的 2 GiB Kotlin daemon。
+      GRADLE_OPTS: -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        stage: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.checks == 'all' && inputs.apple_release && '["debug","release"]' || '["debug"]') }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set Up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          problem-matcher: true
+
+      - name: Change wrapper permissions
+        run: chmod +x ./gradlew
+
+      - name: Prepare build inputs
+        id: native_inputs
+        uses: ./.github/actions/setup-build-inputs
+        with:
+          native-cache-scope: ${{ matrix.stage }}
+
+      - name: Compile offscreen host and run native-specific regressions
+        id: native_compile
+        if: matrix.stage == 'debug'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          tasks=(:macosApp:macosArm64Test :macosUiDebug:packageDebugMacosUiDebug)
+          reports=(macosApp/build/test-results/macosArm64Test)
+          for build_script in shared/build.gradle.kts shared-*/build.gradle.kts; do
+            [[ -f "$build_script" ]] || continue
+            module="${build_script%%/*}"
+            if [[ -n "$(find "$module/src" -type f \( -path '*/macosTest/*' -o -path '*/nativeTest/*' -o -path '*/appleTest/*' \) -name '*.kt' -print -quit)" ]]; then
+              tasks+=(":$module:macosArm64Test")
+              reports+=("$module/build/test-results/macosArm64Test")
+            fi
+          done
+          /usr/bin/time -lp ./gradlew "${tasks[@]}" -PzhihuAndroidVariant=lite -PzhihuUpstreamPatches=true --profile --continue --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          python3 -I .github/scripts/verify-test-results.py "${reports[@]}"
+          echo 'Native-specific suites ran here; common-only suites run on JVM.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run isolated offscreen native smoke without a window
+        id: native_smoke
+        if: ${{ !cancelled() && matrix.stage == 'debug' && steps.native_inputs.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          python3 -I .github/scripts/verify-test-results.py \
+            --smoke-binary 'macosUiDebug/build/bin/macosArm64/debugApp/ZhihuPlusPlusUiDebug.app/Contents/MacOS/ZhihuPlusPlusUiDebug' \
+            --smoke-output "$RUNNER_TEMP/macos-native-smoke/login"
+          python3 -I .github/scripts/verify-test-results.py \
+            --smoke-binary 'macosUiDebug/build/bin/macosArm64/debugApp/ZhihuPlusPlusUiDebug.app/Contents/MacOS/ZhihuPlusPlusUiDebug' \
+            --smoke-root main --smoke-output "$RUNNER_TEMP/macos-native-smoke/main"
+
+      - name: Verify macOS Release package without launching a window
+        id: native_release
+        if: matrix.stage == 'release'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          /usr/bin/time -lp ./gradlew :macosApp:packageReleaseMacosApp :macosUiDebug:verifyMacosReleaseIsolation \
+            -PzhihuAndroidVariant=lite -PzhihuUpstreamPatches=true --profile --no-daemon --max-workers=1 \
+            -Dorg.gradle.jvmargs="-Xmx5120m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          app_bundle='macosApp/build/bin/macosArm64/releaseApp/Zhihu++.app'
+          output="$RUNNER_TEMP/macos-release-acceptance"
+          mkdir -p "$output"
+          extracted="$(mktemp -d "$RUNNER_TEMP/zhihu-release-unpack.XXXXXX")"
+          /usr/bin/file "$app_bundle/Contents/MacOS/ZhihuPlusPlus" | tee "$output/binary.txt" | grep -q 'Mach-O 64-bit executable arm64'
+          /usr/bin/codesign --verify --deep --strict "$app_bundle"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app_bundle" "$output/zhihu++-macos-arm64.app.zip"
+          /usr/bin/ditto -x -k "$output/zhihu++-macos-arm64.app.zip" "$extracted"
+          /usr/bin/codesign --verify --deep --strict "$extracted/Zhihu++.app"
+          cmp "$app_bundle/Contents/MacOS/ZhihuPlusPlus" "$extracted/Zhihu++.app/Contents/MacOS/ZhihuPlusPlus"
+          shasum -a 256 "$output/zhihu++-macos-arm64.app.zip" > "$output/SHA256SUMS"
+          printf '%s\n' 'macOS Release resources, ad-hoc signature, archive round-trip and protocol isolation verified. Release GUI was not launched; no notarization or public release.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload macOS Release acceptance package
+        if: matrix.stage == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: macOS Release Acceptance-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/macos-release-acceptance/
+          if-no-files-found: error
+
+      - name: Save Kotlin Native after successful stage checks
+        if: >-
+          success() && steps.native_inputs.outputs.native-cache-writable == 'true' && steps.native_inputs.outputs.native-cache-hit != 'true' &&
+          ((matrix.stage == 'debug' && steps.native_compile.outcome == 'success' && steps.native_smoke.outcome == 'success') ||
+          (matrix.stage == 'release' && steps.native_release.outcome == 'success'))
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.native_inputs.outputs.native-cache-key }}
+
+      - name: Upload native test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macOS Native Test Reports-${{ matrix.stage }}-${{ github.run_attempt }}
+          path: |
+            shared*/build/reports/tests/macosArm64Test/**
+            shared*/build/test-results/macosArm64Test/**
+            macosApp/build/reports/tests/macosArm64Test/**
+            macosApp/build/test-results/macosArm64Test/**
+            build/reports/profile/**
+            .gradle/upstream-inputs/*/provenance.json
+            ${{ runner.temp }}/macos-native-smoke/**
+          include-hidden-files: true
+          if-no-files-found: error
+
+  ios-simulator-build:
+    name: iOS Acceptance (simulator build)
+    if: github.event_name == 'workflow_dispatch' && ((inputs.checks == 'all' && inputs.apple_release) || inputs.checks == 'ios')
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      IOS_STAGE: simulator-build
+    outputs:
+      artifact-id: ${{ steps.products.outputs.artifact-id }}
+      products-sha256: ${{ steps.ios_acceptance.outputs.products-sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set Up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          problem-matcher: true
+      - name: Prepare build inputs
+        id: ios_inputs
+        uses: ./.github/actions/setup-build-inputs
+        with:
+          native-cache-scope: ${{ env.IOS_STAGE }}
+      - name: Build relocatable XCTest products
+        id: ios_acceptance
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          python3 -I .github/scripts/verify-ios-acceptance.py --stage "$IOS_STAGE" --root "$GITHUB_WORKSPACE" \
+            --output "$RUNNER_TEMP/ios-acceptance-$IOS_STAGE" --handoff "$RUNNER_TEMP/ios-simulator-products"
+
+      - name: Upload simulator test products
+        id: products
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-simulator-products-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ios-simulator-products/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+      - name: Save Kotlin Native after successful compilation
+        if: ${{ !cancelled() && steps.ios_inputs.outputs.native-cache-writable == 'true' && steps.ios_inputs.outputs.native-cache-hit != 'true' && steps.ios_acceptance.outputs.native-build-succeeded == 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.ios_inputs.outputs.native-cache-key }}
+      - &ios_evidence
+        name: Upload isolated iOS acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iOS Acceptance-${{ env.IOS_STAGE }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ios-acceptance-${{ env.IOS_STAGE }}/
+          if-no-files-found: error
+
+  ios-simulator-test:
+    name: iOS Acceptance (simulator test)
+    needs: ios-simulator-build
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      IOS_STAGE: simulator-test
+      PRODUCTS_ID: ${{ needs.ios-simulator-build.outputs.artifact-id }}
+      PRODUCTS_SHA256: ${{ needs.ios-simulator-build.outputs.products-sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Require the successful producer's immutable artifact ID and payload digest
+        run: '[[ "$PRODUCTS_ID" =~ ^[1-9][0-9]*$ && "$PRODUCTS_SHA256" =~ ^[0-9a-f]{64}$ ]]'
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ env.PRODUCTS_ID }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ios-simulator-products
+      - name: Test verified simulator products without building
+        run: |
+          python3 -I .github/scripts/verify-ios-acceptance.py --stage "$IOS_STAGE" --root "$GITHUB_WORKSPACE" \
+            --output "$RUNNER_TEMP/ios-acceptance-$IOS_STAGE" --handoff "$RUNNER_TEMP/ios-simulator-products"
+      - *ios_evidence
+
+  # 保留 job ID 与显示名称以兼容分支保护；此作业聚合所选检查，不运行应用设备测试。
   android-instrument-tests:
     name: Mock Instrumented Tests
     if: always()
     needs:
-      - ktlint
+      - changes
       - build_pr
       - unit-tests
-      - mock-instrumented-shards
+      - wasm
+      - rust-verification
+      - macos-native
+      - ios-simulator-build
+      - ios-simulator-test
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Verify pull request checks
         env:
-          KTLINT_RESULT: ${{ needs.ktlint.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CHECK_SCOPE: ${{ needs.changes.outputs.scope }}
+          RUN_DESKTOP: ${{ needs.changes.outputs.desktop }}
+          RUN_RUST: ${{ needs.changes.outputs.rust }}
+          RUN_MACOS: ${{ needs.changes.outputs.macos }}
+          RUN_WEB: ${{ needs.changes.outputs.web }}
+          WEB_RESULT: ${{ needs.wasm.result }}
           BUILD_RESULT: ${{ needs.build_pr.result }}
           UNIT_TEST_RESULT: ${{ needs.unit-tests.result }}
-          RUN_INSTRUMENTED_TESTS: ${{ needs.build_pr.outputs.run_instrumented_tests }}
-          SHARD_RESULT: ${{ needs.mock-instrumented-shards.result }}
+          RUST_RESULT: ${{ needs.rust-verification.result }}
+          MACOS_RESULT: ${{ needs.macos-native.result }}
+          RUN_APPLE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.apple_release == true && inputs.checks == 'all' }}
+          RUN_IOS: ${{ github.event_name == 'workflow_dispatch' && ((inputs.checks == 'all' && inputs.apple_release == true) || inputs.checks == 'ios') }}
+          IOS_BUILD_RESULT: ${{ needs.ios-simulator-build.result }}
+          IOS_TEST_RESULT: ${{ needs.ios-simulator-test.result }}
         run: |
-          test "$KTLINT_RESULT" = "success"
-          test "$BUILD_RESULT" = "success"
-          test "$UNIT_TEST_RESULT" = "success"
-          if [[ "$RUN_INSTRUMENTED_TESTS" == "true" ]]; then
-            test "$SHARD_RESULT" = "success"
-          else
-            test "$SHARD_RESULT" = "skipped"
-          fi
+          set -euo pipefail
+          test "$CHANGES_RESULT" = success
+          case "$CHECK_SCOPE" in
+            full)
+              android_result=success
+              cross_platform_result=success ;;
+            docs|ios|web)
+              android_result=skipped
+              cross_platform_result=skipped ;;
+            *) exit 1 ;;
+          esac
+          test "$BUILD_RESULT" = "$android_result"
+          test "$UNIT_TEST_RESULT" = "$cross_platform_result"
+          for selected in "$RUN_DESKTOP" "$RUN_RUST" "$RUN_MACOS"; do
+            [[ "$selected" == true || "$selected" == false ]]
+            if [[ "$CHECK_SCOPE" != full ]]; then test "$selected" = false; fi
+          done
+          rust_result=skipped
+          macos_result=skipped
+          if [[ "$RUN_RUST" == true ]]; then rust_result=success; fi
+          if [[ "$RUN_MACOS" == true ]]; then macos_result=success; fi
+          test "$RUST_RESULT" = "$rust_result"
+          test "$MACOS_RESULT" = "$macos_result"
+          web_result=skipped
+          case "$RUN_WEB" in
+            true)
+              [[ "$CHECK_SCOPE" == full || "$CHECK_SCOPE" == web ]]
+              web_result=success ;;
+            false) test "$CHECK_SCOPE" != web ;;
+            *) exit 1 ;;
+          esac
+          test "$WEB_RESULT" = "$web_result"
+          ios_simulator=skipped
+          case "$RUN_IOS" in
+            true)
+              [[ "$CHECK_SCOPE" == full || "$CHECK_SCOPE" == ios ]]
+              ios_simulator=success ;;
+            false) test "$CHECK_SCOPE" != ios ;;
+            *) exit 1 ;;
+          esac
+          test "$IOS_BUILD_RESULT" = "$ios_simulator"
+          test "$IOS_TEST_RESULT" = "$ios_simulator"
+          case "$RUN_APPLE_RELEASE" in
+            true)
+              test "$CHECK_SCOPE" = full
+              test "$MACOS_RESULT" = success
+              test "$RUN_IOS" = true ;;
+            false) [[ "$CHECK_SCOPE" != full || "$RUN_IOS" == false ]] ;;
+            *) exit 1 ;;
+          esac

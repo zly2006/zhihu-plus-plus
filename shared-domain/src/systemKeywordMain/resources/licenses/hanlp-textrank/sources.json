@@ -1,0 +1,12 @@
+{
+  "components": [
+    {
+      "id": "hanlp-textrank-kotlin",
+      "name": "HanLP TextRank (Kotlin adaptation)",
+      "version": "1.8.6",
+      "source": "https://github.com/hankcs/HanLP/blob/v1.8.6/src/main/java/com/hankcs/hanlp/summary/TextRankKeyword.java",
+      "license": "Apache-2.0",
+      "licenseFiles": ["LICENSE", "NOTICE"]
+    }
+  ]
+}

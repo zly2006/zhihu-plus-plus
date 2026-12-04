@@ -1,0 +1,16 @@
+HanLP TextRankKeyword
+Original author: hankcs
+Upstream version: v1.8.6
+Source: https://github.com/hankcs/HanLP/blob/v1.8.6/src/main/java/com/hankcs/hanlp/summary/TextRankKeyword.java
+License: Apache License 2.0 (the upstream LICENSE is included unchanged).
+The upstream v1.8.6 root does not contain a NOTICE file; this attribution describes the adapted component.
+
+Zhihu++ modifications:
+- Port the TextRank co-occurrence graph and ranking to Kotlin Multiplatform.
+- Accept Apple Natural Language or browser Intl.Segmenter word tokens.
+- Use the existing application stop words; HanLP's POS and dictionary filtering are not ported.
+- Make equal-score order deterministic and add cooperative cancellation.
+- Bound input at the caller and retain the application's keyword length contract.
+
+Only the TextRank implementation is adapted. No HanLP dictionaries, models or Java binaries are included in the Apple/Web implementation.
+The adapted file remains under Apache License 2.0; the application's AGPLv3 notice does not replace this third-party license.

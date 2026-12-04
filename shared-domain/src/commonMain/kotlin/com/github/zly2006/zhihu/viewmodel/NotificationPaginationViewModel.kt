@@ -1,0 +1,120 @@
+/*
+ * Zhihu++ - Free & Ad-Free Zhihu client for all platforms.
+ * Copyright (C) 2024-2026, zly2006 <i@zly2006.me>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation (version 3 only).
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package com.github.zly2006.zhihu.viewmodel
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.github.zly2006.zhihu.account.ZhihuRequestProfile
+import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpMethod
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.cancellation.CancellationException
+
+abstract class NotificationPaginationViewModel<T : Any> : PaginationViewModel<T>() {
+    protected abstract val initialUrl: String
+
+    protected fun resolvePageUrl(): String = lastPaging?.next ?: initialUrl
+
+    private var accountClient: HttpClient? = null
+    private var requestingFirstPage by mutableStateOf(false)
+
+    /** 列表提交后还可能等待已读回执或会话资料；同一任务不能中途变成追加指示。 */
+    val isLoadingFirstPage: Boolean get() = isLoading && requestingFirstPage
+
+    protected fun useAccount(environment: MobileHomeFeedEnvironment): HttpClient {
+        val client = environment.httpClient(ZhihuRequestProfile.Mobile)
+        if (accountClient !== client) {
+            val changed = accountClient != null
+            accountClient = client
+            if (changed) {
+                resetForRefresh()
+                mutableData.clear()
+                onAccountChanged()
+            }
+        }
+        return client
+    }
+
+    protected open fun onAccountChanged() = Unit
+
+    protected fun isCurrentAccount(environment: MobileHomeFeedEnvironment, client: HttpClient): Boolean =
+        accountClient === client &&
+            environment.accountClient.isCurrent &&
+            runCatching { environment.httpClient(ZhihuRequestProfile.Mobile) }.getOrNull() === client
+
+    protected suspend fun requestForAccount(
+        environment: MobileHomeFeedEnvironment,
+        client: HttpClient,
+        url: String,
+        method: HttpMethod = HttpMethod.Get,
+        block: suspend HttpRequestBuilder.() -> Unit = {},
+    ): HttpResponse {
+        val owner = environment.accountClient
+        check(isCurrentAccount(environment, client)) { "账号已切换" }
+        check(owner.httpClient(ZhihuRequestProfile.Mobile) === client) { "账号已切换" }
+        return environment.request(url, method, ZhihuRequestProfile.Mobile) {
+            if (!owner.isCurrent || environment.accountClient !== owner || !isCurrentAccount(environment, client)) throw CancellationException("请求期间账号已切换")
+            block()
+        }
+    }
+
+    protected suspend fun readAllForAccount(
+        environment: MobileHomeFeedEnvironment,
+        client: HttpClient,
+        entryName: String,
+        url: String,
+    ): HttpResponse {
+        val owner = environment.accountClient
+        check(isCurrentAccount(environment, client)) { "账号已切换" }
+        check(owner.httpClient(ZhihuRequestProfile.Mobile) === client) { "账号已切换" }
+        val confirm = owner.beginNotificationReadAll(entryName)
+        val response = requestForAccount(environment, client, url, HttpMethod.Post)
+        currentCoroutineContext().ensureActive()
+        if (response.status.isSuccess() && owner.isCurrent && isCurrentAccount(environment, client)) confirm()
+        return response
+    }
+
+    override fun loadMore(environment: PaginationEnvironment) {
+        useAccount(environment)
+        if (!isLoading) requestingFirstPage = lastPaging == null
+        super.loadMore(environment)
+    }
+
+    override fun refresh(environment: PaginationEnvironment) {
+        useAccount(environment)
+        super.refresh(environment)
+    }
+
+    /** 空页也有游标；恢复页面不能因列表为空重新启动正在进行的首屏。 */
+    fun loadFor(environment: PaginationEnvironment) {
+        useAccount(environment)
+        if (!isLoadingFirstPage && lastPaging == null && errorText == null) {
+            refresh(environment)
+        }
+    }
+
+    fun loadNextPage(environment: PaginationEnvironment) {
+        useAccount(environment)
+        if (hasNextPage && errorText == null) loadMore(environment)
+    }
+}

@@ -16,33 +16,48 @@
  */
 
 import buildlogic.ValidateAndSignMacosApp
+import buildlogic.macosLicenseBundleFiles
+import buildlogic.registerMacosLicenseManifest
+import com.mikepenz.aboutlibraries.plugin.AboutLibrariesTask
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Sync
+import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 
 plugins {
-    kotlin("multiplatform")
-    kotlin("plugin.compose")
-    id("org.jetbrains.compose")
-    id("org.jlleitschuh.gradle.ktlint")
-}
-
-ktlint {
-    outputToConsole.set(true)
-    enableExperimentalRules.set(true)
-    filter {
-        exclude("**/generated/**")
-        exclude("**/build/**")
-    }
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.plugin.compose)
+    alias(libs.plugins.compose)
+    id("com.mikepenz.aboutlibraries.plugin")
+    id("zhihu.formatting")
 }
 
 kotlin {
     macosArm64 {
+        val onnxRuntimeLibrary =
+            project(
+                ":shared-domain",
+            ).layout.buildDirectory.file("generated/onnxruntime-apple/macosArm64/libonnxruntime.1.dylib")
         binaries {
             all {
-                freeCompilerArgs += "-Xoverride-konan-properties=ignoreXcodeVersionCheck=true"
+                linkerOpts(onnxRuntimeLibrary.get().asFile.absolutePath)
+                linkTaskProvider.configure {
+                    dependsOn(":shared-domain:prepareAppleOnnxRuntime")
+                    inputs.file(onnxRuntimeLibrary)
+                }
+            }
+            withType<TestExecutable>().configureEach {
+                // test.kexe 不在应用包中，直接使用已校验的构建私有 ORT，不修改原库及签名。
+                linkerOpts(
+                    "-rpath",
+                    onnxRuntimeLibrary
+                        .get()
+                        .asFile.parentFile.absolutePath,
+                )
             }
             executable {
+                // 内联参数值，避免 konanc 将独立的 @executable_path token 当作 argfile。
+                freeCompilerArgs += listOf("-linker-option=-rpath", "-linker-option=@executable_path/../Frameworks")
                 baseName = "ZhihuPlusPlus"
                 entryPoint = "com.github.zly2006.zhihu.macos.main"
             }
@@ -52,11 +67,17 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":shared"))
-            implementation(compose.runtime)
-            implementation(compose.material3)
-            implementation(compose.ui)
+            implementation(project(":shared-domain"))
+            implementation(project(":shared-runtime"))
+            implementation(project(":shared-design-system"))
+            implementation(project(":shared-ui-components"))
+            implementation(project(":shared-feature-settings"))
+            implementation(libs.jb.compose.runtime)
+            implementation(libs.material3)
+            implementation(libs.jb.compose.ui)
         }
         commonTest.dependencies {
+            implementation(project(":shared-core"))
             implementation(kotlin("test"))
         }
     }
@@ -66,6 +87,22 @@ val appVersionName = providers.gradleProperty("app.versionName").get()
 val appVersionCode = providers.gradleProperty("app.versionCode").get()
 val sharedMacosResources =
     project(":shared").layout.buildDirectory.dir("kotlin-multiplatform-resources/aggregated-resources/macosArm64")
+val appleOnnxRuntime = project(":shared-domain").layout.buildDirectory.dir("generated/onnxruntime-apple")
+aboutLibraries { collect { all.set(true) } }
+val rawMacosLicenses = layout.buildDirectory.file("generated/aboutLibraries/dependencies.json")
+val exportMacosLicenses =
+    tasks.register<AboutLibrariesTask>("exportMacosLicenses") {
+        variant.set(
+            kotlin.targets
+                .getByName("macosArm64")
+                .compilations
+                .getByName("main")
+                .compileDependencyConfigurationName,
+        )
+        configureOutputFile(rawMacosLicenses)
+        configure()
+    }
+val macosLicenses = registerMacosLicenseManifest(rawMacosLicenses, exportMacosLicenses, appleOnnxRuntime)
 
 listOf("Debug", "Release").forEach { buildType ->
     val buildTypeDirectory = buildType.lowercase()
@@ -75,8 +112,8 @@ listOf("Debug", "Release").forEach { buildType ->
         tasks.register<Sync>("sync${buildType}MacosApp") {
             dependsOn(
                 "link${buildType}ExecutableMacosArm64",
-                ":app:prepareLibraryDefinitionsLiteDebug",
                 ":shared:macosArm64AggregateResources",
+                ":shared-domain:prepareAppleOnnxRuntime",
             )
             into(appDirectory)
             from("src/macosMain/resources/Info.plist") {
@@ -100,14 +137,27 @@ listOf("Debug", "Release").forEach { buildType ->
             from(rootProject.file("misc/emojis")) {
                 into("Contents/Resources/misc/emojis")
             }
-            from(rootProject.file("desktopApp/src/main/resources/desktop-icon.png")) {
+            from(rootProject.file("iosApp")) {
+                include("*.lproj/InfoPlist.strings")
                 into("Contents/Resources")
             }
-            from(rootProject.file("app/build/generated/aboutLibraries/liteDebug/res/raw/aboutlibraries.json")) {
+            from(rootProject.file("desktopApp/src/main/composeResources/drawable/desktop_icon.png")) {
                 into("Contents/Resources")
+                rename { "desktop-icon.png" }
+            }
+            from(macosLicenses) {
+                into("Contents/Resources")
+            }
+            from(rootProject.file("shared-export/src/commonMain/resources")) {
+                include("article_export_template.html", "footnotes.js")
+                into("Contents/Resources/export")
             }
             from(sharedMacosResources) {
                 into("Contents/Resources/compose-resources")
+            }
+            from(appleOnnxRuntime.map { it.file("macosArm64/libonnxruntime.1.dylib") }) {
+                into("Contents/Frameworks")
+                filePermissions { unix("rwxr-xr-x") }
             }
         }
     val validateAndSignApp =
@@ -116,18 +166,23 @@ listOf("Debug", "Release").forEach { buildType ->
             appBundle.set(appDirectory)
             composeResources.set(sharedMacosResources)
             requiredBundleFiles.set(
-                listOf(
-                    "Contents/Info.plist",
-                    "Contents/MacOS/ZhihuPlusPlus",
-                    "Contents/Resources/aboutlibraries.json",
-                    "Contents/Resources/misc/emoji_mapping.json",
-                ),
+                macosLicenseBundleFiles +
+                    listOf(
+                        "Contents/Info.plist",
+                        "Contents/MacOS/ZhihuPlusPlus",
+                        "Contents/Resources/en.lproj/InfoPlist.strings",
+                        "Contents/Resources/zh-Hans.lproj/InfoPlist.strings",
+                        "Contents/Resources/misc/emoji_mapping.json",
+                        "Contents/Resources/export/article_export_template.html",
+                        "Contents/Resources/export/footnotes.js",
+                        "Contents/Frameworks/libonnxruntime.1.dylib",
+                    ),
             )
         }
 
     if (buildType == "Debug") {
         tasks.named<Exec>("runDebugExecutableMacosArm64") {
-            dependsOn(syncApp)
+            dependsOn(validateAndSignApp)
             executable =
                 appDirectory
                     .get()

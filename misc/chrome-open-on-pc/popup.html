@@ -1,16 +1,33 @@
 <!doctype html>
-<html lang="zh-CN">
+<!--
+  Zhihu++ - Free & Ad-Free Zhihu client for all platforms.
+  Copyright (C) 2024-2026, zly2006 <i@zly2006.me>
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published by
+  the Free Software Foundation (version 3 only).
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Zhihu++ 在电脑打开</title>
+    <title data-i18n="extensionName">Zhihu++</title>
     <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-    <div class="header">Zhihu++ 在电脑打开</div>
-    <div id="status">正在打开最新内容…</div>
+    <div class="header" data-i18n="extensionName"></div>
+    <div id="status" data-i18n="opening" role="status"></div>
     <div id="hint"></div>
-    <button id="login" type="button" hidden>去登录知乎</button>
+    <button id="login" data-i18n="login" type="button" hidden></button>
     <script src="popup.js"></script>
 </body>
 </html>

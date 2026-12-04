@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/splash_mark">
+    <target android:name="splash_cat">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="840" android:interpolator="@android:interpolator/accelerate_decelerate">
+                <propertyValuesHolder android:propertyName="scaleX" android:valueType="floatType" android:valueFrom="0.90" android:valueTo="1" />
+                <propertyValuesHolder android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="0.90" android:valueTo="1" />
+                <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType" android:valueFrom="24" android:valueTo="0" />
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="splash_accent">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="840" android:interpolator="@android:interpolator/accelerate_decelerate">
+                <propertyValuesHolder android:propertyName="scaleX" android:valueType="floatType" android:valueFrom="0.40" android:valueTo="1" />
+                <propertyValuesHolder android:propertyName="scaleY" android:valueType="floatType" android:valueFrom="0.40" android:valueTo="1" />
+                <propertyValuesHolder android:propertyName="translateX" android:valueType="floatType" android:valueFrom="76" android:valueTo="0" />
+                <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType" android:valueFrom="52" android:valueTo="0" />
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

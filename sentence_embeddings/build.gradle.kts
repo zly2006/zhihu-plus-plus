@@ -1,17 +1,34 @@
+/*
+ * Copyright 2024 Shubham Panchal
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 plugins {
-    id("com.android.library")
+    alias(libs.plugins.android.library)
+    id("zhihu.formatting")
 }
 
-// Used in GitHub CI to pass the path of the installed Android NDK
 val envAndroidNDKPath = System.getenv("ANDROID_NDK_HOME")
 
 android {
     namespace = "com.ml.shubham0204.sentence_embeddings"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
-    // Declare the ndkVersion to avoid 'NDK not installed' errors from rust-android-plugin
-    // see: https://github.com/mozilla/rust-android-gradle/issues/29#issuecomment-593501017
-    ndkVersion = "29.0.14206865" // Android NDK r28b
+    // JNI 构建显式固定 NDK 版本，避免本机默认工具链改变原生构件。
+    ndkVersion = "29.0.14206865"
     envAndroidNDKPath?.let {
         ndkPath = it
     }
@@ -32,11 +49,15 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
+        targetCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
     }
     kotlin {
-        jvmToolchain(17)
+        jvmToolchain(
+            libs.versions.jvm
+                .get()
+                .toInt(),
+        )
     }
 
     androidResources {
@@ -50,24 +71,18 @@ android {
     }
 }
 
-// Rust build configuration
 val rustProjectDir = file("../rs-hf-tokenizer")
 val jniLibsDir = file("src/main/jniLibs")
 val rustSrcDir = rustProjectDir.resolve("src")
 val cargoToml = rustProjectDir.resolve("Cargo.toml")
 val cargoLock = rustProjectDir.resolve("Cargo.lock")
 
-// Define Android targets
-val androidTargets = mapOf(
-    "aarch64-linux-android" to "arm64-v8a",
-    // targets below are commented out to only build for arm64-v8a
-//    "armv7-linux-androideabi" to "armeabi-v7a",
-//    "i686-linux-android" to "x86",
-//    "x86_64-linux-android" to "x86_64"
-)
+val androidTargets =
+    mapOf(
+        "aarch64-linux-android" to "arm64-v8a",
+        "x86_64-linux-android" to "x86_64",
+    )
 
-// Task to build Rust library using cargo-ndk
-// Adding explicit inputs/outputs allows Gradle to skip or remote-cache this task when nothing changes
 tasks.register<Exec>("buildRustLib") {
     description = "Build Rust library for Android using cargo-ndk"
     group = "rust"
@@ -82,62 +97,63 @@ tasks.register<Exec>("buildRustLib") {
     inputs.property("androidTargets", androidTargets.toString())
     inputs.property("ndkVersion", android.ndkVersion)
 
-    // Note: commented out for performance
-    //outputs.dir(rustProjectDir.resolve("target"))
-    outputs.dir(jniLibsDir)
+    outputs.files(androidTargets.values.map { jniLibsDir.resolve("$it/libhftokenizer.so") })
 
     val isWindows = System.getProperty("os.name").lowercase().contains("windows")
 
     if (isWindows) {
-        // Windows: use batch commands with proper path handling
         val jniLibsPath = jniLibsDir.absolutePath.replace("\\", "/")
-        val buildCommands = androidTargets.entries.joinToString(" && ") { (rustTarget, androidAbi) ->
-            listOf(
-                "echo Building for $androidAbi...",
-                "cargo ndk --target $androidAbi --platform 24 build --release",
-                "if not exist \"$jniLibsPath\\$androidAbi\" mkdir \"$jniLibsPath\\$androidAbi\"",
-                "copy /Y target\\$rustTarget\\release\\libhftokenizer.so \"$jniLibsPath\\$androidAbi\\\""
-            ).joinToString(" && ")
-        }
+        val buildCommands =
+            androidTargets.entries.joinToString(" && ") { (rustTarget, androidAbi) ->
+                listOf(
+                    "echo Building for $androidAbi...",
+                    "cargo ndk --target $androidAbi --platform 24 build --release --locked",
+                    "(if not exist \"$jniLibsPath\\$androidAbi\" mkdir \"$jniLibsPath\\$androidAbi\")",
+                    "copy /Y target\\$rustTarget\\release\\libhftokenizer.so \"$jniLibsPath\\$androidAbi\\\"",
+                ).joinToString(" && ")
+            }
         commandLine(
-            "cmd", "/c",
+            "cmd",
+            "/c",
             listOf(
                 "echo Rust build starting...",
                 buildCommands,
-                "echo Rust build completed successfully!"
-            ).joinToString(" && ")
+                "echo Rust build completed successfully!",
+            ).joinToString(" && "),
         )
     } else {
-        // Unix/macOS: use shell commands
         val jniLibsPath = jniLibsDir.absolutePath
-        environment("DEVELOPER_DIR", "/Library/Developer/CommandLineTools")
-        val buildCommands = androidTargets.entries.joinToString("\n") { (rustTarget, androidAbi) ->
+        val buildCommands =
+            androidTargets.entries.joinToString("\n") { (rustTarget, androidAbi) ->
+                listOf(
+                    "echo \"Building for $androidAbi...\"",
+                    "cargo ndk --target $androidAbi --platform 24 build --release --locked",
+                    "mkdir -p \"$jniLibsPath/$androidAbi\"",
+                    "cp target/$rustTarget/release/libhftokenizer.so \"$jniLibsPath/$androidAbi/\"",
+                ).joinToString("\n")
+            }
+        val addTargetCommands =
+            androidTargets.keys.joinToString("\n") {
+                "rustup target add $it"
+            }
+        commandLine(
+            "sh",
+            "-c",
             listOf(
-                "echo \"Building for $androidAbi...\"",
-                "cargo ndk --target $androidAbi --platform 24 build --release",
-                "mkdir -p \"$jniLibsPath/$androidAbi\"",
-                "cp target/$rustTarget/release/libhftokenizer.so \"$jniLibsPath/$androidAbi/\""
-            ).joinToString("\n")
-        }
-        val addTargetCommands = androidTargets.keys.joinToString("\n") {
-            "rustup target add $it || true"
-        }
-        commandLine("sh", "-c", listOf(
-            "set -e",
-            // 强制将用户的 cargo bin 目录注入到当前 shell 的 PATH 最前面
-            "export PATH=\"\$HOME/.cargo/bin:\$PATH\"",
-            "# Add Android targets if not already added",
-            addTargetCommands,
-            "",
-            "# Build for each target",
-            buildCommands,
-            "",
-            "echo \"Rust build completed successfully!\""
-        ).joinToString("\n"))
+                "set -e",
+                "export PATH=\"\$HOME/.cargo/bin:\$PATH\"",
+                "# Add Android targets if not already added",
+                addTargetCommands,
+                "",
+                "# Build for each target",
+                buildCommands,
+                "",
+                "echo \"Rust build completed successfully!\"",
+            ).joinToString("\n"),
+        )
     }
 }
 
-// Clean Rust build artifacts
 tasks.register<Delete>("cleanRust") {
     description = "Clean Rust build artifacts"
     group = "rust"
@@ -145,18 +161,18 @@ tasks.register<Delete>("cleanRust") {
     delete(jniLibsDir)
 }
 
-// Make clean depend on cleanRust
 tasks.named("clean") {
     dependsOn("cleanRust")
 }
 
-// Make preBuild depend on buildRustLib
 tasks.matching { it.name.startsWith("preBuild") }.configureEach {
     dependsOn("buildRustLib")
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.19.0")
-    implementation("androidx.appcompat:appcompat:1.7.1")
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.26.0")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.onnxruntime.android)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<!--
+ Zhihu++ - Free & Ad-Free Zhihu client for all platforms.
+ Copyright (C) 2024-2026, zly2006 <i@zly2006.me>
+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU Affero General Public License as published by
+ the Free Software Foundation (version 3 only).
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Affero General Public License for more details.
+
+ You should have received a copy of the GNU Affero General Public License
+ along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="referrer" content="no-referrer">
+    <meta name="zhihu-build-id" content="development">
+    <meta name="zhihu-cache-mode" content="debug">
+    <meta name="zhihu-version-name" content="development">
+    <meta name="zhihu-version-code" content="0">
+    <meta name="zhihu-resource-base" content="./">
+    <meta name="zhihu-app-entry" content="zhihu.js">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <title>Zhihu++</title>
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const isChinese = lang => /^zh(?:-|$)/i.test(lang);
+            const firstSupported = (navigator.languages || [navigator.language]).find(lang => /^(zh|en)(?:-|$)/i.test(lang));
+            root.lang = isChinese(firstSupported) ? 'zh-CN' : 'en';
+            const updateTitle = () => { document.title = isChinese(root.lang) ? '知乎++' : 'Zhihu++'; };
+            updateTitle();
+            new MutationObserver(updateTitle).observe(root, {attributes: true, attributeFilter: ['lang']});
+        })();
+    </script>
+    <style>
+        html, body, #app { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+        body { overscroll-behavior: none; }
+        #boot-status, .boot-noscript {
+            box-sizing: border-box; padding: 24px; overflow: auto;
+            color-scheme: light dark; color: CanvasText; background: Canvas;
+            font: 16px/1.6 system-ui, sans-serif;
+        }
+        #boot-status, .boot-noscript { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; }
+        #boot-status p, .boot-noscript p { max-width: 36em; }
+        #boot-message:empty { display: none; }
+        #boot-title { margin: 0; font-size: 1.375rem; line-height: 1.35; }
+        #boot-retry { justify-self: start; min-height: 44px; padding: 8px 16px; font: inherit; cursor: pointer; }
+
+        dialog.zhihu-dialog {
+            box-sizing: border-box; width: fit-content;
+            min-width: min(17.5rem, calc(100% - 2rem)); max-width: min(35rem, calc(100% - 2rem));
+            max-height: calc(100% - 2rem); margin: auto; padding: 24px;
+            overflow: auto; overflow-wrap: anywhere;
+            border: 0; border-radius: 28px;
+            color-scheme: light dark;
+            background: var(--zhihu-dialog-surface, Canvas); color: var(--zhihu-dialog-on-surface, CanvasText);
+            font: .875rem/1.45 system-ui, sans-serif;
+        }
+        :root[data-zhihu-dialog-mode="light"] dialog.zhihu-dialog { color-scheme: light; }
+        :root[data-zhihu-dialog-mode="dark"] dialog.zhihu-dialog { color-scheme: dark; }
+        dialog.zhihu-dialog::backdrop { background: rgb(0 0 0 / 32%); }
+        dialog.zhihu-dialog > .zhihu-dialog-title {
+            margin: 0 0 16px; font-size: 1.5rem; line-height: 1.33; font-weight: 400;
+        }
+        dialog.zhihu-dialog > :is(.zhihu-dialog-body, .zhihu-dialog-status) {
+            margin: 0 0 12px; color: var(--zhihu-dialog-supporting, CanvasText);
+        }
+        dialog.zhihu-dialog > .zhihu-dialog-status { white-space: pre-wrap; }
+        dialog.zhihu-dialog > .zhihu-dialog-status:empty { margin: 0; }
+        dialog.zhihu-dialog > .zhihu-dialog-preview {
+            width: 100%; max-height: 50dvh; background: black; object-fit: contain;
+        }
+        dialog.zhihu-dialog > .zhihu-dialog-actions {
+            display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px;
+        }
+        dialog.zhihu-dialog > .zhihu-dialog-actions > button {
+            --zhihu-button-container: transparent;
+            --zhihu-button-content: var(--zhihu-dialog-primary, ButtonText);
+            min-height: 44px; max-width: 100%; padding: 8px 16px;
+            border: 1px solid transparent; border-radius: 999px;
+            background: var(--zhihu-button-container); color: var(--zhihu-button-content);
+            font: inherit; font-weight: 500; cursor: pointer;
+            transition: background-color 120ms ease-out;
+        }
+        dialog.zhihu-dialog > .zhihu-dialog-actions > .zhihu-dialog-primary {
+            --zhihu-button-container: var(--zhihu-dialog-primary, Highlight);
+            --zhihu-button-content: var(--zhihu-dialog-on-primary, HighlightText);
+        }
+        @media (hover: hover) {
+            dialog.zhihu-dialog > .zhihu-dialog-actions > button:enabled:hover {
+                background-color: color-mix(in srgb, var(--zhihu-button-content) 8%, var(--zhihu-button-container));
+            }
+        }
+        dialog.zhihu-dialog > .zhihu-dialog-actions > button:enabled:active {
+            background-color: color-mix(in srgb, var(--zhihu-button-content) 12%, var(--zhihu-button-container));
+        }
+        dialog.zhihu-dialog > .zhihu-dialog-actions > button:disabled { cursor: default; opacity: .5; }
+        dialog.zhihu-dialog > .zhihu-dialog-actions > button:focus-visible {
+            outline: 2px solid var(--zhihu-dialog-primary, Highlight); outline-offset: 2px;
+        }
+        /* Material3 ButtonSmallTokens: CornerFull -> CornerSmall (8dp), without bounce. */
+        :root[data-zhihu-dialog-skin="m3e"] dialog.zhihu-dialog > .zhihu-dialog-actions > button {
+            border-radius: 22px; cursor: default;
+            -webkit-user-select: none; user-select: none;
+            transition: background-color 120ms ease-out, border-radius 200ms cubic-bezier(.2, 0, 0, 1);
+        }
+        :root[data-zhihu-dialog-skin="m3e"] dialog.zhihu-dialog > .zhihu-dialog-actions > button:enabled:active {
+            border-radius: 8px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            dialog.zhihu-dialog > .zhihu-dialog-actions > button,
+            :root[data-zhihu-dialog-skin="m3e"] dialog.zhihu-dialog > .zhihu-dialog-actions > button { transition: none; }
+        }
+        @media (forced-colors: active) {
+            dialog.zhihu-dialog > .zhihu-dialog-actions > button { border-color: ButtonText; }
+            dialog.zhihu-dialog > .zhihu-dialog-actions > button:disabled { border-color: GrayText; }
+            dialog.zhihu-dialog > .zhihu-dialog-actions > button:focus-visible { outline-color: Highlight; }
+        }
+
+        /* HyperOS 3 and 4 use the same solid WindowDialog. */
+        :root[data-zhihu-dialog-skin="miuix"] dialog.zhihu-dialog {
+            inset-block: auto calc(12px + env(safe-area-inset-bottom));
+            width: min(26.25rem, calc(100% - 24px)); min-width: 0; max-width: none;
+            max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+            border-radius: 32px; font-size: 1.0625rem; line-height: 1.4;
+        }
+        @media (min-width: 840px) and (min-height: 480px) {
+            :root[data-zhihu-dialog-skin="miuix"] dialog.zhihu-dialog { inset-block: 0; max-height: 66.67%; }
+        }
+        :root[data-zhihu-dialog-skin="miuix"] dialog.zhihu-dialog::backdrop { background: rgb(0 0 0 / 30%); }
+        :root[data-zhihu-dialog-skin="miuix"][data-zhihu-dialog-mode="dark"] dialog.zhihu-dialog::backdrop { background: rgb(0 0 0 / 60%); }
+        :root[data-zhihu-dialog-skin="miuix"] dialog.zhihu-dialog > .zhihu-dialog-title { margin-bottom: 12px; font-weight: 600; }
+        :root[data-zhihu-dialog-skin="miuix"] dialog.zhihu-dialog > .zhihu-dialog-actions { margin-top: 12px; }
+        :root[data-zhihu-dialog-skin="miuix"] dialog.zhihu-dialog > .zhihu-dialog-actions > button {
+            --zhihu-button-container: var(--zhihu-dialog-secondary, ButtonFace);
+            --zhihu-button-content: var(--zhihu-dialog-on-secondary, ButtonText);
+            padding-block: 12px; border-radius: 16px;
+        }
+        :root[data-zhihu-dialog-skin="miuix"] dialog.zhihu-dialog > .zhihu-dialog-actions > .zhihu-dialog-primary {
+            --zhihu-button-container: var(--zhihu-dialog-primary, Highlight);
+            --zhihu-button-content: var(--zhihu-dialog-on-primary, HighlightText);
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <main id="app" aria-busy="true"></main>
+    <section id="boot-status" role="status" aria-live="polite" aria-atomic="true">
+        <h1 id="boot-title">Loading…</h1>
+        <p id="boot-message"></p>
+        <button id="boot-retry" type="button" hidden>Reload</button>
+    </section>
+    <dialog id="app-runtime-error" role="alertdialog" aria-modal="true" aria-labelledby="app-runtime-title" aria-describedby="app-runtime-detail app-runtime-category" class="zhihu-dialog">
+        <h1 id="app-runtime-title" class="zhihu-dialog-title">The page encountered an error</h1>
+        <p id="app-runtime-detail" class="zhihu-dialog-body">Some actions may no longer work. Reloading may lose unsaved changes. The original error remains in the browser console.</p>
+        <p id="app-runtime-category" class="zhihu-dialog-status"></p>
+        <div class="zhihu-dialog-actions">
+            <button id="app-runtime-dismiss" type="button" autofocus>Dismiss</button>
+            <button id="app-runtime-reload" type="button" class="zhihu-dialog-primary">Reload</button>
+        </div>
+    </dialog>
+    <noscript>
+        <style>#boot-status { display: none; }</style>
+        <div class="boot-noscript">
+            <p lang="en">To use Zhihu++, enable JavaScript and use a browser that supports WebAssembly GC.</p>
+            <p lang="zh-CN">知乎++需要启用 JavaScript，并使用支持 WebAssembly GC 的浏览器。</p>
+        </div>
+    </noscript>
+    <script id="app-error-handler">
+        (() => {
+            const status = document.getElementById('boot-status');
+            const title = document.getElementById('boot-title');
+            const detail = document.getElementById('boot-message');
+            const retry = document.getElementById('boot-retry');
+            const text = (zh, en) => /^zh(?:-|$)/i.test(document.documentElement.lang) ? zh : en;
+            const debug = document.querySelector('meta[name="zhihu-cache-mode"]')?.content === 'debug';
+            title.textContent = text('正在加载…', 'Loading…');
+            retry.textContent = text('重新加载', 'Reload');
+            // The shell may run a cached bootstrap. Render its snapshots here, only until the entry script launches.
+            const showCacheStatus = ({detail: cache}) => {
+                if (!cache || !retry.hidden || document.getElementById('app-script')) return;
+                if (cache.error?.code === 'worker-update-pending') {
+                    detail.textContent = text('本次从网络加载。请关闭本站旧标签后重新打开，以启用缓存。', 'Loading from the network. Close older tabs for this site and reopen it to enable caching.');
+                } else if (cache.phase === 'unavailable') {
+                    detail.textContent = text('应用缓存不可用，本次从网络加载。', 'App caching is unavailable. Loading from the network.');
+                } else if (cache.error?.code === 'quota') {
+                    detail.textContent = text('浏览器存储空间不足，本次从网络加载。', 'Not enough browser storage to cache the app. Loading from the network.');
+                } else if (!cache.cached && cache.totalBytes > 0 && ['downloading', 'verifying'].includes(cache.phase)) {
+                    const size = (cache.downloadedBytes / 1048576).toFixed(1) + ' / ' + (cache.totalBytes / 1048576).toFixed(1) + ' MiB';
+                    detail.textContent = text(`正在下载并校验核心资源：${size}。下载占用浏览器存储，运行还需要内存。`, `Downloading and verifying core files: ${size}. Downloads use browser storage; running the app also requires memory.`);
+                } else detail.textContent = '';
+            };
+            if (!debug) window.addEventListener('zhihu-app-cache-changed', showCacheStatus);
+            const dialog = document.getElementById('app-runtime-error');
+            const bootScripts = ['app-script', 'app-cache-bootstrap', 'app-deletion-gate'];
+            let ready = false, lastRuntimeError = -Infinity;
+            const deleted = () => !!document.getElementById('app-deleted') || window.zhihuAppDeletion?.canWrite() === false;
+            const reload = () => { if (!deleted()) location.reload(); };
+            retry.addEventListener('click', reload);
+            document.getElementById('app-runtime-reload').addEventListener('click', reload);
+            document.getElementById('app-runtime-dismiss').addEventListener('click', () => dialog.close());
+            // 删除页必须优先于原生顶层对话框，不能被已打开的错误提示挡住。
+            const deletionObserver = new MutationObserver(() => {
+                if (!deleted()) return;
+                if (dialog.open) dialog.close();
+                deletionObserver.disconnect();
+            });
+            deletionObserver.observe(document.body, {childList: true});
+            const showFailure = () => {
+                if (ready || deleted()) return;
+                title.textContent = text('知乎++未能启动', 'Zhihu++ could not start');
+                detail.textContent = text('请检查网络后重试，并确认浏览器支持 WebAssembly GC。仍无法启动时，可查看浏览器控制台中的错误。',
+                    'Check your connection and retry in a browser that supports WebAssembly GC. If this persists, check the browser console for errors.');
+                retry.hidden = false;
+            };
+            const isAppSource = source => {
+                const path = source.replace(/(?::wasm-function\[\d+\])?:(?:0x[\da-f]+|\d+)(?::\d+)?$/i, '');
+                const page = new URL(location.href);
+                const entry = document.getElementById('app-script')?.src;
+                const app = entry ? new URL(entry, page) : null;
+                if (app?.origin === page.origin && document.querySelector('meta[name="zhihu-cache-mode"]')?.content === 'debug' &&
+                    path === 'webpack-internal:///./kotlin/Zhihu-webApp.import-object.mjs') return true;
+                let url;
+                try { url = new URL(path); } catch { return false; }
+                if (url.origin !== page.origin || !/^https?:$/.test(url.protocol)) return false;
+                if (!ready && (url.pathname === page.pathname || bootScripts.some(id => {
+                    const src = document.getElementById(id)?.src;
+                    return src && new URL(src, page).pathname === url.pathname;
+                }))) return true;
+                // 使用实际启动的版本目录（可能来自旧版缓存），不放宽到整个同源站点。
+                return app?.origin === page.origin && (url.pathname === app.pathname ||
+                    new URL('./', url).pathname === new URL('./', app).pathname && /\.(?:m?js|wasm)$/.test(url.pathname));
+            };
+            const onException = (error, filename = '', fallbackMessage = '') => {
+                if (deleted()) return;
+                const message = typeof error === 'string' ? error : typeof error?.message === 'string' ? error.message : fallbackMessage;
+                const name = typeof error?.name === 'string' ? error.name : '';
+                const stack = typeof error?.stack === 'string' ? error.stack : '';
+                if (!message.trim() || /\b(?:AbortError|\w*CancellationException|cancelled|canceled|aborted)\b/i.test(name + '\n' + message)) return;
+                const sources = [filename, ...stack.split('\n').map(line =>
+                    line.trim().match(/(?:^at\s+(?:.*?\()?|@)([a-z][\w+.-]*:[^\s)]+)\)?$/i)?.[1])].filter(Boolean);
+                let attributed = false;
+                for (const source of sources) {
+                    if (isAppSource(source)) { attributed = true; break; }
+                    // Wasm/webpack 包装帧可继续向下找；外部脚本先抛出的错误不归属应用。
+                    if (!/^(?:wasm|webpack-internal):/.test(source)) break;
+                }
+                // 无来源的启动拒绝仍保留原有失败提示；运行后必须有应用代码来源。
+                if (!attributed && (ready || sources.length)) return;
+                if (!ready) { showFailure(); return; }
+                const now = Date.now(), sameBurst = now - lastRuntimeError < 3000;
+                lastRuntimeError = now;
+                if (dialog.open || sameBurst) return;
+                const evidence = message + '\n' + stack;
+                const category = /Only Sp\b|TextUnit|TextLayout|Paragraph|ArticleVotersSocialCredit/.test(evidence) ? 'text-layout'
+                    : /NavigationEventDispatcher|NavController|NavHost/.test(evidence) ? 'navigation' : 'app-runtime';
+                document.getElementById('app-runtime-title').textContent = text('页面发生异常', 'The page encountered an error');
+                document.getElementById('app-runtime-detail').textContent = text('部分操作可能已无法使用。重新加载可能丢失未保存的内容。原始错误仍保留在浏览器控制台。',
+                    'Some actions may no longer work. Reloading may lose unsaved changes. The original error remains in the browser console.');
+                document.getElementById('app-runtime-category').textContent = text('类别：', 'Category: ') + category;
+                document.getElementById('app-runtime-reload').textContent = text('重新加载', 'Reload');
+                document.getElementById('app-runtime-dismiss').textContent = text('关闭提示', 'Dismiss');
+                dialog.showModal();
+            };
+            const onError = event => {
+                if (event.target === window) onException(event.error, event.filename, event.message);
+                else if (bootScripts.includes(event.target?.id)) showFailure();
+            };
+            const finish = () => {
+                ready = true;
+                window.removeEventListener('zhihu-app-cache-changed', showCacheStatus);
+                window.removeEventListener('zhihu-app-boot-failed', showFailure);
+                document.getElementById('app').removeAttribute('aria-busy');
+                status.remove();
+            };
+            // 全局监听在启动后继续保留，只显示 DOM 提示，不拦截异常或取消控制台输出。
+            window.addEventListener('error', onError, true);
+            window.addEventListener('unhandledrejection', event => onException(event.reason));
+            window.addEventListener('zhihu-app-boot-failed', showFailure);
+            window.addEventListener('zhihu-app-ready', finish, {once: true});
+        })();
+    </script>
+    <script>
+        (() => {
+            const script = document.createElement('script');
+            script.id = 'app-deletion-gate';
+            script.src = new URL('zhihu-app-deletion.js', new URL('./', location.href)).href;
+            script.onload = async () => {
+                if (!await window.zhihuAppDeletion.ready || !window.zhihuAppDeletion.canWrite()) return;
+                const bootstrap = document.createElement('script');
+                bootstrap.id = 'app-cache-bootstrap';
+                const url = new URL('zhihu-app-bootstrap.js', new URL('./', location.href));
+                if (document.querySelector('meta[name="zhihu-cache-mode"]')?.content === 'debug') url.searchParams.set('visit', String(Date.now()));
+                bootstrap.src = url.href;
+                document.body.appendChild(bootstrap);
+            };
+            document.body.appendChild(script);
+        })();
+    </script>
+</body>
+</html>

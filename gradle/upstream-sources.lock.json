@@ -1,0 +1,187 @@
+{
+  "schema": 3,
+  "sources": {
+    "tiqian-core": {
+      "repository": "https://github.com/tiqian-cjk/tiqian.git",
+      "versionKey": "tiqian",
+      "sourceGroup": "org.tiqian.source.core",
+      "snapshotCommit": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+      "androidPluginScript": "build.gradle.kts",
+      "releaseRef": "refs/tags/v{version}",
+      "snapshotRef": "refs/heads/main",
+      "generation": {
+        "haxeVersion": "4.3.7",
+        "tools": {
+          "boring": {
+            "repository": "https://github.com/Losses/boring.git",
+            "commit": "b3c2c1395f70ec12301a5beb3fe7c939dbe04502",
+            "sha256": "24307ce4a926f209bcda29367fdde35f4da6c31d2d3a7d75836500dc2791fba3"
+          },
+          "reflaxe": {
+            "repository": "https://github.com/SomeRanDev/reflaxe.git",
+            "commit": "9fa459a0b4436d1706db6495823b81f2947ff7a0",
+            "sha256": "e0c26ca37efc81701277b1b8cda3c86e1b249a33b6ecf64ed0b106628108c600"
+          },
+          "format": {
+            "version": "3.8.0",
+            "repository": "https://github.com/HaxeFoundation/format.git",
+            "commit": "acde8a595c456ecaad8b11ed034c12983b73ab1a",
+            "sha256": "ea61a164917c7de4a8f45909b19e6566a037b12735d1b772939f3ca441b4f8e7"
+          },
+          "formatter": {
+            "version": "1.18.0",
+            "repository": "https://github.com/HaxeCheckstyle/haxe-formatter.git",
+            "commit": "93ba289893d515614298f4ce7cee8619c31b420c",
+            "sha256": "3676d2c0f84aa898e826ebba63ebcb3b0dda95f3a0537d6f94fbe49692ff4c97"
+          }
+        },
+        "patches": {
+          "upstream-patches/tiqian-boring-windows-paths.patch": {
+            "base": "b3c2c1395f70ec12301a5beb3fe7c939dbe04502",
+            "sha256": "e3a824d1f2e5a557bd18a36d5ae5e415a8f1e9a05324fdc83943376a40dbe74c",
+            "reason": "官方 Windows driver 传反斜杠绝对路径时，测试输出相对路径必须先统一分隔符；不改代码生成语义"
+          }
+        },
+        "outputs": [
+          "engine-haxe/out/kotlin-f32/gen",
+          "engine-haxe/out/kotlin-f32/gen-tests",
+          ".haxelib/boring/git/tools/kotlin-publication"
+        ]
+      },
+      "patches": {
+        "upstream-patches/tiqian-core-build.patch": {
+          "base": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+          "sha256": "590cc9a22f34bcd1f255b742153c5c4cbf192cbdc2b8f50b80013a0354a97c59",
+          "reason": "https://github.com/tiqian-cjk/tiqian/pull/37 的原文选区、行内占位几何与点线避墨；所选上游覆盖实现且相关原测试通过后移除"
+        },
+        "upstream-patches/tiqian-core-android-selection-locale.patch": {
+          "base": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+          "sha256": "2dd3198d777e6548504f2b1491fb2229cdcca6d28504d9ab0551d33b142f1e8e",
+          "reason": "Android 智能选区使用 Foundation 的 LocalLocaleList.current；传 null 会在长按分类时崩溃。所选上游改用当前语言列表后移除"
+        },
+        "upstream-patches/tiqian-core-performance.patch": {
+          "base": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+          "sha256": "c7bdb84aa052c094024a7cd95876c81b204f924aae230640c55217fcf0dcf220",
+          "reason": "https://github.com/tiqian-cjk/tiqian/pull/61 减少重复字形扫描，在文档与字体来源内复用精确段落布局并保留正确重绘；所选上游包含实现且相关回归通过后移除"
+        },
+        "upstream-patches/tiqian-windows-fonts.patch": {
+          "base": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+          "sha256": "c400d541c70305ccc3b6f5a265f3c60c4a5f3441d3027cd3b8528e0bfb70ee77",
+          "reason": "https://github.com/tiqian-cjk/tiqian/pull/37 的 Skia Windows 字体候选，与既有 YaHei UI 后备合并；当上游候选覆盖同一字体集时移除"
+        },
+        "upstream-patches/tiqian-core-build-configuration.patch": {
+          "base": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+          "sha256": "5130306b785de820f0af13f1434c63e56967aca1b1dae2a9e145fdbbbc8119b8",
+          "reason": "组合构建禁止回落到未替换的 Tiqian Maven；boring-kotlin-f32 的源码集仅包含 .kt，避免 Kotlin 2.4 将生成目录的 build.gradle.kts 当引擎源码，保留发布工程与原测试。Android KMP 的 Lint/注解提取显式使用上游编译工具链 JDK 25，不改变字节码目标或 Gradle JVM。固定上游 LegacyFontConfigParserTest 的文件名比较统一 Windows 路径分隔符，字体链与顺序断言不变；所选上游含等价修正后移除"
+        },
+        "upstream-patches/tiqian-core-apple-italic-ink.patch": {
+          "base": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+          "sha256": "7218a5b895b01cf6e637d2b1f391eb56a16e55d3e64741f954bd35d5f7030bfc",
+          "reason": "CoreText 斜体验证按固定基线逐行比较字形剪切；全字最右墨列不能表示笔画倾角。上游覆盖相同字形契约后移除"
+        },
+        "upstream-patches/tiqian-core-skiko-alignment.patch": {
+          "base": "8929bfc925c9bc3634f9a2ea3442dd32d9088318",
+          "sha256": "bd8b3fb22f5772ad338ac0488e7776be0a85fb1cdc856f93775cd20f4774ba71",
+          "reason": "Skiko 0.156 的 FontStyle 改为 value class、三参构造改收 FontWeight/FontWidth；构造改用两代通用的 withWeight/withSlant。编译器、Compose 与 Skiko 直接声明由准备程序按宿主版本目录整体对齐，不使用类路径强制规则；所选上游包含同等源码适配后移除"
+        }
+      },
+      "modules": {
+        "org.tiqian:tiqian-engine": ":boring-kotlin-f32",
+        "org.tiqian:tiqian-compose": ":platforms:compose:compose",
+        "org.tiqian:tiqian-compose-material3": ":platforms:compose:material3",
+        "org.tiqian:tiqian-jvm-skia": ":platforms:compose:skia-jvm",
+        "org.tiqian:tiqian-android-shaping": ":platforms:android:shaping",
+        "org.tiqian:tiqian-android-native-font": ":platforms:android:native-font",
+        "org.tiqian:tiqian-android-rendering": ":platforms:android:rendering",
+        "org.tiqian:tiqian-engine-android": ":boring-kotlin-f32",
+        "org.tiqian:tiqian-engine-jvm": ":boring-kotlin-f32",
+        "org.tiqian:tiqian-compose-android": ":platforms:compose:compose",
+        "org.tiqian:tiqian-compose-jvm": ":platforms:compose:compose",
+        "org.tiqian:tiqian-compose-material3-android": ":platforms:compose:material3",
+        "org.tiqian:tiqian-compose-material3-jvm": ":platforms:compose:material3",
+        "org.tiqian:tiqian-jvm-skia-jvm": ":platforms:compose:skia-jvm"
+      }
+    },
+    "tiqian-markdown": {
+      "repository": "https://github.com/tiqian-cjk/tiqian-markdown.git",
+      "versionKey": "tiqianMarkdown",
+      "snapshotCommit": "21a0c10a228d14545054f9af3a4cfa225e31bb9f",
+      "androidPluginScript": "build.gradle.kts",
+      "releaseRef": "refs/tags/v{version}",
+      "snapshotRef": "refs/heads/main",
+      "patches": {
+        "upstream-patches/tiqian-markdown-build.patch": {
+          "base": "21a0c10a228d14545054f9af3a4cfa225e31bb9f",
+          "sha256": "8a31f7bd243eacb533534f47cba374a08231298b3592a8ae73d181c608ca9dda",
+          "reason": "https://github.com/tiqian-cjk/tiqian-markdown/pull/7 的搜索、选区键、图片预算、末端标记和递归默认导航；划线点击走官方 custom.onClick，所选上游覆盖能力且相关回归通过后移除"
+        },
+        "upstream-patches/tiqian-markdown-visible-block-layers.patch": {
+          "base": "21a0c10a228d14545054f9af3a4cfa225e31bb9f",
+          "sha256": "2468e4fb73accabcfb11f9474e79e4461c849f0eaae4323f6ea003b014cb31f0",
+          "reason": "https://github.com/tiqian-cjk/tiqian-markdown/pull/9 为已物化正文块保留独立绘制层，滚动时未变化的相邻段落不再重新塑造字形；所选上游包含修复且邻块绘制与越界像素回归通过后移除"
+        },
+        "upstream-patches/tiqian-markdown-build-configuration.patch": {
+          "base": "21a0c10a228d14545054f9af3a4cfa225e31bb9f",
+          "sha256": "dd8564256e1a23b101630abfda47f4323b3443504bbba9e26a853c935847fdee",
+          "reason": "组合构建配置；Android KMP 的 Lint/注解提取显式使用上游编译工具链 JDK 25，当前 included-build 独立注册官方 Foojay resolver，不依赖宿主或其他 build 先下载 JDK；不改变字节码目标或 Gradle JVM，所选上游含等价配置后移除"
+        },
+        "upstream-patches/tiqian-markdown-skiko-alignment.patch": {
+          "base": "21a0c10a228d14545054f9af3a4cfa225e31bb9f",
+          "sha256": "1e025e8c4c0add9276ee12d3d8f3fcae5486f0406650fca9e82ff27b97397578",
+          "reason": "数学宿主文字的 FontStyle 构造与字重读取改用两代 Skiko 通用写法；构建版本由准备程序按宿主目录整体对齐。所选上游包含同等源码适配后移除"
+        }
+      },
+      "modules": {
+        "org.tiqian:markdown-compose": ":",
+        "org.tiqian:markdown-compose-android": ":",
+        "org.tiqian:markdown-compose-jvm": ":"
+      }
+    },
+    "tiqian-math": {
+      "repository": "https://github.com/tiqian-cjk/tiqian-math.git",
+      "versionKey": "tiqianMath",
+      "sourceGroup": "org.tiqian.source.math",
+      "snapshotCommit": "0e99269f1451908c0c153b73cbb159b9b0b89815",
+      "androidPluginScript": "build.gradle.kts",
+      "releaseRef": "refs/tags/v{version}",
+      "snapshotRef": "refs/heads/main",
+      "patches": {
+        "upstream-patches/tiqian-math-font-metrics.patch": {
+          "base": "0e99269f1451908c0c153b73cbb159b9b0b89815",
+          "sha256": "d0494ed97a19fea40334443df6f9e8dbfa1cd5af8fcb5974f83f85200e4f1064",
+          "reason": "JVM Skia 使用 CFF 设计单位轮廓和字距，保留独立的像素边界；XeTeX 伸展构件的偏移量避免逐项累计舍入。上游包含同等修复后移除"
+        },
+        "upstream-patches/tiqian-math-compose-host-text-provider.patch": {
+          "base": "0e99269f1451908c0c153b73cbb159b9b0b89815",
+          "sha256": "0f3d8d36cd94cd22a0b39a005a39135e8b90f8dab6069d9f3ee9917a396b36d7",
+          "reason": "https://github.com/tiqian-cjk/tiqian-math/pull/2 公开 Compose 宿主文字 provider，使自定义数学字体保留中文与文本塑造；已准备公式持有自身回放布局，不受共享缓存淘汰影响。所选上游包含实现且相关回归通过后移除"
+        },
+        "upstream-patches/tiqian-math-geometry-measurements.patch": {
+          "base": "0e99269f1451908c0c153b73cbb159b9b0b89815",
+          "sha256": "01bdef73adf5921cd8507b598dc4a70a42913fb59d93e444ffce5d31583fb5e8",
+          "reason": "几何快照按原容差分别比较带符号的区间端点，源码整数范围与版本仍须精确相等；上游比较器覆盖相同行为后移除"
+        },
+        "upstream-patches/tiqian-math-build-configuration.patch": {
+          "base": "0e99269f1451908c0c153b73cbb159b9b0b89815",
+          "sha256": "c6fdb5befa473213eaf22c62e7e03c65709b1457430fd05e96326703592b6e29",
+          "reason": "组合构建配置；字体路径使用官方 Gradle 属性，不修改上游路径解析。Android KMP 的 Lint/注解提取显式使用上游编译工具链 JDK 25，当前 included-build 独立注册官方 Foojay resolver，不依赖宿主或其他 build 先下载 JDK；不改变字节码目标或 Gradle JVM，所选上游含等价配置后移除"
+        }
+      },
+      "modules": {
+        "org.tiqian:math-engine": ":engine",
+        "org.tiqian:math-compose": ":platforms:compose:compose",
+        "org.tiqian:math-font-stix": ":font:stix",
+        "org.tiqian:math-jvm-skia": ":platforms:jvm:skia",
+        "org.tiqian:math-android-font": ":platforms:android:font",
+        "org.tiqian:math-font-tooling": ":font:tooling",
+        "org.tiqian:math-engine-android": ":engine",
+        "org.tiqian:math-engine-jvm": ":engine",
+        "org.tiqian:math-compose-android": ":platforms:compose:compose",
+        "org.tiqian:math-compose-jvm": ":platforms:compose:compose",
+        "org.tiqian:math-font-stix-android": ":font:stix",
+        "org.tiqian:math-font-stix-jvm": ":font:stix",
+        "org.tiqian:math-jvm-skia-jvm": ":platforms:jvm:skia"
+      }
+    }
+  }
+}

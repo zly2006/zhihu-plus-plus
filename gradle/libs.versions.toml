@@ -1,0 +1,192 @@
+[versions]
+jvm = "25"
+kotlin = "2.5.0"
+agp = "9.5.3"
+compileSdk = "37"
+compileSdkMinor = "2"
+composeMultiplatform = "1.13.0"
+skiko = "0.156.1"
+material3 = "1.13.0"
+composeBom = "2026.12.00"
+materialIconsExtended = "1.7.3"
+ksp = "2.3.15"
+ktlint = "14.2.0"
+aboutlibraries = "15.3.0"
+miuix = "0.9.5-beta03"
+kotlinxCoroutines = "1.11.0"
+kotlinxSerializationJson = "1.13.0"
+kotlinxDatetime = "0.8.0"
+kotlinxIo = "0.9.3"
+kotlinxBrowser = "0.5.0"
+atomicfu = "0.28.0"
+ktor = "3.6.2"
+huarangmeng-latex = "1.8.1"
+huarangmeng-markdown = "1.8.1"
+diagramCore = "1.1.0"
+coil = "3.6.3"
+jetbrainsLifecycle = "2.11.0"
+androidxLifecycle = "2.11.1"
+navigationevent = "1.2.0"
+uiBackhandler = "1.13.0"
+sqliteBundled = "2.7.1"
+ksoup = "0.2.6"
+materialkolor = "6.0.0"
+room = "3.0.3"
+zxingEmbedded = "4.3.0"
+zxingCore = "3.5.4"
+telephoto = "0.19.0"
+jsoup = "1.22.2"
+webkit = "1.16.0"
+activityCompose = "1.13.0"
+androidxCore = "1.19.1"
+workManager = "2.12.0"
+splashScreen = "1.2.0"
+appcompat = "1.7.1"
+media = "1.7.1"
+onnxruntime = "1.32.0"
+onnxRuntimeJvm = "1.23.2"
+onnxRuntimeWeb = "1.31.1"
+nobleHashes = "2.4.0"
+androidxTestJunit = "1.3.0"
+androidxTestRunner = "1.7.0"
+hanlp = "portable-1.8.6"
+tiqian = "0.1.0-SNAPSHOT"
+tiqianMath = "0.1.0-SNAPSHOT"
+tiqianMarkdown = "0.1.0-SNAPSHOT"
+openjfx = "27.0.1.1"
+dbusJava = "5.2.2"
+javacv = "1.5.14"
+javacpp = "1.5.14"
+ffmpeg = "8.1.2-1.5.14"
+ffmpegWasm = "0.12.10"
+html2canvasPro = "2.6.5"
+katex = "0.16.22"
+fflate = "0.8.3"
+qrcodeGenerator = "2.0.4"
+jsqr = "1.4.0"
+openhtmltopdf = "1.2.2"
+jclOverSlf4j = "2.0.20"
+
+[libraries]
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashScreen" }
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+jb-compose-runtime = { group = "org.jetbrains.compose.runtime", name = "runtime", version.ref = "composeMultiplatform" }
+jb-compose-foundation = { group = "org.jetbrains.compose.foundation", name = "foundation", version.ref = "composeMultiplatform" }
+jb-compose-ui = { group = "org.jetbrains.compose.ui", name = "ui", version.ref = "composeMultiplatform" }
+jb-compose-ui-graphics = { group = "org.jetbrains.compose.ui", name = "ui-graphics", version.ref = "composeMultiplatform" }
+jb-compose-animation = { group = "org.jetbrains.compose.animation", name = "animation", version.ref = "composeMultiplatform" }
+jb-compose-animation-core = { group = "org.jetbrains.compose.animation", name = "animation-core", version.ref = "composeMultiplatform" }
+jb-compose-components-resources = { group = "org.jetbrains.compose.components", name = "components-resources", version.ref = "composeMultiplatform" }
+jb-compose-components-resources-android = { group = "org.jetbrains.compose.components", name = "components-resources-android", version.ref = "composeMultiplatform" }
+jb-material-icons-extended = { group = "org.jetbrains.compose.material", name = "material-icons-extended", version.ref = "materialIconsExtended" }
+jb-compose-ui-test = { group = "org.jetbrains.compose.ui", name = "ui-test", version.ref = "composeMultiplatform" }
+jb-ui-backhandler-desktop = { group = "org.jetbrains.compose.ui", name = "ui-backhandler-desktop", version.ref = "uiBackhandler" }
+material3 = { group = "org.jetbrains.compose.material3", name = "material3", version.ref = "material3" }
+miuix-blur = { group = "top.yukonga.miuix.kmp", name = "miuix-blur", version.ref = "miuix" }
+miuix-material = { group = "top.yukonga.miuix.kmp", name = "miuix-material", version.ref = "miuix" }
+miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass", version.ref = "miuix" }
+miuix-core = { group = "top.yukonga.miuix.kmp", name = "miuix-core", version.ref = "miuix" }
+miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
+miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference", version.ref = "miuix" }
+miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons", version.ref = "miuix" }
+miuix-nav = { group = "top.yukonga.miuix.kmp", name = "miuix-nav", version.ref = "miuix" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+atomicfu = { group = "org.jetbrains.kotlinx", name = "atomicfu", version.ref = "atomicfu" }
+android-gradle-api = { module = "com.android.tools.build:gradle-api", version.ref = "agp" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinxDatetime" }
+kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinxIo" }
+kotlinx-browser = { group = "org.jetbrains.kotlinx", name = "kotlinx-browser", version.ref = "kotlinxBrowser" }
+ktor-http = { group = "io.ktor", name = "ktor-http", version.ref = "ktor" }
+ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
+ktor-client-core-jvm = { group = "io.ktor", name = "ktor-client-core-jvm", version.ref = "ktor" }
+ktor-client-android = { group = "io.ktor", name = "ktor-client-android", version.ref = "ktor" }
+ktor-client-cio = { group = "io.ktor", name = "ktor-client-cio", version.ref = "ktor" }
+ktor-client-darwin = { group = "io.ktor", name = "ktor-client-darwin", version.ref = "ktor" }
+ktor-client-content-negotiation = { group = "io.ktor", name = "ktor-client-content-negotiation", version.ref = "ktor" }
+ktor-client-content-negotiation-jvm = { group = "io.ktor", name = "ktor-client-content-negotiation-jvm", version.ref = "ktor" }
+ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
+ktor-serialization-kotlinx-json = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-core = { group = "io.coil-kt.coil3", name = "coil-network-core", version.ref = "coil" }
+coil-network-ktor3 = { group = "io.coil-kt.coil3", name = "coil-network-ktor3", version.ref = "coil" }
+coil-network-ktor3-android = { group = "io.coil-kt.coil3", name = "coil-network-ktor3-android", version.ref = "coil" }
+coil-gif = { group = "io.coil-kt.coil3", name = "coil-gif", version.ref = "coil" }
+jetbrains-lifecycle-common = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-common", version.ref = "jetbrainsLifecycle" }
+jetbrains-lifecycle-runtime-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "jetbrainsLifecycle" }
+jetbrains-lifecycle-viewmodel-core = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "jetbrainsLifecycle" }
+jetbrains-lifecycle-viewmodel-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "jetbrainsLifecycle" }
+androidx-lifecycle-livedata-ktx = { group = "androidx.lifecycle", name = "lifecycle-livedata-ktx", version.ref = "androidxLifecycle" }
+navigationevent = { group = "androidx.navigationevent", name = "navigationevent", version.ref = "navigationevent" }
+sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "sqliteBundled" }
+sqlite-async = { group = "androidx.sqlite", name = "sqlite-async", version.ref = "sqliteBundled" }
+sqlite-framework = { group = "androidx.sqlite", name = "sqlite-framework", version.ref = "sqliteBundled" }
+ksoup = { group = "com.fleeksoft.ksoup", name = "ksoup", version.ref = "ksoup" }
+materialkolor-material3 = { group = "com.materialkolor", name = "material-kolor-material3", version.ref = "materialkolor" }
+aboutlibraries-compose-m3 = { group = "com.mikepenz", name = "aboutlibraries-compose-m3", version.ref = "aboutlibraries" }
+room-runtime = { group = "androidx.room3", name = "room3-runtime", version.ref = "room" }
+room-compiler = { group = "androidx.room3", name = "room3-compiler", version.ref = "room" }
+zxing-android-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxingEmbedded" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
+telephoto-zoomable-image-coil3 = { group = "me.saket.telephoto", name = "zoomable-image-coil3", version.ref = "telephoto" }
+jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
+androidx-work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "workManager" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-media = { group = "androidx.media", name = "media", version.ref = "media" }
+onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
+onnxruntime-jvm = { group = "com.microsoft.onnxruntime", name = "onnxruntime", version.ref = "onnxRuntimeJvm" }
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
+hanlp = { group = "com.hankcs", name = "hanlp", version.ref = "hanlp" }
+tiqian-compose = { group = "org.tiqian", name = "tiqian-compose", version.ref = "tiqian" }
+tiqian-markdown-compose = { group = "org.tiqian", name = "markdown-compose", version.ref = "tiqianMarkdown" }
+tiqian-math-compose = { group = "org.tiqian", name = "math-compose", version.ref = "tiqianMath" }
+tiqian-math-android-font = { group = "org.tiqian", name = "math-android-font", version.ref = "tiqianMath" }
+tiqian-math-font-stix = { group = "org.tiqian", name = "math-font-stix", version.ref = "tiqianMath" }
+kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
+ktlint-gradle-plugin = { group = "org.jlleitschuh.gradle", name = "ktlint-gradle", version.ref = "ktlint" }
+
+latex-renderer = { group = "io.github.huarangmeng", name = "latex-renderer", version.ref = "huarangmeng-latex" }
+latex-parser = { group = "io.github.huarangmeng", name = "latex-parser", version.ref = "huarangmeng-latex" }
+markdown-parser = { group = "io.github.huarangmeng", name = "markdown-parser", version.ref = "huarangmeng-markdown" }
+markdown-renderer = { group = "io.github.huarangmeng", name = "markdown-renderer", version.ref = "huarangmeng-markdown" }
+diagram-core = { group = "io.github.huarangmeng", name = "diagram-core", version.ref = "diagramCore" }
+
+androidx-navigationevent-compose = { group = "androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationevent" }
+dbus-java-core = { group = "com.github.hypfvieh", name = "dbus-java-core", version.ref = "dbusJava" }
+dbus-java-transport-native-unixsocket = { group = "com.github.hypfvieh", name = "dbus-java-transport-native-unixsocket", version.ref = "dbusJava" }
+openjfx-base = { group = "org.openjfx", name = "javafx-base", version.ref = "openjfx" }
+openjfx-graphics = { group = "org.openjfx", name = "javafx-graphics", version.ref = "openjfx" }
+openjfx-controls = { group = "org.openjfx", name = "javafx-controls", version.ref = "openjfx" }
+openjfx-web = { group = "org.openjfx", name = "javafx-web", version.ref = "openjfx" }
+openjfx-swing = { group = "org.openjfx", name = "javafx-swing", version.ref = "openjfx" }
+openjfx-media = { group = "org.openjfx", name = "javafx-media", version.ref = "openjfx" }
+javacv = { group = "org.bytedeco", name = "javacv", version.ref = "javacv" }
+javacpp = { group = "org.bytedeco", name = "javacpp", version.ref = "javacpp" }
+ffmpeg = { group = "org.bytedeco", name = "ffmpeg", version.ref = "ffmpeg" }
+openhtmltopdf-pdfbox = { group = "io.github.openhtmltopdf", name = "openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
+openhtmltopdf-svg-support = { group = "io.github.openhtmltopdf", name = "openhtmltopdf-svg-support", version.ref = "openhtmltopdf" }
+
+[bundles]
+javafx = ["openjfx-base", "openjfx-graphics", "openjfx-controls", "openjfx-web", "openjfx-swing", "openjfx-media"]
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-plugin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-plugin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+compose = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
+aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlibraries" }

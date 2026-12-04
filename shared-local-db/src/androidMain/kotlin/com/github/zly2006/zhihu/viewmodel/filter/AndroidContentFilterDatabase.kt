@@ -18,25 +18,8 @@
 package com.github.zly2006.zhihu.viewmodel.filter
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
 
-private const val CONTENT_FILTER_DATABASE_NAME = "content_filter_database"
-
-@Volatile
-private var contentFilterDatabase: ContentFilterDatabase? = null
-
-fun getContentFilterDatabase(context: Context): ContentFilterDatabase =
-    contentFilterDatabase ?: synchronized(ContentFilterDatabase::class) {
-        contentFilterDatabase ?: buildContentFilterDatabase(
-            Room.databaseBuilder<ContentFilterDatabase>(
-                context.applicationContext,
-                CONTENT_FILTER_DATABASE_NAME,
-            ),
-        ).also {
-            contentFilterDatabase = it
-        }
-    }
-
-actual fun getContentFilterDatabase(): ContentFilterDatabase =
-    contentFilterDatabase
-        ?: error("Content filter database is not initialized")
+fun openContentFilterDatabase(context: Context, name: String): ContentFilterDatabase = buildContentFilterDatabase(
+    Room.databaseBuilder<RoomContentFilterDatabase>(context.applicationContext, name),
+)

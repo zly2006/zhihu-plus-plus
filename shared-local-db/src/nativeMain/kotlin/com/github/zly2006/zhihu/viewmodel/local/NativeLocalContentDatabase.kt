@@ -17,6 +17,8 @@
 
 package com.github.zly2006.zhihu.viewmodel.local
 
-fun getNativeLocalContentDatabase(): LocalContentDatabase? = nativeLocalContentDatabase()
+import androidx.room3.Room
 
-internal expect fun nativeLocalContentDatabase(): LocalContentDatabase?
+fun openLocalContentDatabase(path: String): LocalContentDatabase = buildLocalContentDatabase(
+    Room.databaseBuilder<RoomLocalContentDatabase>(name = path),
+)

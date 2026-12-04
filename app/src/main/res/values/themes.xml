@@ -1,3 +1,12 @@
 <resources>
     <style name="Theme.Zhihu" parent="@android:style/Theme.Material.Light.NoActionBar"/>
+    <color name="splash_background">#FAFAFA</color>
+    <item type="drawable" name="splash_launch">@drawable/splash_mark</item>
+    <style name="Theme.Zhihu.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_launch</item>
+        <item name="windowSplashScreenAnimationDuration">840</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+        <item name="postSplashScreenTheme">@style/Theme.Zhihu</item>
+    </style>
 </resources>

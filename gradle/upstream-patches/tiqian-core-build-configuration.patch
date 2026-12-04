@@ -1,0 +1,52 @@
+diff --git a/build.gradle.kts b/build.gradle.kts
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -220,6 +220,12 @@ subprojects {
+     // with -PbuildRoot on a pack run.
+     if (path == ":boring-kotlin-f32") {
+         layout.buildDirectory.set(rootProject.layout.projectDirectory.dir("build/boring-kotlin-f32"))
++        plugins.withId("org.jetbrains.kotlin.multiplatform") {
++            extensions.configure<KotlinMultiplatformExtension>("kotlin") {
++                // 生成目录还含独立发布脚本；引擎与原测试只编译 .kt，不把 Gradle 脚本当源码。
++                sourceSets.configureEach { kotlin.include("**/*.kt") }
++            }
++        }
+     }
+ 
+     plugins.withId("org.jetbrains.kotlin.multiplatform") {
+@@ -227,6 +233,10 @@ subprojects {
+             // Compile and test with the uniform provisioned JDK 25 toolchain, but emit Java 17
+             // bytecode so published JVM libraries do not impose the build JDK on consumers.
+             jvmToolchain(25)
++            // Lint/注解提取使用同一 JDK，不要求启动 Gradle 的 JVM 也为 25。
++            targets.withType<com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget>().configureEach {
++                lint.toolchain.languageVersion.set(org.gradle.jvm.toolchain.JavaLanguageVersion.of(25))
++            }
+             jvm {
+                 compilerOptions {
+                     jvmTarget.set(JvmTarget.JVM_17)
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -13,7 +13,9 @@ dependencyResolutionManagement {
+     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+     repositories {
+         google()
+-        mavenCentral()
++        mavenCentral {
++            content { excludeGroup("org.tiqian") }
++        }
+         // Kotlin/JS downloads a Node toolchain for webpack; under
+         // FAIL_ON_PROJECT_REPOS the download source must be declared here. These
+         // exclusive-content ivy repos serve ONLY org.nodejs:node / com.yarnpkg:yarn.
+diff --git a/platforms/android/native-font/src/test/kotlin/org/tiqian/shaping/android/nativefont/LegacyFontConfigParserTest.kt b/platforms/android/native-font/src/test/kotlin/org/tiqian/shaping/android/nativefont/LegacyFontConfigParserTest.kt
+--- a/platforms/android/native-font/src/test/kotlin/org/tiqian/shaping/android/nativefont/LegacyFontConfigParserTest.kt
++++ b/platforms/android/native-font/src/test/kotlin/org/tiqian/shaping/android/nativefont/LegacyFontConfigParserTest.kt
+@@ -75,6 +75,6 @@
+             listOf("MiSansVF.ttf", "MiSansL3.otf"),
+             catalog.faceSpecs
+                 .filter { it.familyKey in catalog.fallbackChains.getValue(FontRole.CjkText) }
+-                .map { it.source.label.substringAfterLast('/') },
++                .map { it.source.label.replace('\\', '/').substringAfterLast('/') },
+         )
+     }

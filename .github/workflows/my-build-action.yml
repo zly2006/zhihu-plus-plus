@@ -7,9 +7,6 @@ on:
       args:
         required: false
         type: string
-      minify:
-        required: false
-        type: boolean
       release:
         required: false
         type: boolean
@@ -36,16 +33,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, xcode-27, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set Up JDK
-        uses: actions/setup-java@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
         with:
-          distribution: 'zulu'
-          java-version: '17'
-          cache: 'gradle'
+          distribution: temurin
+          java-version: '25'
+          java-package: ${{ runner.os != 'macOS' && 'jdk+jmods' || 'jdk' }}
+          problem-matcher: true
+
+      - name: Prepare build inputs
+        id: desktop_inputs
+        uses: ./.github/actions/setup-build-inputs
+        with:
+          native-cache-scope: release
 
       - name: Change wrapper permissions
         shell: bash
@@ -72,92 +76,64 @@ jobs:
           esac
           echo "suffix=$os-$arch" >> "$GITHUB_OUTPUT"
 
-      - name: Build desktop distribution
-        if: runner.os != 'macOS'
-        shell: bash
-        run: ./gradlew ${{ inputs.args }} :desktopApp:packageReleaseDistributionForCurrentOS
-
-      - name: Package Windows MSI
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          mkdir -p desktopApp/build/upload
-          msi="$(find desktopApp/build/compose/binaries -name '*.msi' | head -n 1)"
-          test -n "$msi"
-          cp "$msi" "desktopApp/build/upload/zhihu++-desktop-${{ steps.desktop_suffix.outputs.suffix }}.msi"
-
-      - name: Package Linux AppImage
+      - name: Install Linux reading and AppImage build dependencies
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          mkdir -p desktopApp/build/upload
-          # Compose 的 TargetFormat.AppImage 只产出 jpackage 的 app-image 目录，
-          # 需要再用 appimagetool 封装成单文件 .AppImage
-          images_dir="$(find desktopApp/build/compose/binaries -type d -name app -mindepth 2 -maxdepth 2 | head -n 1)"
-          test -n "$images_dir"
-          app_dir="$(find "$images_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          test -d "$app_dir/bin"
+          sudo apt-get update
+          sudo apt-get install -y cmake pkg-config libspeechd-dev libglib2.0-dev libjson-glib-dev \
+            speech-dispatcher speech-dispatcher-espeak-ng patchelf pax-utils
 
-          appdir="$RUNNER_TEMP/zhihu-appdir"
-          rm -rf "$appdir"
-          mkdir -p "$appdir/usr/share/icons/hicolor/512x512/apps"
-          cp -a "$app_dir/." "$appdir/"
+      - name: Build desktop release app-image
+        if: runner.os != 'macOS'
+        shell: bash
+        run: ./gradlew ${{ inputs.args }} :desktopApp:createReleaseDistributable -PzhihuUpstreamPatches=true --no-configuration-cache
 
-          icon_name="com.github.zly2006.zhihu"
-          # 根目录那份是给 appimagetool 校验用的（它不认 hicolor 子目录），hicolor 那份用于安装后的桌面集成
-          cp desktopApp/src/main/resources/desktop-icon.png "$appdir/$icon_name.png"
-          cp desktopApp/src/main/resources/desktop-icon.png "$appdir/usr/share/icons/hicolor/512x512/apps/$icon_name.png"
-          ln -s "$icon_name.png" "$appdir/.DirIcon"
+      - name: Package Windows MSI with installer-owned notification registration
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          ARTIFACT_SUFFIX: ${{ steps.desktop_suffix.outputs.suffix }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = Join-Path $env:RUNNER_TEMP 'zhihu-release-msi'
+          & ./.github/scripts/package-windows-msi.ps1 `
+            -AppImage 'desktopApp/build/compose/binaries/main-release/app/Zhihu++' `
+            -OutputDirectory $output
+          New-Item -ItemType Directory -Path desktopApp/build/upload -Force | Out-Null
+          Copy-Item -Path (Join-Path $output '*.msi') -Destination "desktopApp/build/upload/zhihu++-desktop-$env:ARTIFACT_SUFFIX.msi"
 
-          launcher_name="$(basename "$(find "$appdir/bin" -maxdepth 1 -type f -perm -u+x | head -n 1)")"
-          test -n "$launcher_name"
-
-          cat > "$appdir/zhihu-plus-plus.desktop" <<EOF
-          [Desktop Entry]
-          Type=Application
-          Name=Zhihu++
-          Comment=自由、无广告的知乎第三方客户端
-          Exec=AppRun
-          Icon=$icon_name
-          Terminal=false
-          Categories=Network;
-          EOF
-
-          cat > "$appdir/AppRun" <<EOF
-          #!/bin/sh
-          HERE="\$(dirname "\$(readlink -f "\$0")")"
-          exec "\$HERE/bin/$launcher_name" "\$@"
-          EOF
-          chmod +x "$appdir/AppRun"
-
-          out="desktopApp/build/upload/zhihu++-desktop-${{ steps.desktop_suffix.outputs.suffix }}.AppImage"
-          abs_out="$PWD/$out"
-          appimagetool="$RUNNER_TEMP/appimagetool-x86_64.AppImage"
-          appimagetool_version="1.9.1"
-          appimagetool_sha256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
-          curl -fsSL -o "$appimagetool" \
-            "https://github.com/AppImage/appimagetool/releases/download/$appimagetool_version/appimagetool-x86_64.AppImage"
-          printf '%s  %s\n' "$appimagetool_sha256" "$appimagetool" | sha256sum --check --status -
-          chmod +x "$appimagetool"
-          "$appimagetool" --appimage-extract-and-run "$appdir" "$abs_out"
-
-          # 产物自检：能 --appimage-extract 说明 squashfs 完整
-          (cd "$RUNNER_TEMP" && "$abs_out" --appimage-extract >/dev/null 2>&1)
-          rm -rf "$RUNNER_TEMP/squashfs-root"
+      - name: Package Linux AppImage with private reading libraries
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ARTIFACT_SUFFIX: ${{ steps.desktop_suffix.outputs.suffix }}
+        run: |
+          python -I .github/scripts/package-linux-appimage.py \
+            --app-image 'desktopApp/build/compose/binaries/main-release/app/Zhihu++' \
+            --icon desktopApp/src/main/composeResources/drawable/desktop_icon.png \
+            --output "desktopApp/build/upload/zhihu++-desktop-$ARTIFACT_SUFFIX.AppImage"
 
       - name: Upload desktop package
         if: runner.os != 'macOS'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.name }}-desktop-${{ steps.desktop_suffix.outputs.suffix }}
           path: desktopApp/build/upload/*
           if-no-files-found: error
 
       - name: Build and package macOS Kotlin/Native app
+        id: macos_package
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          GRADLE_OPTS: -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
         run: |
-          ./gradlew -Dorg.gradle.jvmargs="-Xmx5120m -Dfile.encoding=UTF-8" ${{ inputs.args }} :macosApp:packageReleaseMacosApp :macosUiDebug:verifyMacosReleaseIsolation
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          /usr/bin/time -lp ./gradlew ${{ inputs.args }} --no-daemon --max-workers=1 --profile \
+            -Dorg.gradle.jvmargs="-Xmx5120m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            :macosApp:packageReleaseMacosApp :macosUiDebug:verifyMacosReleaseIsolation
 
           app_bundle="macosApp/build/bin/macosArm64/releaseApp/Zhihu++.app"
           app_executable="$app_bundle/Contents/MacOS/ZhihuPlusPlus"
@@ -173,31 +149,57 @@ jobs:
           /usr/bin/ditto -x -k "$app_archive" "$extracted_dir"
           /usr/bin/codesign --verify --deep --strict "$extracted_dir/Zhihu++.app"
 
+      - name: Save Kotlin Native after successful packaging
+        if: ${{ always() && !cancelled() && runner.os == 'macOS' && steps.desktop_inputs.outputs.native-cache-writable == 'true' && steps.desktop_inputs.outputs.native-cache-hit != 'true' && steps.macos_package.outcome == 'success' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.desktop_inputs.outputs.native-cache-key }}
+
+      - name: Upload macOS build profile
+        if: ${{ always() && runner.os == 'macOS' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: macOS-build-profile-${{ inputs.name }}
+          path: build/reports/profile/
+          if-no-files-found: warn
+
       - name: Upload macOS Kotlin/Native app
         if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.name }}-desktop-${{ steps.desktop_suffix.outputs.suffix }}
           path: desktopApp/build/upload/zhihu++-desktop-${{ steps.desktop_suffix.outputs.suffix }}.app.zip
+
+  build-ios-device:
+    name: Build unsigned iOS ${{ matrix.variant }} device package
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [full, lite]
+    uses: ./.github/workflows/ios-device-build.yml
+    with:
+      name: ${{ inputs.name }}
+      variant: ${{ matrix.variant }}
 
   build:
     name: Build Android App
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set Up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
-          distribution: 'zulu' # See 'Supported distributions' for available options
-          java-version: '17'
-          cache: 'gradle'
+          distribution: temurin
+          java-version: '25'
+          problem-matcher: true
       - name: Setup rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           override: true
 
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk || true
+        run: cargo install cargo-ndk --locked
 
       - name: Add Android Rust targets
         run: |
@@ -209,7 +211,7 @@ jobs:
       - name: Change wrapper permissions
         run: chmod +x ./gradlew
       - name: Cache Rust
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/
@@ -220,53 +222,40 @@ jobs:
           key: rust-cache-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
           restore-keys: |
             rust-cache-
-      - name: Cache Gradle
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ~/.m2/repository
-            ./.gradle
-            ./**/.gradle
-          # dont invalidate cache if only gradle.properties is changed -- they
-          key: gradle-cache-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties') }}
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          # 默认的 tools 包已无法安装；失败记录：https://github.com/zly2006/zhihu-plus-plus/actions/runs/35182179380/job/105076511639
-          packages: platform-tools
+      - name: Prepare build inputs
+        uses: ./.github/actions/setup-build-inputs
 
       - name: Install Android NDK
         run: |
           echo "y" | sdkmanager --install "ndk;29.0.14206865"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/29.0.14206865" >> $GITHUB_ENV
-      - name: Run KtLint
-        run: ./gradlew ktlintCheck
+          printf 'ANDROID_NDK_ROOT=%s/ndk/29.0.14206865\n' "$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
       - name: Build App
-        # Build .apk
         run: |
+          if [[ "$PUBLISH_RELEASE" == "true" && -z "${signingKey//[[:space:]]/}" ]]; then
+            printf '%s\n' 'A signing key is required to publish Android release artifacts.' >&2
+            exit 1
+          fi
           bash ./gradlew ${{inputs.args}} assembleFullRelease
           bash ./gradlew ${{inputs.args}} assembleLiteRelease
         env:
+          PUBLISH_RELEASE: ${{ inputs.release || inputs.nightly_release }}
           signingKey: ${{ secrets.ANDROID_SIGNING_KEY }}
           keyAlias: ${{ secrets.ANDROID_KEY_ALIAS }}
           keyStorePassword: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           keyPassword: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          CI_BUILD_MINIFY: ${{ inputs.minify }}
       - name: Move files
         run: |
           mkdir -p app/build/upload
-          mv app/build/outputs/apk/full/release/app-full-release.apk app/build/upload/zhihu++-full.apk
-          mv app/build/outputs/apk/lite/release/app-lite-release.apk app/build/upload/zhihu++-lite.apk
+          mv app/build/outputs/apk/full/release/app-full-release*.apk app/build/upload/zhihu++-full.apk
+          mv app/build/outputs/apk/lite/release/app-lite-release*.apk app/build/upload/zhihu++-lite.apk
       - name: Compress lite mapping file
-        if: ${{ inputs.minify }}
         run: |
           mkdir -p app/build/upload
           zip app/build/upload/mapping-lite.zip app/build/outputs/mapping/liteRelease/mapping.txt
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.name }}-android
           path: app/build/upload/
@@ -274,7 +263,7 @@ jobs:
 
   publish:
     name: Collect and publish builds
-    needs: [build-desktop, build]
+    needs: [build-desktop, build, build-ios-device]
     runs-on: ubuntu-latest
     steps:
       - name: Set current date as env variable
@@ -284,29 +273,75 @@ jobs:
         run: echo "repository_name=${GITHUB_REPOSITORY#*/}" >> "$GITHUB_ENV"
 
       - name: Download Android apps
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.name }}-android
           path: app/build/upload
 
       - name: Download desktop apps
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: ${{ inputs.name }}-desktop-*
           path: app/build/upload
           merge-multiple: true
 
+      - name: Download this run's iOS Full package
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.name }}-ios-device-full-arm64-unsigned
+          path: ${{ runner.temp }}/zhihu-ios-release/full
+
+      - name: Download this run's iOS Lite package
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.name }}-ios-device-lite-arm64-unsigned
+          path: ${{ runner.temp }}/zhihu-ios-release/lite
+
+      - name: Verify iOS variant files, commit and checksums before publishing
+        run: |
+          python3 -I - <<'PY'
+          import hashlib, os, re, shutil
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP']) / 'zhihu-ios-release'
+          destination = Path('app/build/upload')
+          verified = []
+          for variant, product in (('full', 'ZhihuPlusPlus'), ('lite', 'ZhihuPlusPlusLite')):
+              directory = root / variant
+              name = f'{product}-ios-{variant}-arm64-unsigned.ipa'
+              expected = {name, 'SHA256SUMS', 'COMMIT_SHA'}
+              if directory.is_symlink() or {path.name for path in directory.iterdir()} != expected:
+                  raise RuntimeError(f'Unexpected iOS {variant} artifact contents')
+              if any(not path.is_file() or path.is_symlink() for path in directory.iterdir()):
+                  raise RuntimeError(f'Invalid iOS {variant} artifact file')
+              if (directory / 'COMMIT_SHA').read_text(encoding='utf-8').strip() != os.environ['GITHUB_SHA']:
+                  raise RuntimeError(f'iOS {variant} artifact belongs to a different commit')
+              checksum = (directory / 'SHA256SUMS').read_text(encoding='utf-8')
+              match = re.fullmatch(r'([0-9a-f]{64})  ' + re.escape(name) + r'\n', checksum)
+              if not match:
+                  raise RuntimeError(f'Unexpected iOS {variant} checksum manifest')
+              package = directory / name
+              if package.stat().st_size == 0:
+                  raise RuntimeError(f'Empty iOS {variant} package')
+              with package.open('rb') as stream:
+                  if hashlib.file_digest(stream, 'sha256').hexdigest() != match[1]:
+                      raise RuntimeError(f'iOS {variant} package checksum mismatch')
+              verified.append((package, checksum))
+          for package, _ in verified:
+              shutil.copyfile(package, destination / package.name)
+          (destination / 'iOS-SHA256SUMS').write_text(''.join(checksum for _, checksum in verified), encoding='utf-8')
+          PY
+
       - name: Upload combined artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.date_today }} - ${{ env.repository_name }} - ${{ inputs.name }}
           path: app/build/upload/
           if-no-files-found: error
 
-      # Delete existing nightly release
+      # 删除现有 nightly 发布。
       - name: Delete existing nightly release
-        if: ${{ inputs.minify && inputs.nightly_release }}
-        uses: actions/github-script@v7
+        if: ${{ inputs.nightly_release }}
+        uses: actions/github-script@v9
         with:
           script: |
             const owner = context.repo.owner;
@@ -343,11 +378,11 @@ jobs:
               }
             }
 
-      # Generate nightly changelog
+      # 生成 nightly 更新记录。
       - name: Generate nightly changelog
-        if: ${{ inputs.minify && inputs.nightly_release }}
+        if: ${{ inputs.nightly_release }}
         id: nightly_changelog
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { data: tags } = await github.rest.repos.listTags({
@@ -356,7 +391,7 @@ jobs:
               per_page: 100,
             });
 
-            // Find the latest non-nightly tag
+            // 查找最近的非 nightly 标签。
             const lastReleaseTag = tags.find(t => t.name !== 'nightly');
             let since;
             if (lastReleaseTag) {
@@ -367,7 +402,7 @@ jobs:
               });
               since = tagCommit.commit.committer.date;
             } else {
-              // Fallback: 24 hours ago
+              // 没有发布标签时仅回溯 24 小时。
               since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
             }
 
@@ -396,16 +431,19 @@ jobs:
             }
           result-encoding: string
 
-      # Create new nightly release
+      # 创建新的 nightly 发布。
       - name: Create Nightly Release
-        if: ${{ inputs.minify && inputs.nightly_release }}
+        if: ${{ inputs.nightly_release }}
         id: nightly_release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: nightly
           name: Nightly Build (${{ env.date_today }})
           body: |
             Nightly build generated on ${{ env.date_today }}
+
+            **iOS Full/Lite IPA 未签名，不能直接安装；需自行签名后侧载。本发布不提供 App Store / TestFlight 安装或自动更新安装。**
+            请按当前 Full/Lite 包型下载对应的 arm64 IPA，校验信息见 iOS-SHA256SUMS。
 
             ${{ steps.nightly_changelog.outputs.result }}
           files: |
@@ -415,12 +453,15 @@ jobs:
             app/build/upload/zhihu++-desktop-*.AppImage
             app/build/upload/zhihu++-desktop-*.msi
             app/build/upload/zhihu++-desktop-*.app.zip
+            app/build/upload/ZhihuPlusPlus-ios-full-arm64-unsigned.ipa
+            app/build/upload/ZhihuPlusPlusLite-ios-lite-arm64-unsigned.ipa
+            app/build/upload/iOS-SHA256SUMS
           fail_on_unmatched_files: true
           prerelease: true
       - name: Generate release notes
         if: ${{ inputs.release && startsWith(github.ref, 'refs/tags/') }}
         id: release_notes
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { data } = await github.rest.repos.generateReleaseNotes({
@@ -435,19 +476,20 @@ jobs:
       - name: Create Release
         if: ${{ inputs.release && startsWith(github.ref, 'refs/tags/') }}
         id: release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           body: |
             如果要使用，请下载最新的 APK 文件进行安装。不需要下载 mapping.zip，除非你是开发人员且需要调试混淆后的代码。
             桌面端提供 Windows MSI 安装包与 Linux AppImage，内置 Java 运行时，下载安装即可使用，无需另外安装 Java。
-            Full 版本包含 AI 功能和 AI 模型，可处理NLP任务；Lite 版本体积更小，只有不到 4 MB 的大小。
+            移动端提供 Full/Lite 包型，请按平台、架构及当前包型选择本次发布的实际产物；下载大小以附件标注为准。
 
-            > 关于Full和Lite两个版本的说明：
-            > Full版本包含了一个onnx框架，可以在端侧进行离线AI推理，支持基于LLM embedding的智能内容过滤功能，
-            > 这实际上主要是本人对端侧AI的技术尝试，实际功能还有很多没开发的，比如人本地知识库（懒）；
-            > Lite版本不支持智能内容过滤，但体积更小，性能更好。您可以根据自己的需求选择下载哪个版本。
+            **iOS Full/Lite IPA 未签名，不能直接安装；需自行签名后侧载。本发布不提供 App Store / TestFlight 安装或自动更新安装。**
+            请按当前 Full/Lite 包型下载对应的 arm64 IPA，校验信息见 iOS-SHA256SUMS。
+
+            > Full 支持离线语义过滤；模型是否随包提供因平台而异，未捆绑模型的平台需用户在设置中另行下载。
+            > Lite 不提供 NLP 语义过滤。具体能力以对应平台、包型及发布产物为准。
 
             ${{ steps.release_notes.outputs.result }}
           files: |
@@ -457,5 +499,8 @@ jobs:
             app/build/upload/zhihu++-desktop-*.AppImage
             app/build/upload/zhihu++-desktop-*.msi
             app/build/upload/zhihu++-desktop-*.app.zip
+            app/build/upload/ZhihuPlusPlus-ios-full-arm64-unsigned.ipa
+            app/build/upload/ZhihuPlusPlusLite-ios-lite-arm64-unsigned.ipa
+            app/build/upload/iOS-SHA256SUMS
           fail_on_unmatched_files: true
           prerelease: false

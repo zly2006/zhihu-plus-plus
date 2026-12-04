@@ -2,13 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
           xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- miuix-blur 声明 minSdk 33，但其 33+ API（RuntimeShader）已在运行时由
-         isRuntimeShaderSupported() 守卫，低版本自动降级无模糊，故放行以支持 minSdk 27。 -->
-    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur"/>
-
     <uses-feature
             android:name="android.hardware.camera"
             android:required="false"/>
+
+    <!-- 模糊只在 isRuntimeShaderSupported() 为真时启用，旧设备使用实色容器。 -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur"/>
 
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -21,12 +20,15 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
     <application
+            android:name=".ZhihuApplication"
             android:allowBackup="true"
             android:dataExtractionRules="@xml/data_extraction_rules"
             android:fullBackupContent="@xml/backup_rules"
@@ -47,7 +49,7 @@
         <activity
                 android:name=".CaptureActivity"
                 android:exported="false"
-                android:label="CaptureActivity"
+                android:label="@string/capture_activity"
                 android:theme="@style/Theme.Zhihu"
                 android:screenOrientation="portrait"
                 android:stateNotNeeded="true"
@@ -56,13 +58,8 @@
         <activity
                 android:name=".MainActivity"
                 android:exported="true"
-                android:theme="@style/Theme.Zhihu"
+                android:theme="@style/Theme.Zhihu.Starting"
                 android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
 
@@ -85,6 +82,21 @@
                 <data android:scheme="zhihu"/>
             </intent-filter>
         </activity>
+        <activity-alias
+                android:name=".SplashActivity"
+                android:targetActivity=".MainActivity"
+                android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity
+                android:name=".FatalErrorActivity"
+                android:exported="false"
+                android:process=":error"
+                android:taskAffinity=""
+                android:persistableMode="persistNever"/>
         <activity
                 android:name=".WebviewActivity"
                 android:exported="false"/>

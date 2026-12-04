@@ -1,0 +1,82 @@
+diff --git a/build.gradle.kts b/build.gradle.kts
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -46,6 +46,8 @@ kotlin {
+     android {
++        // Lint/注解提取使用同一 JDK，不要求启动 Gradle 的 JVM 也为 25。
++        lint.toolchain.languageVersion.set(org.gradle.jvm.toolchain.JavaLanguageVersion.of(25))
+         namespace = "org.tiqian.markdown.compose"
+         compileSdk = 37
+         minSdk = 27
+         androidResources.enable = true
+         optimization {
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 9d5b9c9d887a17d99abe6d3c3f1a721d544510ff..85b2e73fdc61fadc1ee1de3f9bd4d1ca7104771b 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -1,5 +1,3 @@
+-import java.util.Properties
+-
+ pluginManagement {
+     repositories {
+         google()
+@@ -8,52 +6,20 @@ pluginManagement {
+     }
+ }
+ 
++// included-build 不继承宿主的 JDK 下载仓库。
++plugins {
++    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
++}
++
+-val tiqianRepository = providers.gradleProperty("tiqianRepository")
+-    .orElse(providers.environmentVariable("TIQIAN_REPOSITORY"))
+-    .orNull
+-val tiqianLocalConfig = rootDir.resolve(".tiqian-local.properties")
+-val tiqianLocalVersion = tiqianLocalConfig.takeIf { it.isFile }
+-    ?.inputStream()
+-    ?.use { input ->
+-        Properties().apply { load(input) }.getProperty("version")?.trim()
+-    }
+-    ?.takeIf { it.isNotEmpty() }
+-
+-if (tiqianLocalConfig.isFile && tiqianLocalVersion == null) {
+-    error("${tiqianLocalConfig.name} must define a non-empty version")
+-}
+-if (tiqianLocalVersion != null && !tiqianLocalVersion.endsWith("-SNAPSHOT")) {
+-    error("${tiqianLocalConfig.name} may only select a -SNAPSHOT version")
+-}
+-
+ dependencyResolutionManagement {
+     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+     repositories {
+         google()
+-        if (tiqianRepository != null) {
+-            maven {
+-                name = "tiqianIntegration"
+-                url = uri(tiqianRepository)
+-                content {
+-                    includeGroup("org.tiqian")
+-                }
+-            }
++        mavenCentral {
++            content { excludeGroup("org.tiqian") }
+         }
+-        if (tiqianLocalVersion != null) {
+-            mavenLocal {
+-                name = "tiqianLocalSnapshots"
+-                content {
+-                    includeGroup("org.tiqian")
+-                }
+-                mavenContent {
+-                    snapshotsOnly()
+-                }
+-            }
+-        }
+-        mavenCentral()
+     }
+ }
+ 
+ rootProject.name = "tiqian-markdown"
+ 
+-include(":preview")

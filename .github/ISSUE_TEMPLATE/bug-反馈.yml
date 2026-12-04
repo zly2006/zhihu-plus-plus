@@ -57,8 +57,8 @@ body:
   - type: input
     id: device
     attributes:
-      label: 手机设备及型号
-      placeholder: "例如：Pixel 7 Pro / 小米 13 Pro"
+      label: 设备及型号
+      placeholder: "例如：Pixel 7 Pro / 小米 13 Pro / MacBook Air / Windows 电脑"
     validations:
       required: true
 
@@ -66,7 +66,7 @@ body:
     id: os-version
     attributes:
       label: 操作系统版本
-      placeholder: "例如：Android 14 / HyperOS 3.0"
+      placeholder: "例如：Android 14 / HyperOS 3.0 / iOS 26 / macOS 26 / Windows 11 / Ubuntu 24.04"
     validations:
       required: true
 

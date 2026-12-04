@@ -1,0 +1,232 @@
+diff --git a/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/ComposeMathTextRunProvider.kt b/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/ComposeMathTextRunProvider.kt
+index 980166b..9006fb7 100644
+--- a/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/ComposeMathTextRunProvider.kt
++++ b/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/ComposeMathTextRunProvider.kt
+@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.TextUnit
+ import org.tiqian.math.core.MathFontWeight
+ import org.tiqian.math.core.MathHostTextRunId
+ import org.tiqian.math.core.MathRect
++import org.tiqian.math.layout.MathFormulaCapabilityResult
+ import org.tiqian.math.layout.MathHostTextBox
+ import org.tiqian.math.layout.MathHostTextBoxReplayCatalog
+ import org.tiqian.math.layout.MathTextRunProvider
+@@ -55,8 +56,16 @@ internal fun Canvas.drawComposeMathTextRuns(
+     }
+ }
+ 
++/**
++ * Creates the Compose host-text provider used by [TiqianMath] for `\\text{...}` and CJK atoms.
++ *
++ * Pass this provider to [createTiqianMathFormulaPreparer] when a host measures formulas outside
++ * composition. [TiqianMathFormulaCanvas] replays the same measured Compose text layouts alongside
++ * the selected math face; no single-font replacement of the host's fallback or shaping is needed.
++ * Recreate the preparer when this provider or its math face changes.
++ */
+ @Composable
+-internal fun rememberComposeMathTextRunProvider(
++fun rememberComposeMathTextRunProvider(
+     hostStyle: TextStyle,
+     density: Density,
+ ): MathTextRunProvider {
+@@ -66,6 +75,29 @@ internal fun rememberComposeMathTextRunProvider(
+     }
+ }
+ 
++internal data class PreparedMathTextReplay(
++    val capability: MathFormulaCapabilityResult,
++    val textRunProvider: MathTextRunProvider?,
++)
++
++internal fun MathTextRunProvider?.prepareWithTextReplay(
++    evaluate: () -> MathFormulaCapabilityResult,
++): PreparedMathTextReplay = if (this is ComposeMathTextRunProvider) {
++    prepareWithReplay(evaluate)
++} else {
++    PreparedMathTextReplay(evaluate(), this)
++}
++
++/** A prepared formula owns only the Compose layouts needed by its replay boxes. */
++private class PreparedComposeMathTextReplay(
++    private val layouts: Map<MathHostTextRunId, TextLayoutResult>,
++) : MathTextRunProvider, ComposeMathTextReplayCatalog {
++    override fun textLayout(runId: MathHostTextRunId): TextLayoutResult? = layouts[runId]
++
++    override fun shapeTextAtom(request: MathTextRunRequest): MathTextRunProviderResult =
++        error("Prepared Compose text is replay-only")
++}
++
+ private class ComposeMathTextRunProvider(
+     private val textMeasurer: androidx.compose.ui.text.TextMeasurer,
+     private val hostStyle: TextStyle,
+@@ -74,9 +106,40 @@ private class ComposeMathTextRunProvider(
+     private val entries = LinkedHashMap<MathTextRunRequest, Entry>()
+     private val layouts = mutableMapOf<MathHostTextRunId, TextLayoutResult>()
+     private var nextId = 0L
++    private var preparingLayouts: MutableMap<MathHostTextRunId, TextLayoutResult>? = null
++
++    @Synchronized
++    fun prepareWithReplay(evaluate: () -> MathFormulaCapabilityResult): PreparedMathTextReplay {
++        check(preparingLayouts == null) { "Compose math text preparation cannot be nested" }
++        val retained = mutableMapOf<MathHostTextRunId, TextLayoutResult>()
++        preparingLayouts = retained
++        try {
++            val capability = evaluate()
++            val result = (capability as? MathFormulaCapabilityResult.Ready)?.layoutResult
++                ?: return PreparedMathTextReplay(capability, null)
++            val boxes = buildList {
++                add(result.box)
++                result.fragments.forEach { add(it.box) }
++                result.taggedDisplayReplay?.let { tagged ->
++                    add(tagged.body)
++                    tagged.tags.forEach { add(it.box) }
++                    tagged.pinnedClauses.forEach { add(it.box) }
++                }
++            }
++            val layouts = boxes.flatMap { it.hostTextRuns }.map { it.runId }.distinct().associateWith { id ->
++                checkNotNull(retained[id]) { "No prepared Compose text replay for $id" }
++            }
++            return PreparedMathTextReplay(capability, PreparedComposeMathTextReplay(layouts))
++        } finally {
++            preparingLayouts = null
++        }
++    }
+ 
+     override fun shapeTextAtom(request: MathTextRunRequest): MathTextRunProviderResult {
+-        entries[request]?.let { return MathTextRunProviderResult.ReadyBox(it.box) }
++        entries[request]?.let {
++            preparingLayouts?.put(it.box.runId, it.layout)
++            return MathTextRunProviderResult.ReadyBox(it.box)
++        }
+         val requestedWeight = when (request.requestedWeight) {
+             MathFontWeight.Regular -> FontWeight.Normal
+             MathFontWeight.Bold -> FontWeight.Bold
+@@ -108,11 +171,12 @@ private class ComposeMathTextRunProvider(
+         val entry = Entry(box, layout)
+         entries[request] = entry
+         layouts[runId] = layout
++        preparingLayouts?.put(runId, layout)
+         trimCache()
+         return MathTextRunProviderResult.ReadyBox(box)
+     }
+ 
+-    override fun textLayout(runId: MathHostTextRunId): TextLayoutResult? = layouts[runId]
++    override fun textLayout(runId: MathHostTextRunId): TextLayoutResult? = preparingLayouts?.get(runId) ?: layouts[runId]
+ 
+     private fun trimCache() {
+         while (entries.size > MaximumEntries) {
+diff --git a/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMath.kt b/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMath.kt
+index 9be0ee1..062b73e 100644
+--- a/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMath.kt
++++ b/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMath.kt
+@@ -654,7 +654,7 @@ private fun rememberResolvedFormulaCapability(
+         platformFormulaCapabilityEngine(resolvedFace, resolvedTextRunProvider)
+     }
+     val capabilityEngine = capabilityEngineOverride ?: defaultCapabilityEngine
+-    val capability = remember(
++    val prepared = remember(
+         source,
+         mode,
+         resolvedFontSizePx,
+@@ -667,30 +667,33 @@ private fun rememberResolvedFormulaCapability(
+         displayWidthPx,
+         softWrapDisplay,
+         capabilityEngine,
++        resolvedTextRunProvider,
+     ) {
+-        tiqianMathTraceSection("TiqianMath.evaluate") {
+-            capabilityEngine.evaluate(
+-                source,
+-                MathLayoutOptions(
+-                    mode = mode,
+-                    fontSizePx = resolvedFontSizePx,
+-                    nullDelimiterSpacePx = nullDelimiterSpacePx,
+-                    scriptSpacePx = scriptSpacePx,
+-                    delimiterFactor = delimiterFactor,
+-                    delimiterShortfallPx = delimiterShortfallPx,
+-                    textLocale = textLocale,
+-                    displayWidthPx = displayWidthPx,
+-                    softWrapDisplay = softWrapDisplay,
+-                ).withLatexAbsoluteDimensions(absoluteDimensions),
+-            )
++        resolvedTextRunProvider.prepareWithTextReplay {
++            tiqianMathTraceSection("TiqianMath.evaluate") {
++                capabilityEngine.evaluate(
++                    source,
++                    MathLayoutOptions(
++                        mode = mode,
++                        fontSizePx = resolvedFontSizePx,
++                        nullDelimiterSpacePx = nullDelimiterSpacePx,
++                        scriptSpacePx = scriptSpacePx,
++                        delimiterFactor = delimiterFactor,
++                        delimiterShortfallPx = delimiterShortfallPx,
++                        textLocale = textLocale,
++                        displayWidthPx = displayWidthPx,
++                        softWrapDisplay = softWrapDisplay,
++                    ).withLatexAbsoluteDimensions(absoluteDimensions),
++                )
++            }
+         }
+     }
+-    val adaptedCapability = remember(capability, authorColorAdapter, authorColorBackdrop, resolvedColor) {
+-        capability.withAdaptedAuthorColors(authorColorAdapter, authorColorBackdrop, resolvedColor)
++    val adaptedCapability = remember(prepared.capability, authorColorAdapter, authorColorBackdrop, resolvedColor) {
++        prepared.capability.withAdaptedAuthorColors(authorColorAdapter, authorColorBackdrop, resolvedColor)
+     }
+     return ResolvedFormulaCapability(
+         resolvedFace,
+-        resolvedTextRunProvider,
++        prepared.textRunProvider,
+         adaptedCapability,
+         requestedLineHeightPx,
+         resolvedFontSizePx,
+diff --git a/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMathFormulaPreparer.kt b/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMathFormulaPreparer.kt
+index 5927acf..e60ed3c 100644
+--- a/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMathFormulaPreparer.kt
++++ b/platforms/compose/compose/src/commonMain/kotlin/org/tiqian/math/compose/TiqianMathFormulaPreparer.kt
+@@ -56,27 +56,29 @@ class TiqianMathFormulaPreparer internal constructor(
+         val engine = engines.getOrPut(requestedWeight) {
+             platformFormulaCapabilityEngine(face, textRunProvider)
+         }
+-        val capability = tiqianMathTraceSection("TiqianMath.evaluate") {
+-            engine.evaluate(
+-                source,
+-                MathLayoutOptions(
+-                    mode = mode,
+-                    fontSizePx = fontSizePx,
+-                    nullDelimiterSpacePx = nullDelimiterSpacePx,
+-                    scriptSpacePx = scriptSpacePx,
+-                    delimiterFactor = delimiterFactor,
+-                    delimiterShortfallPx = delimiterShortfallPx,
+-                    textLocale = textLocale,
+-                    displayWidthPx = displayWidthPx,
+-                    softWrapDisplay = softWrapDisplay,
+-                ).withLatexAbsoluteDimensions(absoluteDimensions),
+-            )
++        val prepared = textRunProvider.prepareWithTextReplay {
++            tiqianMathTraceSection("TiqianMath.evaluate") {
++                engine.evaluate(
++                    source,
++                    MathLayoutOptions(
++                        mode = mode,
++                        fontSizePx = fontSizePx,
++                        nullDelimiterSpacePx = nullDelimiterSpacePx,
++                        scriptSpacePx = scriptSpacePx,
++                        delimiterFactor = delimiterFactor,
++                        delimiterShortfallPx = delimiterShortfallPx,
++                        textLocale = textLocale,
++                        displayWidthPx = displayWidthPx,
++                        softWrapDisplay = softWrapDisplay,
++                    ).withLatexAbsoluteDimensions(absoluteDimensions),
++                )
++            }
+         }
+         return TiqianMathFormula(
+             ResolvedFormulaCapability(
+                 face = face,
+-                textRunProvider = textRunProvider,
+-                capability = capability.withAdaptedAuthorColors(authorColorAdapter, authorColorBackdrop, color),
++                textRunProvider = prepared.textRunProvider,
++                capability = prepared.capability.withAdaptedAuthorColors(authorColorAdapter, authorColorBackdrop, color),
+                 requestedLineHeightPx = requestedLineHeightPx,
+                 resolvedFontSizePx = fontSizePx,
+                 color = color,

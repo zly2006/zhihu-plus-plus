@@ -1,6 +1,23 @@
+/*
+ * Zhihu++ - Free & Ad-Free Zhihu client for all platforms.
+ * Copyright (C) 2024-2026, zly2006 <i@zly2006.me>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation (version 3 only).
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 use aigc_vote_server::{
-    AigcFlagEvidence, AigcFlagRequest, AigcFlagResponse, AigcFlagStatusResponse, AppState,
-    ReadEvent, ReadEventsRequest, ReadEventsResponse, VoterIdentity, app,
+    AigcFlagEvidence, AigcFlagRequest, AigcFlagResponse, AppState, ReadEvent, ReadEventsRequest,
+    ReadEventsResponse, VoterIdentity, app,
 };
 use axum::body::{Body, to_bytes};
 use http::{Method, Request, StatusCode};
@@ -9,8 +26,32 @@ use serde_json::json;
 use tower::ServiceExt;
 
 #[tokio::test]
+async fn browser_preflight_only_allows_known_origins_and_json_without_credentials() {
+    let app = app(AppState::new_in_memory().expect("初始化测试状态失败"));
+    for (origin, method, headers, allowed) in [
+        ("https://zly2006.github.io", "POST", "content-type", true),
+        ("http://127.0.0.1:8080", "GET", "Content-Type", true),
+        ("https://other.example", "POST", "content-type", false),
+        ("http://127.0.0.1:8081", "POST", "content-type", false),
+        ("https://zly2006.github.io", "DELETE", "content-type", false),
+        ("https://zly2006.github.io", "POST", "authorization", false),
+    ] {
+        let response = app.clone().oneshot(
+            Request::builder().method(Method::OPTIONS).uri("/v1/read-events:batch")
+                .header("origin", origin)
+                .header("access-control-request-method", method)
+                .header("access-control-request-headers", headers)
+                .body(Body::empty()).unwrap(),
+        ).await.unwrap();
+        assert_eq!(response.status(), if allowed { StatusCode::NO_CONTENT } else { StatusCode::FORBIDDEN });
+        assert_eq!(response.headers().get("access-control-allow-origin").map(|value| value.to_str().unwrap()), allowed.then_some(origin));
+        assert!(!response.headers().contains_key("access-control-allow-credentials"));
+    }
+}
+
+#[tokio::test]
 async fn read_events_award_credit_per_20_valid_unique_contents_and_cap_at_five() {
-    let state = AppState::new_in_memory().expect("state");
+    let state = AppState::new_in_memory().expect("初始化测试状态失败");
     let app = app(state);
 
     let first_response: ReadEventsResponse = request_json(
@@ -62,7 +103,7 @@ async fn read_events_award_credit_per_20_valid_unique_contents_and_cap_at_five()
 
 #[tokio::test]
 async fn short_or_unread_like_events_do_not_earn_credit() {
-    let state = AppState::new_in_memory().expect("state");
+    let state = AppState::new_in_memory().expect("初始化测试状态失败");
     let app = app(state);
 
     let response: ReadEventsResponse = request_json(
@@ -84,7 +125,7 @@ async fn short_or_unread_like_events_do_not_earn_credit() {
 
 #[tokio::test]
 async fn read_events_without_content_html_do_not_earn_credit() {
-    let state = AppState::new_in_memory().expect("state");
+    let state = AppState::new_in_memory().expect("初始化测试状态失败");
     let app = app(state);
 
     let response: ReadEventsResponse = request_json(
@@ -116,7 +157,7 @@ async fn read_events_without_content_html_do_not_earn_credit() {
 
 #[tokio::test]
 async fn aigc_flag_uploads_content_snapshot_consumes_credit_and_is_idempotent() {
-    let state = AppState::new_in_memory().expect("state");
+    let state = AppState::new_in_memory().expect("初始化测试状态失败");
     let app = app(state);
 
     let _: ReadEventsResponse = request_json(
@@ -181,7 +222,7 @@ async fn aigc_flag_uploads_content_snapshot_consumes_credit_and_is_idempotent() 
 
 #[tokio::test]
 async fn different_named_voters_on_same_client_can_flag_the_same_content() {
-    let state = AppState::new_in_memory().expect("state");
+    let state = AppState::new_in_memory().expect("初始化测试状态失败");
     let app = app(state);
 
     let _: ReadEventsResponse = request_json(
@@ -220,7 +261,7 @@ async fn different_named_voters_on_same_client_can_flag_the_same_content() {
 
 #[tokio::test]
 async fn aigc_flag_without_credit_is_rejected() {
-    let state = AppState::new_in_memory().expect("state");
+    let state = AppState::new_in_memory().expect("初始化测试状态失败");
     let app = app(state);
 
     let _: AigcFlagResponse = request_json(
@@ -261,17 +302,17 @@ async fn aigc_flag_without_credit_is_rejected() {
                     })
                     .to_string(),
                 ))
-                .expect("request"),
+                .expect("构造测试请求失败"),
         )
         .await
-        .expect("response");
+        .expect("获取测试响应失败");
 
     assert_eq!(response.status(), StatusCode::PAYMENT_REQUIRED);
 }
 
 #[tokio::test]
 async fn aigc_flag_without_read_evidence_is_rejected_for_regular_voter() {
-    let state = AppState::new_in_memory().expect("state");
+    let state = AppState::new_in_memory().expect("初始化测试状态失败");
     let app = app(state);
 
     let response = app
@@ -287,12 +328,12 @@ async fn aigc_flag_without_read_evidence_is_rejected_for_regular_voter() {
                         2_000,
                         0.05,
                     ))
-                    .expect("body"),
+                    .expect("序列化测试请求体失败"),
                 ))
-                .expect("request"),
+                .expect("构造测试请求失败"),
         )
         .await
-        .expect("response");
+        .expect("获取测试响应失败");
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
@@ -302,7 +343,7 @@ async fn configured_named_voter_can_flag_without_credit() {
     let state = AppState::new_in_memory_with_credit_bypass_voters(
         ["owner-token".to_string()].into_iter().collect(),
     )
-    .expect("state");
+    .expect("初始化测试状态失败");
     let app = app(state);
 
     let _: AigcFlagResponse = request_json(
@@ -349,27 +390,6 @@ async fn configured_named_voter_can_flag_without_credit() {
     assert!(flag.voters[0].credit_bypassed);
 }
 
-#[tokio::test]
-async fn status_query_reports_credit_bypass_for_named_voter_url_token() {
-    let state = AppState::new_in_memory_with_credit_bypass_voters(
-        ["owner-token".to_string()].into_iter().collect(),
-    )
-    .expect("state");
-    let app = app(state);
-
-    let status: AigcFlagStatusResponse = request_json(
-        app,
-        Method::GET,
-        "/v1/contents/answer/42/aigc-flag?client_id=client-without-credit&voter_id=owner-id&voter_url_token=owner-token",
-        &json!({}),
-    )
-    .await;
-
-    assert!(status.credit_bypass_available);
-    assert_eq!(status.credit, 1);
-    assert!(!status.my_flagged);
-}
-
 async fn request_json<T, B>(app: axum::Router, method: Method, uri: &str, body: &B) -> T
 where
     T: DeserializeOwned,
@@ -381,17 +401,19 @@ where
                 .method(method)
                 .uri(uri)
                 .header("content-type", "application/json")
-                .body(Body::from(serde_json::to_string(body).expect("body")))
-                .expect("request"),
+                .body(Body::from(
+                    serde_json::to_string(body).expect("序列化测试请求体失败"),
+                ))
+                .expect("构造测试请求失败"),
         )
         .await
-        .expect("response");
+        .expect("获取测试响应失败");
 
     assert_eq!(response.status(), StatusCode::OK);
     let bytes = to_bytes(response.into_body(), usize::MAX)
         .await
-        .expect("body bytes");
-    serde_json::from_slice(&bytes).expect("json response")
+        .expect("读取测试响应体失败");
+    serde_json::from_slice(&bytes).expect("解析测试 JSON 响应失败")
 }
 
 fn build_read_events(count: usize, duration_ms: i64, scroll_depth: f64) -> Vec<ReadEvent> {

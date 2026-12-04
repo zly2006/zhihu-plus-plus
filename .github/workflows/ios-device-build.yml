@@ -1,0 +1,82 @@
+name: Build unsigned iOS device package
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Prefix for this run's package and diagnostic artifacts
+        required: true
+        type: string
+      variant:
+        description: Full or Lite device package (full or lite)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ios-device:
+    name: Build unsigned iOS ${{ inputs.variant }} arm64 Release IPA
+    # Kotlin/Native 2.5 不再提供 Intel 编译宿主；实际堆预算及内存门禁由验收脚本按包型控制。
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate device variant
+        env:
+          IOS_VARIANT: ${{ inputs.variant }}
+        run: |
+          case "$IOS_VARIANT" in
+            full|lite) ;;
+            *) printf '%s\n' 'Expected full or lite device variant.' >&2; exit 1 ;;
+          esac
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: ./.github/actions/setup-build-inputs
+        id: inputs
+        with:
+          native-cache-scope: release-${{ inputs.variant }}
+      - name: Build and verify unsigned device package
+        id: package
+        env:
+          IOS_VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          # Builds one device variant and verifies resources, licenses, linkage and IPA; no simulator or XCTest.
+          python3 -I .github/scripts/verify-ios-acceptance.py --stage release --variant "$IOS_VARIANT" \
+            --root "$GITHUB_WORKSPACE" --output "$RUNNER_TEMP/ios-device-$IOS_VARIANT-build"
+      - name: Save Kotlin Native cache
+        if: ${{ !cancelled() && steps.inputs.outputs.native-cache-writable == 'true' && steps.inputs.outputs.native-cache-hit != 'true' && steps.package.outputs.native-build-succeeded == 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.inputs.outputs.native-cache-key }}
+      - name: Upload verified unsigned IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.name }}-ios-device-${{ inputs.variant }}-arm64-unsigned
+          path: |
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/*.ipa
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/SHA256SUMS
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/COMMIT_SHA
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Upload device build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.name }}-ios-device-${{ inputs.variant }}-diagnostics
+          path: |
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/*.log
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/*.json
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/*.dSYM.zip
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/*.map
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/*.txt
+            ${{ runner.temp }}/ios-device-${{ inputs.variant }}-build/gradle-profile/
+          if-no-files-found: warn
+          retention-days: 7

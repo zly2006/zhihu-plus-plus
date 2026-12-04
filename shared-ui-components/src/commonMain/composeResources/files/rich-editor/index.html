@@ -1,0 +1,292 @@
+<!doctype html>
+<!--
+  Zhihu++ - Free & Ad-Free Zhihu client for all platforms.
+  Copyright (C) 2024-2026, zly2006 <i@zly2006.me>
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License as published by
+  the Free Software Foundation (version 3 only).
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the GNU Affero General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src https: data:; font-src 'none'; connect-src 'none'; frame-src 'none'">
+<!-- EDITOR_HOST_BRIDGE -->
+<link rel="stylesheet" href="quill.snow.css">
+<style>
+:root {
+  color-scheme: light dark;
+  --foreground: #18232d;
+  --background: #fff;
+  --muted: #66737c;
+  --editor-min-height: 160px;
+  --editor-surface: var(--background);
+  --editor-outline: var(--muted);
+  --editor-accent: var(--foreground);
+  --editor-shadow: rgba(0, 0, 0, .18);
+}
+/* 自定义属性会保留不支持的函数，不能靠后一条 var() 声明回退。 */
+@supports (color: color-mix(in srgb, black, white)) {
+  :root {
+    --editor-surface: color-mix(in srgb, var(--background) 94%, var(--foreground));
+    --editor-outline: color-mix(in srgb, var(--background) 72%, var(--foreground));
+    --editor-accent: color-mix(in srgb, var(--foreground) 86%, var(--muted));
+    --editor-shadow: color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.6 sans-serif; color: var(--foreground); background: var(--background); }
+#toolbar { position: relative; z-index: 2; background: var(--background); border: 0; border-bottom: 1px solid var(--editor-outline); }
+.ql-container { border: 0 !important; font: inherit; height: auto; }
+.ql-editor { height: auto; min-height: var(--editor-min-height); padding: 16px 4px; }
+.ql-editor img { max-width: 100%; height: auto; }
+.ql-snow .ql-stroke, .ql-snow .ql-stroke-miter { stroke: var(--foreground); }
+.ql-snow .ql-fill, .ql-snow .ql-stroke.ql-fill { fill: var(--foreground); }
+.ql-snow .ql-picker, .ql-snow.ql-toolbar button { color: var(--foreground); }
+.ql-snow.ql-toolbar :is(button, .ql-picker-label, .ql-picker-item):is(:hover, :focus, .ql-active, .ql-selected),
+.ql-snow .ql-picker.ql-expanded .ql-picker-label { color: var(--editor-accent); }
+.ql-snow.ql-toolbar :is(button, .ql-picker-label, .ql-picker-item):is(:hover, :focus, .ql-active, .ql-selected) :is(.ql-stroke, .ql-stroke-miter),
+.ql-snow .ql-picker.ql-expanded .ql-picker-label .ql-stroke { stroke: var(--editor-accent); }
+.ql-snow.ql-toolbar :is(button, .ql-picker-label, .ql-picker-item):is(:hover, :focus, .ql-active, .ql-selected) .ql-fill,
+.ql-snow .ql-picker.ql-expanded .ql-picker-label .ql-fill { fill: var(--editor-accent); }
+.ql-snow.ql-toolbar :is(button, .ql-picker-label, .ql-picker-item):focus-visible { outline: 2px solid var(--editor-accent); outline-offset: 2px; }
+/* Quill 2 触屏 hover 规则带 button 标签，特异性高于上面的 :is；必须用同一 selector 覆盖固定 #444。 */
+@media (pointer: coarse) {
+  .ql-snow.ql-toolbar button:hover:not(.ql-active) { color: var(--editor-accent); }
+  .ql-snow.ql-toolbar button:hover:not(.ql-active) :is(.ql-stroke, .ql-stroke-miter) { stroke: currentColor; }
+  .ql-snow.ql-toolbar button:hover:not(.ql-active) :is(.ql-fill, .ql-stroke.ql-fill) { fill: currentColor; }
+}
+.ql-snow .ql-picker-options, .ql-snow .ql-tooltip {
+  background: var(--editor-surface);
+  color: var(--foreground);
+  border-color: var(--editor-outline);
+  box-shadow: 0 2px 8px var(--editor-shadow);
+}
+/* WebView 按正文测高；短文档的动态视口单位可能为零，菜单使用已有的正文空间。 */
+.ql-snow .ql-picker-options { max-height: var(--editor-min-height); overflow-y: auto; }
+.ql-snow.ql-toolbar .ql-picker.ql-expanded :is(.ql-picker-label, .ql-picker-options) { border-color: var(--editor-outline); }
+.ql-snow .ql-tooltip { max-width: calc(100vw - 8px); white-space: normal; overflow-wrap: anywhere; }
+.ql-snow .ql-tooltip input[type=text] {
+  max-width: 100%;
+  color: var(--foreground);
+  background: var(--background);
+  border-color: var(--editor-outline);
+  caret-color: var(--editor-accent);
+}
+.ql-snow .ql-tooltip a { color: var(--editor-accent); }
+.ql-snow .ql-tooltip::before { content: attr(data-visit-link); }
+.ql-snow .ql-tooltip[data-mode=link]::before { content: attr(data-enter-link); }
+.ql-snow .ql-tooltip a.ql-action::after { border-color: var(--editor-outline); content: attr(data-edit-link); }
+.ql-snow .ql-tooltip.ql-editing a.ql-action::after { content: attr(data-save-link); }
+.ql-snow .ql-tooltip a.ql-remove::before { content: attr(data-remove-link); }
+.ql-snow .ql-editor blockquote { border-color: var(--editor-outline); }
+/* 只替换编辑器默认底色与默认链接色，作者的内联样式和 Quill 颜色格式优先。 */
+.ql-snow .ql-editor :is(code, .ql-code-block-container):where(:not([style*="background"]):not([class*="ql-bg-"])) { background: var(--editor-surface); }
+.ql-snow .ql-editor .ql-code-block-container:where(:not([style*="color"]):not([class*="ql-color-"])) { color: var(--foreground); }
+.ql-snow .ql-editor a:where(:not([style*="color"]):not([class*="ql-color-"])) { color: var(--editor-accent); }
+.ql-editor.ql-blank::before { color: var(--muted); font-style: normal; }
+#toolbar .ql-formats { display: inline-flex; align-items: center; vertical-align: middle; }
+#toolbar button { display: flex; align-items: center; justify-content: center; float: none; line-height: 1; }
+#toolbar button svg { float: none; width: 18px; height: 18px; flex-shrink: 0; }
+#toolbar .ql-picker-label { display: flex; align-items: center; }
+.history { min-width: 32px; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <span class="ql-formats"><button type="button" id="undo" class="history" data-label-key="undo"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="ql-stroke" d="M6 3 2 7l4 4M2 7h8a4 4 0 0 1 0 8" fill="none"/></svg></button><button type="button" id="redo" class="history" data-label-key="redo"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="ql-stroke" d="m12 3 4 4-4 4M16 7H8a4 4 0 0 0 0 8" fill="none"/></svg></button></span>
+  <span class="ql-formats"><select class="ql-header" data-label-key="headingLevel"><option selected></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option></select></span>
+  <span class="ql-formats"><button class="ql-bold" data-label-key="bold"></button><button class="ql-italic" data-label-key="italic"></button><button class="ql-underline" data-label-key="underline"></button></span>
+  <span class="ql-formats"><button class="ql-list" value="ordered" data-label-key="ordered"></button><button class="ql-list" value="bullet" data-label-key="bullet"></button><button class="ql-blockquote" data-label-key="blockquote"></button></span>
+  <span class="ql-formats"><button class="ql-code" data-label-key="code"></button><button class="ql-code-block" data-label-key="code-block"></button><button class="ql-link" data-label-key="link"></button><button class="ql-clean" data-label-key="clean"></button></span>
+</div>
+<div id="editor"></div>
+<script src="quill.js"></script>
+<script>
+'use strict';
+const QuillImage = Quill.import('formats/image');
+class EditorImage extends QuillImage {
+  static create(value) {
+    const node = super.create(typeof value === 'string' ? value : value.url);
+    if (typeof value === 'object') {
+      node.setAttribute('data-rawwidth', value.width);
+      node.setAttribute('data-rawheight', value.height);
+    }
+    return node;
+  }
+  static formats(node) {
+    const formats = super.formats(node);
+    for (const name of ['data-rawwidth', 'data-rawheight', 'data-watermark', 'data-watermark-src', 'data-original', 'data-original-src']) {
+      if (node.hasAttribute(name)) formats[name] = node.getAttribute(name);
+    }
+    return formats;
+  }
+  format(name, value) {
+    if (name.startsWith('data-')) {
+      if (value) this.domNode.setAttribute(name, value);
+      else this.domNode.removeAttribute(name);
+    } else super.format(name, value);
+  }
+}
+Quill.register(EditorImage, true);
+const quill = new Quill('#editor', {
+  theme: 'snow',
+  modules: { toolbar: '#toolbar', history: { delay: 500, maxStack: 100, userOnly: true } }
+});
+let lastSelection = { index: 0, length: 0 };
+function localizeControls(labels) {
+  document.documentElement.lang = labels.lang;
+  for (const control of document.querySelectorAll('#toolbar [data-label-key]')) {
+    control.setAttribute('aria-label', labels[control.dataset.labelKey]);
+    control.title = labels[control.dataset.labelKey];
+  }
+  const headings = [labels.paragraph, labels.heading1, labels.heading2, labels.heading3, labels.heading4];
+  const select = document.querySelector('#toolbar select.ql-header');
+  const picker = document.querySelector('#toolbar .ql-picker.ql-header');
+  for (const [index, option] of Array.from(select.options).entries()) option.textContent = headings[index];
+  for (const [index, item] of Array.from(picker.querySelectorAll('.ql-picker-item')).entries()) {
+    item.dataset.label = headings[index];
+    item.setAttribute('aria-label', headings[index]);
+  }
+  const pickerLabel = picker.querySelector('.ql-picker-label');
+  pickerLabel.dataset.label = headings[select.selectedIndex] || labels.paragraph;
+  pickerLabel.setAttribute('aria-label', labels.headingLevel);
+  const tooltip = quill.theme.tooltip.root;
+  tooltip.dataset.visitLink = labels.visitLink;
+  tooltip.dataset.enterLink = labels.enterLink;
+  tooltip.querySelector('input').setAttribute('aria-label', labels.enterLink);
+  const action = tooltip.querySelector('.ql-action');
+  action.dataset.editLink = labels.editLink;
+  action.dataset.saveLink = labels.saveLink;
+  const remove = tooltip.querySelector('.ql-remove');
+  remove.dataset.removeLink = labels.removeLink;
+  remove.setAttribute('aria-label', labels.removeLink);
+}
+function editorNotify(event, data) {
+  const bridge = window.EditorBridge;
+  if (!bridge) return;
+  if (bridge.postMessage) { bridge.postMessage(JSON.stringify(Object.assign({event}, data || {}))); return; }
+  if (event === 'ready') bridge.ready();
+  else if (event === 'content') bridge.contentChanged(data.html, data.text);
+  else if (event === 'size') bridge.resized(data.height);
+  else if (event === 'caret') bridge.revealCaret(data.top, data.bottom);
+}
+const privateImageSources = new Map();
+const privateImageRequests = new Set();
+function editorSemanticHtml() {
+  const container = document.createElement('div');
+  container.innerHTML = quill.getSemanticHTML();
+  for (const image of container.querySelectorAll('img[src]')) {
+    const original = privateImageSources.get(image.getAttribute('src'));
+    if (original) image.setAttribute('src', original);
+  }
+  return container.innerHTML;
+}
+function editorPrivateImages() {
+  // Android 的受限资源拦截已负责私有图片，其他宿主通过当前账号请求而非共享浏览器 Cookie。
+  if (!window.EditorBridge?.postMessage) return;
+  for (const image of quill.root.querySelectorAll('img[src]')) {
+    const source = image.getAttribute('src');
+    const cached = Array.from(privateImageSources.entries()).find(entry => entry[1] === source);
+    if (cached) { image.setAttribute('src', cached[0]); continue; }
+    try {
+      const url = new URL(source);
+      if (url.protocol === 'https:' && url.hostname === 'pic-private.zhihu.com' && !url.username && !url.password && !privateImageRequests.has(source)) {
+        privateImageRequests.add(source);
+        editorNotify('privateImage', {url:source});
+      }
+    } catch (_) {}
+  }
+}
+function editorSnapshot() {
+  return {html: editorSemanticHtml(), text: quill.getText(), index: lastSelection.index, length: lastSelection.length};
+}
+function publish() { editorNotify('content', editorSnapshot()); }
+let caretFrame = 0;
+function revealCaret() {
+  if (caretFrame || !window.EditorBridge) return;
+  caretFrame = requestAnimationFrame(() => {
+    caretFrame = 0;
+    const range = quill.hasFocus() && quill.getSelection();
+    if (!range) return;
+    const caret = quill.getBounds(range.index + range.length);
+    if (!caret) return;
+    const top = quill.container.getBoundingClientRect().top + window.scrollY;
+    editorNotify('caret', {top: Math.floor(top + caret.top), bottom: Math.ceil(top + caret.bottom)});
+  });
+}
+quill.on('text-change', () => { publish(); editorPrivateImages(); revealCaret(); });
+quill.on('selection-change', range => {
+  if (range) { lastSelection = range; editorNotify('selection', {index: range.index, length: range.length}); revealCaret(); }
+});
+document.getElementById('undo').onclick = () => { quill.history.undo(); publish(); };
+document.getElementById('redo').onclick = () => { quill.history.redo(); publish(); };
+window.editorLoad = function(html) {
+  quill.setContents(quill.clipboard.convert({ html: html || '<p><br></p>' }), 'silent');
+  quill.history.clear();
+  publish();
+  editorPrivateImages();
+};
+window.editorImage = function(url, width, height) {
+  const index = Math.min(lastSelection.index, quill.getLength() - 1);
+  quill.deleteText(index, lastSelection.length, 'user');
+  quill.insertEmbed(index, 'image', { url, width, height }, 'user');
+  quill.insertText(index + 1, '\n', 'user');
+  quill.setSelection(Math.min(index + 2, quill.getLength() - 1), 0, 'silent');
+  publish();
+};
+window.editorConfigure = function(enabled, placeholder, foreground, background, muted, labels) {
+  if (document.documentElement.lang !== labels.lang) localizeControls(labels);
+  quill.enable(enabled);
+  quill.root.setAttribute('data-placeholder', placeholder);
+  quill.root.setAttribute('aria-label', placeholder);
+  document.documentElement.style.setProperty('--foreground', foreground);
+  document.documentElement.style.setProperty('--background', background);
+  document.documentElement.style.setProperty('--muted', muted);
+};
+let editorResizeObserver;
+window.editorConnect = function() {
+  if (!editorResizeObserver) {
+    editorResizeObserver = new ResizeObserver(entries => {
+      editorNotify('size', {height: Math.ceil(entries[0].contentRect.height)});
+    });
+    editorResizeObserver.observe(document.body);
+  }
+  editorNotify('ready');
+};
+window.editorCommand = function(command) {
+  switch (command.action) {
+    case 'configure': editorConfigure(command.enabled, command.placeholder, command.foreground, command.background, command.muted, command.labels); break;
+    case 'load':
+      editorLoad(command.html);
+      lastSelection = {index: Math.min(command.index || 0, quill.getLength() - 1), length: 0};
+      lastSelection.length = Math.min(command.length || 0, quill.getLength() - 1 - lastSelection.index);
+      break;
+    case 'image': editorImage(command.url, command.width, command.height); break;
+    case 'imageSource':
+      if (typeof command.data === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,/.test(command.data) && privateImageRequests.has(command.url)) {
+        privateImageSources.set(command.data, command.url);
+        for (const image of quill.root.querySelectorAll('img[src]')) {
+          if (image.getAttribute('src') === command.url) image.setAttribute('src', command.data);
+        }
+      }
+      break;
+    case 'snapshot': return JSON.stringify(editorSnapshot());
+    default: throw new Error('Unknown editor action');
+  }
+  return '';
+};
+if (window.EditorBridge) editorConnect();
+</script>
+</body>
+</html>

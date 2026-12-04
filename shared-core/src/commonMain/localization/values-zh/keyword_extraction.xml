@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title">提取关键词</string>
+    <string name="input">待分析文本</string>
+    <string name="hanlp_engine">使用与 Android Full 相同的 HanLP 分词与 TextRank。</string>
+    <string name="apple_engine">使用 Apple Natural Language 分词与 TextRank。系统词典不同，且不含 HanLP 词性筛选，候选词可能与 Android Full 不同。</string>
+    <string name="web_engine">使用浏览器 Intl.Segmenter 分词与 TextRank。浏览器词典不同，且不含 HanLP 词性筛选，候选词可能与 Android Full 不同。</string>
+    <string name="unavailable">自动提取需要可用的分词器。Web 请使用支持中文 Intl.Segmenter 的浏览器；Lite 不包含 NLP。手动规则不受影响。</string>
+    <string name="hint">分析前 %1$d 个 UTF-16 字符。输出沿用 Android Full 至少两个 UTF-16 字符的长度要求，因此可能省略单字词。仅在模型已加载时使用 MMR 排序；提取不会下载模型。</string>
+    <string name="choose">选择关键词，组合为一条语义屏蔽短语。确认前不会保存。</string>
+    <string name="save">组合并添加短语</string>
+    <string name="failed">关键词提取失败，已有规则未改变，请重试。</string>
+    <string name="empty">未找到候选关键词。请尝试更长文本或手动添加短语；单字词和停用词不会输出。</string>
+</resources>

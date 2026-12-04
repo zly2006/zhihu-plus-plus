@@ -1,93 +1,40 @@
-# Sentence Embeddings Android Library
+# Android 句向量库
 
-This module builds an Android AAR library that includes Rust-based HuggingFace tokenizer functionality.
+本模块构建 Android AAR，包含基于 Rust 的 HuggingFace tokenizer 和 ONNX 句向量推理能力，供 Zhihu++ Full 使用。代码来源为 Shubham Panchal 的 [Sentence-Embeddings-Android](https://github.com/shubham0204/Sentence-Embeddings-Android)，保留原包名与 JNI API。
 
-## Prerequisites
+## 开发依赖
 
-### Local Development
-- Android Studio Arctic Fox or later
-- Android NDK 29.0.14206865 (installed via SDK Manager)
-- Rust toolchain (https://rustup.rs/)
-- cargo-ndk: `cargo install cargo-ndk`
+- 可用的 Android SDK、JDK 和 Gradle 环境，以 [模块构建脚本](build.gradle.kts) 为准；
+- Android NDK，版本以构建脚本的 `ndkVersion` 为准，通过 SDK Manager 安装；
+- [Rust 工具链](https://rustup.rs/)；
+- cargo-ndk：`cargo install cargo-ndk`。
 
-### Android Rust Targets
-Install the required Rust targets for Android:
+### Android Rust 目标
+
+Gradle 的 `androidTargets` 包含 `aarch64-linux-android` 和 `x86_64-linux-android`，分别生成 `arm64-v8a` 与 `x86_64` 原生库。安装对应目标：
+
 ```bash
-rustup target add aarch64-linux-android
-rustup target add armv7-linux-androideabi
-rustup target add i686-linux-android
-rustup target add x86_64-linux-android
+rustup target add aarch64-linux-android x86_64-linux-android
 ```
 
-## Building
+## 构建
 
-### Using Gradle (Recommended)
-The easiest way to build the AAR is through Gradle:
+在项目根目录执行：
 
 ```bash
-# From project root
 ./gradlew :sentence_embeddings:assembleRelease
 ```
 
-The AAR file will be generated at:
-```
+`preBuild` 依赖 `buildRustLib`，使用 cargo-ndk 编译 `rs-hf-tokenizer`，并将原生库放入本模块的 `src/main/jniLibs/`。AAR 输出位置：
+
+```text
 sentence_embeddings/build/outputs/aar/sentence_embeddings-release.aar
 ```
 
-### Using Shell Script (Alternative)
-You can also build the Rust library manually:
+## 故障排查
 
-```bash
-cd rs-hf-tokenizer
-./build-android.sh
-```
+找不到 NDK 时，确认已安装构建脚本指定的版本；需要显式指定时，将 `ANDROID_NDK_HOME` 设为该 NDK 的安装目录。缺少 Rust 目标或 cargo-ndk 时，按上面的开发依赖补齐。
 
-This will create `jniLibs/` directory with the compiled native libraries for all Android architectures.
+## 许可
 
-## CI/CD
-
-The GitHub Actions workflow automatically:
-1. Sets up Rust toolchain
-2. Installs cargo-ndk
-3. Adds Android Rust targets
-4. Installs Android NDK
-5. Builds the AAR with `./gradlew :sentence_embeddings:assembleRelease`
-
-## Architecture Support
-
-The library is built for the following Android architectures:
-- arm64-v8a (64-bit ARM)
-- armeabi-v7a (32-bit ARM)
-- x86 (32-bit x86)
-- x86_64 (64-bit x86)
-
-## Integration
-
-Add to your app's `build.gradle.kts`:
-
-```kotlin
-dependencies {
-    implementation(project(":sentence_embeddings"))
-}
-```
-
-## Troubleshooting
-
-### NDK not found
-Make sure `ANDROID_NDK_HOME` is set:
-```bash
-export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
-```
-
-### Rust targets not installed
-Run the target installation command from Prerequisites section.
-
-### cargo-ndk not found
-Install it with:
-```bash
-cargo install cargo-ndk
-```
-
-## License
-
-See LICENSE file in the project root.
+本模块的来源署名与 Apache-2.0 许可见 [LICENSE](LICENSE)。
