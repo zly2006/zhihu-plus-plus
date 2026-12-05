@@ -23,10 +23,13 @@ import UIKit
 @main
 struct ZhihuPlusPlusApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var systemOverlays = SystemOverlayState()
 
     var body: some Scene {
         WindowGroup {
-            ComposeRoot().ignoresSafeArea(.all)
+            ComposeRoot(systemOverlays: systemOverlays).ignoresSafeArea(.all)
+                // 图片预览期间由共享宿主请求自动隐藏主屏指示条；UIKit 偏好在 Kotlin 子类中无法覆盖。
+                .persistentSystemOverlays(systemOverlays.homeIndicatorHidden ? .hidden : .automatic)
                 .onOpenURL { url in
                     if !PlatformIncomingLinksKt.handlePlatformIncomingUrl(value: url.absoluteString) {
                         Logger().notice("Unsupported incoming content link")
@@ -48,9 +51,17 @@ private final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
+private final class SystemOverlayState: ObservableObject {
+    @Published var homeIndicatorHidden = false
+}
+
 private struct ComposeRoot: UIViewControllerRepresentable {
+    let systemOverlays: SystemOverlayState
+
     func makeUIViewController(context: Context) -> UIViewController {
-        IosZhihuMainKt.makeIosViewController()
+        IosZhihuMainKt.makeIosViewController { [systemOverlays] hidden in
+            systemOverlays.homeIndicatorHidden = hidden.boolValue
+        }
     }
 
     // SwiftUI has no state to push into the shared navigation or its controller.

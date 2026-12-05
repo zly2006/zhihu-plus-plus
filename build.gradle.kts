@@ -21,6 +21,8 @@ import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenPlugin
 import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec
 import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsPlugin
+import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsRootPlugin
+import org.jetbrains.kotlin.gradle.targets.wasm.npm.WasmNpmExtension
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -34,6 +36,13 @@ plugins {
     alias(libs.plugins.kotlin.plugin.serialization) apply false
     alias(libs.plugins.ksp) apply false
     id("zhihu.formatting")
+}
+
+plugins.withType<WasmNodeJsRootPlugin> {
+    extensions.configure<WasmNpmExtension> {
+        // Ktor 的 Node 分支仍声明旧 ws；在 npm 解析入口统一采用安全修复版。
+        override("ws", libs.versions.ws.get())
+    }
 }
 
 // Web 使用已安装的 Node/npm；优化器的官方发行仓库由 settings 限定。

@@ -20,6 +20,7 @@ use std::env;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::process::{exit, Command};
+use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter, CompressionMethod};
 use dotenv::dotenv;
 
@@ -245,7 +246,7 @@ fn recompress_apk(input_path: &str, output_path: &str) -> Result<(), Box<dyn std
     // 遍历原始APK中的所有文件，跳过旧的签名文件
     for i in 0..archive.len() {
         let mut file = archive.by_index(i)?;
-        let file_name = file.name().to_string();
+        let file_name = file.name()?.into_owned();
 
         // 跳过META-INF中的签名相关文件
         if file_name.starts_with("META-INF/") &&
@@ -262,13 +263,13 @@ fn recompress_apk(input_path: &str, output_path: &str) -> Result<(), Box<dyn std
         file.read_to_end(&mut buffer)?;
 
         // 根据文件类型选择压缩策略
-        let options: zip::write::FileOptions<'_, ()> = if should_store_uncompressed(&file_name) {
+        let options: SimpleFileOptions = if should_store_uncompressed(&file_name) {
             // 某些文件需要保持未压缩状态
-            zip::write::FileOptions::default()
+            SimpleFileOptions::default()
                 .compression_method(CompressionMethod::Stored)
         } else {
             // 其他文件使用最高压缩等级
-            zip::write::FileOptions::default()
+            SimpleFileOptions::default()
                 .compression_method(CompressionMethod::Deflated)
                 .compression_level(Some(9)) // 最高压缩等级
         };

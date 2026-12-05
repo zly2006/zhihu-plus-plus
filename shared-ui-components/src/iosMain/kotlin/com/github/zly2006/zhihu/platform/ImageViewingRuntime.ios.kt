@@ -18,6 +18,22 @@
 package com.github.zly2006.zhihu.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.window.DialogProperties
+
+/** 宿主控制器提供：图片预览打开期间请求隐藏状态栏；与阅读沉浸式分开，互不覆盖。 */
+val LocalIosImageViewerSystemBars = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 @Composable
-actual fun rememberImageGalleryOpener(): ImageGalleryOpener = rememberComposeImageGalleryOpener()
+actual fun rememberImageGalleryOpener(): ImageGalleryOpener = rememberComposeImageGalleryOpener(
+    // 铺到安全区外，黑底覆盖刘海与底部区域；工具栏自行避让安全区。
+    dialogProperties = DialogProperties(usePlatformDefaultWidth = false, usePlatformInsets = false),
+    whileShowing = {
+        val update = LocalIosImageViewerSystemBars.current
+        DisposableEffect(update) {
+            update(true)
+            onDispose { update(false) }
+        }
+    },
+)

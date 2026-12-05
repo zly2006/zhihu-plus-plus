@@ -49,11 +49,6 @@ android {
         .getByName("main")
         .assets.directories
         .add(rootProject.file("shared-export/src/commonMain/resources").path)
-    if (rootProject.extensions.extraProperties.has("zhihuUpstreamInputs")) {
-        val upstreamInputs = rootProject.extensions.extraProperties["zhihuUpstreamInputs"] as String
-        val mainAssets = sourceSets.getByName("main").assets
-        mainAssets.directories.add(File(upstreamInputs, "assets").path)
-    }
 
     defaultConfig {
         applicationId = "com.github.zly2006.zhplus"

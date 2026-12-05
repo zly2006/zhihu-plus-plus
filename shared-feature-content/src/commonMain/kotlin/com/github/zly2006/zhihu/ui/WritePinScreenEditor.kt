@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.zly2006.zhihu.editor.UploadedZhihuImage
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.MarkdownShortcut
@@ -154,7 +155,7 @@ private fun WritePinTitleField(
                         text = ContentStrings.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = LocalAppSkinTokens.current.onSurfaceVariantSummary,
                     )
                 }
                 innerTextField()
@@ -201,7 +202,7 @@ internal fun ColumnScope.WritePinMarkdownEditor(
                         Text(
                             text = ContentStrings.pinPlaceholder,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = LocalAppSkinTokens.current.onSurfaceVariantSummary,
                         )
                     }
                     innerTextField()

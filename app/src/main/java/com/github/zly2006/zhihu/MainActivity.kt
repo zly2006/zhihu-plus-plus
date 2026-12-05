@@ -402,7 +402,7 @@ class MainActivity : ComponentActivity() {
                 val clip = clipboardManager.primaryClip
                 if (clip != null && clip.itemCount > 0) {
                     val text = clip.getItemAt(0).text
-                    if (text != null) {
+                    if (text != null && text.toString() != AndroidArticleNavigationHandoff.ownClipboardText) {
                         val regex = Regex("""https?://[-a-zA-Z0-9@:%_+.~#?&/=]*""")
                         val destination = regex.findAll(text).firstNotNullOfOrNull {
                             resolveContent(it.value)
@@ -425,10 +425,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (::navHost.isInitialized) handleIntentData(intent)
+        if (::navHost.isInitialized) handleIntentData(intent, newIntent = true)
     }
 
-    private fun handleIntentData(incomingIntent: Intent): Boolean {
+    /** [newIntent] 是运行中收到的新链接，同一目标也要打开；冷启动、重新获得焦点和重建时重读同一 Intent 才去重。 */
+    private fun handleIntentData(incomingIntent: Intent, newIntent: Boolean = false): Boolean {
         val notifications = androidSystemNotifications(this)
         if (notifications.handles(incomingIntent)) {
             if (!::navHost.isInitialized) return true
@@ -452,7 +453,7 @@ class MainActivity : ComponentActivity() {
             incomingIntent.data = null
             navigate(destination)
         } else if (destination != null) {
-            if (forceNavigation || destination != AndroidArticleNavigationHandoff.clipboardDestination) {
+            if (newIntent || forceNavigation || destination != AndroidArticleNavigationHandoff.clipboardDestination) {
                 AndroidArticleNavigationHandoff.markClipboardDestination(destination)
                 navigate(destination, popup = true)
             }

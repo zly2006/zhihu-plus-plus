@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -29,9 +30,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -141,7 +144,15 @@ internal fun WindowUserMessageLayer() {
         host.layers.add(layer)
         onDispose { host.layers.remove(layer) }
     }
-    if (host.layers.lastOrNull() === layer) {
+    if (host.layers.lastOrNull() !== layer) return
+    val message = host.currentMessage
+    val lastMessage = remember(host) { mutableStateOf<SnackbarData?>(null) }
+    if (message != null && lastMessage.value !== message) SideEffect { lastMessage.value = message }
+    /**
+     * 每条消息新建 Popup：新窗口按实际内容尺寸定位后才显示。复用窗口时内容从空变大，
+     * 会先在按零宽算出的旧位置（偏右）画出一帧。消息结束后保留最后一个窗口，让退场动画走完。
+     */
+    key(message ?: lastMessage.value ?: return) {
         Popup(
             popupPositionProvider = WindowMessagePositionProvider,
             properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false),

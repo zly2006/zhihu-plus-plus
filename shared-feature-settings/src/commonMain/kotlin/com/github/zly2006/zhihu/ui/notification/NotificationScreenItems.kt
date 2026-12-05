@@ -154,10 +154,11 @@ internal fun NotificationItemView(
                             modifier = Modifier.padding(top = AppDimens.Space4),
                         )
                     }
+                    // 引用与来源和标题同列对齐，点击目标仍与正文分开。
+                    NotificationItemQuotedContent(notification, navigate)
                 }
             }
 
-            NotificationItemQuotedContent(notification, navigate)
             actions()
         }
     }
@@ -173,8 +174,8 @@ internal fun NotificationItemQuotedContent(
     val source = notification.targetSource
     val image = source?.previewImage
     if (quotedPreview.isNotBlank() || sourceText.isNotBlank() || image != null) {
-        Spacer(modifier = Modifier.height(10.dp))
-        Column(Modifier.fillMaxWidth().padding(start = AppDimens.Space12), verticalArrangement = Arrangement.spacedBy(AppDimens.Space4)) {
+        Spacer(modifier = Modifier.height(AppDimens.Space8))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppDimens.Space4)) {
             if (quotedPreview.isNotBlank()) {
                 NotificationPreviewText(
                     html = quotedPreview,
@@ -217,13 +218,10 @@ internal fun NotificationItemQuotedContent(
 
 private fun MobileNotificationTimelineItem.displaySubtitle(): String {
     val subtitle = content?.subTitle?.takeIf { it.isNotBlank() }.orEmpty()
-    if ((!subtitle.endsWith("：") && subtitle.startsWith("评论了")) ||
-        subtitle.startsWith("赞同了") ||
-        subtitle.startsWith("喜欢了")
-    ) {
-        return "$subtitle："
-    }
-    return subtitle
+    if (!subtitle.startsWith("评论了") && !subtitle.startsWith("赞同了") && !subtitle.startsWith("喜欢了")) return subtitle
+    // 冒号只引出紧随其后的正文；没有正文时下一行是时间。
+    val action = subtitle.removeSuffix("：")
+    return if (bodyPreview.isNotBlank()) "$action：" else action
 }
 
 private fun MobileNotificationTimelineItem.sourceText(): String =

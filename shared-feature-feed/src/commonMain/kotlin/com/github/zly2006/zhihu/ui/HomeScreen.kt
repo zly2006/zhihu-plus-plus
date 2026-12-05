@@ -72,7 +72,6 @@ import com.github.zly2006.zhihu.ui.components.AppDialog
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppFilledTonalIconButton
 import com.github.zly2006.zhihu.ui.components.AppIcon
-import com.github.zly2006.zhihu.ui.components.AppTooltip
 import com.github.zly2006.zhihu.ui.components.BlockByKeywordsDialog
 import com.github.zly2006.zhihu.ui.components.DraggableFabColumn
 import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockConfirmDialog
@@ -493,28 +492,26 @@ fun HomeScreen(
                 bottomAvoidance = bottomPadding + AppDimens.Space16,
             ) {
                 val label = FeedStrings.copy
-                AppTooltip(label, above = true) {
-                    AppFilledTonalIconButton(
-                        onClick = {
-                            val data = viewModel.diagnosticsSnapshot()
-                            // 保留浏览器复制所需的当前点击授权。
-                            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                try {
-                                    currentCoroutineContext().ensureActive()
-                                    paginationEnvironment.setPlainTextClipboard("data", data)
-                                    currentCoroutineContext().ensureActive()
-                                    userMessages.showShortMessage(FeedStrings.debugDataCopied)
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    userMessages.showLongMessage(DomainStrings.clipboardDenied)
-                                }
+                AppFilledTonalIconButton(
+                    onClick = {
+                        val data = viewModel.diagnosticsSnapshot()
+                        // 保留浏览器复制所需的当前点击授权。
+                        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            try {
+                                currentCoroutineContext().ensureActive()
+                                paginationEnvironment.setPlainTextClipboard("data", data)
+                                currentCoroutineContext().ensureActive()
+                                userMessages.showShortMessage(FeedStrings.debugDataCopied)
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                userMessages.showLongMessage(DomainStrings.clipboardDenied)
                             }
-                        },
-                        modifier = Modifier.size(AppDimens.TouchTarget),
-                    ) {
-                        AppIcon(Icons.Outlined.ContentCopy, label, Modifier.size(AppDimens.IconSizeCompact))
-                    }
+                        }
+                    },
+                    modifier = Modifier.size(AppDimens.TouchTarget),
+                ) {
+                    AppIcon(Icons.Outlined.ContentCopy, label, Modifier.size(AppDimens.IconSizeCompact))
                 }
             }
         }

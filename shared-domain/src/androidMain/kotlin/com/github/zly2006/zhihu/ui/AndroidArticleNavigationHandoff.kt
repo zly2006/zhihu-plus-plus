@@ -26,4 +26,12 @@ object AndroidArticleNavigationHandoff {
     fun markClipboardDestination(destination: NavDestination) {
         clipboardDestination = destination
     }
+
+    /** 应用自己复制或交给系统分享的文本；在分享面板里复制后原样回到剪贴板，不能再当作外部链接打开。 */
+    var ownClipboardText: String? = null
+        private set
+
+    fun markOwnClipboardText(text: String) {
+        ownClipboardText = text
+    }
 }

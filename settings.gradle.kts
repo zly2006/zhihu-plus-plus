@@ -78,9 +78,6 @@ val upstreamInputs =
         null
     }
 upstreamInputs?.let { inputs ->
-    gradle.beforeProject {
-        if (path == ":") extensions.extraProperties.set("zhihuUpstreamInputs", inputs.absolutePath)
-    }
     val upstreamRecipe = JsonSlurper().parse(file("gradle/upstream-sources.lock.json")) as Map<*, *>
     for ((sourceName, metadata) in upstreamRecipe["sources"] as Map<*, *>) {
         val source = metadata as Map<*, *>

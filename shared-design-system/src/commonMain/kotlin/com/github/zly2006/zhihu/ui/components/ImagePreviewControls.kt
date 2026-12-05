@@ -20,8 +20,11 @@ package com.github.zly2006.zhihu.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -64,14 +67,16 @@ fun ImagePreviewToolbar(
     modifier: Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
+    // 预览可铺满整屏（含刘海与主屏指示条区域），按钮仍留在安全区内。
+    val safeModifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing)
     if (settingSkinIsMiuix()) {
-        AppFloatingToolbar(modifier = modifier.padding(AppDimens.Space12)) {
+        AppFloatingToolbar(modifier = safeModifier.padding(AppDimens.Space12)) {
             /** 材质由整组容器绘制，内部按钮只提供点击反馈。 */
             CompositionLocalProvider(LocalAppGlassEnabled provides false) { content() }
         }
     } else {
         Row(
-            modifier = modifier.background(Color.Black.copy(alpha = 0.6f)),
+            modifier = safeModifier.background(Color.Black.copy(alpha = 0.6f)),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )

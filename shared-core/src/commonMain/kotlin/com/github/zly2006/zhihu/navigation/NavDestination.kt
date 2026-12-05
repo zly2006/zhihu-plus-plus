@@ -545,7 +545,7 @@ fun resolveContent(url: Url): NavDestination? {
         } else if (url.host == "answers") {
             val answerId = segments[0].toLong()
             return Article(type = ArticleType.Answer, id = answerId)
-        } else if (url.host == "questions") {
+        } else if (url.host == "question" || url.host == "questions") {
             val questionId = segments[0].toLong()
             return Question(questionId)
         } else if (url.host == "feed") {

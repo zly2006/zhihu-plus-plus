@@ -23,12 +23,12 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
@@ -62,10 +62,11 @@ internal fun notificationListPadding(insets: PaddingValues): PaddingValues {
 @Composable
 internal fun Modifier.openNotificationTarget(destination: NavDestination?, navigate: (NavDestination) -> Unit, label: String, shape: Shape = RoundedCornerShape(AppDimens.SmallCornerRadius)): Modifier =
     if (destination == null) {
-        this
+        // 已删除等无目标区域仍占据命中，相邻目标的扩展触摸范围不会越界接管这里的点击。
+        pointerInput(Unit) {}
     } else {
-        // 将最小热区留在本区域内，避免旁边已删除的内容被判为点击另一目标。
-        contentClickable(onClickLabel = label, shape = shape) { navigate(destination) }.minimumInteractiveComponentSize()
+        // 按内容自然排布；小区域的触摸放大由系统扩展热区负责，不撑大布局。
+        contentClickable(onClickLabel = label, shape = shape) { navigate(destination) }
     }
 
 @Composable

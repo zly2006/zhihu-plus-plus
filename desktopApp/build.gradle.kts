@@ -162,9 +162,6 @@ val mergeDesktopLicenses =
 tasks.named<ProcessResources>("processResources") {
     from(mergeDesktopLicenses.flatMap { it.outputFile })
     from(files(pdfFontResources).builtBy(preparePdfFonts))
-    if (rootProject.extensions.extraProperties.has("zhihuUpstreamInputs")) {
-        from(File(rootProject.extensions.extraProperties["zhihuUpstreamInputs"] as String, "assets"))
-    }
 }
 
 kotlin {

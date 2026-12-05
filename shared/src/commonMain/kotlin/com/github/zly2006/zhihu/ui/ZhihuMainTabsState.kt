@@ -89,6 +89,8 @@ class ZhihuMainTabsState internal constructor(
 
     internal var scrollToTopTrigger by mutableIntStateOf(0)
     internal var isBottomBarVisible by mutableStateOf(true)
+
+    /** 底栏最近一次显示时的完整高度；自动隐藏移出后保留，供固定位置的浮控避让。 */
     internal var navigationBarHeightPx by mutableIntStateOf(0)
 
     internal val bottomBarScrollConnection: NestedScrollConnection = object : NestedScrollConnection {

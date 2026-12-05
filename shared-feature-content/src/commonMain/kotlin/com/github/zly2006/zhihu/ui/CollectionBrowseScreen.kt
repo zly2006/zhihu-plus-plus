@@ -193,7 +193,7 @@ fun CollectionBrowseScreen(
     AppScaffold(
         modifier = Modifier
             .fillMaxSize()
-            .padding(contentPadding),
+            .outerPaddingBelowTopBar(contentPadding),
         topBar = {
             AppCompactTopBar(
                 title = ContentStrings.collections,

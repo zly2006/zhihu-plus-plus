@@ -522,13 +522,19 @@ fun ArticleScreen(
     }
     val direction = LocalLayoutDirection.current
     val safeDrawing = WindowInsets.safeDrawing.asPaddingValues()
-    val floatingInsets = PaddingValues(
+    val floatingBottomBase = maxOf(safeDrawing.calculateBottomPadding(), WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()) +
+        readingPlayerOverlayPadding
+
+    fun floatingInsets(bottomBarHeightPx: Float) = PaddingValues(
         start = safeDrawing.calculateStartPadding(direction),
         top = maxOf(safeDrawing.calculateTopPadding(), with(density) { topBarState.heightPx.toDp() }),
         end = safeDrawing.calculateEndPadding(direction),
-        bottom = maxOf(safeDrawing.calculateBottomPadding(), WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()) +
-            readingPlayerOverlayPadding + if (isImmersiveMode) 0.dp else with(density) { bottomBarState.visibleHeightPx.toDp() },
+        bottom = floatingBottomBase + if (isImmersiveMode) 0.dp else with(density) { bottomBarHeightPx.toDp() },
     )
+
+    val floatingInsets = floatingInsets(bottomBarState.visibleHeightPx)
+    // 翻页按钮按完整底栏高度避让，底栏自动隐藏时位置保持不变。
+    val pageTurnInsets = floatingInsets(bottomBarState.heightPx)
     val hasNextAnswerButton = isAnswer && buttonSkipAnswer && !isImmersiveMode
     val hasListNavigationButton = !legacyWebViewActive && !isImmersiveMode && listFloatingControlsEnabled()
     val navigationBottomGap = if (hasNextAnswerButton) AppDimens.TouchTarget + AppDimens.Space8 else 0.dp
@@ -611,7 +617,7 @@ fun ArticleScreen(
                     ),
             )
 
-            Box(Modifier.matchParentSize().padding(floatingInsets)) {
+            Box(Modifier.matchParentSize().padding(pageTurnInsets)) {
                 PageTurnFab(viewportTarget = pageTurnTarget)
             }
             if (hasNextAnswerButton) {

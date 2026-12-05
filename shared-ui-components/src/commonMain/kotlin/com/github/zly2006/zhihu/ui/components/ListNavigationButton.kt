@@ -123,36 +123,35 @@ fun BoxScope.ListNavigationButton(
                     reverseLayout -> WidgetsStrings.backToLatest
                     else -> WidgetsStrings.backToTop
                 }
-                AppTooltip(label, above = true) {
-                    AppFilledTonalIconButton(
-                        onClick = {
-                            if (showRefresh) {
-                                if (refreshEnabled && !isRefreshing) onRefresh()
-                            } else {
-                                scope.launch {
-                                    when (scrollState) {
-                                        is LazyListState -> scrollState.animateScrollToItem(0)
-                                        is ScrollState -> scrollState.animateScrollTo(0)
-                                        else -> Unit
-                                    }
+                // 长按用于拖动，不再挂长按提示；名称由无障碍标签提供。
+                AppFilledTonalIconButton(
+                    onClick = {
+                        if (showRefresh) {
+                            if (refreshEnabled && !isRefreshing) onRefresh()
+                        } else {
+                            scope.launch {
+                                when (scrollState) {
+                                    is LazyListState -> scrollState.animateScrollToItem(0)
+                                    is ScrollState -> scrollState.animateScrollTo(0)
+                                    else -> Unit
                                 }
                             }
-                        },
-                        enabled = canGoBack || (refreshEnabled && !isRefreshing),
-                        modifier = draggableModifier.alpha(opacity).testTag(testTag).semantics { contentDescription = label },
-                    ) {
-                        if (refreshing) {
-                            AppSpinner(size = AppDimens.IconSizeMedium, color = LocalContentColor.current)
-                        } else {
-                            AppIcon(
-                                imageVector = when {
-                                    showRefresh -> Icons.Default.Refresh
-                                    reverseLayout -> Icons.Default.VerticalAlignBottom
-                                    else -> Icons.Default.VerticalAlignTop
-                                },
-                                contentDescription = null,
-                            )
                         }
+                    },
+                    enabled = canGoBack || (refreshEnabled && !isRefreshing),
+                    modifier = draggableModifier.alpha(opacity).testTag(testTag).semantics { contentDescription = label },
+                ) {
+                    if (refreshing) {
+                        AppSpinner(size = AppDimens.IconSizeMedium, color = LocalContentColor.current)
+                    } else {
+                        AppIcon(
+                            imageVector = when {
+                                showRefresh -> Icons.Default.Refresh
+                                reverseLayout -> Icons.Default.VerticalAlignBottom
+                                else -> Icons.Default.VerticalAlignTop
+                            },
+                            contentDescription = null,
+                        )
                     }
                 }
             }

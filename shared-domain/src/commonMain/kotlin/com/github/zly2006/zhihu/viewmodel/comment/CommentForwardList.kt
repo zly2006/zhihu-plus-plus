@@ -251,31 +251,41 @@ class CommentForwardList private constructor(
 
     private val pendingLikes = mutableStateMapOf<String, Unit>()
 
-    /** 只接受当前展示对象；请求中的同一目标、只读页和未知关系均不写入。 */
-    fun canToggleLike(forward: CommentForward, preview: CommentForward.Preview? = null, readOnly: Boolean): Boolean = account.sessionLock.withLock {
-        if (readOnly || !account.isCurrent || isRefreshing || items.none { it === forward }) return@withLock false
-        val key = if (preview == null) {
-            val pin = forward.commentPin ?: return@withLock false
-            if (forward.isLiked == null) return@withLock false
-            "pin:${pin.id}"
+    /**
+     * 界面可能仍持有刷新前的等值对象，按 ID 对应当前列表条目；返回操作键与当前点赞状态。
+     * 已不在列表中的条目、缺少评论 ID 和未知关系均不可写入。
+     */
+    private fun likeTarget(forward: CommentForward, preview: CommentForward.Preview?): Pair<String, Boolean>? {
+        val row = items.firstOrNull { it.id == forward.id } ?: return null
+        return if (preview == null) {
+            val pin = row.commentPin ?: return null
+            "pin:${pin.id}" to (row.isLiked ?: return null)
         } else {
-            val id = preview.commentId ?: return@withLock false
-            if (preview.liked == null || forward.comments?.list?.none { it === preview } != false) return@withLock false
-            "comment:$id"
+            val id = preview.commentId ?: return null
+            val current = row.comments?.list?.firstOrNull { it.commentId == id } ?: return null
+            "comment:$id" to (current.liked ?: return null)
         }
+    }
+
+    /** 与其他列表一致，刷新期间仍可点赞；只拦截请求中的同一目标、只读页和无法对应当前条目的目标。 */
+    fun canToggleLike(forward: CommentForward, preview: CommentForward.Preview? = null, readOnly: Boolean): Boolean = account.sessionLock.withLock {
+        if (readOnly || !account.isCurrent) return@withLock false
+        val (key, _) = likeTarget(forward, preview) ?: return@withLock false
         key !in pendingLikes
     }
 
-    /** 成功才回写 items；返回可展示的失败，取消和已失效的回执不当成业务失败。 */
+    /**
+     * 成功后按 ID 回写当前条目，期间刷新替换的列表同样生效；条目已是目标状态（刷新取到了新结果）时不重复计数。
+     * 点赞数只以 reaction.statistics.up_vote_count 为准，回执只用于确认成功。返回可展示的失败，取消不当成业务失败。
+     */
     suspend fun toggleLike(forward: CommentForward, preview: CommentForward.Preview? = null, readOnly: Boolean): String? {
         currentCoroutineContext().ensureActive()
-        val key = if (preview == null) "pin:${forward.commentPin?.id}" else "comment:${preview.commentId}"
-        val generation = account.sessionLock.withLock {
+        val (key, liked) = account.sessionLock.withLock {
             if (!canToggleLike(forward, preview, readOnly)) return@withLock null
+            val (key, current) = requireNotNull(likeTarget(forward, preview))
             pendingLikes[key] = Unit
-            pageGeneration
+            key to !current
         } ?: return null
-        val liked = !(if (preview == null) requireNotNull(forward.isLiked) else requireNotNull(preview.liked))
 
         fun updatedCount(count: Int?): Int? = count?.let { (it.toLong() + if (liked) 1 else -1).coerceIn(0, Int.MAX_VALUE.toLong()).toInt() }
         try {
@@ -286,31 +296,37 @@ class CommentForwardList private constructor(
                 "https://www.zhihu.com/api/v4/comments/${requireNotNull(preview.commentId)}/like"
             }
             val method = if (liked) HttpMethod.Post else HttpMethod.Delete
-            val count = account.request(url, method).confirmedLike(url, method, requireBody = preview == null)
+            account.request(url, method).confirmedLike(url, method, requireBody = preview == null)
             currentCoroutineContext().ensureActive()
             account.sessionLock.withLock {
-                if (account.isCurrent && generation == pageGeneration) {
-                    items = items.map { row ->
-                        if (preview == null) {
-                            if (row.id != forward.id) return@map row
-                            row.copy(
-                                reaction = CommentForward.Reaction(
-                                    statistics = CommentForward.Reaction.Statistics(count ?: updatedCount(row.reaction?.statistics?.upVoteCount)),
-                                    relation = CommentForward.Reaction.Relation(if (liked) "up" else "neutral"),
-                                ),
-                            )
-                        } else {
-                            val comments = row.comments ?: return@map row
-                            val list = comments.list ?: return@map row
-                            if (list.none { it.commentId == preview.commentId }) return@map row
-                            row.copy(
-                                comments = comments.copy(
-                                    list = list.map { comment ->
-                                        if (comment.commentId == preview.commentId) comment.copy(liked = liked, likeCount = updatedCount(comment.likeCount)) else comment
-                                    },
-                                ),
-                            )
-                        }
+                if (!account.isCurrent) return@withLock
+                items = items.map { row ->
+                    if (row.id != forward.id) return@map row
+                    if (preview == null) {
+                        if (row.isLiked == liked) return@map row
+                        val reaction = row.reaction ?: CommentForward.Reaction()
+                        row.copy(
+                            reaction = reaction.copy(
+                                statistics = (reaction.statistics ?: CommentForward.Reaction.Statistics()).let {
+                                    it.copy(upVoteCount = updatedCount(it.upVoteCount))
+                                },
+                                relation = CommentForward.Reaction.Relation(if (liked) "up" else "neutral"),
+                            ),
+                        )
+                    } else {
+                        val comments = row.comments ?: return@map row
+                        val list = comments.list ?: return@map row
+                        row.copy(
+                            comments = comments.copy(
+                                list = list.map { comment ->
+                                    if (comment.commentId != preview.commentId || comment.liked == liked) {
+                                        comment
+                                    } else {
+                                        comment.copy(liked = liked, likeCount = updatedCount(comment.likeCount))
+                                    }
+                                },
+                            ),
+                        )
                     }
                 }
             }
@@ -318,7 +334,7 @@ class CommentForwardList private constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            return if (account.isCurrent && generation == pageGeneration) zhihuFetchFailureMessage(error) else null
+            return if (account.isCurrent) zhihuFetchFailureMessage(error) else null
         } finally {
             account.sessionLock.withLock { pendingLikes.remove(key) }
         }

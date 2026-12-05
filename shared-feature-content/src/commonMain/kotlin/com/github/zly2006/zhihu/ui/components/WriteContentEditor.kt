@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 
 @Composable
 fun WriteContentMarkdownEditor(
@@ -76,7 +77,7 @@ fun WriteContentMarkdownEditor(
                         Text(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = LocalAppSkinTokens.current.onSurfaceVariantSummary,
                         )
                     }
                     innerTextField()

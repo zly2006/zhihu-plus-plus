@@ -321,9 +321,10 @@ internal fun PeopleActivityCard(
                     }
                 }
                 if (activity.likes != null || activity.favorites != null || activity.comments != null) {
+                    // 统计按内容宽度从起始边排列，不平分整行。
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space16),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         activity.likes?.let { count ->
@@ -332,7 +333,6 @@ internal fun PeopleActivityCard(
                                 ReaderStrings.likes,
                                 count,
                                 clickLabel = ReaderStrings.viewLikesDetail.takeIf { destination != null },
-                                modifier = Modifier.weight(1f).widthIn(min = AppDimens.Space80),
                             ) {
                                 destination?.let(navigator.onNavigate)
                             }
@@ -343,7 +343,6 @@ internal fun PeopleActivityCard(
                                 ReaderStrings.saves,
                                 count,
                                 clickLabel = ReaderStrings.manageSavesDetail.takeIf { destination is Article },
-                                modifier = Modifier.weight(1f).widthIn(min = AppDimens.Space80),
                             ) {
                                 destination?.let(navigator.onNavigate)
                             }
@@ -355,7 +354,6 @@ internal fun PeopleActivityCard(
                                 ReaderStrings.comments,
                                 count,
                                 clickLabel = ReaderStrings.viewComments.takeIf { supported },
-                                modifier = Modifier.weight(1f).widthIn(min = AppDimens.Space80),
                             ) {
                                 destination?.let(onComments)
                             }
@@ -377,7 +375,7 @@ private fun ActivityStat(icon: ImageVector, label: String, count: Int, clickLabe
             .then(if (clickLabel == null) Modifier else Modifier.contentClickable(onClickLabel = clickLabel, onClick = onClick))
             .semantics(mergeDescendants = true) {}
             .padding(AppDimens.Space4),
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIcon(

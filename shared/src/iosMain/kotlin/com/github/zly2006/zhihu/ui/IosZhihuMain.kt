@@ -39,6 +39,7 @@ import com.github.zly2006.zhihu.account.rememberAccountQrConfirmationOpener
 import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.notification.AppleSystemNotificationHost
 import com.github.zly2006.zhihu.notification.installAppleSystemNotificationDelegate
+import com.github.zly2006.zhihu.platform.LocalIosImageViewerSystemBars
 import com.github.zly2006.zhihu.platform.applySavedAppLanguage
 import com.github.zly2006.zhihu.reading.ReadingPlayerHost
 import com.github.zly2006.zhihu.runtime.account.LocalZhihuAccountStore
@@ -70,15 +71,23 @@ fun installIosSystemNotifications(): Boolean {
     return installAppleSystemNotificationDelegate()
 }
 
+/**
+ * [onHomeIndicatorHiddenChange] 由 Swift 宿主接到 SwiftUI 的 persistentSystemOverlays：
+ * UIKit 的主屏指示条偏好声明在分类里，Kotlin 子类无法覆盖。
+ */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
-fun makeIosViewController(): UIViewController = IosReadingContainerController().apply {
-    content = makeIosContentController(::setReadingImmersive)
-}
+fun makeIosViewController(onHomeIndicatorHiddenChange: (Boolean) -> Unit): UIViewController =
+    IosReadingContainerController(onHomeIndicatorHiddenChange).apply {
+        content = makeIosContentController(::setReadingImmersive, ::setImageViewerImmersive)
+    }
 
 @OptIn(ExperimentalForeignApi::class)
-private class IosReadingContainerController : UIViewController(nibName = null, bundle = null) {
+private class IosReadingContainerController(
+    private val onHomeIndicatorHiddenChange: (Boolean) -> Unit,
+) : UIViewController(nibName = null, bundle = null) {
     lateinit var content: UIViewController
     private var readingImmersive = false
+    private var imageViewerImmersive = false
 
     fun setReadingImmersive(value: Boolean) {
         if (readingImmersive == value) return
@@ -86,7 +95,15 @@ private class IosReadingContainerController : UIViewController(nibName = null, b
         setNeedsStatusBarAppearanceUpdate()
     }
 
-    override fun prefersStatusBarHidden(): Boolean = readingImmersive
+    /** 图片预览与阅读沉浸式分开记录，关闭预览不会让仍处于沉浸式的阅读页露出状态栏。 */
+    fun setImageViewerImmersive(value: Boolean) {
+        if (imageViewerImmersive == value) return
+        imageViewerImmersive = value
+        setNeedsStatusBarAppearanceUpdate()
+        onHomeIndicatorHiddenChange(value)
+    }
+
+    override fun prefersStatusBarHidden(): Boolean = readingImmersive || imageViewerImmersive
 
     override fun preferredStatusBarStyle(): UIStatusBarStyle =
         if (::content.isInitialized) content.preferredStatusBarStyle() else super.preferredStatusBarStyle()
@@ -102,7 +119,10 @@ private class IosReadingContainerController : UIViewController(nibName = null, b
 }
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalForeignApi::class)
-private fun makeIosContentController(onImmersiveChanged: (Boolean) -> Unit): UIViewController = ComposeUIViewController(
+private fun makeIosContentController(
+    onImmersiveChanged: (Boolean) -> Unit,
+    onImageViewerImmersiveChanged: (Boolean) -> Unit,
+): UIViewController = ComposeUIViewController(
     configure = {
         applySavedAppLanguage()
         onFocusBehavior = OnFocusBehavior.DoNothing
@@ -118,6 +138,7 @@ private fun makeIosContentController(onImmersiveChanged: (Boolean) -> Unit): UIV
         LocalZhihuAccountStore provides accountStore,
         LocalPageTurnDispatcher provides pageTurnDispatcher,
         LocalNativeReadingImmersiveMode provides onImmersiveChanged,
+        LocalIosImageViewerSystemBars provides onImageViewerImmersiveChanged,
     ) {
         AppStartupSplash {
             ZhihuTheme {

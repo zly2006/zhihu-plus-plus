@@ -23,6 +23,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +45,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -176,7 +179,7 @@ internal fun ZhihuMainTabsSurface(
                 if (showBottomBar) {
                     val currentBottomDestination = tabs.pages.getOrNull(tabs.state.pagerState.targetPage)?.bottomDestination
                     AnimatedVisibility(
-                        modifier = Modifier.fillMaxWidth().onSizeChanged { tabs.state.navigationBarHeightPx = it.height },
+                        modifier = Modifier.fillMaxWidth().onSizeChanged { if (it.height > 0) tabs.state.navigationBarHeightPx = it.height },
                         visible = !autoHideBottomBar || tabs.state.isBottomBarVisible,
                         enter = slideInVertically(tween(200)) { it },
                         exit = slideOutVertically(tween(200)) { it },
@@ -202,7 +205,22 @@ internal fun ZhihuMainTabsSurface(
                 innerPadding = mainPadding,
                 showHomeTopActions = showHomeTopActions,
             )
-            Box(Modifier.fillMaxSize().padding(mainPadding)) { PageTurnFab() }
+            // 翻页按钮按完整底栏避让，底栏自动隐藏时不跟着移动。
+            val barHeight = with(LocalDensity.current) { tabs.state.navigationBarHeightPx.toDp() }
+            val pageTurnBottom = if (showBottomBar) {
+                maxOf(mainPadding.calculateBottomPadding(), playerPadding + maxOf(bottomPadding, barHeight))
+            } else {
+                mainPadding.calculateBottomPadding()
+            }
+            val direction = LocalLayoutDirection.current
+            Box(
+                Modifier.fillMaxSize().padding(
+                    start = mainPadding.calculateStartPadding(direction),
+                    top = mainPadding.calculateTopPadding(),
+                    end = mainPadding.calculateEndPadding(direction),
+                    bottom = pageTurnBottom,
+                ),
+            ) { PageTurnFab() }
         }
     }
 }

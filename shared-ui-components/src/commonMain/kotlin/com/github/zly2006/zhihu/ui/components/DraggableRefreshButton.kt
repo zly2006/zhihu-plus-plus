@@ -19,7 +19,8 @@ package com.github.zly2006.zhihu.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -45,7 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -228,41 +233,24 @@ fun DraggableFloatingPlacement(
         content = {
             content(
                 modifier.pointerInput(placementKey, bounds, onlyVertical, windowInfo.isWindowFocused) {
+                    if (bounds == null) return@pointerInput
                     try {
-                        detectDragGestures(
-                            onDragStart = {
-                                if (bounds != null) {
-                                    val displayed = currentDisplayed()
-                                    dragOffset = Offset(displayed.x.coerceIn(minX(bounds), bounds.x), displayed.y.coerceIn(0f, bounds.y))
-                                    moved = false
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                }
-                            },
-                            onDragCancel = {
-                                dragOffset = null
-                                moved = false
-                            },
-                            onDragEnd = {
-                                val dropped = dragOffset
-                                if (moved && dropped != null && bounds != null) {
-                                    onRight = onlyVertical || dropped.x > (minX(bounds) + bounds.x) / 2f
-                                    yFraction = if (bounds.y > 0f) dropped.y.coerceIn(0f, bounds.y) / bounds.y else 0f
-                                    val edge = if (onRight == true) "right" else "left"
-                                    if (settings != null) {
-                                        if (!onlyVertical) settings.putString("$placementKey-edge", edge)
-                                        settings.putFloat("$placementKey-yFraction", yFraction)
-                                    } else {
-                                        panePositions["$placementKey-edge"] = edge
-                                        panePositions["$placementKey-yFraction"] = yFraction
-                                    }
-                                }
-                                dragOffset = null
-                                moved = false
-                            },
-                            onDrag = { change, amount ->
+                        awaitEachGesture {
+                            // Initial 阶段先于子控件拿到事件，拖动后吞掉的抬起才能取消子控件的点击。
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (!awaitFloatingDragStart(down)) return@awaitEachGesture
+                            val displayed = currentDisplayed()
+                            dragOffset = Offset(displayed.x.coerceIn(minX(bounds), bounds.x), displayed.y.coerceIn(0f, bounds.y))
+                            moved = false
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                            var released = false
+                            while (!released) {
+                                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                                val amount = change.positionChange()
                                 change.consume()
+                                released = !change.pressed
                                 val previous = dragOffset
-                                if (previous != null && bounds != null) {
+                                if (!released && previous != null) {
                                     val next = Offset(
                                         if (onlyVertical) bounds.x else (previous.x + amount.x).coerceIn(minX(bounds), bounds.x),
                                         (previous.y + amount.y).coerceIn(0f, bounds.y),
@@ -270,10 +258,25 @@ fun DraggableFloatingPlacement(
                                     moved = moved || next != previous
                                     dragOffset = next
                                 }
-                            },
-                        )
+                            }
+                            val dropped = dragOffset
+                            if (released && moved && dropped != null) {
+                                onRight = onlyVertical || dropped.x > (minX(bounds) + bounds.x) / 2f
+                                yFraction = if (bounds.y > 0f) dropped.y.coerceIn(0f, bounds.y) / bounds.y else 0f
+                                val edge = if (onRight == true) "right" else "left"
+                                if (settings != null) {
+                                    if (!onlyVertical) settings.putString("$placementKey-edge", edge)
+                                    settings.putFloat("$placementKey-yFraction", yFraction)
+                                } else {
+                                    panePositions["$placementKey-edge"] = edge
+                                    panePositions["$placementKey-yFraction"] = yFraction
+                                }
+                            }
+                            dragOffset = null
+                            moved = false
+                        }
                     } finally {
-                        /** 边界或焦点重启会取消协程，不保证触发 onDragCancel。 */
+                        /** 边界或焦点重启会取消手势协程，拖动中的临时位置在这里复位。 */
                         dragOffset = null
                         moved = false
                     }
@@ -300,3 +303,17 @@ fun DraggableFloatingPlacement(
         }
     }
 }
+
+/** 越过拖动阈值或按满长按时长即进入拖动；此前抬起或被取消则留给子控件处理点击。 */
+private suspend fun AwaitPointerEventScope.awaitFloatingDragStart(down: PointerInputChange): Boolean = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+    var started: Boolean? = null
+    while (started == null) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+        started = when {
+            change == null || !change.pressed || change.isConsumed -> false
+            (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> true
+            else -> null
+        }
+    }
+    started
+} ?: true

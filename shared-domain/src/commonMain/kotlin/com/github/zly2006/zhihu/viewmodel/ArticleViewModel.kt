@@ -40,6 +40,7 @@ import com.github.zly2006.zhihu.data.classifyHttpFailure
 import com.github.zly2006.zhihu.data.fetchZhihuContentDetail
 import com.github.zly2006.zhihu.data.officialBadge
 import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.navigation.AnswerNavigator
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CollectionAnswerNavigator
@@ -132,6 +133,9 @@ class ArticleViewModel(
     val loadError: String? get() = loadErrorText?.invoke()
     var hasLoaded by mutableStateOf(httpClient == null)
         private set
+
+    /** 当前回答已登记到切换导航并完成相邻预取；缓存预填只负责呈现，不代表已接入。 */
+    private var answerNavigationAttached = false
     private var canLoadFullContent by mutableStateOf(false)
     val paidContentActionVisible: Boolean
         get() = canLoadFullContent && article.type == ArticleType.Answer
@@ -363,6 +367,7 @@ class ArticleViewModel(
                     questionId = questionId,
                 ),
             )
+            environment.recordContentOpenEvent(article, questionId.takeIf { it != 0L })
         }
     }
 
@@ -412,7 +417,6 @@ class ArticleViewModel(
 
     fun loadArticle(environment: ArticleLoadEnvironment) {
         if (httpClient == null || isLoading || isLoadingFullContent) return
-        val initialLoad = !hasLoaded
         isLoading = true
         loadErrorText = null
         viewModelScope.launch {
@@ -422,14 +426,14 @@ class ArticleViewModel(
                     if (article.type == ArticleType.Answer) {
                         val answer = loadedContent as? DataHolder.Answer
                         if (answer != null) {
-                            applyLoadedAnswer(environment, answer, commentSnapshot, initialLoad)
+                            applyLoadedAnswer(environment, answer, commentSnapshot)
                         } else {
                             error(DomainStrings.articleUnavailable)
                         }
                     } else if (article.type == ArticleType.Article) {
                         val loadedArticle = loadedContent as? DataHolder.Article
                         if (loadedArticle != null) {
-                            applyLoadedArticle(environment, loadedArticle, commentSnapshot, initialLoad)
+                            applyLoadedArticle(environment, loadedArticle, commentSnapshot)
                         } else {
                             error(DomainStrings.articleUnavailable)
                         }
@@ -494,9 +498,7 @@ class ArticleViewModel(
         environment: ArticleLoadEnvironment,
         answer: DataHolder.Answer,
         commentSnapshot: SegmentCommentEvents.Snapshot,
-        initialLoad: Boolean,
     ) {
-        val sharedData = environment.answerSwitchState
         exportSourceContent = answer
         title = answer.question.title
         authorName = answer.author.name
@@ -544,43 +546,49 @@ class ArticleViewModel(
                     questionId = answer.question.id,
                 ),
             )
-            if (initialLoad) environment.recordContentOpenEvent(article, answer.question.id)
+            environment.recordContentOpenEvent(article, answer.question.id)
         }
-        if (initialLoad) {
-            withContext(Dispatchers.Main.immediate) {
-                if (sharedData.navigator !is CollectionAnswerNavigator) {
-                    val existingNav = sharedData.navigator
-                    val isSameQuestion = when (existingNav) {
-                        is QuestionAnswerNavigator -> existingNav.questionId == questionId
-                        is PaginationInfoNavigator -> existingNav.questionId == questionId
-                        else -> false
-                    }
-                    if (!isSameQuestion) {
-                        sharedData.navigator = QuestionAnswerNavigator(
-                            questionId = questionId,
-                            environment = environment,
-                            displaySettings = environment::feedDisplaySettings,
-                            readOpenedAnswerIds = environment::openedAnswerIds,
-                        )
-                    }
-                }
-                sharedData.navigator?.pushAnswer(
-                    toCachedContent(sourceLabel = sharedData.navigator?.sourceName ?: DomainStrings.thisQuestion),
-                )
-            }
+        val navigator = withContext(Dispatchers.Main.immediate) {
+            if (answerNavigationAttached) null else registerInAnswerNavigation(environment)
         }
         loadAnswerRelationshipEndorsement(environment)
         loadMoreVoters(environment, reset = true)
 
-        if (!initialLoad) return
+        if (navigator == null) return
         withContext(Dispatchers.Main.immediate) {
-            sharedData.navigator?.let { nav ->
-                if (nav.currentAnswerIndex >= nav.answerHistory.size - 1) {
-                    nav.prefetchNext(article.id)
+            // 等待期间其他页面可能接管了导航，此时不为已失效的来源预取。
+            if (navigator === environment.answerSwitchState.navigator) {
+                if (navigator.currentAnswerIndex >= navigator.answerHistory.size - 1) {
+                    navigator.prefetchNext(article.id)
                 }
-                nav.prefetchPrevious(article.id)
+                navigator.prefetchPrevious(article.id)
+            }
+            answerNavigationAttached = true
+        }
+    }
+
+    /**
+     * 将当前回答登记到同问题的切换导航；收藏夹等外部来源保留原导航器。
+     * 历史内切换回到同一回答时只更新缓存，不移动位置。
+     */
+    private fun registerInAnswerNavigation(environment: ArticleLoadEnvironment): AnswerNavigator? {
+        val sharedData = environment.answerSwitchState
+        if (sharedData.navigator !is CollectionAnswerNavigator) {
+            val isSameQuestion = when (val existingNav = sharedData.navigator) {
+                is QuestionAnswerNavigator -> existingNav.questionId == questionId
+                is PaginationInfoNavigator -> existingNav.questionId == questionId
+                else -> false
+            }
+            if (!isSameQuestion) {
+                sharedData.navigator = QuestionAnswerNavigator(
+                    questionId = questionId,
+                    environment = environment,
+                    displaySettings = environment::feedDisplaySettings,
+                    readOpenedAnswerIds = environment::openedAnswerIds,
+                )
             }
         }
+        return sharedData.navigator?.also { it.pushAnswer(toCachedContent(sourceLabel = it.sourceName)) }
     }
 
     /** 把专栏文章详情写入页面状态并记入浏览历史。 */
@@ -588,7 +596,6 @@ class ArticleViewModel(
         environment: ContentOpenEnvironment,
         article: DataHolder.Article,
         commentSnapshot: SegmentCommentEvents.Snapshot,
-        initialLoad: Boolean,
     ) {
         endorsements = emptyList()
         exportSourceContent = article
@@ -638,7 +645,7 @@ class ArticleViewModel(
                     authorUrlToken = article.author.urlToken,
                 ),
             )
-            if (initialLoad) environment.recordContentOpenEvent(this@ArticleViewModel.article)
+            environment.recordContentOpenEvent(this@ArticleViewModel.article)
         }
     }
 

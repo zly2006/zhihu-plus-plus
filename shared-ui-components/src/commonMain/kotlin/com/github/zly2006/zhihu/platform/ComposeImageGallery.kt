@@ -85,9 +85,15 @@ private class GalleryTransform {
     }
 }
 
-/** 查看器属于打开它的页面和账号；导航遮盖只隐藏窗口，不丢失页码与缩放位置。 */
+/**
+ * 查看器属于打开它的页面和账号；导航遮盖只隐藏窗口，不丢失页码与缩放位置。
+ * [dialogProperties] 与 [whileShowing] 由平台决定是否铺满安全区外、打开期间是否隐藏系统栏。
+ */
 @Composable
-internal fun rememberComposeImageGalleryOpener(): ImageGalleryOpener {
+internal fun rememberComposeImageGalleryOpener(
+    dialogProperties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
+    whileShowing: @Composable () -> Unit = {},
+): ImageGalleryOpener {
     val account = rememberZhihuAccountStore()
     val owner = account.client
     var selection by remember(owner) { mutableStateOf<GalleryRequest?>(null) }
@@ -95,7 +101,8 @@ internal fun rememberComposeImageGalleryOpener(): ImageGalleryOpener {
     val onTop = rememberNavEntryOnTop()
     if (onTop) {
         selection?.let { request ->
-            AppWindowDialog(onDismissRequest = { selection = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            AppWindowDialog(onDismissRequest = { selection = null }, properties = dialogProperties) {
+                whileShowing()
                 var viewport by remember(request) { mutableStateOf(IntSize.Zero) }
                 OpenImagePreviewContent(
                     accountClient = owner,

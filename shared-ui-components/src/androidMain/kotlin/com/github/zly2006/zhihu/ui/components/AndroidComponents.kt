@@ -76,7 +76,8 @@ class OpenImageDialog(
     accountClient: ZhihuAccountClient,
     urls: List<String>,
     initialIndex: Int = 0,
-) : ComponentDialog(context) {
+) : ComponentDialog(context, android.R.style.Theme_DeviceDefault_NoActionBar) {
+    // 默认对话框主题是浮动窗口，只排在应用内容区内，隐藏系统栏后仍留出栏位；非浮动主题才能铺满整屏。
     constructor(
         context: Context,
         accountClient: ZhihuAccountClient,
@@ -138,6 +139,11 @@ class OpenImageDialog(
             )
             setBackgroundDrawable(BLACK.toDrawable())
             WindowCompat.setDecorFitsSystemWindows(this, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                attributes = attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                attributes = attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+            }
             /** 先完整铺满窗口再隐藏系统栏，避免宿主页在预览尚未遮挡时重排。 */
             setWindowAnimations(0)
             statusBarColor = TRANSPARENT
@@ -198,6 +204,7 @@ actual fun rememberShareActionExecutor(): ShareActionExecutor {
     return remember(context) {
         object : ShareActionExecutor {
             override fun invoke(action: ShareAction, content: NavDestination, shareText: String) {
+                AndroidArticleNavigationHandoff.markOwnClipboardText(shareText)
                 if (action == ShareAction.CopyLink) {
                     AndroidArticleNavigationHandoff.markClipboardDestination(content)
                     context.clipboardManager.setPrimaryClip(ClipData.newPlainText(WidgetsStrings.link, shareText))

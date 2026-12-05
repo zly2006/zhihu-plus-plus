@@ -602,7 +602,17 @@ internal actual object MiuixPrimitives {
             enabled = enabled,
             cornerRadius = if (shape == null) ButtonDefaults.CornerRadius else 0.dp,
             insideMargin = contentPadding ?: ButtonDefaults.InsideMargin,
-            colors = ButtonDefaults.buttonColorsPrimary(color = container, contentColor = foreground),
+            colors = if (containerColor == null) {
+                ButtonDefaults.buttonColorsPrimary(color = container, contentColor = foreground)
+            } else {
+                // 自定义底色表达的是状态（如已赞），临时禁用时保留底色，只淡化内容，不套用主按钮的禁用色。
+                ButtonDefaults.buttonColors(
+                    color = container,
+                    disabledColor = container,
+                    contentColor = foreground,
+                    disabledContentColor = foreground.copy(alpha = foreground.alpha * 0.38f),
+                )
+            },
         ) {
             CompositionLocalProvider(LocalContentColor provides MiuixContentColor.current) { content() }
         }
@@ -849,8 +859,9 @@ internal actual object MiuixPrimitives {
             outputTransformation = outputTransformation,
             insideMargin = miuixInsideMargin ?: MiuixTextFieldDefaults.InsideMargin,
             cornerRadius = miuixCornerRadius ?: MiuixTextFieldDefaults.CornerRadius,
+            // 提示文字沿用 Miuix 默认色，不与正文同色；禁用时再淡化。
             colors = MiuixTextFieldDefaults.textFieldColors(
-                labelColor = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSurface,
+                labelColor = if (enabled) MiuixTheme.colorScheme.onSecondaryContainer else MiuixTheme.colorScheme.disabledOnSurface,
                 borderColor = miuixFocusColor ?: MiuixTheme.colorScheme.primary,
             ),
             leadingIcon = leadingIcon?.let { icon -> { Box(Modifier.padding(end = 8.dp)) { icon() } } },

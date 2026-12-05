@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -116,7 +120,7 @@ fun CollectionScreen(
     AppScaffold(
         modifier = Modifier
             .fillMaxSize()
-            .padding(contentPadding)
+            .outerPaddingBelowTopBar(contentPadding)
             .appPageTitleBarScroll(titleBarScrollState),
         contentWindowInsets = WindowInsets(0.dp),
         topBar = {
@@ -333,3 +337,15 @@ private const val COLLECTION_SCREEN_TITLE_TAG = "collection_screen_title"
 private const val COLLECTION_SCREEN_BACK_BUTTON_TAG = "collection_screen_back_button"
 private const val COLLECTION_SCREEN_LIST_TAG = "collection_screen_list"
 private const val COLLECTION_SCREEN_CREATE_BUTTON_TAG = "collection_screen_create_button"
+
+/** 外层内边距含状态栏，顶栏会自行避让；页面外层只取底部和两侧，并标记为已消费，避免内层再叠加。 */
+@Composable
+internal fun Modifier.outerPaddingBelowTopBar(contentPadding: PaddingValues): Modifier {
+    val direction = LocalLayoutDirection.current
+    val outer = PaddingValues(
+        start = contentPadding.calculateStartPadding(direction),
+        end = contentPadding.calculateEndPadding(direction),
+        bottom = contentPadding.calculateBottomPadding(),
+    )
+    return padding(outer).consumeWindowInsets(outer)
+}

@@ -275,8 +275,8 @@ private fun PageTurnTargetRegistrationEffect(
 fun DraggablePageTurnButtons(
     onPageUp: () -> Unit,
     onPageDown: () -> Unit,
-    onLongPressUp: () -> Unit,
-    onLongPressDown: () -> Unit,
+    onJumpToTop: () -> Unit,
+    onJumpToBottom: () -> Unit,
     modifier: Modifier = Modifier,
     preferenceName: String = "fabPageTurn",
     defaultBottomGap: Dp = 0.dp,
@@ -295,9 +295,9 @@ fun DraggablePageTurnButtons(
         edgeMargin = AppDimens.Space16,
     ) { draggableModifier ->
         Column(modifier = draggableModifier) {
-            PageTurnButton(true, WidgetsStrings.pageUp, onPageUp, onLongPressUp, opacityFraction)
+            PageTurnButton(true, WidgetsStrings.pageUp, onPageUp, onJumpToTop, opacityFraction)
             Spacer(modifier = Modifier.height(AppDimens.Space8))
-            PageTurnButton(false, WidgetsStrings.pageDown, onPageDown, onLongPressDown, opacityFraction)
+            PageTurnButton(false, WidgetsStrings.pageDown, onPageDown, onJumpToBottom, opacityFraction)
         }
     }
 }
@@ -308,13 +308,14 @@ private fun PageTurnButton(
     up: Boolean,
     description: String,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onDoubleClick: () -> Unit,
     opacityFraction: Float,
 ) {
     val miuix = settingSkinIsMiuix()
     val touchTarget = Modifier.size(AppDimens.TouchTarget).combinedClickable(
         onClick = onClick,
-        onLongClick = onLongClick,
+        // 长按留给外层拖动，跳到两端改用双击。
+        onDoubleClick = onDoubleClick,
         indication = if (miuix) contentClickFeedback(CircleShape) else null,
         interactionSource = if (miuix) null else remember { MutableInteractionSource() },
     )
@@ -364,8 +365,8 @@ fun PageTurnFab(
     DraggablePageTurnButtons(
         onPageUp = { dispatch(PageTurnCommand.PageUp) },
         onPageDown = { dispatch(PageTurnCommand.PageDown) },
-        onLongPressUp = { dispatch(PageTurnCommand.JumpToTop) },
-        onLongPressDown = { dispatch(PageTurnCommand.JumpToBottom) },
+        onJumpToTop = { dispatch(PageTurnCommand.JumpToTop) },
+        onJumpToBottom = { dispatch(PageTurnCommand.JumpToBottom) },
         modifier = modifier,
         preferenceName = preferenceName,
         defaultBottomGap = if (pane == null && viewportTarget == null) AppDimens.Space64 else 0.dp,

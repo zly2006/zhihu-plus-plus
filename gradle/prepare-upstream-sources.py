@@ -623,8 +623,6 @@ if not target.exists():
             prepare_math_resources(staging / 'sources' / math['source'], math, tool, args.gradle.absolute())
         metadata = provenance_bytes(provenance)
         (staging / 'provenance.json').write_bytes(metadata)
-        (staging / 'assets').mkdir()
-        (staging / 'assets/upstream-patches.json').write_bytes(metadata)
         if target.exists():
             raise SystemExit('已有同指纹输入；拒绝替换，请重新执行以校验')
         try:
@@ -635,16 +633,13 @@ if not target.exists():
             time.sleep(0.2)
             staging.rename(target)
 
-expected_roots = {'provenance.json', 'assets'} | ({'sources'} if args.package else set()) | ({'tools'} if args.package and recipe.get('math') else set())
+expected_roots = {'provenance.json'} | ({'sources'} if args.package else set()) | ({'tools'} if args.package and recipe.get('math') else set())
 if {path.name for path in target.iterdir()} != expected_roots:
     raise SystemExit('输入缓存包含清单外内容')
 expected_metadata = provenance_bytes(provenance)
 record = target / 'provenance.json'
 if record.is_symlink() or record.read_bytes() != expected_metadata:
     raise SystemExit('输入来源记录不匹配当前版本和补丁')
-assets = target / 'assets'
-if assets.is_symlink() or {path.name for path in assets.iterdir()} != {'upstream-patches.json'} or (assets / 'upstream-patches.json').is_symlink() or (assets / 'upstream-patches.json').read_bytes() != expected_metadata:
-    raise SystemExit('产物来源记录不匹配当前输入')
 if args.package:
     if (target / 'sources').is_symlink() or {path.name for path in (target / 'sources').iterdir()} != source_records.keys():
         raise SystemExit('源码仓库集合不符')

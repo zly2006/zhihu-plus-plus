@@ -127,7 +127,7 @@ python3 -I gradle/prepare-upstream-sources.py --package --gradle '<Gradle 可执
 
 - 源码、工具与生成结果只放 `.gradle/upstream-inputs/`；不提交工具位置文件、上游树、本地 Maven 或缓存，不修改上游或用户的 Git 索引。
 - 快照使用 lock 的 `snapshotCommit`；未固定版本解析官方标签或分支并记录实际提交。配方、准备程序、版本及解析提交参与输入指纹，不能借旧输入绕过当前校验。
-- APK 的 `assets/upstream-patches.json` 与桌面 JAR 的 `upstream-patches.json` 保存提交、补丁状态、源码树及数学资源的相对路径与摘要，不记录机器路径。
+- 输入目录的 `provenance.json` 保存提交、补丁状态、源码树及数学资源的相对路径与摘要，不记录机器路径；该记录只留在构建输入中，不打进 APK 或桌面 JAR。
 - 复用时校验当前来源记录、打包副本、源码树、字体及元数据；冲突、缺失或摘要不符即失败，不回落本地制品或隐式重建字体。准备程序或 lock 变更后，先成功准备新输入再离线使用。
 - 准备完成不代表构建消费完成；`includeBuild` 和资源任务仍会使用快照。准备阶段不按修改时间自动删除旧输入。维护清理须确认没有相关构建，按完整输入指纹保护当前目录和共享 Git 镜像；来源记录不符、源码有修改、链接或未知布局一律保留，不能为了保留数量硬删。
 - 原上游基线测试不替代对齐后消费者的验证，不修改原测试或 golden；应用 Markdown 的[缓存与布局契约](markdown-library-dependency.md#缓存与布局契约)独立保留。

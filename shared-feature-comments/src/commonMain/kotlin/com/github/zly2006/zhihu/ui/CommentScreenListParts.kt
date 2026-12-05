@@ -248,8 +248,9 @@ internal fun CommentScreenRow(
     @Composable
     fun SwipeableComment(row: CommentItem) {
         val data = row.item
-        var liked by remember { mutableStateOf(data.liked) }
-        var likeCount by remember { mutableIntStateOf(data.likeCount) }
+        // 刷新会换成同 ID 的新数据，本地状态随数据对象重建，不沿用旧的点赞结果。
+        var liked by remember(data) { mutableStateOf(data.liked) }
+        var likeCount by remember(data) { mutableIntStateOf(data.likeCount) }
         SwipeToReplyContainer(
             modifier = if (isThreadHeader) Modifier else Modifier.testTag("comment_row_${data.id}"),
             onReply = onQuickReply?.takeUnless { readOnly }?.let { reply -> { reply(commentItem, row) } },

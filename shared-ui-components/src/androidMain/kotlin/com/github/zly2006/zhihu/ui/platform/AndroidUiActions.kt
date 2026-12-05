@@ -33,6 +33,7 @@ import com.github.zly2006.zhihu.platform.PlainTextClipboard
 import com.github.zly2006.zhihu.platform.SystemUrlOpener
 import com.github.zly2006.zhihu.platform.ZhihuWebUrlOpener
 import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
+import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.util.clipboardManager
 
 private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
@@ -101,7 +102,10 @@ actual fun rememberPlainTextClipboard(): PlainTextClipboard {
     val context = LocalContext.current
     return remember(context) {
         object : PlainTextClipboard {
-            override fun invoke(label: String, text: String) = context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
+            override fun invoke(label: String, text: String) {
+                AndroidArticleNavigationHandoff.markOwnClipboardText(text)
+                context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
+            }
         }
     }
 }
