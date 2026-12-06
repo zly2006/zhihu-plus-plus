@@ -111,7 +111,7 @@ fun RenderImage(
         contentAlignment = Alignment.Center,
     ) {
         val imageSizeModifier = if (imageBounds == null) {
-            Modifier.fillMaxWidth(0.8f)
+            Modifier.fillMaxWidth()
         } else {
             val widthLimit = minOf(maxWidth, imageBounds.width, imageWidth?.dp ?: maxWidth)
             val displayWidth = if (imageAspectRatio != null) {

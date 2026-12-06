@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.isPageTurnSupported
@@ -88,7 +90,10 @@ import com.github.zly2006.zhihu.ui.subscreens.PREF_SHOW_CONTENT_END_MARKER
 import com.github.zly2006.zhihu.ui.subscreens.PREF_SHOW_PAGE_TURN_FAB
 import com.github.zly2006.zhihu.ui.subscreens.PREF_SHOW_PAGE_TURN_GUIDE
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 enum class PageTurnCommand {
     PageUp,
@@ -166,12 +171,15 @@ internal class PageTurnTargetRegistration(
     val keyboardEnabled: () -> Boolean,
 ) {
     val commands = Channel<PageTurnRequest>(Channel.BUFFERED)
-    private var closed = false
+    var isClosed = false
+        private set
 
     fun close() {
-        if (closed) return
-        closed = true
+        if (isClosed) return
+        isClosed = true
         dispatcher.unregisterTarget(this)
+        target.guideLineOffset = null
+        target.pageTurnScrollInProgress = false
     }
 }
 
@@ -213,9 +221,9 @@ private fun PageTurnTargetRegistrationEffect(
     val keyboardEnabled by rememberUpdatedState(LocalPageTurnKeyboardEnabled.current)
     val settings = rememberSettingsStore()
     val guideColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-    val target = remember(dispatcher, guideColor) { PageTurnTarget(settings, guideColor) }
+    val target = remember(dispatcher, scrollState, guideColor) { PageTurnTarget(settings, guideColor) }
     val currentHandler by rememberUpdatedState<suspend (PageTurnCommand) -> Unit> { command -> onCommand(target, command) }
-    var registration by remember(dispatcher) { mutableStateOf<PageTurnTargetRegistration?>(null) }
+    val scope = rememberCoroutineScope()
 
     DisposableEffect(settings, target) {
         val subscription = settings.observeKeyChanges { key ->
@@ -252,19 +260,35 @@ private fun PageTurnTargetRegistrationEffect(
         } else {
             null
         }
-        registration = registeredTarget
-        onDispose {
-            registeredTarget?.close()
-            registration = null
-        }
-    }
-    registration?.let { registeredTarget ->
-        LaunchedEffect(registeredTarget) {
-            for (request in registeredTarget.commands) {
-                if (registeredTarget.isResumed() && (!request.fromKeyboard || dispatcher.ownsKeyboard(registeredTarget))) {
-                    currentHandler(request.command)
+        val commandJob = registeredTarget?.let { registration ->
+            scope.launch {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    try {
+                        for (request in registration.commands) {
+                            if (registration.isClosed) break
+                            if (registration.isResumed() && (!request.fromKeyboard || dispatcher.ownsKeyboard(registration))) {
+                                target.guideLineOffset = null
+                                target.pageTurnScrollInProgress = true
+                                try {
+                                    currentHandler(request.command)
+                                } finally {
+                                    if (!registration.isClosed) target.pageTurnScrollInProgress = false
+                                }
+                            }
+                        }
+                    } finally {
+                        // 暂停不重放排队命令；已注销的旧协程不能清掉后来注册的目标状态。
+                        if (!registration.isClosed) {
+                            target.guideLineOffset = null
+                            while (registration.commands.tryReceive().isSuccess) { }
+                        }
+                    }
                 }
             }
+        }
+        onDispose {
+            commandJob?.cancel()
+            registeredTarget?.close()
         }
     }
     return target
@@ -310,7 +334,7 @@ private fun PageTurnButton(
     onClick: () -> Unit,
     onDoubleClick: () -> Unit,
     opacityFraction: Float,
-) {
+) = ScaledFloatingControl {
     val miuix = settingSkinIsMiuix()
     val touchTarget = Modifier.size(AppDimens.TouchTarget).combinedClickable(
         onClick = onClick,
@@ -461,6 +485,7 @@ private suspend fun PageTurnTarget.turnPage(
         pageHeight * pageTurnPercent / 100f * direction,
         titleBarScrollState,
     )
+    currentCoroutineContext().ensureActive()
     guideLineOffset = when {
         !showGuide || scrolled == 0f -> null
         scrolled > 0f -> pageHeight - scrolled
@@ -473,6 +498,8 @@ private suspend fun PageTurnTarget.turnPage(
  * 使用 [NestedScrollSource.SideEffect]，只响应直接用户输入的连接（如回答切换）会忽略这些事件。
  *
  * 外层先在 `onPreScroll` 消费距离，剩余距离用于滚动正文；返回正文实际滚动量，未移动时不绘制参考线。
+ * 折叠标题栏只要高度发生变化就整段消费 available，一页距离一次发出会全部耗在收起标题上；
+ * 因此按 [PAGE_TURN_SCROLL_STEPS] 分段派发，标题最多多吃一段，其余交给正文，与逐帧触摸一致。
  * 以零速度结束，让祖先沿既有吸附行为归位，避免探测或重复消耗翻页距离。
  * 若提供标题栏，向下翻页被消费后先收起标题，避免随后吸附重新展开长标题。
  * [deltaPx] 沿用 [ScrollableState] 的符号约定（向内容末尾为正），嵌套滚动事件取相反符号以匹配手势。
@@ -482,18 +509,27 @@ private suspend fun NestedScrollDispatcher.dispatchPageTurnScroll(
     deltaPx: Float,
     titleBarScrollState: AppPageTitleBarScrollState? = null,
 ): Float {
-    val preConsumed = dispatchPreScroll(Offset(0f, -deltaPx), NestedScrollSource.SideEffect).y
-    val childDelta = deltaPx + preConsumed
-    val consumed = if (childDelta != 0f) scrollState.scrollBy(childDelta) else 0f
-    dispatchPostScroll(
-        Offset(0f, -consumed),
-        Offset(0f, -(childDelta - consumed)),
-        NestedScrollSource.SideEffect,
-    )
-    if (deltaPx > 0f && preConsumed < 0f) titleBarScrollState?.collapse()
+    val step = deltaPx / PAGE_TURN_SCROLL_STEPS
+    var consumed = 0f
+    var titleCollapsing = false
+    repeat(PAGE_TURN_SCROLL_STEPS) {
+        val preConsumed = dispatchPreScroll(Offset(0f, -step), NestedScrollSource.SideEffect).y
+        val childDelta = step + preConsumed
+        val stepConsumed = if (childDelta != 0f) scrollState.scrollBy(childDelta) else 0f
+        dispatchPostScroll(
+            Offset(0f, -stepConsumed),
+            Offset(0f, -(childDelta - stepConsumed)),
+            NestedScrollSource.SideEffect,
+        )
+        consumed += stepConsumed
+        if (deltaPx > 0f && preConsumed < 0f) titleCollapsing = true
+    }
+    if (titleCollapsing) titleBarScrollState?.collapse()
     dispatchPostFling(Velocity.Zero, Velocity.Zero)
     return consumed
 }
+
+private const val PAGE_TURN_SCROLL_STEPS = 24
 
 /** 为连续 [ScrollState] 创建翻页目标；到达首尾后的额外翻页命令可由边界回调导航到相邻内容。 */
 @Composable
@@ -510,28 +546,22 @@ fun rememberPageTurnTarget(
     val currentOnPageDownAtEnd by rememberUpdatedState(onPageDownAtEnd)
     val currentMaxScrollValue by rememberUpdatedState(maxScrollValue)
     return PageTurnTargetRegistrationEffect(scrollState, enabled && isPageTurnSupported, showFabInViewport) { target, command ->
-        target.guideLineOffset = null
-        target.pageTurnScrollInProgress = true
-        try {
-            when (command) {
-                PageTurnCommand.JumpToTop -> scrollState.scrollTo(0)
-                PageTurnCommand.JumpToBottom -> scrollState.scrollTo(currentMaxScrollValue)
-                PageTurnCommand.PageUp,
-                PageTurnCommand.PageDown,
-                -> {
-                    val reachedStart = command == PageTurnCommand.PageUp && scrollState.value <= 0
-                    val reachedEnd = command == PageTurnCommand.PageDown &&
-                        currentMaxScrollValue != Int.MAX_VALUE &&
-                        scrollState.value >= currentMaxScrollValue
-                    when {
-                        reachedStart && currentOnPageUpAtStart != null -> currentOnPageUpAtStart?.invoke()
-                        reachedEnd && currentOnPageDownAtEnd != null -> currentOnPageDownAtEnd?.invoke()
-                        target.viewportHeight > 0f -> target.turnPage(scrollState, command.scrollDirection, titleBarScrollState)
-                    }
+        when (command) {
+            PageTurnCommand.JumpToTop -> scrollState.scrollTo(0)
+            PageTurnCommand.JumpToBottom -> scrollState.scrollTo(currentMaxScrollValue)
+            PageTurnCommand.PageUp,
+            PageTurnCommand.PageDown,
+            -> {
+                val reachedStart = command == PageTurnCommand.PageUp && scrollState.value <= 0
+                val reachedEnd = command == PageTurnCommand.PageDown &&
+                    currentMaxScrollValue != Int.MAX_VALUE &&
+                    scrollState.value >= currentMaxScrollValue
+                when {
+                    reachedStart && currentOnPageUpAtStart != null -> currentOnPageUpAtStart?.invoke()
+                    reachedEnd && currentOnPageDownAtEnd != null -> currentOnPageDownAtEnd?.invoke()
+                    target.viewportHeight > 0f -> target.turnPage(scrollState, command.scrollDirection, titleBarScrollState)
                 }
             }
-        } finally {
-            target.pageTurnScrollInProgress = false
         }
     }
 }
@@ -544,23 +574,17 @@ fun rememberPageTurnTarget(
     showFabInViewport: Boolean = false,
 ): PageTurnTarget =
     PageTurnTargetRegistrationEffect(listState, enabled && isPageTurnSupported, showFabInViewport) { target, command ->
-        target.guideLineOffset = null
-        target.pageTurnScrollInProgress = true
-        try {
-            when (command) {
-                PageTurnCommand.JumpToTop -> listState.scrollToItem(0)
-                PageTurnCommand.JumpToBottom -> {
-                    val lastIndex = listState.layoutInfo.totalItemsCount - 1
-                    if (lastIndex >= 0) listState.scrollToItem(lastIndex)
-                }
-                PageTurnCommand.PageUp,
-                PageTurnCommand.PageDown,
-                -> {
-                    if (target.viewportHeight > 0f) target.turnPage(listState, command.scrollDirection)
-                }
+        when (command) {
+            PageTurnCommand.JumpToTop -> listState.scrollToItem(0)
+            PageTurnCommand.JumpToBottom -> {
+                val lastIndex = listState.layoutInfo.totalItemsCount - 1
+                if (lastIndex >= 0) listState.scrollToItem(lastIndex)
             }
-        } finally {
-            target.pageTurnScrollInProgress = false
+            PageTurnCommand.PageUp,
+            PageTurnCommand.PageDown,
+            -> {
+                if (target.viewportHeight > 0f) target.turnPage(listState, command.scrollDirection)
+            }
         }
     }
 

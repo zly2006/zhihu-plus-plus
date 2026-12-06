@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.data.DailyStory
@@ -67,6 +68,7 @@ import com.github.zly2006.zhihu.data.fetchDailyStoryDestination
 import com.github.zly2006.zhihu.i18n.FeedStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
+import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppDialog
@@ -92,6 +94,7 @@ import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.ui.state.rememberVisitViewModelStoreOwner
+import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.util.formatDailyDate
 import com.github.zly2006.zhihu.util.twoDigitString
 import com.github.zly2006.zhihu.viewmodel.DailyViewModel
@@ -537,6 +540,14 @@ fun DailyStoryCard(
     onClick: () -> Unit,
 ) {
     val skin = LocalAppSkinTokens.current
+    val settings = rememberSettingsStore()
+    val fontSizePercent by rememberObservedSetting(settings, PREF_FONT_SIZE) { getInt(PREF_FONT_SIZE, 100) }
+    val titleStyle = skin.title4
+    val scaledTitleLineHeight = if (titleStyle.lineHeight == TextUnit.Unspecified) {
+        TextUnit.Unspecified
+    } else {
+        titleStyle.lineHeight * fontSizePercent / 100
+    }
     FeedItemSurface(
         modifier = modifier,
         onClick = onClick,
@@ -552,7 +563,10 @@ fun DailyStoryCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = story.title,
-                        style = skin.title4,
+                        style = titleStyle.copy(
+                            fontSize = titleStyle.fontSize * fontSizePercent / 100,
+                            lineHeight = scaledTitleLineHeight,
+                        ),
                         fontWeight = FontWeight.SemiBold,
                         color = skin.onSurface,
                     )

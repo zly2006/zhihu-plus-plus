@@ -100,16 +100,17 @@ fun BoxScope.ListNavigationButton(
         (scrollState is LazyListState || scrollState is ScrollState)
     val showRefresh = showRefreshButton && scrollState?.canScrollBackward != true
     val scope = rememberCoroutineScope()
+    val scale = rememberFloatingControlScale()
     Box(Modifier.matchParentSize().then(modifier).padding(start = AppDimens.Space16, end = AppDimens.Space16, bottom = AppDimens.Space16)) {
         placementState.SaveableStateProvider("position") {
             DraggableFloatingPlacement(
-                modifier = Modifier.size(AppDimens.TouchTarget),
+                modifier = Modifier,
                 initiallyOnLeft = LocalLayoutDirection.current == LayoutDirection.Rtl,
                 defaultBottomGap = defaultBottomGap,
             ) { draggableModifier ->
                 if (!canGoBack && !showRefresh) {
                     // 隐藏时保留同栏拖放位置，但不阻挡列表的命中测试。
-                    Spacer(Modifier.size(AppDimens.TouchTarget))
+                    Spacer(Modifier.size(floatingControlTouchSize(scale)))
                     return@DraggableFloatingPlacement
                 }
                 val settings = rememberSettingsStore()
@@ -124,34 +125,40 @@ fun BoxScope.ListNavigationButton(
                     else -> WidgetsStrings.backToTop
                 }
                 // 长按用于拖动，不再挂长按提示；名称由无障碍标签提供。
-                AppFilledTonalIconButton(
-                    onClick = {
-                        if (showRefresh) {
-                            if (refreshEnabled && !isRefreshing) onRefresh()
-                        } else {
-                            scope.launch {
-                                when (scrollState) {
-                                    is LazyListState -> scrollState.animateScrollToItem(0)
-                                    is ScrollState -> scrollState.animateScrollTo(0)
-                                    else -> Unit
+                ScaledFloatingControl(scale = scale) {
+                    AppFilledTonalIconButton(
+                        onClick = {
+                            if (showRefresh) {
+                                if (refreshEnabled && !isRefreshing) onRefresh()
+                            } else {
+                                scope.launch {
+                                    when (scrollState) {
+                                        is LazyListState -> scrollState.animateScrollToItem(0)
+                                        is ScrollState -> scrollState.animateScrollTo(0)
+                                        else -> Unit
+                                    }
                                 }
                             }
+                        },
+                        enabled = canGoBack || (refreshEnabled && !isRefreshing),
+                        modifier = draggableModifier
+                            .size(AppDimens.TouchTarget)
+                            .alpha(opacity)
+                            .testTag(testTag)
+                            .semantics { contentDescription = label },
+                    ) {
+                        if (refreshing) {
+                            AppSpinner(size = AppDimens.IconSizeMedium, color = LocalContentColor.current)
+                        } else {
+                            AppIcon(
+                                imageVector = when {
+                                    showRefresh -> Icons.Default.Refresh
+                                    reverseLayout -> Icons.Default.VerticalAlignBottom
+                                    else -> Icons.Default.VerticalAlignTop
+                                },
+                                contentDescription = null,
+                            )
                         }
-                    },
-                    enabled = canGoBack || (refreshEnabled && !isRefreshing),
-                    modifier = draggableModifier.alpha(opacity).testTag(testTag).semantics { contentDescription = label },
-                ) {
-                    if (refreshing) {
-                        AppSpinner(size = AppDimens.IconSizeMedium, color = LocalContentColor.current)
-                    } else {
-                        AppIcon(
-                            imageVector = when {
-                                showRefresh -> Icons.Default.Refresh
-                                reverseLayout -> Icons.Default.VerticalAlignBottom
-                                else -> Icons.Default.VerticalAlignTop
-                            },
-                            contentDescription = null,
-                        )
                     }
                 }
             }

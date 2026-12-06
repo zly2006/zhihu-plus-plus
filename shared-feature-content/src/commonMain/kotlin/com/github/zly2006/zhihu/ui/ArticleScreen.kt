@@ -116,9 +116,11 @@ import com.github.zly2006.zhihu.ui.components.PageTurnFab
 import com.github.zly2006.zhihu.ui.components.RegisterRefreshShortcut
 import com.github.zly2006.zhihu.ui.components.VerticalReadingProgressBar
 import com.github.zly2006.zhihu.ui.components.VotersSheet
+import com.github.zly2006.zhihu.ui.components.floatingControlTouchSize
 import com.github.zly2006.zhihu.ui.components.listFloatingControlsEnabled
 import com.github.zly2006.zhihu.ui.components.normalizedAnswerSwitchSensitivity
 import com.github.zly2006.zhihu.ui.components.rememberAppPageTitleBarScrollState
+import com.github.zly2006.zhihu.ui.components.rememberFloatingControlScale
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.navigation.LocalAppNavEntry
@@ -537,11 +539,12 @@ fun ArticleScreen(
     val pageTurnInsets = floatingInsets(bottomBarState.heightPx)
     val hasNextAnswerButton = isAnswer && buttonSkipAnswer && !isImmersiveMode
     val hasListNavigationButton = !legacyWebViewActive && !isImmersiveMode && listFloatingControlsEnabled()
-    val navigationBottomGap = if (hasNextAnswerButton) AppDimens.TouchTarget + AppDimens.Space8 else 0.dp
+    val floatingTouchSize = floatingControlTouchSize(rememberFloatingControlScale())
+    val navigationBottomGap = if (hasNextAnswerButton) floatingTouchSize + AppDimens.Space8 else 0.dp
     // 右侧进度条结束在默认浮钮槽上方，保留整个滑块的拖动热区。
     val trailingControlsHeight = when {
-        hasListNavigationButton -> AppDimens.TouchTarget + navigationBottomGap
-        hasNextAnswerButton -> AppDimens.TouchTarget
+        hasListNavigationButton -> floatingTouchSize + navigationBottomGap
+        hasNextAnswerButton -> floatingTouchSize
         else -> 0.dp
     }
     val progressBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp

@@ -486,6 +486,24 @@ fun AppearanceSettingsScreen(
                     )
                 },
             )
+
+            var fabSize by rememberSetting(settings, PREF_FAB_SIZE, DEFAULT_FAB_SIZE)
+            val fabSizePercent = fabSize.coerceIn(70, 150)
+            SettingItem(
+                title = { Text(SettingsStrings.floatingButtonSize) },
+                description = { Text(SettingsStrings.floatingButtonSizeDescription(fabSizePercent)) },
+                settingKey = PREF_FAB_SIZE,
+                modifier = Modifier.testTag("appearanceSettings.fabSize"),
+                bottomAction = {
+                    val slider = rememberSliderState(value = fabSizePercent.toFloat(), steps = 7, trackRange = 70f..150f)
+                    slider.value = fabSizePercent.toFloat()
+                    AppSlider(
+                        state = slider,
+                        onValueChange = { fabSize = ((it / 10).roundToInt() * 10).coerceIn(70, 150) },
+                        modifier = Modifier.fillMaxWidth().padding(top = AppDimens.Space8).testTag("appearanceSettings.fabSize.slider"),
+                    )
+                },
+            )
         }
     }
 }

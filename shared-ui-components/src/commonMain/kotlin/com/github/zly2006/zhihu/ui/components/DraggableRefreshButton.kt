@@ -90,36 +90,38 @@ fun DraggableRefreshButton(
         initiallyOnLeft = initiallyOnLeft,
         edgeMargin = edgeMargin,
     ) { draggableModifier ->
-        if (settingSkinIsMiuix()) {
-            MiuixDraggableRefreshButton(onClick, draggableModifier, opacityFraction, compact, shape, content)
-        } else {
-            val elevation = if (opacityFraction < 1f) {
-                FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+        ScaledFloatingControl {
+            if (settingSkinIsMiuix()) {
+                MiuixDraggableRefreshButton(onClick, draggableModifier, opacityFraction, compact, shape, content)
             } else {
-                FloatingActionButtonDefaults.elevation()
-            }
-            val containerColor = FloatingActionButtonDefaults.containerColor.copy(alpha = opacityFraction)
-            val contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = opacityFraction)
-            if (compact) {
-                SmallFloatingActionButton(
-                    onClick = onClick,
-                    modifier = draggableModifier,
-                    shape = shape ?: FloatingActionButtonDefaults.smallShape,
-                    containerColor = containerColor,
-                    contentColor = contentColor,
-                    elevation = elevation,
-                    content = content,
-                )
-            } else {
-                FloatingActionButton(
-                    onClick = onClick,
-                    modifier = draggableModifier,
-                    shape = shape ?: FloatingActionButtonDefaults.shape,
-                    containerColor = containerColor,
-                    contentColor = contentColor,
-                    elevation = elevation,
-                    content = content,
-                )
+                val elevation = if (opacityFraction < 1f) {
+                    FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+                } else {
+                    FloatingActionButtonDefaults.elevation()
+                }
+                val containerColor = FloatingActionButtonDefaults.containerColor.copy(alpha = opacityFraction)
+                val contentColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = opacityFraction)
+                if (compact) {
+                    SmallFloatingActionButton(
+                        onClick = onClick,
+                        modifier = draggableModifier,
+                        shape = shape ?: FloatingActionButtonDefaults.smallShape,
+                        containerColor = containerColor,
+                        contentColor = contentColor,
+                        elevation = elevation,
+                        content = content,
+                    )
+                } else {
+                    FloatingActionButton(
+                        onClick = onClick,
+                        modifier = draggableModifier,
+                        shape = shape ?: FloatingActionButtonDefaults.shape,
+                        containerColor = containerColor,
+                        contentColor = contentColor,
+                        elevation = elevation,
+                        content = content,
+                    )
+                }
             }
         }
     }

@@ -76,7 +76,10 @@ import com.github.zly2006.zhihu.ui.components.BlockByKeywordsDialog
 import com.github.zly2006.zhihu.ui.components.DraggableFabColumn
 import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockConfirmDialog
 import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockRequest
+import com.github.zly2006.zhihu.ui.components.ScaledFloatingControl
+import com.github.zly2006.zhihu.ui.components.floatingControlTouchSize
 import com.github.zly2006.zhihu.ui.components.platformPrefersRefreshButton
+import com.github.zly2006.zhihu.ui.components.rememberFloatingControlScale
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
@@ -486,32 +489,35 @@ fun HomeScreen(
             val opacity by rememberObservedSetting(settings, PREF_FAB_OPACITY) {
                 getInt(PREF_FAB_OPACITY, DEFAULT_FAB_OPACITY).coerceIn(10, 100) / 100f
             }
+            val floatingTouchSize = floatingControlTouchSize(rememberFloatingControlScale())
             DraggableFabColumn(
-                modifier = Modifier.padding(end = AppDimens.Space16 + AppDimens.TouchTarget + AppDimens.Space8).alpha(opacity),
+                modifier = Modifier.padding(end = AppDimens.Space16 + floatingTouchSize + AppDimens.Space8).alpha(opacity),
                 preferenceName = "homeUtilityFabs",
                 bottomAvoidance = bottomPadding + AppDimens.Space16,
             ) {
                 val label = FeedStrings.copy
-                AppFilledTonalIconButton(
-                    onClick = {
-                        val data = viewModel.diagnosticsSnapshot()
-                        // 保留浏览器复制所需的当前点击授权。
-                        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                            try {
-                                currentCoroutineContext().ensureActive()
-                                paginationEnvironment.setPlainTextClipboard("data", data)
-                                currentCoroutineContext().ensureActive()
-                                userMessages.showShortMessage(FeedStrings.debugDataCopied)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                userMessages.showLongMessage(DomainStrings.clipboardDenied)
+                ScaledFloatingControl {
+                    AppFilledTonalIconButton(
+                        onClick = {
+                            val data = viewModel.diagnosticsSnapshot()
+                            // 保留浏览器复制所需的当前点击授权。
+                            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                try {
+                                    currentCoroutineContext().ensureActive()
+                                    paginationEnvironment.setPlainTextClipboard("data", data)
+                                    currentCoroutineContext().ensureActive()
+                                    userMessages.showShortMessage(FeedStrings.debugDataCopied)
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    userMessages.showLongMessage(DomainStrings.clipboardDenied)
+                                }
                             }
-                        }
-                    },
-                    modifier = Modifier.size(AppDimens.TouchTarget),
-                ) {
-                    AppIcon(Icons.Outlined.ContentCopy, label, Modifier.size(AppDimens.IconSizeCompact))
+                        },
+                        modifier = Modifier.size(AppDimens.TouchTarget),
+                    ) {
+                        AppIcon(Icons.Outlined.ContentCopy, label, Modifier.size(AppDimens.IconSizeCompact))
+                    }
                 }
             }
         }

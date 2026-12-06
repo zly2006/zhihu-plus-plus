@@ -58,7 +58,7 @@ fun AppPullToRefreshBox(
             start = contentPadding.calculateStartPadding(layoutDirection),
             top = contentPadding.calculateTopPadding(),
             end = contentPadding.calculateEndPadding(layoutDirection),
-            bottom = contentPadding.calculateBottomPadding() + AppDimens.TouchTarget + AppDimens.Space16 * 2,
+            bottom = contentPadding.calculateBottomPadding() + floatingControlTouchSize(rememberFloatingControlScale()) + AppDimens.Space16 * 2,
         )
     }
     // 列表可延伸到外层底栏下；悬浮按钮的额外留白不是整条视口的遮挡。

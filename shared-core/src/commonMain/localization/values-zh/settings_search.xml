@@ -443,6 +443,14 @@
         <item>透明度</item>
         <item>FAB</item>
     </string-array>
+    <string-array name="appearance_fab_size">
+        <item>悬浮按钮大小</item>
+        <item>浮动按钮</item>
+        <item>FAB</item>
+        <item>按钮大小</item>
+        <item>放大</item>
+        <item>缩小</item>
+    </string-array>
     <string-array name="navigation_start_destination">
         <item>启动页</item>
         <item>默认页面</item>

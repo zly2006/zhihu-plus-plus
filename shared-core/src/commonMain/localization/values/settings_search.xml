@@ -437,6 +437,13 @@
         <item>floating button</item>
         <item>opacity</item>
     </string-array>
+    <string-array name="appearance_fab_size">
+        <item>floating button size</item>
+        <item>FAB</item>
+        <item>resize</item>
+        <item>larger</item>
+        <item>smaller</item>
+    </string-array>
     <string-array name="navigation_start_destination">
         <item>startup page</item>
         <item>default page</item>

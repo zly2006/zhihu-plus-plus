@@ -62,6 +62,9 @@
     <string name="default_option">默认</string>
     <string name="floating_button_opacity">悬浮按钮透明度</string>
     <string name="floating_button_opacity_description">控制所有悬浮按钮的透明度 (%1$s%)。</string>
+    <string name="floating_button_size">悬浮按钮大小</string>
+    <string name="floating_button_size_description">调整翻页、下一回答、收藏夹随机刷新、列表回顶／刷新和收起朗读控件等可拖动小控件的大小（%1$s%）。</string>
+    <string name="search_floating_size_description">调整可拖动小控件的大小，包括翻页、下一回答、收藏夹随机刷新、列表回顶／刷新和收起朗读控件。</string>
     <string name="content_filter">内容过滤</string>
     <string name="answer_minimum_votes">回答最低赞数</string>
     <string name="answer_minimum_votes_description">低于此赞同数的未关注作者回答会被过滤</string>

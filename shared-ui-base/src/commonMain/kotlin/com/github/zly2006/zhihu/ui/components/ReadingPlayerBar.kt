@@ -267,36 +267,40 @@ fun CompactReadingPlayerButton(
     ) { draggableModifier ->
         AppFloatingToolbar(modifier = draggableModifier.alpha(opacityFraction)) {
             CompositionLocalProvider(LocalAppGlassEnabled provides false) {
-                AppTextButton(
-                    onClick = onExpand,
-                    modifier = Modifier
-                        .widthIn(min = AppDimens.TouchTarget)
-                        .heightIn(min = AppDimens.TouchTarget)
-                        .testTag(READING_PLAYER_COMPACT_TAG)
-                        .semantics {
-                            contentDescription = ReadingStrings.expandPlayer(state.currentIndex + 1, state.queue.size)
-                        },
-                    contentColor = LocalContentColor.current,
-                    contentPadding = PaddingValues(horizontal = AppDimens.Space8),
-                ) {
-                    AppIcon(
-                        Icons.Default.Headphones,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppDimens.IconSizeMedium),
-                    )
-                    Spacer(Modifier.width(AppDimens.Space4))
-                    Text(
-                        text = progress,
-                        style = LocalAppSkinTokens.current.footnote1,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
+                ScaledFloatingControl {
+                    AppTextButton(
+                        onClick = onExpand,
+                        modifier = Modifier
+                            .widthIn(min = AppDimens.TouchTarget)
+                            .heightIn(min = AppDimens.TouchTarget)
+                            .testTag(READING_PLAYER_COMPACT_TAG)
+                            .semantics {
+                                contentDescription = ReadingStrings.expandPlayer(state.currentIndex + 1, state.queue.size)
+                            },
+                        contentColor = LocalContentColor.current,
+                        contentPadding = PaddingValues(horizontal = AppDimens.Space8),
+                    ) {
+                        AppIcon(
+                            Icons.Default.Headphones,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppDimens.IconSizeMedium),
+                        )
+                        Spacer(Modifier.width(AppDimens.Space4))
+                        Text(
+                            text = progress,
+                            style = LocalAppSkinTokens.current.footnote1,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
-                AppIconButton(
-                    onClick = onStop,
-                    modifier = Modifier.size(AppDimens.TouchTarget).testTag(READING_PLAYER_STOP_TAG),
-                ) {
-                    AppIcon(Icons.Default.Close, contentDescription = ReadingStrings.stopReading)
+                ScaledFloatingControl {
+                    AppIconButton(
+                        onClick = onStop,
+                        modifier = Modifier.size(AppDimens.TouchTarget).testTag(READING_PLAYER_STOP_TAG),
+                    ) {
+                        AppIcon(Icons.Default.Close, contentDescription = ReadingStrings.stopReading)
+                    }
                 }
             }
         }

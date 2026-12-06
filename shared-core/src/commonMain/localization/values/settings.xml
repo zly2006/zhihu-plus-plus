@@ -62,6 +62,9 @@
     <string name="default_option">Default</string>
     <string name="floating_button_opacity">Floating button opacity</string>
     <string name="floating_button_opacity_description">Set the opacity of all floating buttons (%1$s%).</string>
+    <string name="floating_button_size">Floating button size</string>
+    <string name="floating_button_size_description">Resize small draggable controls, including page turning, next answer, collection reshuffle, list scroll-to-top/refresh, and the collapsed reading player (%1$s%).</string>
+    <string name="search_floating_size_description">Resize small draggable controls for page turning, next answer, collection reshuffle, list scroll-to-top/refresh, and the collapsed reading player.</string>
     <string name="content_filter">Content filtering</string>
     <string name="answer_minimum_votes">Minimum answer upvotes</string>
     <string name="answer_minimum_votes_description">Filter answers below this upvote count from authors you do not follow</string>

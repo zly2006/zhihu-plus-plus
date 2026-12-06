@@ -40,6 +40,7 @@ rg '<组件名或 preference key>' app shared* desktopApp macosApp iosApp webApp
 - 复用 `AppSettingsPage` 和 `SettingItem*`。跳转行有箭头；开关和选择行由控件表达状态，整行保持可操作。
 - 设置读取使用现有可观察绑定。需确认后保存的输入仍持有草稿，不改成每次按键立即写入。屏蔽规则的导入／导出由 settings 内部的 [BlocklistRuleTransfer](../shared-feature-settings/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/BlocklistRuleTransfer.kt) 装配，共享 UI 不持有其 DAO 选择、备份文件名或反馈策略。
 - 新增或移动设置时核对 key、默认值、运行时读取、父项禁用、设置搜索和 `settingKey` 高亮。目标被隐藏时跳到父项，不跳到空白位置。
+- `fabSize` 默认 100%，范围 70%–150%、步长 10%；外观页、设置搜索和运行时共用该键，通过可观察绑定即时生效。作用于翻页、跳答／收藏夹随机刷新、列表回顶／刷新、收起朗读控件等现有可拖动小控件，不包括账号面板的创作行或展开的朗读面板。缩小视觉尺寸仍保留至少 48dp 触摸热区；拖动边界沿用 `DraggableFloatingPlacement` 对实际布局的测量，并同步页面避让留白。
 - 父项禁用时，行内分段控件和按钮也禁用；不只改说明文字。恢复备份不覆盖本机连接信息和凭据。
 - `themeMode`、`uiThemeStyle`、`bottom_bar_items`、`startDestination` 等状态只从权威设置读取，平台 toolbar 不维护另一份选择。
 - 提椠只读取正式设置键 `tiqian_markdown`、`tiqian_math_font`。
