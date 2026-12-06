@@ -27,6 +27,14 @@ import com.github.zly2006.zhihu.ui.navigation.AppNavHost
 
 internal fun NavDestination.opensInDetailPane(): Boolean = isDetailPaneDestination() || isSecondaryDetailDestination()
 
+/** 主栈顶部连续的阅读条目，自栈顶向下。 */
+internal fun AppNavHost.topReadingEntryIds(): List<String> =
+    pageEntries
+        .toList()
+        .asReversed()
+        .takeWhile { it.destination.isDetailPaneDestination() }
+        .map { it.id }
+
 /** 在选栏、改写详情归属和入栈之前分流，当前页和浏览器前进历史都不变。 */
 internal fun navigateWithWebPageOpener(
     openWebPage: ((String) -> Unit)?,

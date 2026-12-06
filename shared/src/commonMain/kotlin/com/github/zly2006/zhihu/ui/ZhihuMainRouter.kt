@@ -37,8 +37,10 @@ internal class ZhihuMainRouter(
     private val navigateContent: (NavDestination, AppNavHost) -> Unit,
 ) {
     fun openListDetail(destination: NavDestination) {
-        paneState.detailOwnerEntryId = navHost.topEntryId
+        val owner = navHost.topEntryId
+        val previousDetailTop = detailHost.topEntryId
         navigateContent(destination, detailHost)
+        if (detailHost.topEntryId != previousDetailTop) paneState.detailOwnerEntryId = owner
     }
 
     /** 朗读队列切换到另一篇内容时打开它；[onlyIfReading] 为 true 时，当前不在阅读页就不跳转。 */
@@ -59,7 +61,6 @@ internal class ZhihuMainRouter(
         }
         if (layout.hasMainReadingListContext && destination.isDetailPaneDestination()) {
             navigate(destination)
-            paneState.detailOwnerEntryId = navHost.topEntryId
             return
         }
         val opensInDetail = layout.useSecondaryContentNavigation && destination.isDetailPaneDestination()
@@ -87,6 +88,7 @@ internal class ZhihuMainRouter(
             currentEntryId = navHost.topEntryId,
             detailTop = detailHost.top,
             detailOwnerEntryId = paneState.detailOwnerEntryId,
+            topReadingEntryIds = navHost.topReadingEntryIds(),
             mainListEntry = paneState.mainListEntry(navHost),
         )
         val opensInDetailHost = (destination is Question && current.currentDestination?.isDetailPaneDestination() == true) ||
@@ -101,8 +103,8 @@ internal class ZhihuMainRouter(
                 if (destination == layout.currentDestination) {
                     if (!layout.isLargeLandscape) detailHost.popToRoot()
                 } else {
+                    /** 问题仍归打开它的阅读页，返回时按打开顺序逐层退回。 */
                     navigate(destination)
-                    paneState.detailOwnerEntryId = navHost.topEntryId
                 }
             }
             destination is Question && layout.hasMainReadingListContext -> navigateContent(destination, detailHost)

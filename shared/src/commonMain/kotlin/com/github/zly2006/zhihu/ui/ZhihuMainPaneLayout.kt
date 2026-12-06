@@ -20,14 +20,16 @@ package com.github.zly2006.zhihu.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,11 +49,30 @@ import com.github.zly2006.zhihu.ui.navigation.AppNavHost
 /** 主栈与详情栏共用的可变状态；路由和界面读写同一份。 */
 @Stable
 internal class ZhihuMainPaneState(
-    detailOwnerEntryId: MutableState<String?>,
+    private val detailHost: AppNavHost,
+    private val detailOwners: SnapshotStateMap<String, String>,
     initialListPaneRatio: Float,
 ) {
-    /** 窄屏覆盖详情时保留原条目，返回原来源后恢复。 */
-    var detailOwnerEntryId by detailOwnerEntryId
+    /**
+     * 详情栈顶所属的主栈条目：窄屏覆盖详情时保留原条目，返回原来源后恢复。
+     * 每层详情各记打开它的主栈条目，未登记的层沿用下层；详情退栈后归属随之回到下层。
+     */
+    var detailOwnerEntryId: String?
+        get() = detailHost.pageEntries
+            .toList()
+            .asReversed()
+            .firstNotNullOfOrNull { detailOwners[it.id] }
+        set(value) {
+            val top = detailHost.topEntryId ?: return
+            if (top == detailHost.pageEntries.first().id) return
+            if (value == null) detailOwners.remove(top) else detailOwners[top] = value
+        }
+
+    /** 清掉已出栈详情层的归属。 */
+    fun pruneDetailOwners() {
+        val ids = detailHost.pageEntries.map { it.id }.toSet()
+        detailOwners.keys.retainAll(ids)
+    }
 
     /** 主栈里正在显示的详情条目及其来源列表页，由条目外框在进场、退场时登记和清除。 */
     var renderedMainListEntry by mutableStateOf<AppNavEntry?>(null)
@@ -68,12 +89,12 @@ internal class ZhihuMainPaneState(
 }
 
 @Composable
-internal fun rememberZhihuMainPaneState(settings: SettingsStore): ZhihuMainPaneState {
-    val detailOwnerEntryId = rememberSaveable { mutableStateOf<String?>(null) }
+internal fun rememberZhihuMainPaneState(settings: SettingsStore, detailHost: AppNavHost): ZhihuMainPaneState {
+    val detailOwners = rememberSaveable(saver = detailOwnersSaver) { mutableStateMapOf() }
 
     fun savedRatio() = settings.getFloat(LANDSCAPE_LIST_PANE_RATIO_KEY, DEFAULT_LIST_PANE_RATIO)
 
-    val state = remember(settings, detailOwnerEntryId) { ZhihuMainPaneState(detailOwnerEntryId, savedRatio()) }
+    val state = remember(settings, detailHost, detailOwners) { ZhihuMainPaneState(detailHost, detailOwners, savedRatio()) }
     DisposableEffect(state) {
         val subscription = settings.observeKeyChanges { key ->
             if (key == LANDSCAPE_LIST_PANE_RATIO_KEY) state.savedListPaneRatio = savedRatio()
@@ -83,6 +104,11 @@ internal fun rememberZhihuMainPaneState(settings: SettingsStore): ZhihuMainPaneS
     }
     return state
 }
+
+private val detailOwnersSaver = listSaver<SnapshotStateMap<String, String>, String>(
+    save = { owners -> owners.flatMap { (detail, owner) -> listOf(detail, owner) } },
+    restore = { saved -> mutableStateMapOf<String, String>().apply { saved.chunked(2).forEach { (detail, owner) -> put(detail, owner) } } },
+)
 
 /**
  * 栏位规则：由两个导航栈的栈顶和窗口尺寸推出各栏显示什么、新目的地进哪个栈。
@@ -94,6 +120,7 @@ internal data class ZhihuMainPaneLayout(
     val currentEntryId: String?,
     val detailTop: NavDestination?,
     val detailOwnerEntryId: String?,
+    val topReadingEntryIds: List<String>,
     val mainListEntry: AppNavEntry?,
     val mainDetailStartIndex: Int,
     val sideRailEligible: Boolean,
@@ -114,12 +141,19 @@ internal data class ZhihuMainPaneLayout(
     val useSideRail: Boolean
         get() = sideRailEligible && showMainNavigation
 
-    /** 主栈阅读保持原 entry；它打开的问题使用第二栈，宽屏放左、窄屏暂时覆盖。 */
+    /**
+     * 主栈阅读保持原 entry；它打开的问题使用第二栈，宽屏放左、窄屏暂时覆盖。
+     * 从问题再打开的阅读压在主栈：窄屏盖住问题，宽屏与问题并排，直到离开这段连续阅读。
+     */
     val hasMainReadingListContext: Boolean
         get() = hasOpenSecondaryDetail &&
             detailTop is Question &&
-            currentEntryId == detailOwnerEntryId &&
-            currentDestination?.isDetailPaneDestination() == true
+            currentDestination?.isDetailPaneDestination() == true &&
+            if (isLargeLandscape) detailOwnerEntryId in topReadingEntryIds else currentEntryId == detailOwnerEntryId
+
+    /** 按打开顺序返回：详情栈顶由当前主栈页打开时详情较新，由详情栏处理；否则先退主栈。 */
+    val detailPaneHandlesBack: Boolean
+        get() = detailOwnerEntryId == null || detailOwnerEntryId == currentEntryId
 
     val showMainReadingListContext: Boolean
         get() = isLargeLandscape && hasMainReadingListContext
@@ -188,6 +222,7 @@ internal fun zhihuMainPaneLayout(
         currentEntryId = navHost.topEntryId,
         detailTop = detailHost.top,
         detailOwnerEntryId = paneState.detailOwnerEntryId,
+        topReadingEntryIds = navHost.topReadingEntryIds(),
         mainListEntry = mainListEntry,
         mainDetailStartIndex = mainDetailStartIndex,
         sideRailEligible = sideRailEligible,

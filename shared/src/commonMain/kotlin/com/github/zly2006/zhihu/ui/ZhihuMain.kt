@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.rememberLifecycleOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.github.zly2006.zhihu.comments.commentPanelContent
 import com.github.zly2006.zhihu.i18n.AppStrings
 import com.github.zly2006.zhihu.navigation.Account
@@ -148,7 +150,7 @@ fun ZhihuMain(
 
     val paneStateHolder = rememberSaveableStateHolder()
     val detailHost = rememberAppNavHost(EmptyDetail)
-    val paneState = rememberZhihuMainPaneState(settings)
+    val paneState = rememberZhihuMainPaneState(settings, detailHost)
     val readingUi = rememberZhihuMainReadingPlayerUiState(readingPlayerState)
     val density = LocalDensity.current
 
@@ -182,12 +184,18 @@ fun ZhihuMain(
     val mainPaneLifecycleOwner = rememberLifecycleOwner(
         maxLifecycle = if (panes.hasMainReadingListContext && !panes.isLargeLandscape) Lifecycle.State.CREATED else Lifecycle.State.RESUMED,
     )
-    LaunchedEffect(panes.currentEntryId, paneState.detailOwnerEntryId) {
-        val owner = paneState.detailOwnerEntryId
-        if (owner != null && !navHost.containsEntry(owner)) {
-            detailHost.popToRoot()
-            paneState.detailOwnerEntryId = null
-        }
+    val detailPaneVisible = !panes.showMainStackListDetail && (panes.showListDetail || panes.showDetailPane || panes.hasMainReadingListContext)
+
+    /** 两栏同时可见时只让较晚打开的一栏接收返回，详情栏只剩占位页时仍由主栈处理。 */
+    val detailPaneTakesBack = detailPaneVisible && panes.hasOpenSecondaryDetail && panes.detailPaneHandlesBack
+    val mainPaneDispatcherOwner = rememberNavigationEventDispatcherOwner(
+        enabled = !detailPaneTakesBack,
+        parent = LocalNavigationEventDispatcherOwner.current,
+    )
+    LaunchedEffect(panes.currentEntryId, panes.detailOwnerEntryId, detailEntryId) {
+        /** 主栈退掉打开详情的页面后，详情栈只退到仍有来源的那一层。 */
+        while (paneState.detailOwnerEntryId?.let(navHost::containsEntry) == false && detailHost.back()) { }
+        paneState.pruneDetailOwners()
     }
     val router = remember(navHost, detailHost, paneState, panes, navigate, navigateContent) {
         ZhihuMainRouter(navHost, detailHost, paneState, panes, navigate, navigateContent)
@@ -298,6 +306,7 @@ fun ZhihuMain(
                             CompositionLocalProvider(
                                 LocalArticleNavHost provides navHost,
                                 LocalLifecycleOwner provides mainPaneLifecycleOwner,
+                                LocalNavigationEventDispatcherOwner provides mainPaneDispatcherOwner,
                                 LocalNavigator provides mainPaneNavigator,
                                 LocalSelectedContentDestination provides panes.selectedContentDestination,
                             ) {
@@ -382,7 +391,8 @@ fun ZhihuMain(
                         Box(if (panes.showListDetail || panes.showDetailPane || panes.showMainStackListDetail || panes.hasMainReadingListContext) Modifier.fillMaxSize() else Modifier.size(0.dp)) {
                             if (!panes.showMainStackListDetail || panes.hasOpenSecondaryDetail) {
                                 ZhihuMainDetailPane(
-                                    visible = !panes.showMainStackListDetail && (panes.showListDetail || panes.showDetailPane || panes.hasMainReadingListContext),
+                                    visible = detailPaneVisible,
+                                    handlesBack = detailPaneTakesBack,
                                     isDualPaneReading = panes.showListDetail,
                                     modifier = when {
                                         panes.showMainReadingListContext ->

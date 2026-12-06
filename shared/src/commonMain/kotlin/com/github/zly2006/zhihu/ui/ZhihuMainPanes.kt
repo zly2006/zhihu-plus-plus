@@ -81,6 +81,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransition
 @Composable
 internal fun ZhihuMainDetailPane(
     visible: Boolean,
+    handlesBack: Boolean,
     isDualPaneReading: Boolean,
     modifier: Modifier,
     detailHost: AppNavHost,
@@ -95,8 +96,10 @@ internal fun ZhihuMainDetailPane(
     val lifecycleOwner = rememberLifecycleOwner(
         maxLifecycle = if (visible) Lifecycle.State.RESUMED else Lifecycle.State.CREATED,
     )
+
+    /** 并排时只有较晚打开的一栏接收返回，另一栏照常可交互。 */
     val dispatcherOwner = rememberNavigationEventDispatcherOwner(
-        enabled = visible,
+        enabled = visible && handlesBack,
         parent = LocalNavigationEventDispatcherOwner.current,
     )
     val paneModifier = modifier.retainVisibleConstraints(visible)

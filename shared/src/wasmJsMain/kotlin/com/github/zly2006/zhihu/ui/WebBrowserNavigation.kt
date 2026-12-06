@@ -224,12 +224,11 @@ internal class WebNavigationHistory(
         if (tabState.pages.none { it.bottomDestination == tab }) onUnsupported()
         tabState.restoreHistory(listOf(tabs.first(), tab).distinct())
         detail?.popToRoot()
-        pane?.detailOwnerEntryId = null
         main.popToRoot()
         route.source?.let(main::open)
         if (route.source != null && route.page is Question) {
-            pane?.detailOwnerEntryId = main.topEntryId
             detail?.open(route.page)
+            pane?.detailOwnerEntryId = main.topEntryId
         } else if (route.page != MainTabs) {
             main.open(route.page)
         }
