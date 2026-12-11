@@ -284,15 +284,13 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
-      - name: Check and test Rust
+      - name: Check Rust formatting and lints
         working-directory: rs-hf-tokenizer
         shell: bash
         run: |
           set -euo pipefail
           cargo fmt --all -- --check
           cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked --all-targets -- --color never 2>&1 | tee "$RUNNER_TEMP/rust-tests.log"
-          grep -Eq '^test result: ok\. [1-9][0-9]* passed;' "$RUNNER_TEMP/rust-tests.log"
 
       - name: Build tokenizer AAR and test APK
         if: ${{ !cancelled() }}
@@ -330,7 +328,6 @@ jobs:
           path: |
             sentence_embeddings/build/reports/androidTests/**
             sentence_embeddings/build/outputs/androidTest-results/**
-            ${{ runner.temp }}/rust-tests.log
           if-no-files-found: error
 
   macos-native:

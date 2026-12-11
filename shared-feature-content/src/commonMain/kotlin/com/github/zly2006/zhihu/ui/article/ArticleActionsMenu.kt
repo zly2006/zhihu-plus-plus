@@ -104,8 +104,6 @@ fun ArticleActionsMenu(
 ) {
     val ttsState = rememberArticleTtsState()
     val toggleSpeech = rememberArticleSpeechToggler()
-    val readingPlayer = rememberReadingPlayerController()
-    val readingSettings = rememberSettingsStore()
     val environment = rememberPageEnvironment(allowGuestAccess = true)
     val openArticleInBrowser = rememberArticleBrowserOpener()
     val openWebUrl = rememberWebViewUrlOpener()
@@ -114,24 +112,6 @@ fun ArticleActionsMenu(
     var showReportConfirm by remember { mutableStateOf(false) }
     var actionPending by remember { mutableStateOf(false) }
     var dismissNotified by remember(showMenu) { mutableStateOf(false) }
-    val readingItem = ReadingQueueItem(
-        contentType = when (article.type) {
-            ArticleType.Answer -> ReadingContentType.Answer
-            ArticleType.Article -> ReadingContentType.Article
-        },
-        id = article.id,
-        title = viewModel.title,
-        author = viewModel.authorName,
-        questionId = viewModel.questionId.takeIf { it > 0 },
-        bodyHtml = viewModel.content.takeIf(String::isNotBlank),
-        publishedAt = viewModel.createdAt,
-        updatedAt = viewModel.updatedAt,
-        voteUpCount = viewModel.voteUpCount,
-        commentCount = viewModel.commentCount,
-    )
-    val readingPreferences = loadReadingPreferences(readingSettings)
-    val readingPlaybackSpeed = loadReadingPlaybackSpeed(readingSettings)
-    val hasReadingSession = readingPlayer?.state?.value?.hasSession == true
     val sheetState = rememberAppBottomSheetState(skipPartiallyExpanded = true)
 
     fun dismissMenu() {
@@ -197,6 +177,26 @@ fun ArticleActionsMenu(
 
     @Composable
     fun Content() {
+        val readingPlayer = rememberReadingPlayerController()
+        val readingSettings = rememberSettingsStore()
+        val readingItem = ReadingQueueItem(
+            contentType = when (article.type) {
+                ArticleType.Answer -> ReadingContentType.Answer
+                ArticleType.Article -> ReadingContentType.Article
+            },
+            id = article.id,
+            title = viewModel.title,
+            author = viewModel.authorName,
+            questionId = viewModel.questionId.takeIf { it > 0 },
+            bodyHtml = viewModel.content.takeIf(String::isNotBlank),
+            publishedAt = viewModel.createdAt,
+            updatedAt = viewModel.updatedAt,
+            voteUpCount = viewModel.voteUpCount,
+            commentCount = viewModel.commentCount,
+        )
+        val readingPreferences = loadReadingPreferences(readingSettings)
+        val readingPlaybackSpeed = loadReadingPlaybackSpeed(readingSettings)
+        val hasReadingSession = readingPlayer?.state?.value?.hasSession == true
         val navigator = LocalNavigator.current
         val accounts by rememberZhihuAccountStore().accountsState.collectAsState()
         if (viewModel.httpClient != null) {

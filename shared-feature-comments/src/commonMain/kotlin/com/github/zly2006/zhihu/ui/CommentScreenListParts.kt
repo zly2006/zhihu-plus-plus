@@ -242,7 +242,7 @@ internal fun CommentScreenRow(
     actionChipIconColor: Color,
     onDeleteComment: (CommentItem) -> Unit,
     onQuickReply: ((parent: CommentItem, row: CommentItem) -> Unit)?,
-    onChildCommentClick: (parent: CommentItem, row: CommentItem) -> Unit,
+    onChildCommentClick: ((parent: CommentItem, row: CommentItem) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     @Composable
@@ -276,7 +276,9 @@ internal fun CommentScreenRow(
                         data.likeCount = likeCount
                     }
                 },
-                onChildCommentClick = if (!readOnly || showChildPreview) ({ onChildCommentClick(commentItem, it) }) else null,
+                onChildCommentClick = onChildCommentClick?.takeIf { !readOnly || showChildPreview }?.let { openReplies ->
+                    { child -> openReplies(commentItem, child) }
+                },
                 onDelete = if (!isThreadHeader && data.canDelete) ({ onDeleteComment(row) }) else null,
             )
         }
@@ -285,7 +287,7 @@ internal fun CommentScreenRow(
     FeedItemSurface(modifier = modifier) {
         SwipeableComment(commentItem)
 
-        if (showChildPreview && commentItem.item.childCommentCount > 0) {
+        if (showChildPreview && onChildCommentClick != null && commentItem.item.childCommentCount > 0) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -734,14 +734,17 @@ internal fun CommentScreen(
                             commentPendingDeletion = item
                             deleteCommentError = null
                         },
-                        onCommentClick = { parent, commentItem ->
-                            if (resolvedContent is CommentHolder) {
-                                if (composerAllowed) replyToRow(parent, commentItem)
-                            } else {
-                                commentItem.clickTarget?.let { target ->
-                                    onChildCommentClick(commentItem, closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) })
+                        onCommentClick = when {
+                            resolvedContent !is CommentHolder -> { parent, commentItem ->
+                                val target = commentItem.clickTarget
+                                if (target != null) {
+                                    val restriction = closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) }
+                                    onChildCommentClick(commentItem, restriction)
                                 }
                             }
+
+                            composerAllowed -> ::replyToRow
+                            else -> null
                         },
                         onQuickReply = if (closedMessage == null && replyRestriction == null) ::replyToRow else null,
                         modifier = Modifier.weight(1f),

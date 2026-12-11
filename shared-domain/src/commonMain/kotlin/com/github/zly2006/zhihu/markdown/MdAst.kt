@@ -66,6 +66,7 @@ import com.hrm.markdown.parser.block.postprocessors.DiagramProcessor
 import com.hrm.markdown.parser.block.postprocessors.PostProcessor
 import com.hrm.markdown.parser.flavour.CommonMarkFlavour
 import com.hrm.markdown.parser.flavour.ExtendedFlavour
+import io.ktor.http.URLDecodeException
 import io.ktor.http.Url
 import io.ktor.util.PlatformUtils
 import com.fleeksoft.ksoup.nodes.Node as HtmlNode
@@ -573,10 +574,18 @@ private fun HtmlNode.supportsSegmentHighlightFormat(): Boolean = when (this) {
     else -> false
 }
 
-private fun extractEquationTex(imgElement: Element): String? = extractImageUrl(imgElement::attr)
-    ?.takeIf { it.startsWith(ZHIHU_EQUATION_URL_PREFIX) }
-    ?.let { Url(it).parameters["tex"].orEmpty() }
-    ?.takeIf { it.isNotBlank() }
+private fun extractEquationTex(imgElement: Element): String? {
+    val url = extractImageUrl { attribute ->
+        // 先筛公式地址，普通图片的 data-original-token 不能遮住它。
+        imgElement.attr(attribute).takeIf { it.startsWith(ZHIHU_EQUATION_URL_PREFIX) }.orEmpty()
+    } ?: return null
+    return try {
+        Url(url).parameters["tex"]?.takeIf { it.isNotBlank() }
+    } catch (_: URLDecodeException) {
+        // 损坏的公式地址继续走普通图片路径，不中断正文转换。
+        null
+    }
+}
 
 /** 超长公式超出原图 URL 与行内阅读预算，须作为可滚动的块级公式。 */
 private const val OVERLONG_FORMULA_SOURCE_LIMIT = 4096

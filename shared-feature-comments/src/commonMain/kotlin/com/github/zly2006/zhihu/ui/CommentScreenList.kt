@@ -98,8 +98,8 @@ internal fun CommentScreenList(
     actionChipColor: Color,
     actionChipIconColor: Color,
     onDeleteComment: (CommentItem) -> Unit,
-    /** 根评论列表里进入子评论，子评论列表里把这条设为回复对象。 */
-    onCommentClick: (CommentItem, CommentItem) -> Unit,
+    /** 根评论列表里进入子评论；子评论列表中仅在可回复时提供动作。 */
+    onCommentClick: ((CommentItem, CommentItem) -> Unit)?,
     onQuickReply: ((CommentItem, CommentItem) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -172,7 +172,7 @@ internal fun CommentScreenList(
                                         actionChipIconColor = actionChipIconColor,
                                         onDeleteComment = onDeleteComment,
                                         onQuickReply = onQuickReply,
-                                        onChildCommentClick = { _, _ -> },
+                                        onChildCommentClick = null,
                                     )
                                     if (isEmpty && errorMessage == null) {
                                         EmptyCommentListContent(viewModel, CommentsStrings.noReplies, Modifier.fillMaxWidth())
