@@ -19,11 +19,15 @@ package com.github.zly2006.zhihu.navigation
 
 import androidx.compose.runtime.compositionLocalOf
 
-/** 由当前导航宿主持有的页面、返回与顶层标签入口。 */
+/** 由当前导航宿主持有的页面打开、返回与替换入口。 */
 data class Navigator(
     val onNavigate: (NavDestination) -> Unit,
     val onNavigateBack: () -> Unit,
-    val onNavigateTopLevel: (TopLevelDestination) -> Unit = {},
+    /** 切换回答等替换操作由原宿主完成，不按退栈后露出的页面重新选栏。 */
+    val onReplace: (NavDestination) -> Unit = { destination ->
+        onNavigateBack()
+        onNavigate(destination)
+    },
 )
 
 /** 在组合树中共享当前导航宿主的入口，避免逐层传递回调。 */

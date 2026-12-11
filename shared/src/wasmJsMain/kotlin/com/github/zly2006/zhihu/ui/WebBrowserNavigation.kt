@@ -79,11 +79,11 @@ internal data class WebPosition(
     val main: List<AppNavEntry>,
     val detail: List<AppNavEntry>,
     val tabs: List<TopLevelDestination>,
-    val owner: String?,
+    val owners: Map<String, String>,
 ) {
     fun route(): WebRoute {
         val mainTop = main.lastOrNull()
-        val child = detail.lastOrNull()?.takeIf { owner == (mainTop?.id ?: "root") }
+        val child = detail.lastOrNull()?.takeIf { owners[it.id] == (mainTop?.id ?: "root") }
         val page = (child ?: mainTop)?.destination ?: MainTabs
         val source = if (child != null) mainTop?.destination else main.dropLast(1).lastOrNull { it.destination.isListPaneDestination() }?.destination
         return WebRoute(page, tabs.lastOrNull(), source)
@@ -113,7 +113,7 @@ internal class WebNavigationHistory(
             ?.toList()
             .orEmpty()
     }
-    val position: WebPosition get() = WebPosition(mainEntries, detailEntries, tabs, pane?.detailOwnerEntryId?.takeIf { detailEntries.isNotEmpty() })
+    val position: WebPosition get() = WebPosition(mainEntries, detailEntries, tabs, pane?.saveDetailOwners().orEmpty())
 
     private val visits = mutableMapOf<Int, WebPosition>()
     var index by mutableStateOf(0)
@@ -209,12 +209,24 @@ internal class WebNavigationHistory(
             return
         }
         /** 首次直达补足实际可退的父页；刷新已标记的条目绝不重复 push。 */
-        val root = WebPosition(emptyList(), emptyList(), wanted.tabs.take(1), null)
+        val root = WebPosition(emptyList(), emptyList(), wanted.tabs.take(1), emptyMap())
         visits[0] = root
         window.history.replaceState(mark(0), "", root.hash())
         for (count in 2..wanted.tabs.size) push(root.copy(tabs = wanted.tabs.take(count)))
-        for (count in 1..wanted.main.size) push(wanted.copy(main = wanted.main.take(count), detail = emptyList(), owner = null))
-        for (count in 1..wanted.detail.size) push(wanted.copy(detail = wanted.detail.take(count)))
+        var cursor = root.copy(tabs = wanted.tabs)
+        var detailCount = 0
+        for (count in 0..wanted.main.size) {
+            if (count > 0) {
+                cursor = cursor.copy(main = wanted.main.take(count))
+                push(cursor)
+            }
+            val owner = cursor.main.lastOrNull()?.id ?: "root"
+            while (detailCount < wanted.detail.size && wanted.owners[wanted.detail[detailCount].id] == owner) {
+                val entry = wanted.detail[detailCount++]
+                cursor = cursor.copy(detail = wanted.detail.take(detailCount), owners = cursor.owners + (entry.id to owner))
+                push(cursor)
+            }
+        }
         if (index == 0) sync()
     }
 
@@ -304,7 +316,7 @@ internal class WebNavigationHistory(
         } else if (position != next) {
             main.restorePages(next.main)
             detail?.restorePages(next.detail)
-            pane?.detailOwnerEntryId = next.owner
+            pane?.restoreDetailOwners(next.owners)
             if (next.tabs != tabs) tabState.restoreHistory(next.tabs)
         }
         rememberCurrent()

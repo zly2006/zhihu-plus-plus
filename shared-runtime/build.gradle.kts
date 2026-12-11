@@ -40,6 +40,7 @@ kotlin {
             api(project(":shared-domain"))
             implementation(project(":shared-local-db"))
             api(libs.jb.compose.runtime)
+            implementation(libs.atomicfu)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.io.core)
             implementation(libs.ktor.client.core)

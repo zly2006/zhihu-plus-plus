@@ -25,12 +25,6 @@ import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.ui.platform.rememberSystemUrlOpener
 
 @Composable
-actual fun rememberArticleTtsState(): TtsState = rememberContinuousArticleTtsState()
-
-@Composable
-actual fun rememberArticleSpeechToggler(): (String, String) -> Unit = rememberContinuousArticleSpeechToggler()
-
-@Composable
 actual fun rememberArticleBrowserOpener(): (Article) -> Unit {
     val openSystemUrl = rememberSystemUrlOpener()
     return { article -> openSystemUrl(articleWebUrl(article)) }

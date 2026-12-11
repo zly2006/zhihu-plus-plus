@@ -46,7 +46,7 @@ fi
 if [ "${ZHIHU_GRADLE_PROFILE:-false}" = true ]; then
     set -- "$@" --no-daemon --profile
 fi
-./gradlew "$@" -PzhihuUpstreamPatches=true "-PzhihuIosVariant=$ZHIHU_IOS_VARIANT" :shared:embedAndSignAppleFrameworkForXcode ":shared:$license_task"
+./gradlew "$@" "-PzhihuIosVariant=$ZHIHU_IOS_VARIANT" :shared:embedAndSignAppleFrameworkForXcode ":shared:$license_task"
 
 if [ "$ZHIHU_IOS_VARIANT" = full ]; then
     : "${ZHIHU_IOS_ORT_BINARY:?missing ZHIHU_IOS_ORT_BINARY}"

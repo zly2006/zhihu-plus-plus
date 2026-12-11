@@ -98,11 +98,11 @@ internal fun SearchFilterMenu(
     onDismissRequest: () -> Unit,
     onApply: () -> Unit,
 ) {
-    val skin = LocalAppSkinTokens.current
     AppBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberAppBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.testTag("search_filter_panel"),
+        title = FeedStrings.filterResults,
         showMiuixCloseButton = true,
     ) {
         Column(
@@ -111,9 +111,8 @@ internal fun SearchFilterMenu(
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppDimens.PageHorizontalPadding),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.Space16),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.Space12),
         ) {
-            Text(FeedStrings.filterResults, style = skin.title3)
             SearchFilterGroup(FeedStrings.sortOrder) {
                 SearchSortOption.entries.forEach { option ->
                     AppChip(option.label, filters.sort == option, { onFiltersChange(filters.copy(sort = option)) }, modifier = Modifier.heightIn(min = AppDimens.TouchTarget).testTag("search_filter_sort_${option.name}"))
@@ -132,7 +131,7 @@ internal fun SearchFilterMenu(
             Spacer(Modifier.height(AppDimens.Space4))
         }
         FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(AppDimens.PageHorizontalPadding),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space8),
             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
             itemVerticalAlignment = Alignment.CenterVertically,

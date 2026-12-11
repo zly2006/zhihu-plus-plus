@@ -19,7 +19,6 @@
 
 import buildlogic.configureAndroidVariant
 import buildlogic.configureAppleTargets
-import buildlogic.zhihuAndroidVariant
 import groovy.json.JsonOutput
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -81,12 +80,7 @@ kotlin {
 
     sourceSets {
         val nativeAndWebMain = create("nativeAndWebMain") { dependsOn(commonMain.get()) }
-        val tiqianMathMain =
-            create("tiqianMathMain") {
-                dependsOn(commonMain.get())
-                kotlin.srcDir("src/tiqianMathMain/kotlin")
-                dependencies { implementation(libs.tiqian.math.compose) }
-            }
+        val jvmAndAndroidMain = create("jvmAndAndroidMain") { dependsOn(commonMain.get()) }
         wasmJsMain {
             dependsOn(nativeAndWebMain)
             generatedKotlin.srcDir(generateWasmUiMetadata)
@@ -125,18 +119,9 @@ kotlin {
             implementation(libs.ktor.client.mock)
         }
         androidMain {
-            dependsOn(tiqianMathMain)
+            dependsOn(jvmAndAndroidMain)
             configureAndroidVariant()
-            if (project.zhihuAndroidVariant == "full") {
-                kotlin.srcDir("src/tiqianMarkdownMain/kotlin")
-                dependencies {
-                    implementation(libs.tiqian.markdown.compose)
-                    implementation(libs.tiqian.math.font.stix)
-                }
-            }
             dependencies {
-                implementation(libs.tiqian.compose)
-                implementation(libs.tiqian.math.android.font)
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.core.ktx)
                 implementation(libs.androidx.lifecycle.livedata.ktx)
@@ -149,16 +134,12 @@ kotlin {
             }
         }
         jvmMain {
-            dependsOn(tiqianMathMain)
-            kotlin.srcDir("src/tiqianMarkdownMain/kotlin")
+            dependsOn(jvmAndAndroidMain)
         }
         jvmMain.dependencies {
             implementation(libs.jb.ui.backhandler.desktop)
             implementation(libs.navigationevent)
-            implementation(libs.tiqian.markdown.compose)
-            implementation(libs.tiqian.math.font.stix)
             implementation(libs.coil.network.ktor3)
-            implementation(libs.sqlite.bundled)
             implementation(libs.zxing.core)
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutines.swing)

@@ -203,31 +203,16 @@
     <string-array name="reading_content_and_home">
         <item>Markdown</item>
         <item>body typography</item>
-        <item>Tiqian</item>
         <item>reset typography</item>
         <item>restore layout defaults</item>
-    </string-array>
-    <string-array name="reading_tiqian_markdown">
-        <item>Markdown</item>
-        <item>Tiqian</item>
-        <item>content rendering</item>
-        <item>typography engine</item>
     </string-array>
     <string-array name="reading_math_font">
         <item>formula font</item>
         <item>custom math font</item>
-        <item>import font</item>
-        <item>delete font</item>
-        <item>default font</item>
+        <item>not yet implemented</item>
         <item>OTF</item>
         <item>TTF</item>
         <item>MATH</item>
-    </string-array>
-    <string-array name="reading_tiqian_math_font">
-        <item>Lete</item>
-        <item>STIX</item>
-        <item>formula</item>
-        <item>math font</item>
     </string-array>
     <string-array name="playback_preview">
         <item>read aloud preview</item>

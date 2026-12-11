@@ -21,6 +21,7 @@ package com.github.zly2006.zhihu.export
 
 import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.data.DataHolder
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.buildArticleExportHtml
 import kotlin.js.JsAny
 
@@ -28,6 +29,7 @@ internal suspend fun buildWebRenderHtml(
     content: DataHolder.Content,
     includeAppAttribution: Boolean,
     extraSectionsHtml: String = "",
+    pageWidth: ArticleExportImageWidth = ArticleExportImageWidth.Standard,
 ): String {
     val template = loadWebExportTemplate()
     val document = Ksoup.parse(
@@ -36,6 +38,7 @@ internal suspend fun buildWebRenderHtml(
             content = content,
             includeAppAttribution = includeAppAttribution,
             extraSectionsHtml = extraSectionsHtml,
+            pageWidth = pageWidth,
         ),
     )
     // 在进入浏览器解析器前移走所有远端资源；DOMParser 的“惰性文档”也不能作为网络隔离边界。
@@ -58,11 +61,11 @@ internal suspend fun buildWebRenderHtml(
     return document.outerHtml()
 }
 
-/** PNG 和打印共用同一安全文档准备器；字体、图片及 iframe 由返回对象统一释放。 */
+/** PNG 和打印共用同一安全文档准备器；字体、图片及 iframe 由返回对象统一释放；viewportWidth 为 CSS 视口宽度。 */
 internal val webExportDocumentFactory: JsAny = createWebExportDocumentFactory()
 
 @JsFun(
-    """() => async (runtime, html, language, signal, report, forPrint) => {
+    """() => async (runtime, html, language, signal, report, forPrint, viewportWidth) => {
         const t = (zh, en) => runtime.text(language, zh, en);
         let frame;
         const objectUrls = new Set();
@@ -249,7 +252,7 @@ internal val webExportDocumentFactory: JsAny = createWebExportDocumentFactory()
                 frame = document.createElement('iframe');
                 frame.setAttribute('sandbox', forPrint ? 'allow-same-origin allow-modals' : 'allow-same-origin');
                 frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
-                frame.style.cssText = 'position:fixed;left:-100000px;top:0;width:752px;height:1024px;border:0;pointer-events:none';
+                frame.style.cssText = 'position:fixed;left:-100000px;top:0;width:' + viewportWidth + 'px;height:1024px;border:0;pointer-events:none';
                 const loaded = new Promise((resolve, reject) => {
                     frame.onload = resolve; frame.onerror = () => reject(new Error('assets'));
                 });
@@ -259,7 +262,7 @@ internal val webExportDocumentFactory: JsAny = createWebExportDocumentFactory()
                 const doc = frame.contentDocument;
                 if (!doc || !doc.body || !doc.querySelector('.page')) throw new Error('assets');
                 const layout = doc.createElement('style');
-                layout.textContent = 'html{overflow:hidden}body{width:752px;min-height:0}' +
+                layout.textContent = 'html{overflow:hidden}body{width:' + viewportWidth + 'px;min-height:0}' +
                     '.content{overflow-wrap:anywhere}.content table{max-width:100%;table-layout:fixed}' +
                     '.content pre{white-space:pre-wrap;overflow-wrap:anywhere}.content img{max-width:100%}' +
                     'img[eeimg="1"]{display:inline-block;margin:0 .12em}img[eeimg="2"]{display:block;margin:16px auto}';

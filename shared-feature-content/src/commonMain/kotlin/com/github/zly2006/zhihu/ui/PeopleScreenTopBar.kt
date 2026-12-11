@@ -188,8 +188,9 @@ internal fun PeopleScreenTopBar(
                         menuModifier = Modifier.testTag("people_more_menu"),
                     ) {
                         AppDropdownMenuItem(
-                            text = { Text(if (viewModel.isBlocking) ContentStrings.unblockUser else ContentStrings.blockUser, color = skin.error) },
-                            leadingIcon = { AppIcon(Icons.Default.Block, contentDescription = null, tint = skin.error) },
+                            text = if (viewModel.isBlocking) ContentStrings.unblockUser else ContentStrings.blockUser,
+                            icon = Icons.Default.Block,
+                            contentColor = skin.error,
                             modifier = Modifier.testTag(PEOPLE_SCREEN_BLOCK_BUTTON_TAG),
                             onClick = {
                                 onShowActionsMenuChange(false)
@@ -208,8 +209,8 @@ internal fun PeopleScreenTopBar(
                             },
                         )
                         AppDropdownMenuItem(
-                            text = { Text(if (viewModel.isBlockedInRecommendations) ContentStrings.unblockRecommendations else ContentStrings.blockRecommendations) },
-                            leadingIcon = { AppIcon(Icons.Default.VisibilityOff, contentDescription = null) },
+                            text = if (viewModel.isBlockedInRecommendations) ContentStrings.unblockRecommendations else ContentStrings.blockRecommendations,
+                            icon = Icons.Default.VisibilityOff,
                             modifier = Modifier.testTag(PEOPLE_SCREEN_RECOMMENDATION_BLOCK_BUTTON_TAG),
                             onClick = {
                                 onShowActionsMenuChange(false)
@@ -226,8 +227,8 @@ internal fun PeopleScreenTopBar(
                             },
                         )
                         AppDropdownMenuItem(
-                            text = { Text(if (viewModel.isBlockedAsQuestionAuthor) ContentStrings.unblockQuestions else ContentStrings.blockQuestions) },
-                            leadingIcon = { AppIcon(Icons.Default.QuestionAnswer, contentDescription = null) },
+                            text = if (viewModel.isBlockedAsQuestionAuthor) ContentStrings.unblockQuestions else ContentStrings.blockQuestions,
+                            icon = Icons.Default.QuestionAnswer,
                             modifier = Modifier.testTag(PEOPLE_SCREEN_QUESTION_AUTHOR_BLOCK_BUTTON_TAG),
                             onClick = {
                                 onShowActionsMenuChange(false)

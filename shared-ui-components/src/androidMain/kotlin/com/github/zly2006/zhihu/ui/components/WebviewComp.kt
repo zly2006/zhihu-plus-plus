@@ -84,12 +84,12 @@ import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
 import com.github.zly2006.zhihu.theme.LocalAppTheme
 import com.github.zly2006.zhihu.ui.platform.ImageSaver
 import com.github.zly2006.zhihu.ui.platform.ImageSharer
+import com.github.zly2006.zhihu.ui.platform.isBlockedProcessTextPackage
 import com.github.zly2006.zhihu.ui.platform.openInSystemBrowser
 import com.github.zly2006.zhihu.ui.platform.rememberImageSaver
 import com.github.zly2006.zhihu.ui.platform.rememberImageSharer
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_LINE_HEIGHT
-import com.github.zly2006.zhihu.util.blacklist
 import com.github.zly2006.zhihu.util.extractImageUrl
 import com.github.zly2006.zhihu.util.signFetchRequest
 import io.ktor.client.HttpClient
@@ -445,8 +445,7 @@ class CustomWebView : WebView {
                 for (i in size - 1 downTo 0) {
                     val item = it.getItem(i)
                     val packageName = item.intent?.component?.packageName ?: return@let
-                    // 过滤黑名单
-                    if (blacklist.any { it in packageName }) {
+                    if (isBlockedProcessTextPackage(packageName)) {
                         item.isVisible = false
                     }
                 }

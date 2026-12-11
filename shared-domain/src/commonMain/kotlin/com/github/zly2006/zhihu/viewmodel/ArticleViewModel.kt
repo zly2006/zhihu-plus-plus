@@ -48,6 +48,7 @@ import com.github.zly2006.zhihu.navigation.PaginationInfoNavigator
 import com.github.zly2006.zhihu.navigation.QuestionAnswerNavigator
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.util.AppLog
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.HttpStatusException
 import com.github.zly2006.zhihu.util.applySegmentInfosToHtml
 import com.github.zly2006.zhihu.util.buildSegmentTextParts
@@ -786,18 +787,20 @@ class ArticleViewModel(
     suspend fun exportToImage(
         environment: ArticleExportContentEnvironment,
         includeAppAttribution: Boolean,
+        width: ArticleExportImageWidth,
         onComplete: (Boolean) -> Unit,
     ) {
-        exportController.exportToImage(environment, includeAppAttribution, onComplete)
+        exportController.exportToImage(environment, includeAppAttribution, width, onComplete)
     }
 
     suspend fun exportToImageWithComments(
         environment: ArticleExportContentEnvironment,
         commentCount: Int,
         includeAppAttribution: Boolean,
+        width: ArticleExportImageWidth,
         onComplete: (Boolean) -> Unit,
     ) {
-        exportController.exportToImageWithComments(environment, commentCount, includeAppAttribution, onComplete)
+        exportController.exportToImageWithComments(environment, commentCount, includeAppAttribution, width, onComplete)
     }
 
     suspend fun exportToPdf(

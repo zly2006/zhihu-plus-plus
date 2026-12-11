@@ -36,7 +36,7 @@ import kotlinx.coroutines.Dispatchers
 )
 @ColumnTypeConverters(LocalDatabaseConverters::class)
 @ConstructedBy(LocalContentDatabaseConstructor::class)
-abstract class RoomLocalContentDatabase :
+internal abstract class RoomLocalContentDatabase :
     RoomDatabase(),
     LocalContentDatabase {
     final override fun closeDatabase() = super.close()
@@ -45,11 +45,11 @@ abstract class RoomLocalContentDatabase :
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
-expect object LocalContentDatabaseConstructor : RoomDatabaseConstructor<RoomLocalContentDatabase> {
+internal expect object LocalContentDatabaseConstructor : RoomDatabaseConstructor<RoomLocalContentDatabase> {
     override fun initialize(): RoomLocalContentDatabase
 }
 
-fun buildLocalContentDatabase(
+internal fun buildLocalContentDatabase(
     builder: Builder<RoomLocalContentDatabase>,
 ): RoomLocalContentDatabase = builder
     .addMigrations(object : Migration(5, 6) {

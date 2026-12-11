@@ -56,7 +56,6 @@ import com.github.zly2006.zhihu.ui.components.LocalOnRequestContentRefresh
 import com.github.zly2006.zhihu.ui.components.LocalOnSegmentHighlightClick
 import com.github.zly2006.zhihu.ui.components.LocalSegmentActionSheetHost
 import com.github.zly2006.zhihu.ui.components.LocalSegmentCommentHost
-import com.github.zly2006.zhihu.ui.components.LocalSegmentMetaStates
 import com.github.zly2006.zhihu.ui.components.LocalSegmentRemovedHighlights
 import com.github.zly2006.zhihu.ui.components.LocalSegmentSelectionTarget
 import com.github.zly2006.zhihu.ui.components.SegmentActionSheet
@@ -84,13 +83,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-/** 阅读宿主已统一限制标题、正文和操作栏宽度时，渲染器不再二次缩窄。 */
-val LocalMarkdownWidthManagedByHost = staticCompositionLocalOf { false }
-
 /** 段评弹层占用独立窗口时，正文让出翻页目标，避免全局翻页按钮被遮挡。 */
 val LocalOnSegmentCommentsVisibleChange = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
-/** [onContentReadyChange] 在正文可渲染且完成布局后通知就绪；正文、字体或引擎替换时先撤销就绪。 */
+/** [onContentReadyChange] 在正文完成布局后通知就绪；正文替换时先撤销就绪。 */
 @Composable
 fun RenderMarkdown(
     html: String,
@@ -100,7 +96,6 @@ fun RenderMarkdown(
     enableScroll: Boolean = true,
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
-    useTiqianRenderer: Boolean = false,
     searchState: MarkdownSearchState? = null,
     sourceHtml: String? = html,
     segmentCommentSnapshot: SegmentCommentEvents.Snapshot? = null,
@@ -119,7 +114,6 @@ fun RenderMarkdown(
         enableScroll = enableScroll,
         header = header,
         footer = footer,
-        useTiqianRenderer = useTiqianRenderer,
         searchState = searchState,
     )
 }
@@ -133,7 +127,6 @@ fun RenderMarkdownText(
     enableScroll: Boolean = true,
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
-    useTiqianRenderer: Boolean = false,
     searchState: MarkdownSearchState? = null,
 ) {
     val document = remember(markdown) { markdownToMdAst(markdown) }
@@ -149,7 +142,6 @@ fun RenderMarkdownText(
         enableScroll = enableScroll,
         header = header,
         footer = footer,
-        useTiqianRenderer = useTiqianRenderer,
         searchState = searchState,
     )
 }
@@ -168,7 +160,6 @@ private fun RenderMarkdownDocument(
     enableScroll: Boolean,
     header: (@Composable () -> Unit)?,
     footer: (@Composable () -> Unit)?,
-    useTiqianRenderer: Boolean,
     searchState: MarkdownSearchState?,
 ) {
     val previewImageUrls = remember(document) { document.previewImageUrls() }
@@ -179,15 +170,13 @@ private fun RenderMarkdownDocument(
     val fontSize by rememberObservedSetting(settings, PREF_FONT_SIZE) { getInt(PREF_FONT_SIZE, 100) }
     val lineHeight by rememberObservedSetting(settings, PREF_LINE_HEIGHT) { getInt(PREF_LINE_HEIGHT, 160) }
     val blockSpacing by rememberObservedSetting(settings, PREF_BLOCK_SPACING) { getInt(PREF_BLOCK_SPACING, 100) }
-    val mathFont = rememberCustomMathFont(settings)
-    val canRenderContent = mathFont == CustomMathFontState.Default || mathFont is CustomMathFontState.Loaded
     val currentOnContentReadyChange by rememberUpdatedState(onContentReadyChange)
 
     /** 内容替换后即使尺寸相同，也要重新确认这一版正文已布局。 */
-    val contentReadyModifier = remember(document, mathFont, useTiqianRenderer) {
+    val contentReadyModifier = remember(document) {
         Modifier.onGloballyPositioned { currentOnContentReadyChange?.invoke(true) }
     }
-    DisposableEffect(document, mathFont, useTiqianRenderer) {
+    DisposableEffect(document) {
         currentOnContentReadyChange?.invoke(false)
         onDispose { currentOnContentReadyChange?.invoke(false) }
     }
@@ -347,7 +336,6 @@ private fun RenderMarkdownDocument(
             if (state == null && segmentActionSheetState != null) setSegmentCommentTarget(null)
             segmentActionSheetState = state
         },
-        LocalSegmentMetaStates provides segmentMetaStates,
         LocalSegmentRemovedHighlights provides removedSegmentHighlights,
     ) {
         val openSegmentComments = LocalSegmentCommentHost.current
@@ -365,14 +353,13 @@ private fun RenderMarkdownDocument(
             onOpenQuotedComments = ::setSegmentCommentTarget,
         ) {
             Box(
-                modifier = if (canRenderContent && onContentReadyChange != null) {
+                modifier = if (onContentReadyChange != null) {
                     modifier.then(contentReadyModifier)
                 } else {
                     modifier
                 },
             ) {
                 NoDoubleClickSelectionScope {
-                    if (MathFontStatus(mathFont)) return@NoDoubleClickSelectionScope
                     val onSegmentClick = LocalOnSegmentHighlightClick.current
                     val onInlineElementClick: (MarkdownInlineElementClickEvent) -> Unit = { event ->
                         if (event.kind == InlineElementKinds.Highlight) {
@@ -387,7 +374,6 @@ private fun RenderMarkdownDocument(
                     val segmentCommentPainter = rememberVectorPainter(Icons.AutoMirrored.Filled.Comment)
                     RenderMarkdownContent(
                         document = document,
-                        sourceMarkdown = sourceMarkdown,
                         sourceHtml = sourceHtml,
                         segmentCommentSnapshot = segmentCommentSnapshot,
                         scrollState = scrollState,
@@ -395,14 +381,11 @@ private fun RenderMarkdownDocument(
                         enableScroll = enableScroll,
                         header = header,
                         footer = footer,
-                        useTiqianRenderer = useTiqianRenderer,
                         searchState = searchState,
                         previewImageUrls = previewImageUrls,
                         fontSize = fontSize,
                         lineHeight = lineHeight,
                         blockSpacing = blockSpacing,
-                        settings = settings,
-                        mathFont = mathFont,
                         onLinkClick = uriHandler::openUri,
                         onInlineElementClick = onInlineElementClick,
                         segmentUnderlineColor = segmentUnderlineColor,

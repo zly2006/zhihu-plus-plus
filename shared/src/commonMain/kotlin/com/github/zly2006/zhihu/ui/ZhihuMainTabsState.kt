@@ -37,7 +37,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Login
 import com.github.zly2006.zhihu.navigation.TopLevelDestination
 import com.github.zly2006.zhihu.navigation.loginNavigationRequestFlow
@@ -117,11 +116,14 @@ class ZhihuMainTabsState internal constructor(
         pendingNavigation = destination?.let(::MainTabRequest)
     }
 
+    private val startPage: Int get() = pages.startPageIndex(preferences.startDestination)
+
+    private fun backRootPage(usesBrowserHistory: Boolean): Int = if (usesBrowserHistory) 0 else startPage
+
     internal fun pageIndex(destination: TopLevelDestination): Int = pages
         .indexOfFirst { it.bottomDestination == destination }
         .takeIf { it >= 0 }
-        ?: pages.indexOfFirst { it.bottomDestination == preferences.startDestination }.takeIf { it >= 0 }
-        ?: 0
+        ?: startPage
 
     internal fun start() {
         startupHandled = true
@@ -159,13 +161,18 @@ class ZhihuMainTabsState internal constructor(
         if (visited.lastOrNull() != destination) visited = visited + destination
     }
 
-    internal val canHandleBack: Boolean
-        get() = pendingNavigation != null || backTarget != null || currentDestination != settledDestination || pagerState.isScrollInProgress || visited.size > 1 || pagerState.settledPage != 0
+    internal fun canHandleBack(usesBrowserHistory: Boolean): Boolean =
+        pendingNavigation != null ||
+            backTarget != null ||
+            currentDestination != settledDestination ||
+            pagerState.isScrollInProgress ||
+            (usesBrowserHistory && visited.size > 1) ||
+            pagerState.settledPage != backRootPage(usesBrowserHistory)
 
-    internal fun back(animate: Boolean) {
+    internal fun back(animate: Boolean, usesBrowserHistory: Boolean) {
         if (pendingNavigation != null || backTarget != null || currentDestination != settledDestination || pagerState.isScrollInProgress) return
-        val previous = visited.getOrNull(visited.lastIndex - 1)
-        val page = pages.indexOfFirst { it.bottomDestination == previous }.takeIf { it >= 0 } ?: 0
+        val previous = if (usesBrowserHistory) visited.getOrNull(visited.lastIndex - 1) else null
+        val page = pages.indexOfFirst { it.bottomDestination == previous }.takeIf { it >= 0 } ?: backRootPage(usesBrowserHistory)
         val target = pages[page].bottomDestination
         /** 同步占用返回目标至停稳，连按不能在动画协程启动前再消费一层。 */
         backTarget = target
@@ -232,11 +239,14 @@ internal class MainTabRequest(
     val destination: TopLevelDestination,
 )
 
+private fun List<MainTabPage>.startPageIndex(preferred: TopLevelDestination): Int =
+    indexOfFirst { it.bottomDestination == preferred }.coerceAtLeast(0)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun rememberZhihuMainTabsState(preferences: ZhihuMainPreferenceState = rememberZhihuMainPreferenceState()): ZhihuMainTabsState {
     val pages = mainTabPagesFor(preferences.selectedBottomBarItemKeys.mapNotNull { key -> MAIN_BOTTOM_BAR_ITEMS.firstOrNull { it.first.name == key } })
-    val startPage = pages.indexOfFirst { it.bottomDestination == preferences.startDestination }.takeIf { it >= 0 } ?: 0
+    val startPage = pages.startPageIndex(preferences.startDestination)
     val pager = rememberPagerState(initialPage = startPage, pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     return rememberSaveable(preferences, pager, saver = ZhihuMainTabsState.saver(preferences, pager, scope)) {
@@ -248,7 +258,6 @@ fun rememberZhihuMainTabsState(preferences: ZhihuMainPreferenceState = rememberZ
 internal class ZhihuMainTabs(
     val state: ZhihuMainTabsState,
     val barItems: List<Triple<TopLevelDestination, String, ImageVector>>,
-    val navigateTopLevel: (TopLevelDestination) -> Unit,
     val onTabClick: (destination: TopLevelDestination, selected: Boolean) -> Unit,
 ) {
     val pages: List<MainTabPage> get() = state.pages
@@ -262,7 +271,6 @@ internal val LocalMainNavigationBinding = staticCompositionLocalOf<((AppNavHost,
 internal fun rememberZhihuMainTabs(
     state: ZhihuMainTabsState,
     navHost: AppNavHost,
-    detailHost: AppNavHost,
     layout: ZhihuMainPaneLayout,
     animatePageScroll: Boolean,
     onTabClicked: () -> Unit,
@@ -283,32 +291,23 @@ internal fun rememberZhihuMainTabs(
         if (!isMainTabsPaneVisible) return@LaunchedEffect
         snapshotFlow { state.pagerState.currentPage }.collect(state::observeCurrentPage)
     }
-    LaunchedEffect(state.currentDestination, layout.currentDestination) {
-        if (state.currentDestination == Account && layout.hasOpenDetail) {
-            /** 阅读详情属于原信息流，不随主 tab 带入账号栏。 */
-            detailHost.popToRoot()
-        }
-    }
     LaunchedEffect(state, pages) {
         state.reconcileHistory()
         snapshotFlow { state.settledVisit }
             .collect { (destination, _) -> state.recordSettledPage(destination) }
     }
-    PlatformBackHandler(layout.showMainNavigation && !layout.showDetailPane && state.canHandleBack) {
-        state.back(animatePageScroll)
+    // 浏览器历史的物理根仍是第 0 栏，与应用启动栏独立。
+    val usesBrowserHistory = LocalMainNavigationBinding.current != null
+    PlatformBackHandler(layout.showMainNavigation && !layout.showDetailPane && state.canHandleBack(usesBrowserHistory)) {
+        state.back(animatePageScroll, usesBrowserHistory)
     }
 
-    fun navigateTopLevel(destination: TopLevelDestination) {
-        if (destination == Account && layout.hasOpenDetail) detailHost.popToRoot()
-        state.select(destination, animatePageScroll)
-    }
     return ZhihuMainTabs(
         state = state,
         barItems = barItems,
-        navigateTopLevel = ::navigateTopLevel,
         onTabClick = { destination, selected ->
             onTabClicked()
-            state.selectOrReselect(destination, selected, ::navigateTopLevel)
+            state.selectOrReselect(destination, selected) { state.select(it, animatePageScroll) }
         },
     )
 }

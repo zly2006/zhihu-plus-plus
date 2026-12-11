@@ -8,8 +8,8 @@
 - **包型**：Android Lite 与 iOS Lite 不含离线 NLP（语义推理、自动抽词）；Full 提供相应入口，模型加载后才能执行语义过滤。PC 默认 Full，Web 按 Full 功能装配。
 - **分词与自动抽词**：Full 的首页“按关键词屏蔽”和关键词管理提供提取入口。Android/JVM 使用 HanLP；Apple 使用系统 `NLTokenizer`、Web 使用 `Intl.Segmenter`，再执行共享 TextRank，模型已加载时才使用 MMR。系统词典及词性处理不同，候选不保证逐词一致；不支持 `Intl.Segmenter` 的浏览器禁用抽词。非 Android 最多处理前 16,384 个 UTF-16 字符，单字可能因长度规则省略。分词不需 embedding 模型，共享本地推荐排序也不依赖 HanLP。
 - **模型条件**：非 Android 的离线语义过滤需用户主动下载并加载固定模型与 tokenizer，约需 407 MB 下载空间，推理另需足够内存。首次下载需联网；下载、校验、存储或运行库加载失败时模型不可用。待过滤正文不上传云端推理。
-- **阅读引擎**：Android Full/JVM 可选提椠或 HRM。Android Lite、Apple 原生和 Web 使用 HRM。Android Lite 首次遇到使用默认字体的公式时下载 KaTeX，缓存后可离线排版。等待时可阅读 TeX 原式，失败时可在当前文档重试。
-- **自定义公式字体**：Android/JVM 可导入带 OpenType MATH 表且平台能够加载的 OTF/TTF；私有副本由 HRM 与提椠共用。HRM 通过 `MarkdownRenderKeys.Math` 绘制自定义公式；提椠在 Android Full/JVM 可用，默认字体为 Lete/STIX。Apple 原生/Web 不提供导入；字体副本和选择不参与 WebDAV 同步。
+- **阅读引擎**：各平台使用 HRM。Android Lite 首次遇到使用默认字体的公式时下载 KaTeX，缓存后可离线排版。等待时可阅读 TeX 原式，失败时可在当前文档重试。
+- **自定义公式字体**：当前版本标记为待实现，等待上游数学字体支持合并并发布正式制品后接入。各平台均使用默认公式字体，不开放导入与切换；已导入的本地文件和选择记录保留，不参与 WebDAV 同步。普通正文字体设置不受影响。
 
 ## 更新与交付
 

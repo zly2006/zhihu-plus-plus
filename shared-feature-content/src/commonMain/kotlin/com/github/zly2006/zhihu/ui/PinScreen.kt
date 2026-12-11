@@ -17,28 +17,38 @@
 
 package com.github.zly2006.zhihu.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.markdown.rememberMarkdownSearchState
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.reading.ReadingPlaybackStatus
@@ -51,6 +61,7 @@ import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
+import com.github.zly2006.zhihu.ui.article.ArticleContentSearchState
 import com.github.zly2006.zhihu.ui.components.AppPullToRefreshBox
 import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
@@ -115,7 +126,7 @@ const val PIN_SCREEN_LIKE_BUTTON_TAG = "pin_screen_like_button"
 
 const val PIN_SCREEN_COMMENT_BUTTON_TAG = "pin_screen_comment_button"
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PinScreen(
     pin: Pin,
@@ -164,6 +175,18 @@ fun PinScreen(
     var showVoters by rememberSaveable(pin.id) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val pinTopBarScrollBehavior = rememberAppPageTitleBarScrollState()
+    val markdownSearch = rememberMarkdownSearchState(pinContent?.contentHtml.orEmpty())
+    val contentSearch = remember(pin.id, markdownSearch) { ArticleContentSearchState(markdownSearch) }
+    val searchSupported = !pinContent?.contentHtml.isNullOrBlank() &&
+        !(isLegacyWebViewSupported && settings.getBoolean(ARTICLE_USE_WEBVIEW_PREFERENCE_KEY, false))
+    LaunchedEffect(contentSearch) { contentSearch.observeQuery() }
+    LaunchedEffect(contentSearch, searchSupported, contentSearch.visible, contentSearch.requestId, contentSearch.matchCount) {
+        if (!searchSupported) {
+            if (contentSearch.visible) contentSearch.hide()
+        } else {
+            contentSearch.revealCurrent()
+        }
+    }
     var votersNextUrl by remember(screenData, pin.id) { mutableStateOf<String?>(null) }
     var votersLoading by remember(screenData, pin.id) { mutableStateOf(false) }
     var lastVotersRequestWasFirst by remember(screenData, pin.id) { mutableStateOf(true) }
@@ -236,36 +259,42 @@ fun PinScreen(
         topBar = {
             val readingItem = pinContent?.toReadingQueueItem(pin)
             val isCurrentReadingItem = readingItem != null && readingItem.key == readingPlayerState?.currentItem?.key
-            PinScreenTopBar(
-                pin = pin,
-                pinContent = pinContent,
-                scrollState = pinTopBarScrollBehavior,
-                onBack = navigator.onNavigateBack,
-                onTitleDoubleClick = {
-                    coroutineScope.launch {
-                        scrollState.scrollTo(0)
-                        pinTopBarScrollBehavior.expand()
-                    }
-                },
-                readingItem = readingItem,
-                isCurrentReadingItem = isCurrentReadingItem,
-                readingEnabled = readingPlayer != null && readingItem?.hasReadableFields(readingPreferences) == true,
-                readingStatus = readingPlayerState?.status ?: ReadingPlaybackStatus.Idle,
-                isActivelyPlaying = readingPlayerState?.isActivelyPlaying == true,
-                readingPlayer = readingPlayer,
-                coroutineScope = coroutineScope,
-                readingPreferences = readingPreferences,
-                readingPlaybackSpeed = readingPlaybackSpeed,
-                openedAnswerIdsProvider = paginationEnvironment::openedAnswerIds,
-                onShareClick = {
-                    val shareText = getShareText(pin)
-                    if (shareText != null) {
-                        handleShareAction(pin, settings, executeShareAction) {
-                            showShareDialog = true
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                PinScreenTopBar(
+                    pin = pin,
+                    pinContent = pinContent,
+                    scrollState = pinTopBarScrollBehavior,
+                    onBack = navigator.onNavigateBack,
+                    onTitleDoubleClick = {
+                        coroutineScope.launch {
+                            scrollState.scrollTo(0)
+                            pinTopBarScrollBehavior.expand()
                         }
-                    }
-                },
-            )
+                    },
+                    readingItem = readingItem,
+                    isCurrentReadingItem = isCurrentReadingItem,
+                    readingEnabled = readingPlayer != null && readingItem?.hasReadableFields(readingPreferences) == true,
+                    readingStatus = readingPlayerState?.status ?: ReadingPlaybackStatus.Idle,
+                    isActivelyPlaying = readingPlayerState?.isActivelyPlaying == true,
+                    readingPlayer = readingPlayer,
+                    coroutineScope = coroutineScope,
+                    readingPreferences = readingPreferences,
+                    readingPlaybackSpeed = readingPlaybackSpeed,
+                    openedAnswerIdsProvider = paginationEnvironment::openedAnswerIds,
+                    onSearchClick = if (searchSupported) contentSearch::show else null,
+                    onShareClick = {
+                        val shareText = getShareText(pin)
+                        if (shareText != null) {
+                            handleShareAction(pin, settings, executeShareAction) {
+                                showShareDialog = true
+                            }
+                        }
+                    },
+                )
+                AnimatedVisibility(visible = searchSupported && contentSearch.visible) {
+                    ArticleContentSearchPanel(contentSearch)
+                }
+            }
         },
         bottomBar = {
             if (pinContent != null) {
@@ -306,57 +335,72 @@ fun PinScreen(
                     }
                 },
             ) { contentPadding ->
-                PinContent(
-                    pin = loadedPin,
-                    scrollState = scrollState,
-                    contentPadding = contentPadding,
-                    pageTurnTarget = pageTurnTarget,
-                    topBarScrollBehavior = pinTopBarScrollBehavior,
-                    environment = paginationEnvironment,
-                    likeCount = likeCount,
-                    canFollowAuthor = screenData.canFollowAuthor(paginationEnvironment),
-                    authorFollowChanging = screenData.authorFollowChanging.value || isLoading,
-                    authorFollowError = screenData.authorFollowError.value,
-                    onFollowAuthor = {
-                        coroutineScope.launch {
-                            if (lifecycle.currentState == Lifecycle.State.RESUMED) {
-                                screenData.toggleAuthorFollow(paginationEnvironment)
+                val searchState = markdownSearch.takeIf { searchSupported && contentSearch.visible }
+                val fallback = LocalBringIntoViewSpec.current
+                val bringIntoViewSpec = if (searchState != null) {
+                    val density = LocalDensity.current
+                    searchState.rememberBringIntoViewSpec(
+                        obscuredTopPx = with(density) { contentPadding.calculateTopPadding().toPx() },
+                        obscuredBottomPx = with(density) { contentPadding.calculateBottomPadding().toPx() },
+                        fallback = fallback,
+                    )
+                } else {
+                    fallback
+                }
+                CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
+                    PinContent(
+                        pin = loadedPin,
+                        scrollState = scrollState,
+                        searchState = searchState,
+                        contentPadding = contentPadding,
+                        pageTurnTarget = pageTurnTarget,
+                        topBarScrollBehavior = pinTopBarScrollBehavior,
+                        environment = paginationEnvironment,
+                        likeCount = likeCount,
+                        canFollowAuthor = screenData.canFollowAuthor(paginationEnvironment),
+                        authorFollowChanging = screenData.authorFollowChanging.value || isLoading,
+                        authorFollowError = screenData.authorFollowError.value,
+                        onFollowAuthor = {
+                            coroutineScope.launch {
+                                if (lifecycle.currentState == Lifecycle.State.RESUMED) {
+                                    screenData.toggleAuthorFollow(paginationEnvironment)
+                                }
                             }
-                        }
-                    },
-                    pollVotingOptionId = pollVotingOptionId,
-                    pollErrorMessage = pollErrorMessage,
-                    loadError = errorMessage,
-                    operationError = operationError,
-                    onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment, pin) } },
-                    onRetryLike = toggleLike,
-                    onSocialCreditClick = { showVoters = true },
-                    onPollVote = { pollId, optionId ->
-                        coroutineScope.launch {
-                            pollVotingOptionId = optionId
-                            pollErrorMessage = null
-                            try {
-                                paginationEnvironment
-                                    .post("https://www.zhihu.com/api/v4/polls/$pollId") {
-                                        contentType(ContentType.Application.Json)
-                                        setBody(buildJsonObject { putJsonArray("options") { add(optionId) } }.toString())
-                                    }.raiseForStatus()
-                                pinContent = pinContent?.withSelectedPinPollOption(pollId, optionId)
-                                val count = paginationEnvironment.setPinLiked(pin, liked = true)
-                                likeCount = count ?: (if (isLiked) likeCount else likeCount + 1)
-                                isLiked = true
-                                pollVotingOptionId = null
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (e: Exception) {
-                                pollVotingOptionId = null
-                                pollErrorMessage = e.message?.takeIf(String::isNotBlank) ?: ContentStrings.voteFailed
-                            } finally {
-                                pollVotingOptionId = null
+                        },
+                        pollVotingOptionId = pollVotingOptionId,
+                        pollErrorMessage = pollErrorMessage,
+                        loadError = errorMessage,
+                        operationError = operationError,
+                        onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment, pin) } },
+                        onRetryLike = toggleLike,
+                        onSocialCreditClick = { showVoters = true },
+                        onPollVote = { pollId, optionId ->
+                            coroutineScope.launch {
+                                pollVotingOptionId = optionId
+                                pollErrorMessage = null
+                                try {
+                                    paginationEnvironment
+                                        .post("https://www.zhihu.com/api/v4/polls/$pollId") {
+                                            contentType(ContentType.Application.Json)
+                                            setBody(buildJsonObject { putJsonArray("options") { add(optionId) } }.toString())
+                                        }.raiseForStatus()
+                                    pinContent = pinContent?.withSelectedPinPollOption(pollId, optionId)
+                                    val count = paginationEnvironment.setPinLiked(pin, liked = true)
+                                    likeCount = count ?: (if (isLiked) likeCount else likeCount + 1)
+                                    isLiked = true
+                                    pollVotingOptionId = null
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (e: Exception) {
+                                    pollVotingOptionId = null
+                                    pollErrorMessage = e.message?.takeIf(String::isNotBlank) ?: ContentStrings.voteFailed
+                                } finally {
+                                    pollVotingOptionId = null
+                                }
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
 
             PinScreenOverlays(

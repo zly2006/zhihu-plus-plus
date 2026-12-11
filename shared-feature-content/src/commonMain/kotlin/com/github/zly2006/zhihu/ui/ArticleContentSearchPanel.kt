@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -51,6 +51,7 @@ import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppSearchField
+import com.github.zly2006.zhihu.ui.components.appGlassContainerColor
 
 @Composable
 internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
@@ -61,11 +62,12 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
     LaunchedEffect(state.visible) {
         if (state.visible) focusRequester.requestFocus()
     }
+    val glass = appGlassContainerColor(MaterialTheme.colorScheme.background) == Color.Transparent
     Box(
         modifier = Modifier
             .widthIn(max = AppDimens.ArticleReadingMaxWidth)
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = if (glass) 0.90f else 1f))
             .padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space8)
             .testTag("article_search_panel"),
     ) {
@@ -78,6 +80,7 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
                         .focusRequester(focusRequester)
                         .testTag("article_search_field"),
                     placeholder = ContentStrings.searchContent,
+                    containerColor = if (glass) Color.Transparent else Color.Unspecified,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     onKeyboardAction = {
                         keyboardController?.hide()
@@ -85,35 +88,38 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
                         state.retry()
                     },
                 )
-                Text(
-                    text = if (state.matchCount == 0) "0/0" else "${state.current + 1}/${state.matchCount}",
-                    style = skin.footnote1,
-                    color = skin.onSurfaceVariantSummary,
-                    modifier = Modifier
-                        .padding(horizontal = AppDimens.Space8)
-                        .testTag("article_search_status"),
-                )
-                AppIconButton(
-                    onClick = {
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                        state.previous()
-                    },
-                    enabled = state.matchCount > 0,
-                    modifier = Modifier.testTag("article_search_previous"),
-                ) {
-                    AppIcon(Icons.Default.KeyboardArrowUp, contentDescription = ContentStrings.previousMatch)
-                }
-                AppIconButton(
-                    onClick = {
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                        state.next()
-                    },
-                    enabled = state.matchCount > 0,
-                    modifier = Modifier.testTag("article_search_next"),
-                ) {
-                    AppIcon(Icons.Default.KeyboardArrowDown, contentDescription = ContentStrings.nextMatch)
+                if (state.matchCount > 0) {
+                    Text(
+                        text = "${state.current + 1}/${state.matchCount}",
+                        maxLines = 1,
+                        style = skin.footnote1,
+                        color = skin.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .padding(horizontal = AppDimens.Space8)
+                            .testTag("article_search_status"),
+                    )
+                    AppIconButton(
+                        onClick = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            state.previous()
+                        },
+                        compact = true,
+                        modifier = Modifier.testTag("article_search_previous"),
+                    ) {
+                        AppIcon(Icons.Default.KeyboardArrowUp, contentDescription = ContentStrings.previousMatch)
+                    }
+                    AppIconButton(
+                        onClick = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            state.next()
+                        },
+                        compact = true,
+                        modifier = Modifier.testTag("article_search_next"),
+                    ) {
+                        AppIcon(Icons.Default.KeyboardArrowDown, contentDescription = ContentStrings.nextMatch)
+                    }
                 }
                 AppIconButton(
                     onClick = {
@@ -129,18 +135,21 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
             val status = when {
                 state.locating -> ContentStrings.locatingMatch
                 state.failed -> ContentStrings.locateMatchFailed
-                state.matchCount == 0 && state.query.text.isNotBlank() -> ContentStrings.noSearchMatches
+                state.query.text.isBlank() -> ContentStrings.searchContentEmptyHint
+                state.matchCount == 0 -> ContentStrings.noSearchMatches
                 else -> null
             }
-            Text(
-                text = status.orEmpty(),
-                style = skin.footnote2,
-                color = if (state.failed) skin.error else skin.onSurfaceVariantSummary,
-                modifier = Modifier
-                    .padding(top = AppDimens.Space4)
-                    .clickable(enabled = state.failed, onClick = state::retry)
-                    .testTag("article_search_location_status"),
-            )
+            if (status != null) {
+                Text(
+                    text = status,
+                    style = skin.footnote2,
+                    color = if (state.failed) skin.error else skin.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .padding(top = AppDimens.Space4)
+                        .then(if (state.failed) Modifier.clickable(onClick = state::retry) else Modifier)
+                        .testTag("article_search_location_status"),
+                )
+            }
         }
     }
 }

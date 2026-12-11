@@ -104,7 +104,6 @@ kotlin {
             implementation(libs.jb.ui.backhandler.desktop)
             implementation(libs.navigationevent)
             implementation(libs.coil.network.ktor3)
-            implementation(libs.sqlite.bundled)
             implementation(libs.zxing.core)
             implementation(libs.ktor.client.cio)
             implementation(libs.kotlinx.coroutines.swing)

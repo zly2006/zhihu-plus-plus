@@ -128,7 +128,6 @@ import com.github.zly2006.zhihu.ui.platform.PlatformBackHandler
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_PAGE_TURN_SWITCH_ANSWER
 import com.github.zly2006.zhihu.ui.subscreens.PREF_PAGE_TURN_SWITCH_ANSWER
-import com.github.zly2006.zhihu.ui.subscreens.TIQIAN_MARKDOWN_PREFERENCE_KEY
 import com.github.zly2006.zhihu.util.formatCompactCount
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
 import com.github.zly2006.zhihu.viewmodel.addReadHistory
@@ -209,10 +208,7 @@ fun ArticleScreen(
         getBoolean(ARTICLE_USE_WEBVIEW_PREFERENCE_KEY, false)
     }
     val legacyWebViewActive = useWebView && isLegacyWebViewSupported
-    val useTiqianMarkdown by rememberObservedSetting(settings, TIQIAN_MARKDOWN_PREFERENCE_KEY) {
-        getBoolean(TIQIAN_MARKDOWN_PREFERENCE_KEY, false)
-    }
-    var contentReady by remember(viewModel.content, legacyWebViewActive, useTiqianMarkdown) { mutableStateOf(false) }
+    var contentReady by remember(viewModel.content, legacyWebViewActive) { mutableStateOf(false) }
     val latestScrollContentReady by rememberUpdatedState(legacyWebViewActive || contentReady)
     val pageTurnSwitchAnswer by rememberObservedSetting(settings, PREF_PAGE_TURN_SWITCH_ANSWER) {
         getBoolean(PREF_PAGE_TURN_SWITCH_ANSWER, DEFAULT_PAGE_TURN_SWITCH_ANSWER)
@@ -244,7 +240,7 @@ fun ArticleScreen(
     var showExportDialog by remember(viewModel) { mutableStateOf(false) }
     var showDoubleTapActionDialog by remember { mutableStateOf(false) }
     var showVoters by rememberSaveable(article.type, article.id, viewModel) { mutableStateOf(false) }
-    val markdownSearch = rememberMarkdownSearchState(useTiqianMarkdown, viewModel.content)
+    val markdownSearch = rememberMarkdownSearchState(viewModel.content)
     val contentSearch = remember(article.type, article.id, markdownSearch) { ArticleContentSearchState(markdownSearch) }
     LaunchedEffect(contentSearch) { contentSearch.observeQuery() }
     val topBarState = rememberArticleTopBarState(
@@ -325,8 +321,10 @@ fun ArticleScreen(
             }
         }
     }
-    val updateReadingPlayerOverlayOffset = remember(readingPlayerOverlayOffsetState, readingPlayerOverlayRouteId) {
+    val answerPreviewVisible = remember(viewModel, usesVerticalAnswerSwitch) { mutableStateOf(false) }
+    val updateAnswerOverscroll = remember(answerPreviewVisible, readingPlayerOverlayOffsetState, readingPlayerOverlayRouteId) {
         { offsetPx: Float ->
+            answerPreviewVisible.value = offsetPx != 0f
             readingPlayerOverlayOffsetState?.update(readingPlayerOverlayRouteId, offsetPx)
             Unit
         }
@@ -441,8 +439,10 @@ fun ArticleScreen(
         }
     }
 
+    val surface = if (settingSkinIsMiuix()) skin.surface else MaterialTheme.colorScheme.background
+
     @Composable
-    fun MainContent() {
+    fun MainContent(bodyViewport: (@Composable (PaddingValues, @Composable () -> Unit) -> Unit)? = null) {
         CompositionLocalProvider(LocalOnSegmentCommentsVisibleChange provides { showSegmentComments = it }) {
             ArticleMainContent(
                 article = article,
@@ -459,7 +459,6 @@ fun ArticleScreen(
                 scrollState = scrollState,
                 pinAnswerDate = pinAnswerDate,
                 legacyWebViewActive = legacyWebViewActive,
-                useTiqianMarkdown = useTiqianMarkdown,
                 userMessages = userMessages,
                 onTitleDoubleClick = {
                     coroutineScope.launch {
@@ -494,6 +493,7 @@ fun ArticleScreen(
                 },
                 answerDoubleTapModifier = answerDoubleTapModifier,
                 onAnswerDoubleTap = ::handleAnswerDoubleTap,
+                bodyViewport = bodyViewport,
             )
         }
     }
@@ -518,7 +518,13 @@ fun ArticleScreen(
                 showRefreshButton = false,
                 registerKeyboardRefresh = false,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = if (isImmersiveMode) 0.dp else with(density) { topBarState.heightPx.toDp() }),
+                contentPadding = PaddingValues(
+                    top = if (isImmersiveMode) {
+                        WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+                    } else {
+                        with(density) { topBarState.heightPx.toDp() }
+                    },
+                ),
             ) { MainContent() }
         }
     }
@@ -553,7 +559,6 @@ fun ArticleScreen(
         if (trailingControlsHeight > 0.dp) floatingInsets.calculateBottomPadding() + AppDimens.Space16 + trailingControlsHeight + AppDimens.Space8 else 0.dp,
     )
 
-    val surface = if (settingSkinIsMiuix()) skin.surface else MaterialTheme.colorScheme.background
     Box(
         modifier = Modifier.fillMaxSize().background(surface),
         contentAlignment = Alignment.TopCenter,
@@ -563,21 +568,24 @@ fun ArticleScreen(
                 .fillMaxSize()
                 .testTag("article_screen_root"),
         ) {
-            if (article.type == ArticleType.Answer && answerSwitchMode == "vertical") {
-                AnswerVerticalOverscroll(
-                    previousAnswer = nav?.previousAnswer?.takeIf { !showActionsMenu },
-                    nextAnswer = nav?.nextAnswer?.takeIf { !showActionsMenu },
-                    onNavigatePrevious = answerNavigationState::navigateToPrevious,
-                    onNavigateNext = answerNavigationState::navigateToNext,
-                    isAtTop = { scrollState.value == 0 },
-                    isAtBottom = { scrollState.value >= effectiveScrollMaxValue },
-                    scrollState = scrollState,
-                    answerSwitchSensitivity = answerSwitchSensitivity,
-                    onOverscrollOffsetChange = updateReadingPlayerOverlayOffset,
-                ) {
-                    MainContent()
+            if (usesVerticalAnswerSwitch) {
+                MainContent { padding, body ->
+                    AnswerVerticalOverscroll(
+                        previousAnswer = nav?.previousAnswer?.takeIf { !showActionsMenu },
+                        nextAnswer = nav?.nextAnswer?.takeIf { !showActionsMenu },
+                        onNavigatePrevious = answerNavigationState::navigateToPrevious,
+                        onNavigateNext = answerNavigationState::navigateToNext,
+                        isAtTop = { scrollState.value == 0 },
+                        isAtBottom = { scrollState.value >= effectiveScrollMaxValue },
+                        scrollState = scrollState,
+                        viewportPadding = padding,
+                        containerColor = surface,
+                        answerSwitchSensitivity = answerSwitchSensitivity,
+                        onOverscrollOffsetChange = updateAnswerOverscroll,
+                        content = body,
+                    )
                 }
-            } else if (article.type == ArticleType.Answer && answerSwitchMode == "horizontal") {
+            } else if (isAnswer && answerSwitchMode == "horizontal") {
                 AnswerHorizontalOverscroll(
                     canGoPrevious = nav?.previousAnswer != null,
                     canGoNext = nav?.nextAnswer != null,
@@ -597,6 +605,8 @@ fun ArticleScreen(
                 RefreshableContent()
             }
 
+            // 页尾预览与悬浮按钮占用同一块区域，拖动和回弹时先让出预览。
+            val showReaderFloatingControls = !answerPreviewVisible.value
             ListNavigationButton(
                 scrollState = scrollState,
                 // 详情加载也涵盖初始化，不能当作浮钮的手动刷新状态。
@@ -605,7 +615,7 @@ fun ArticleScreen(
                 showRefreshButton = canRefreshArticle,
                 onRefresh = refreshArticle,
                 modifier = Modifier.padding(floatingInsets),
-                floatingControlsEnabled = hasListNavigationButton,
+                floatingControlsEnabled = hasListNavigationButton && showReaderFloatingControls,
                 defaultBottomGap = navigationBottomGap,
             )
 
@@ -620,8 +630,10 @@ fun ArticleScreen(
                     ),
             )
 
-            Box(Modifier.matchParentSize().padding(pageTurnInsets)) {
-                PageTurnFab(viewportTarget = pageTurnTarget)
+            if (showReaderFloatingControls) {
+                Box(Modifier.matchParentSize().padding(pageTurnInsets)) {
+                    PageTurnFab(viewportTarget = pageTurnTarget)
+                }
             }
             if (hasNextAnswerButton) {
                 val showSkipButton = !autoHideSkipAnswerButton || !bottomBarState.isScrollingUp
@@ -644,22 +656,24 @@ fun ArticleScreen(
                         fabClickCount = 0
                     }
                 }
-                val miuix = settingSkinIsMiuix()
-                Box(Modifier.matchParentSize().padding(floatingInsets)) {
-                    DraggableRefreshButton(
-                        modifier = Modifier.graphicsLayer { alpha = skipButtonAlpha },
-                        onClick = { fabClickCount++ },
-                        preferenceName = "buttonSkipAnswer",
-                        initiallyOnLeft = direction == LayoutDirection.Rtl,
-                        shape = if (miuix) CircleShape else null,
-                    ) {
-                        if (answerNavigationState.navigatingToNextAnswer) {
-                            AppSpinner(size = 30.dp)
-                        } else {
-                            AppIcon(
-                                if (miuix) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Filled.SkipNext,
-                                contentDescription = ContentStrings.nextAnswer,
-                            )
+                if (showReaderFloatingControls) {
+                    val miuix = settingSkinIsMiuix()
+                    Box(Modifier.matchParentSize().padding(floatingInsets)) {
+                        DraggableRefreshButton(
+                            modifier = Modifier.graphicsLayer { alpha = skipButtonAlpha },
+                            onClick = { fabClickCount++ },
+                            preferenceName = "buttonSkipAnswer",
+                            initiallyOnLeft = direction == LayoutDirection.Rtl,
+                            shape = if (miuix) CircleShape else null,
+                        ) {
+                            if (answerNavigationState.navigatingToNextAnswer) {
+                                AppSpinner(size = 30.dp)
+                            } else {
+                                AppIcon(
+                                    if (miuix) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Filled.SkipNext,
+                                    contentDescription = ContentStrings.nextAnswer,
+                                )
+                            }
                         }
                     }
                 }
@@ -764,14 +778,14 @@ fun ArticleScreen(
         onExportHtml = { includeAppAttribution, onComplete ->
             viewModel.exportToHtml(exportEnvironment, includeAppAttribution, onComplete)
         },
-        onExportImage = { includeAppAttribution, onComplete ->
-            viewModel.exportToImage(exportEnvironment, includeAppAttribution, onComplete)
+        onExportImage = { includeAppAttribution, width, onComplete ->
+            viewModel.exportToImage(exportEnvironment, includeAppAttribution, width, onComplete)
         },
         onExportMarkdown = {
             viewModel.exportToClipboard(environment)
         },
-        onExportImageWithComments = { commentCount, includeAppAttribution, onComplete ->
-            viewModel.exportToImageWithComments(exportEnvironment, commentCount, includeAppAttribution, onComplete)
+        onExportImageWithComments = { commentCount, includeAppAttribution, width, onComplete ->
+            viewModel.exportToImageWithComments(exportEnvironment, commentCount, includeAppAttribution, width, onComplete)
         },
     )
 }

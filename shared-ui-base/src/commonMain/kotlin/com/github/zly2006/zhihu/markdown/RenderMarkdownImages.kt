@@ -140,8 +140,8 @@ fun RenderImage(
                         Modifier
                     },
                 ).onGloballyPositioned { coordinates ->
+                    /** 只记坐标；位置在长按时换算，滚动的每帧不写状态、不触发重组。 */
                     imageCoordinates = coordinates
-                    windowImageBounds = coordinates.boundsInWindow()
                 }.pointerInput(data.url, hapticFeedback) {
                     detectTapGestures(
                         onTap = {

@@ -58,6 +58,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +78,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
@@ -138,11 +140,12 @@ import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -311,17 +314,17 @@ private fun Modifier.menuKeyboardFocus(active: Boolean, onDismissRequest: () -> 
 
 internal actual object MiuixPrimitives {
     @Composable
-    actual fun iconButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, colors: IconButtonColors, content: @Composable () -> Unit) {
+    actual fun iconButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, colors: IconButtonColors, compact: Boolean, content: @Composable () -> Unit) {
+        val buttonModifier = if (compact) modifier.minimumInteractiveComponentSize() else modifier
         /** 玻璃材质不能表达任意实色容器，显式配色及无 enabled API 的禁用态保留原生按钮。 */
         if (enabled && useMiuixHyperOS4Style() && colors == IconButtonDefaults.iconButtonColors()) {
+            val glassModifier = if (compact) buttonModifier else modifier.sizeIn(minWidth = AppDimens.TouchTarget, minHeight = AppDimens.TouchTarget)
             GlassIconButton(
                 onClick = onClick,
-                modifier = modifier
-                    .sizeIn(minWidth = AppDimens.TouchTarget, minHeight = AppDimens.TouchTarget)
-                    .semantics(mergeDescendants = true) { role = Role.Button },
+                modifier = glassModifier.semantics(mergeDescendants = true) { role = Role.Button },
                 backdrop = miuixGlassBackdrop(),
                 style = GlassDefaults.style(LocalAppTheme.current.isDarkTheme),
-                size = AppDimens.TouchTarget,
+                size = if (compact) AppDimens.IconButtonMinSize else AppDimens.TouchTarget,
             ) {
                 CompositionLocalProvider(LocalContentColor provides colors.contentColor, MiuixContentColor provides colors.contentColor) { content() }
             }
@@ -329,7 +332,7 @@ internal actual object MiuixPrimitives {
         }
         MiuixIconButton(
             onClick,
-            modifier.semantics(mergeDescendants = true) {
+            buttonModifier.semantics(mergeDescendants = true) {
                 role = Role.Button
                 if (!enabled) disabled()
             },
@@ -347,7 +350,7 @@ internal actual object MiuixPrimitives {
     actual fun searchClearButton(onClick: () -> Unit, modifier: Modifier, contentDescription: String) {
         MiuixIconButton(onClick = onClick, modifier = modifier) {
             AppIcon(
-                imageVector = MiuixIcons.Basic.SearchCleanup,
+                imageVector = remember { MiuixIcons.Symbol.SearchBoxClear.toImageVector() },
                 contentDescription = contentDescription,
                 modifier = Modifier.size(AppDimens.IconSizeMedium),
                 tint = MiuixTheme.colorScheme.onSurfaceContainerHighest,
@@ -438,6 +441,19 @@ internal actual object MiuixPrimitives {
                 }
             }
         }
+    }
+
+    @Composable
+    actual fun glassDropdownMenuItem(text: String, onClick: () -> Unit, modifier: Modifier, icon: ImageVector?, enabled: Boolean, selected: Boolean, contentColor: Color) {
+        GlassPopupItem(
+            text = text,
+            onClick = onClick,
+            modifier = modifier,
+            icon = icon?.let { appIconVector(it) },
+            enabled = enabled,
+            selected = selected,
+            contentColor = if (contentColor == Color.Unspecified) MiuixTheme.colorScheme.onSurfaceContainer else contentColor,
+        )
     }
 
     @Composable
@@ -759,12 +775,14 @@ internal actual object MiuixPrimitives {
 
     @Composable
     actual fun linearProgress(progress: Float?, modifier: Modifier, color: Color?, trackColor: Color?) {
+        val scheme = MiuixTheme.colorScheme
+        val foreground = if (LocalAppTheme.current.isDarkTheme) scheme.onPrimaryVariant else scheme.primary
         MiuixLinearProgressIndicator(
             modifier = modifier,
             progress = progress,
             colors = MiuixProgressIndicatorDefaults.progressIndicatorColors(
-                foregroundColor = color ?: MiuixTheme.colorScheme.primary,
-                backgroundColor = trackColor ?: MiuixTheme.colorScheme.secondaryContainer,
+                foregroundColor = color ?: foreground,
+                backgroundColor = trackColor ?: scheme.secondaryContainer,
             ),
         )
     }
@@ -928,13 +946,15 @@ internal actual object MiuixPrimitives {
         onKeyboardAction: KeyboardActionHandler?,
         inputTransformation: InputTransformation?,
         outputTransformation: OutputTransformation?,
+        containerColor: Color,
         leadingIcon: @Composable (() -> Unit)?,
         trailingIcon: @Composable (() -> Unit)?,
     ) {
+        val background = if (containerColor == Color.Unspecified) MiuixTheme.colorScheme.surfaceContainerHigh else containerColor
         MiuixTextField(
             state = state,
             /** 固定外层底色，避免输入框焦点动画改变搜索栏背景。 */
-            modifier = modifier.squircleBackground(MiuixTheme.colorScheme.surfaceContainerHigh, AppDimens.SearchBarHeightMiuix),
+            modifier = modifier.squircleBackground(background, AppDimens.SearchBarHeightMiuix),
             label = placeholder,
             useLabelAsPlaceholder = true,
             keyboardOptions = keyboardOptions,

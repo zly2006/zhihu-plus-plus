@@ -65,7 +65,7 @@ import com.github.zly2006.zhihu.i18n.CommentsStrings
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.markdown.htmlToMdAst
-import com.github.zly2006.zhihu.markdown.rememberMarkdownMath
+import com.github.zly2006.zhihu.markdown.rememberDefaultMarkdownMath
 import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.NavDestination
@@ -268,7 +268,7 @@ private fun ForwardHtml(html: String, style: TextStyle, maxLines: Int) {
     }
     // 内嵌媒体不能展平成摘要文本；仍用原渲染器保留图片和链接。
     val document = remember(html) { htmlToMdAst(html) }
-    val math = rememberMarkdownMath(document)
+    val math = rememberDefaultMarkdownMath(document)
     Markdown(
         document = document,
         latexConfig = LatexConfig(fontFamilies = math.fontFamilies),

@@ -34,7 +34,7 @@ import kotlinx.coroutines.Dispatchers
     exportSchema = false,
 )
 @ConstructedBy(ContentFilterDatabaseConstructor::class)
-abstract class RoomContentFilterDatabase :
+internal abstract class RoomContentFilterDatabase :
     RoomDatabase(),
     ContentFilterDatabase {
     final override fun closeDatabase() = super.close()
@@ -57,7 +57,7 @@ abstract class RoomContentFilterDatabase :
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")
-expect object ContentFilterDatabaseConstructor : RoomDatabaseConstructor<RoomContentFilterDatabase> {
+internal expect object ContentFilterDatabaseConstructor : RoomDatabaseConstructor<RoomContentFilterDatabase> {
     override fun initialize(): RoomContentFilterDatabase
 }
 
@@ -184,7 +184,7 @@ private val migration8To9 = object : Migration(8, 9) {
     }
 }
 
-fun buildContentFilterDatabase(
+internal fun buildContentFilterDatabase(
     builder: Builder<RoomContentFilterDatabase>,
 ): RoomContentFilterDatabase = builder
     .addMigrations(migration2To3, migration3To4, migration4To5, migration5To6, migration6To7, migration7To8, migration8To9)

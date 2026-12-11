@@ -569,11 +569,11 @@ def run_acceptance(root, output, stage, handoff, variant='full'):
     # Run Script phases only receive exported build settings, not the entire setup-actions environment.
     build_tools = []
     if heap_gib:
-        # 系统项目属性覆盖仓库默认 daemon，并由字体自举子 Gradle 继承；不改变本地构建默认值。
+        # 系统项目属性覆盖仓库默认 daemon；不改变本地构建默认值。
         gradle_opts = (os.environ.get('GRADLE_OPTS', '') + ' -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process').strip()
         build_tools = [f'ZHIHU_PYTHON_BIN_DIR={Path(sys.executable).parent}', f'GRADLE_OPTS={gradle_opts}',
                        f'ZHIHU_GRADLE_JVMARGS={jvm_args}', 'ZHIHU_GRADLE_MAX_WORKERS=1', 'ZHIHU_GRADLE_PROFILE=true']
-        for name in ('ZHIHU_TIQIAN_TOOLCHAIN', 'JAVA_HOME', 'ANDROID_HOME'):
+        for name in ('JAVA_HOME', 'ANDROID_HOME'):
             build_tools.append(f'{name}={Path(os.environ[name]).resolve(strict=True)}')
 
     github_output = Path(os.environ['GITHUB_OUTPUT'])

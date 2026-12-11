@@ -87,7 +87,7 @@ jobs:
       - name: Build desktop release app-image
         if: runner.os != 'macOS'
         shell: bash
-        run: ./gradlew ${{ inputs.args }} :desktopApp:createReleaseDistributable -PzhihuUpstreamPatches=true --no-configuration-cache
+        run: ./gradlew ${{ inputs.args }} :desktopApp:createReleaseDistributable --no-configuration-cache
 
       - name: Package Windows MSI with installer-owned notification registration
         if: runner.os == 'Windows'

@@ -126,8 +126,6 @@ data class SegmentSelectionTarget(
 
 val LocalSegmentSelectionTarget = staticCompositionLocalOf<SegmentSelectionTarget?> { null }
 
-val LocalSegmentMetaStates = staticCompositionLocalOf<Map<String, SegmentInfoMeta>> { emptyMap() }
-
 val LocalSegmentRemovedHighlights = staticCompositionLocalOf<SnapshotStateMap<String, Boolean>> {
     mutableStateMapOf()
 }
@@ -720,6 +718,7 @@ fun SegmentActionSheetContent(state: SegmentActionSheetState, sheetState: AppBot
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val actionColors = ButtonDefaults.filledTonalButtonColors()
+                val actionColor = appPageActionColor()
                 AppButton(
                     onClick = state.onLikeClick,
                     modifier = Modifier.weight(1f),
@@ -729,6 +728,7 @@ fun SegmentActionSheetContent(state: SegmentActionSheetState, sheetState: AppBot
                     AppIcon(
                         imageVector = if (highlight.meta.isLike) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
                         contentDescription = if (highlight.meta.isLike) WidgetsStrings.unlike else WidgetsStrings.like,
+                        tint = if (highlight.meta.isLike) actionColors.contentColor else actionColor,
                     )
                     Text(
                         text = highlight.meta.likeCount.toString(),
@@ -744,6 +744,7 @@ fun SegmentActionSheetContent(state: SegmentActionSheetState, sheetState: AppBot
                     AppIcon(
                         imageVector = Icons.AutoMirrored.Outlined.Comment,
                         contentDescription = WidgetsStrings.comment,
+                        tint = actionColor,
                     )
                     Text(
                         text = highlight.meta.commentCount.toString(),
@@ -754,6 +755,7 @@ fun SegmentActionSheetContent(state: SegmentActionSheetState, sheetState: AppBot
                     AppIcon(
                         imageVector = Icons.Outlined.ContentCopy,
                         contentDescription = WidgetsStrings.copyContent,
+                        tint = actionColor,
                     )
                 }
             }

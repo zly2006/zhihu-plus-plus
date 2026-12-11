@@ -12,7 +12,7 @@ materialIconsExtended = "1.7.3"
 ksp = "2.3.15"
 ktlint = "14.2.0"
 aboutlibraries = "15.3.0"
-miuix = "0.9.5-beta03"
+miuix = "0.9.5-rc06"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerializationJson = "1.13.0"
 kotlinxDatetime = "0.8.0"
@@ -23,7 +23,7 @@ ktor = "3.6.2"
 huarangmeng-latex = "1.8.1"
 huarangmeng-markdown = "1.8.1"
 diagramCore = "1.1.0"
-coil = "3.6.3"
+coil = "3.7.0"
 jetbrainsLifecycle = "2.11.0"
 androidxLifecycle = "2.11.1"
 navigationevent = "1.2.0"
@@ -50,9 +50,6 @@ nobleHashes = "2.4.0"
 androidxTestJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
 hanlp = "portable-1.8.6"
-tiqian = "0.1.0-SNAPSHOT"
-tiqianMath = "0.1.0-SNAPSHOT"
-tiqianMarkdown = "0.1.0-SNAPSHOT"
 openjfx = "27.0.1.1"
 dbusJava = "5.2.2"
 javacv = "1.5.14"
@@ -61,7 +58,7 @@ ffmpeg = "8.1.2-1.5.14"
 ffmpegWasm = "0.12.10"
 html2canvasPro = "2.6.5"
 katex = "0.19.1"
-ws = "8.23.1"
+ws = "8.23.2"
 fflate = "0.8.3"
 qrcodeGenerator = "2.0.4"
 jsqr = "1.4.0"
@@ -92,7 +89,7 @@ miuix-glass = { group = "top.yukonga.miuix.kmp", name = "miuix-glass", version.r
 miuix-core = { group = "top.yukonga.miuix.kmp", name = "miuix-core", version.ref = "miuix" }
 miuix-ui = { group = "top.yukonga.miuix.kmp", name = "miuix-ui", version.ref = "miuix" }
 miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference", version.ref = "miuix" }
-miuix-icons = { group = "top.yukonga.miuix.kmp", name = "miuix-icons", version.ref = "miuix" }
+miuix-icons-symbol = { group = "top.yukonga.miuix.kmp", name = "miuix-icons-symbol", version.ref = "miuix" }
 miuix-nav = { group = "top.yukonga.miuix.kmp", name = "miuix-nav", version.ref = "miuix" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-swing = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
@@ -147,11 +144,6 @@ onnxruntime-jvm = { group = "com.microsoft.onnxruntime", name = "onnxruntime", v
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 hanlp = { group = "com.hankcs", name = "hanlp", version.ref = "hanlp" }
-tiqian-compose = { group = "org.tiqian", name = "tiqian-compose", version.ref = "tiqian" }
-tiqian-markdown-compose = { group = "org.tiqian", name = "markdown-compose", version.ref = "tiqianMarkdown" }
-tiqian-math-compose = { group = "org.tiqian", name = "math-compose", version.ref = "tiqianMath" }
-tiqian-math-android-font = { group = "org.tiqian", name = "math-android-font", version.ref = "tiqianMath" }
-tiqian-math-font-stix = { group = "org.tiqian", name = "math-font-stix", version.ref = "tiqianMath" }
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 ktlint-gradle-plugin = { group = "org.jlleitschuh.gradle", name = "ktlint-gradle", version.ref = "ktlint" }
 

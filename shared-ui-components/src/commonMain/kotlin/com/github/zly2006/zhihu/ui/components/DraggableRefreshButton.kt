@@ -49,6 +49,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
@@ -246,13 +247,18 @@ fun DraggableFloatingPlacement(
                             moved = false
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                             var released = false
-                            while (!released) {
+                            while (true) {
                                 val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    // Android 的取消事件也是未按下，但到达 Initial 阶段时已被消费。
+                                    released = change.changedToUp()
+                                    change.consume()
+                                    break
+                                }
                                 val amount = change.positionChange()
                                 change.consume()
-                                released = !change.pressed
                                 val previous = dragOffset
-                                if (!released && previous != null) {
+                                if (previous != null) {
                                     val next = Offset(
                                         if (onlyVertical) bounds.x else (previous.x + amount.x).coerceIn(minX(bounds), bounds.x),
                                         (previous.y + amount.y).coerceIn(0f, bounds.y),

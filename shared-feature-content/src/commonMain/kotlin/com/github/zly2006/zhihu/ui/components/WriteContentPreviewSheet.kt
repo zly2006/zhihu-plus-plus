@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -46,13 +45,10 @@ import androidx.compose.ui.semantics.semantics
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.markdown.RenderMarkdown
 import com.github.zly2006.zhihu.markdown.RenderMarkdownText
-import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.ZhihuHtmlWebViewContent
 import com.github.zly2006.zhihu.ui.isLegacyWebViewSupported
 import com.github.zly2006.zhihu.ui.questionSelectionWorkaround
-import com.github.zly2006.zhihu.ui.rememberObservedSetting
-import com.github.zly2006.zhihu.ui.subscreens.TIQIAN_MARKDOWN_PREFERENCE_KEY
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,10 +60,6 @@ fun WriteContentPreviewSheet(
     markdown: String?,
     onDismissRequest: () -> Unit,
 ) {
-    val settings = rememberSettingsStore()
-    val useTiqianMarkdown by rememberObservedSetting(settings, TIQIAN_MARKDOWN_PREFERENCE_KEY) {
-        getBoolean(TIQIAN_MARKDOWN_PREFERENCE_KEY, false)
-    }
     val skin = LocalAppSkinTokens.current
     AppBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -133,7 +125,6 @@ fun WriteContentPreviewSheet(
                                 .questionSelectionWorkaround(),
                             selectable = true,
                             enableScroll = true,
-                            useTiqianRenderer = useTiqianMarkdown,
                         )
                     }
                     markdown != null && !useWebView -> {
@@ -145,7 +136,6 @@ fun WriteContentPreviewSheet(
                                 .questionSelectionWorkaround(),
                             selectable = true,
                             enableScroll = true,
-                            useTiqianRenderer = useTiqianMarkdown,
                         )
                     }
                     else -> {

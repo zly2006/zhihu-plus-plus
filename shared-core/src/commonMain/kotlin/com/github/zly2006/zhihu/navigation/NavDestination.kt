@@ -168,6 +168,9 @@ data object Account : TopLevelDestination {
     @Serializable
     data object OpenSourceLicenses : NavDestination
 
+    @Serializable
+    data object CommunityCredits : NavDestination
+
     /** 账号与登录维护入口。 */
     @Serializable
     data object AccountTools : NavDestination

@@ -107,7 +107,6 @@
     <string name="empty_response">响应为空，无法加载列表，请重试</string>
     <string name="export_answer">回答</string>
     <string name="export_article">文章</string>
-    <string name="export_assets_unsupported">%1$s 暂不支持文章导出资源读取</string>
     <string name="export_author_avatar">作者头像</string>
     <string name="export_author_type">%1$s的%2$s</string>
     <string name="export_cache_directory_failed">无法创建导出缓存目录</string>
@@ -162,7 +161,6 @@
     <string name="history_selection_changed">历史记录已改变，请重新选择</string>
     <string name="history_update_failed">浏览记录操作未成功，请重试</string>
     <string name="pdf_export_failed">PDF 导出失败：%1$s</string>
-    <string name="pdf_export_unsupported">%1$s 暂不支持 PDF 导出</string>
     <string name="pdf_export_completed">PDF 导出完成</string>
     <string name="pdf_saved_to">PDF 已保存至 %1$s</string>
     <string name="pdf_font_missing_glyph">导出字体不支持字符 %1$s，未保存 PDF</string>
@@ -171,7 +169,6 @@
     <string name="pdf_print_opened">已打开打印流程，请在支持时选择“另存为 PDF”；应用无法确认文件是否保存。</string>
     <string name="pdf_print_completed">系统打印任务已完成，输出方式由所选打印服务决定</string>
     <string name="html_export_failed">HTML 导出失败: %1$s</string>
-    <string name="html_export_unsupported">%1$s 暂不支持文章 HTML 导出</string>
     <string name="html_permission">需要存储权限才能导出 HTML，正在请求权限</string>
     <string name="html_saved_to">HTML 已保存到 %1$s</string>
     <string name="http_failed">请求失败：HTTP %1$d %2$s</string>
@@ -189,7 +186,6 @@
     <string name="image_comments_saved">带评论图片已保存到相册</string>
     <string name="image_encode_failed">无法编码图片</string>
     <string name="image_export_failed">图片导出失败: %1$s</string>
-    <string name="image_export_unsupported">%1$s 暂不支持文章图片导出</string>
     <string name="image_link_copied">已复制图片链接</string>
     <string name="image_permission">需要存储权限才能导出图片，正在请求权限</string>
     <string name="image_save_failed">保存失败: %1$s</string>

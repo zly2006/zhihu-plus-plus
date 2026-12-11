@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import com.github.zly2006.zhihu.account.createDesktopAccountStore
 import com.github.zly2006.zhihu.desktop.resources.Res
 import com.github.zly2006.zhihu.desktop.resources.desktop_icon
@@ -38,6 +39,7 @@ import com.github.zly2006.zhihu.ui.components.WindowUserMessageHost
 import com.github.zly2006.zhihu.ui.handlePlatformIncomingUrl
 import org.jetbrains.compose.resources.painterResource
 import java.awt.Desktop
+import java.awt.desktop.QuitStrategy
 
 fun main(args: Array<String>) {
     System.setProperty("java.awt.im.style", "below-the-spot")
@@ -46,6 +48,9 @@ fun main(args: Array<String>) {
         val desktop = Desktop.getDesktop()
         if (desktop.isSupported(Desktop.Action.APP_OPEN_URI)) {
             desktop.setOpenURIHandler { event -> handlePlatformIncomingUrl(event.uri.toASCIIString()) }
+        }
+        if (desktop.isSupported(Desktop.Action.APP_QUIT_STRATEGY)) {
+            desktop.setQuitStrategy(QuitStrategy.CLOSE_ALL_WINDOWS)
         }
     }
     applySavedAppLanguage(platformSettingsStore())
@@ -67,11 +72,28 @@ fun main(args: Array<String>) {
         application(exitProcessOnExit = false) {
             val accountStore = remember { createDesktopAccountStore() }
             DisposableEffect(accountStore) { onDispose(accountStore::close) }
+            val windowPlacement = remember {
+                try {
+                    DesktopWindowPlacement()
+                } catch (_: Exception) {
+                    null
+                }
+            }
             Window(
-                onCloseRequest = ::exitApplication,
+                onCloseRequest = {
+                    windowPlacement?.saveOnClose()
+                    exitApplication()
+                },
+                state = windowPlacement?.initialState ?: rememberWindowState(),
                 title = HostStrings.appName,
                 icon = painterResource(Res.drawable.desktop_icon),
             ) {
+                if (windowPlacement != null) {
+                    DisposableEffect(window) {
+                        windowPlacement.attach(window)
+                        onDispose(windowPlacement::detach)
+                    }
+                }
                 val wakeWindow = remember(window) {
                     {
                         if (window.isDisplayable) {

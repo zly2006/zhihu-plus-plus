@@ -27,6 +27,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -34,13 +35,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
@@ -52,21 +53,14 @@ import com.github.zly2006.zhihu.navigation.EmptyDetail
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Navigator
-import com.github.zly2006.zhihu.navigation.accountSettings
-import com.github.zly2006.zhihu.navigation.contentDetailEntries
-import com.github.zly2006.zhihu.navigation.detailNotificationEntries
-import com.github.zly2006.zhihu.navigation.isDetailPaneDestination
 import com.github.zly2006.zhihu.reading.ReadingPlayerState
 import com.github.zly2006.zhihu.reading.ReadingQueueItem
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
-import com.github.zly2006.zhihu.ui.components.AppTextContextMenuSkin
+import com.github.zly2006.zhihu.theme.LocalAppTheme
 import com.github.zly2006.zhihu.ui.components.CompactReadingPlayerButton
-import com.github.zly2006.zhihu.ui.components.LocalPageTurnPane
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
-import com.github.zly2006.zhihu.ui.components.PageTurnPane
 import com.github.zly2006.zhihu.ui.components.ReadingPlayerBar
 import com.github.zly2006.zhihu.ui.components.ReadingQueueSheet
-import com.github.zly2006.zhihu.ui.components.refreshShortcutPane
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.navigation.AppNavDisplay
 import com.github.zly2006.zhihu.ui.navigation.AppNavHost
@@ -82,9 +76,14 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransition
 internal fun ZhihuMainDetailPane(
     visible: Boolean,
     handlesBack: Boolean,
-    isDualPaneReading: Boolean,
     modifier: Modifier,
     detailHost: AppNavHost,
+    paneState: ZhihuMainPaneState,
+    layout: ZhihuMainPaneLayout,
+    tabs: ZhihuMainTabs,
+    listPaneWidth: Dp,
+    detailPaneWidth: Dp,
+    detailPaneStart: Dp,
     navigator: Navigator,
     selectedContentDestination: NavDestination?,
     navTransition: NavTransition,
@@ -103,6 +102,7 @@ internal fun ZhihuMainDetailPane(
         parent = LocalNavigationEventDispatcherOwner.current,
     )
     val paneModifier = modifier.retainVisibleConstraints(visible)
+    val layoutDirection = LocalLayoutDirection.current
     CompositionLocalProvider(
         LocalLifecycleOwner provides lifecycleOwner,
         LocalNavigationEventDispatcherOwner provides dispatcherOwner,
@@ -115,26 +115,50 @@ internal fun ZhihuMainDetailPane(
             modifier = paneModifier.clipToBounds().testTag("detail_pane"),
             onBack = detailHost::onBack,
             transition = navTransition,
-            effects = navEffects,
+            effects = if (layout.showDetailStackListDetail) navEffects.copy(enableCornerClip = false, dimAmount = 0f) else navEffects,
+            interactiveEntryId = if (layout.showDetailStackListDetail) layout.stacks.detailListEntry?.id else null,
+            entryTransition = if (layout.showDetailStackListDetail) {
+                { entry, base ->
+                    val entryIndex = detailHost.pageEntries.indexOfFirst { it.id == entry.id }
+                    val isRight = entryIndex < 0 || entryIndex >= layout.stacks.detailDetailStartIndex
+                    listDetailEntryTransition(
+                        base = base,
+                        isLeft = entry.id == layout.stacks.detailListEntry?.id,
+                        isRight = isRight,
+                        paneWidth = if (isRight) detailPaneWidth else listPaneWidth,
+                        detailPaneStart = detailPaneStart,
+                        effects = navEffects,
+                        layoutDirection = layoutDirection,
+                    )
+                }
+            } else {
+                null
+            },
             entryWrapper = { entry, content ->
                 AccountViewModelStoreProvider {
-                    val pane = if (entry.destination == EmptyDetail) Modifier else Modifier.refreshShortcutPane(entry.id)
-                    Box(pane.fillMaxSize()) {
-                        CompositionLocalProvider(
-                            LocalPageTurnPane provides remember(detailHost, entry.id) { PageTurnPane() },
-                            LocalIsDualPaneReading provides (isDualPaneReading && entry.destination.isDetailPaneDestination()),
-                        ) {
-                            AppTextContextMenuSkin(content)
-                            if (visible && entry.destination != EmptyDetail) PanePageTurnFab()
-                        }
-                    }
+                    ZhihuMainListEntryFrame(
+                        entry = entry,
+                        navHost = detailHost,
+                        paneState = paneState,
+                        layout = layout,
+                        tabs = tabs,
+                        listPaneWidth = listPaneWidth,
+                        navigate = navigator.onNavigate,
+                        inDetailStack = true,
+                        content = content,
+                    )
                 }
             },
         ) {
             entry<EmptyDetail>(swipeDismiss = NavSwipeDirection.None) { EmptyDetailPane() }
-            contentDetailEntries(swipeBack)
-            accountSettings(reloadBottomBarPreferences, blocklistSettingsNlpContent, swipeBack)
-            detailNotificationEntries(swipeBack)
+            mainStackPages(
+                navHost = detailHost,
+                currentDestination = detailHost.top,
+                innerPadding = PaddingValues(),
+                swipeBack = swipeBack,
+                reloadBottomBarPreferences = reloadBottomBarPreferences,
+                blocklistSettingsNlpContent = blocklistSettingsNlpContent,
+            )
         }
     }
 }
@@ -246,7 +270,7 @@ internal fun navDisplayEffects(aospStyle: Boolean): NavDisplayEffects =
     if (aospStyle) {
         NavDisplayEffects(
             enableCornerClip = false,
-            dimAmount = 0.2f,
+            dimAmount = if (LocalAppTheme.current.isDarkTheme) 0.8f else 0.2f,
             backdropColor = LocalAppSkinTokens.current.background,
         )
     } else if (settingSkinIsMiuix()) {

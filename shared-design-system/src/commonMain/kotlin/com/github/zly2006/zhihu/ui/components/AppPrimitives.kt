@@ -42,6 +42,8 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
@@ -68,6 +70,7 @@ import androidx.compose.material3.IconToggleButtonColors
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LoadingIndicatorDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
@@ -104,11 +107,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
@@ -122,10 +132,11 @@ fun AppIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    compact: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     if (settingSkinIsMiuix()) {
-        MiuixPrimitives.iconButton(onClick, modifier, enabled, colors, content)
+        MiuixPrimitives.iconButton(onClick, modifier, enabled, colors, compact, content)
         return
     }
     IconButton(
@@ -190,18 +201,21 @@ fun AppMoreMenu(
     menuModifier: Modifier = Modifier,
     enabled: Boolean = true,
     renderInRootScaffold: Boolean = true,
+    compact: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box {
         AppIconButton(
             onClick = onExpand,
             enabled = enabled,
-            modifier = modifier.size(AppDimens.TouchTarget),
+            modifier = if (compact) modifier else modifier.size(AppDimens.TouchTarget),
+            compact = compact,
         ) {
             AppIcon(
                 Icons.Default.MoreVert,
                 contentDescription,
-                Modifier.size(AppDimens.IconSizeMedium),
+                Modifier.size(if (compact) AppDimens.IconSizeCompact else AppDimens.IconSizeMedium),
+                tint = if (enabled) appPageActionColor() else LocalContentColor.current,
             )
         }
         AppDropdownMenu(expanded, onDismissRequest, menuModifier, renderInRootScaffold = renderInRootScaffold, content = content)
@@ -313,6 +327,36 @@ fun AppDropdownMenuItem(
     }
 }
 
+/** 普通标签、图标和勾选交给 H4 原生行；包含独立尾部动作的菜单仍使用内容插槽。 */
+@Composable
+fun AppDropdownMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    contentColor: Color = Color.Unspecified,
+    selected: Boolean? = null,
+) {
+    val row = modifier.semantics {
+        role = if (selected == null) Role.Button else Role.RadioButton
+        if (selected != null) this.selected = selected
+    }
+    val color = if (enabled) contentColor else Color.Unspecified
+    if (useMiuixHyperOS4Style()) {
+        MiuixPrimitives.glassDropdownMenuItem(text, onClick, row, icon, enabled, selected == true, color)
+        return
+    }
+    AppDropdownMenuItem(
+        text = { Text(text, color = color, maxLines = if (selected != null) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis) },
+        onClick = onClick,
+        modifier = row,
+        leadingIcon = icon?.let { { AppIcon(it, null, tint = color.takeOrElse { LocalContentColor.current }) } },
+        trailingIcon = if (selected == true) ({ AppIcon(Icons.Default.Check, null) }) else null,
+        enabled = enabled,
+    )
+}
+
 /** Material elevation 无公开数值；跨皮肤阴影须用 [shadowElevation]。 */
 @Composable
 fun AppFloatingActionButton(
@@ -364,6 +408,41 @@ fun AppFilledTonalIconButton(
         colors = colors,
         content = content,
     )
+}
+
+/** 评论和私信的发送键共用触区、就绪提示与发送中状态。 */
+@Composable
+fun AppComposerSendButton(
+    onClick: () -> Unit,
+    label: String,
+    enabled: Boolean,
+    sending: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val skin = LocalAppSkinTokens.current
+    val miuix = settingSkinIsMiuix()
+    val ready = enabled && !sending
+    AppFilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.size(AppDimens.TouchTarget).semantics { contentDescription = label },
+        enabled = ready,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = if (miuix) skin.onSurface else skin.primary,
+            contentColor = if (miuix) skin.surface else skin.onPrimary,
+            disabledContainerColor = if (sending) skin.surfaceContainerHigh else Color.Transparent,
+            disabledContentColor = if (sending) appPageActionColor() else skin.disabledOnSurface,
+        ),
+    ) {
+        if (sending) {
+            AppSpinner(size = AppDimens.IconSizeCompact, color = LocalContentColor.current)
+        } else {
+            AppIcon(
+                if (ready) Icons.AutoMirrored.Filled.Send else Icons.AutoMirrored.Outlined.Send,
+                contentDescription = null,
+                modifier = Modifier.size(AppDimens.IconSizeMedium),
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -695,7 +774,11 @@ fun AppRefreshGestureBox(
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (settingSkinIsMiuix()) {
-        MiuixPrimitives.pullToRefresh(isRefreshing, onRefresh, modifier, contentPadding, content)
+        // 原生指示器没有自己的顶部留白；此偏移不用于列表布局。
+        val indicatorPadding = object : PaddingValues by contentPadding {
+            override fun calculateTopPadding() = contentPadding.calculateTopPadding() + AppDimens.Space8
+        }
+        MiuixPrimitives.pullToRefresh(isRefreshing, onRefresh, modifier, indicatorPadding, content)
         return
     }
     val state = rememberPullToRefreshState()
@@ -1026,6 +1109,7 @@ fun AppSearchField(
     onKeyboardAction: KeyboardActionHandler? = null,
     inputTransformation: InputTransformation? = null,
     outputTransformation: OutputTransformation? = null,
+    containerColor: Color = Color.Unspecified,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
@@ -1038,12 +1122,13 @@ fun AppSearchField(
             onKeyboardAction,
             inputTransformation,
             outputTransformation,
+            containerColor,
             leadingIcon,
             trailingIcon,
         )
         return
     }
-    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    val container = containerColor.takeOrElse { MaterialTheme.colorScheme.surfaceContainerHigh }
     val colors = TextFieldDefaults.colors(
         focusedContainerColor = container,
         unfocusedContainerColor = container,
@@ -1068,7 +1153,7 @@ fun AppSearchField(
         lineLimits = TextFieldLineLimits.SingleLine,
         outputTransformation = outputTransformation,
         interactionSource = interactionSource,
-        placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder, style = textStyle) }),
+        placeholder = if (placeholder.isEmpty()) null else ({ Text(placeholder, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         colors = colors,

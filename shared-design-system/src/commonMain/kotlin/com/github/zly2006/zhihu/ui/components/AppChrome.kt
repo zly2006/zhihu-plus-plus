@@ -101,11 +101,12 @@ fun AppScaffold(
         else -> MaterialTheme.colorScheme.background
     }
     val backdrop = if (sampleContent && LocalAppGlassEnabled.current && appGlassRenderingSupported()) {
-        val backdropSurface = if (surface.alpha == 0f) MaterialTheme.colorScheme.background else surface.copy(alpha = 1f)
-        rememberLayerBackdrop {
-            /** 不透明底色填满采样源，避免透明区域模糊后扩散成色块。 */
-            drawRect(backdropSurface)
-            drawContent()
+        if (surface.alpha == 1f) {
+            rememberLayerBackdrop(backgroundColor = surface)
+        } else {
+            val backdropSurface = if (surface.alpha == 0f) MaterialTheme.colorScheme.background else surface.copy(alpha = 1f)
+            // 采样仍需要不透明底色，但不能盖住透明窗口后面的页面。
+            rememberLayerBackdrop(onDrawUnderlay = { drawRect(backdropSurface) })
         }
     } else {
         null
@@ -157,6 +158,13 @@ fun appGroupedCardColor(): Color = if (!settingSkinIsMiuix() && LocalAppTheme.cu
     MaterialTheme.colorScheme.surfaceContainerHighest
 } else {
     ListItemDefaults.segmentedColors().containerColor
+}
+
+/** 顶栏和同级普通动作共用各皮肤的前景色，不用于禁用或强调状态。 */
+@Composable
+fun appPageActionColor(): Color {
+    val skin = LocalAppSkinTokens.current
+    return if (settingSkinIsMiuix()) skin.onSurface else skin.onSurfaceVariantActions
 }
 
 /** Miuix 原生顶栏仅支持字符串；复合标题按其尺寸 token 排版。 */

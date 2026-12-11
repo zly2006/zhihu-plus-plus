@@ -99,6 +99,7 @@ internal fun CommentItem(
     onChildCommentClick: ((CommentItem) -> Unit)?,
     onDelete: (() -> Unit)? = null,
     quotedSentence: String? = null,
+    replyCount: Int? = comment.item.childCommentCount,
 ) {
     val navigator = LocalNavigator.current
     val openWebUrl = rememberWebViewUrlOpener()
@@ -129,7 +130,7 @@ internal fun CommentItem(
                 isLiked = isLiked,
                 likeCount = likeCount,
                 onLike = toggleLike.takeIf { !readOnly && !isLikeLoading },
-                replyCount = commentData.childCommentCount,
+                replyCount = replyCount,
                 replyDescription = if (readOnly && onChildCommentClick != null) CommentsStrings.viewReplies else CommentsStrings.reply,
                 onReplies = onChildCommentClick?.let { { it(comment) } },
             )

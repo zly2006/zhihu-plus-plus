@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
@@ -43,7 +44,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
 internal expect object MiuixPrimitives {
-    @Composable fun iconButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, colors: IconButtonColors, content: @Composable () -> Unit)
+    @Composable fun iconButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, colors: IconButtonColors, compact: Boolean, content: @Composable () -> Unit)
 
     @Composable fun searchClearButton(onClick: () -> Unit, modifier: Modifier, contentDescription: String)
 
@@ -58,6 +59,8 @@ internal expect object MiuixPrimitives {
     @Composable fun contextMenu(popupPositionProvider: PopupPositionProvider, onDismissRequest: () -> Unit, properties: PopupProperties, content: @Composable () -> Unit)
 
     @Composable fun dropdownMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier, leadingIcon: (@Composable () -> Unit)?, trailingIcon: (@Composable () -> Unit)?, enabled: Boolean)
+
+    @Composable fun glassDropdownMenuItem(text: String, onClick: () -> Unit, modifier: Modifier, icon: ImageVector?, enabled: Boolean, selected: Boolean, contentColor: Color)
 
     @Composable fun selectionDropdown(options: List<AppSelectionOption>, selectedIndex: Int, enabled: Boolean, expanded: Boolean, onDismissRequest: () -> Unit, onSelect: (Int) -> Unit, renderInRootScaffold: Boolean, modifier: Modifier, offset: DpOffset, anchorContent: (@Composable (Modifier) -> Unit)? = null)
 
@@ -105,5 +108,17 @@ internal expect object MiuixPrimitives {
 
     @Composable fun secureTextField(state: TextFieldState, labelText: String, modifier: Modifier, placeholder: String, enabled: Boolean, textObfuscationMode: TextObfuscationMode, trailingIcon: @Composable (() -> Unit)?)
 
-    @Composable fun searchField(state: TextFieldState, modifier: Modifier, placeholder: String, keyboardOptions: KeyboardOptions, onKeyboardAction: KeyboardActionHandler?, inputTransformation: InputTransformation?, outputTransformation: OutputTransformation?, leadingIcon: @Composable (() -> Unit)?, trailingIcon: @Composable (() -> Unit)?)
+    @Composable
+    fun searchField(
+        state: TextFieldState,
+        modifier: Modifier,
+        placeholder: String,
+        keyboardOptions: KeyboardOptions,
+        onKeyboardAction: KeyboardActionHandler?,
+        inputTransformation: InputTransformation?,
+        outputTransformation: OutputTransformation?,
+        containerColor: Color,
+        leadingIcon: @Composable (() -> Unit)?,
+        trailingIcon: @Composable (() -> Unit)?,
+    )
 }

@@ -61,6 +61,7 @@ import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.VoiceCommentRecorder
 import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
+import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.platform.isSoftwareKeyboardVisible
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -117,7 +118,7 @@ internal fun CommentScreenMobileComposer(
             modifier = Modifier.testTag(COMMENT_COMPOSER_SHEET_TAG).semantics { paneTitle = editorTitle },
             sheetState = sheetState,
             dismissOnBackPress = platformName != "Android",
-            containerColor = commentInputBarColor,
+            containerColor = if (settingSkinIsMiuix()) Color.Unspecified else commentInputBarColor,
         ) {
             val keyboard = LocalSoftwareKeyboardController.current
             val focus = LocalFocusManager.current

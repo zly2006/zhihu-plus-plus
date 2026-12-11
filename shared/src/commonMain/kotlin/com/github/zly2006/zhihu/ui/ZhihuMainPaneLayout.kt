@@ -68,24 +68,50 @@ internal class ZhihuMainPaneState(
             if (value == null) detailOwners.remove(top) else detailOwners[top] = value
         }
 
+    /** 浏览器前进历史必须保存每层来源，不能只记录栈顶。 */
+    fun saveDetailOwners(): Map<String, String> = buildMap {
+        var owner: String? = null
+        for (entry in detailHost.pageEntries) {
+            owner = detailOwners[entry.id] ?: owner
+            owner?.let { put(entry.id, it) }
+        }
+    }
+
+    fun restoreDetailOwners(owners: Map<String, String>) {
+        detailOwners.clear()
+        detailOwners.putAll(owners.filterKeys(detailHost::containsEntry))
+    }
+
+    /** 主栈阅读被下一答替换时，已打开的问题列表仍属于这次阅读。 */
+    fun replaceDetailOwner(previous: String, replacement: String) {
+        for ((detail, owner) in detailOwners.toMap()) {
+            if (owner == previous) detailOwners[detail] = replacement
+        }
+    }
+
     /** 清掉已出栈详情层的归属。 */
     fun pruneDetailOwners() {
         val ids = detailHost.pageEntries.map { it.id }.toSet()
         detailOwners.keys.retainAll(ids)
     }
 
-    /** 主栈里正在显示的详情条目及其来源列表页，由条目外框在进场、退场时登记和清除。 */
-    var renderedMainListEntry by mutableStateOf<AppNavEntry?>(null)
-    var renderedMainDetailEntryId by mutableStateOf<String?>(null)
-
-    /** 返回来源时，详情先出栈再退场；进入其他主页面则不沿用旧来源。 */
-    fun mainListEntry(navHost: AppNavHost): AppNavEntry? =
-        navHost.listEntryForMainDetail() ?: renderedMainListEntry?.takeIf { it.id == navHost.topEntryId }
+    val mainStack = ZhihuPaneStackState()
+    val detailStack = ZhihuPaneStackState()
 
     var navigationRailWidth by mutableStateOf(0.dp)
     var savedListPaneRatio by mutableFloatStateOf(initialListPaneRatio)
     var previewListPaneRatio by mutableStateOf<Float?>(null)
     val listPaneRatio: Float get() = previewListPaneRatio ?: savedListPaneRatio
+}
+
+/** 同一栈展宽为两栏时，保留来源页直到首个详情退场完成。 */
+@Stable
+internal class ZhihuPaneStackState {
+    var renderedListEntry by mutableStateOf<AppNavEntry?>(null)
+    var renderedDetailEntryId by mutableStateOf<String?>(null)
+
+    fun listEntry(navHost: AppNavHost): AppNavEntry? =
+        navHost.listEntryForMainDetail() ?: renderedListEntry?.takeIf { it.id == navHost.topEntryId }
 }
 
 @Composable
@@ -110,12 +136,9 @@ private val detailOwnersSaver = listSaver<SnapshotStateMap<String, String>, Stri
     restore = { saved -> mutableStateMapOf<String, String>().apply { saved.chunked(2).forEach { (detail, owner) -> put(detail, owner) } } },
 )
 
-/**
- * 栏位规则：由两个导航栈的栈顶和窗口尺寸推出各栏显示什么、新目的地进哪个栈。
- * 界面和路由读同一份快照；路由需要按最新的栈重新判断时，用 [copy] 换入当前栈顶。
- */
+/** 从现有导航栈及栏位状态读取的事实，不持有可写状态。 */
 @Immutable
-internal data class ZhihuMainPaneLayout(
+internal data class ZhihuMainStackFacts(
     val currentDestination: NavDestination?,
     val currentEntryId: String?,
     val detailTop: NavDestination?,
@@ -123,6 +146,37 @@ internal data class ZhihuMainPaneLayout(
     val topReadingEntryIds: List<String>,
     val mainListEntry: AppNavEntry?,
     val mainDetailStartIndex: Int,
+    val detailListEntry: AppNavEntry?,
+    val detailDetailStartIndex: Int,
+)
+
+internal fun readZhihuMainStackFacts(
+    navHost: AppNavHost,
+    detailHost: AppNavHost,
+    paneState: ZhihuMainPaneState,
+): ZhihuMainStackFacts {
+    fun detailStartIndex(host: AppNavHost, listEntry: AppNavEntry?) =
+        listEntry?.let { host.pageEntries.indexOfFirst { entry -> entry.id == it.id } + 1 } ?: -1
+
+    val mainListEntry = paneState.mainStack.listEntry(navHost)
+    val detailListEntry = paneState.detailStack.listEntry(detailHost)
+    return ZhihuMainStackFacts(
+        currentDestination = navHost.top,
+        currentEntryId = navHost.topEntryId,
+        detailTop = detailHost.top,
+        detailOwnerEntryId = paneState.detailOwnerEntryId,
+        topReadingEntryIds = navHost.topReadingEntryIds(),
+        mainListEntry = mainListEntry,
+        mainDetailStartIndex = detailStartIndex(navHost, mainListEntry),
+        detailListEntry = detailListEntry,
+        detailDetailStartIndex = detailStartIndex(detailHost, detailListEntry),
+    )
+}
+
+/** 栏位规则由栈快照和窗口尺寸决定；动作可换入最新的 [stacks]，仍沿用渲染时的窗口约束。 */
+@Immutable
+internal data class ZhihuMainPaneLayout(
+    val stacks: ZhihuMainStackFacts,
     val sideRailEligible: Boolean,
     val minimumListWidth: Dp,
     val minimumDetailWidth: Dp,
@@ -130,45 +184,64 @@ internal data class ZhihuMainPaneLayout(
     val enableLandscapeListDetail: Boolean,
 ) {
     val selectedContentDestination: NavDestination?
-        get() = detailTop.readingDestinationOrNull()
+        get() = stacks.detailTop.readingDestinationOrNull()
 
     val hasOpenSecondaryDetail: Boolean
-        get() = detailTop != null && detailTop != EmptyDetail
+        get() = stacks.detailTop != null && stacks.detailTop != EmptyDetail
 
     val showMainNavigation: Boolean
-        get() = currentDestination == MainTabs
+        get() = stacks.currentDestination == MainTabs
 
     val useSideRail: Boolean
         get() = sideRailEligible && showMainNavigation
 
     /**
      * 主栈阅读保持原 entry；它打开的问题使用第二栈，宽屏放左、窄屏暂时覆盖。
-     * 从问题再打开的阅读压在主栈：窄屏盖住问题，宽屏与问题并排，直到离开这段连续阅读。
+     * 宽屏从问题打开的阅读留在主栈；窄屏后续页面留在问题所在栈，转屏时就地分栏。
      */
     val hasMainReadingListContext: Boolean
         get() = hasOpenSecondaryDetail &&
-            detailTop is Question &&
-            currentDestination?.isDetailPaneDestination() == true &&
-            if (isLargeLandscape) detailOwnerEntryId in topReadingEntryIds else currentEntryId == detailOwnerEntryId
+            stacks.detailTop is Question &&
+            stacks.currentDestination?.isDetailPaneDestination() == true &&
+            if (isLargeLandscape) {
+                stacks.detailOwnerEntryId in stacks.topReadingEntryIds
+            } else {
+                stacks.currentEntryId == stacks.detailOwnerEntryId
+            }
 
     /** 按打开顺序返回：详情栈顶由当前主栈页打开时详情较新，由详情栏处理；否则先退主栈。 */
     val detailPaneHandlesBack: Boolean
-        get() = detailOwnerEntryId == null || detailOwnerEntryId == currentEntryId
+        get() = stacks.detailOwnerEntryId == null || stacks.detailOwnerEntryId == stacks.currentEntryId
+
+    private val detailCoversMain: Boolean
+        get() = hasOpenSecondaryDetail && stacks.currentEntryId == stacks.detailOwnerEntryId
+
+    val showDetailStackListDetail: Boolean
+        get() = isLargeLandscape && detailCoversMain && stacks.detailListEntry != null && stacks.detailTop != Login
 
     val showMainReadingListContext: Boolean
-        get() = isLargeLandscape && hasMainReadingListContext
+        get() = isLargeLandscape && hasMainReadingListContext && !showDetailStackListDetail
 
     val showMainStackListDetail: Boolean
-        get() = isLargeLandscape && mainListEntry != null && !hasMainReadingListContext
+        get() = isLargeLandscape && stacks.mainListEntry != null && !hasMainReadingListContext && !detailCoversMain
 
     val showListDetail: Boolean
-        get() = isLargeLandscape && currentDestination.isListPaneDestination() && !showMainStackListDetail
+        get() = isLargeLandscape && stacks.currentDestination.isListPaneDestination() && !showMainStackListDetail && !showDetailStackListDetail
 
     val showDetailPane: Boolean
-        get() = hasOpenSecondaryDetail &&
-            (showListDetail || currentEntryId == detailOwnerEntryId) &&
-            !showMainStackListDetail &&
-            !hasMainReadingListContext
+        get() = showDetailStackListDetail ||
+            (hasOpenSecondaryDetail && (showListDetail || detailCoversMain) && !showMainStackListDetail && !hasMainReadingListContext)
+
+    val mainPaneVisible: Boolean
+        get() = !showDetailStackListDetail &&
+            (showListDetail || !showDetailPane) &&
+            !(hasMainReadingListContext && !isLargeLandscape)
+
+    val detailPaneVisible: Boolean
+        get() = !showMainStackListDetail && (showListDetail || showDetailPane || hasMainReadingListContext)
+
+    val hasSplitPanes: Boolean
+        get() = showListDetail || showMainStackListDetail || showMainReadingListContext || showDetailStackListDetail
 
     val hasOpenDetail: Boolean
         get() = showDetailPane && selectedContentDestination != null
@@ -178,14 +251,14 @@ internal data class ZhihuMainPaneLayout(
         get() = enableLandscapeListDetail && showListDetail && !showMainStackListDetail
 
     val isOnReadingDetail: Boolean
-        get() = hasOpenDetail || currentDestination.readingDestinationOrNull() != null
+        get() = hasOpenDetail || stacks.currentDestination.readingDestinationOrNull() != null
 
     val isOnArticle: Boolean
-        get() = (hasOpenDetail && detailTop is Article) || currentDestination is Article
+        get() = (hasOpenDetail && stacks.detailTop is Article) || stacks.currentDestination is Article
 
     val isMainTabsPaneVisible: Boolean
         get() = (showListDetail || !showDetailPane) &&
-            (showMainNavigation || (showMainStackListDetail && currentDestination != Login && mainListEntry?.destination == MainTabs))
+            (showMainNavigation || (showMainStackListDetail && stacks.currentDestination != Login && stacks.mainListEntry?.destination == MainTabs))
 }
 
 /** 读取两个导航栈和窗口尺寸，算出本次重组的栏位快照。 */
@@ -202,13 +275,10 @@ internal fun zhihuMainPaneLayout(
     isListDetailCapable: Boolean,
     landscapeListDetailEnabled: Boolean,
 ): ZhihuMainPaneLayout {
-    val currentDestination = navHost.top
+    val stacks = readZhihuMainStackFacts(navHost, detailHost, paneState)
     val sideRailEligible = containerWidth >= 600.dp && containerWidth > containerHeight && showMainNavigationBar && !floatingBottomBar
-
-    val mainListEntry = paneState.mainListEntry(navHost)
-    val mainDetailStartIndex = mainListEntry?.let { navHost.pageEntries.indexOfFirst { entry -> entry.id == it.id } + 1 } ?: -1
     val paneFontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val sideRailWidth = if (sideRailEligible && (currentDestination == MainTabs || mainListEntry?.destination == MainTabs)) {
+    val sideRailWidth = if (sideRailEligible && (stacks.currentDestination == MainTabs || stacks.mainListEntry?.destination == MainTabs)) {
         paneState.navigationRailWidth
     } else {
         0.dp
@@ -218,13 +288,7 @@ internal fun zhihuMainPaneLayout(
     val minimumListWidth = minimumListContentWidth(paneFontScale) + sideRailWidth
     val minimumDetailWidth = MIN_DETAIL_PANE_WIDTH * paneFontScale
     return ZhihuMainPaneLayout(
-        currentDestination = currentDestination,
-        currentEntryId = navHost.topEntryId,
-        detailTop = detailHost.top,
-        detailOwnerEntryId = paneState.detailOwnerEntryId,
-        topReadingEntryIds = navHost.topReadingEntryIds(),
-        mainListEntry = mainListEntry,
-        mainDetailStartIndex = mainDetailStartIndex,
+        stacks = stacks,
         sideRailEligible = sideRailEligible,
         minimumListWidth = minimumListWidth,
         minimumDetailWidth = minimumDetailWidth,

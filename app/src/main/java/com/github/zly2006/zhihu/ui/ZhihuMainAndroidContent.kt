@@ -40,15 +40,14 @@ private fun MainActivity.hasTabletDisplay(): Boolean {
 }
 
 @Composable
-fun AndroidZhihuMain(navHost: AppNavHost) {
+fun AndroidZhihuMain(navHost: AppNavHost, navigationCoordinator: ZhihuMainNavigationCoordinator) {
     val activity = LocalActivity.current as MainActivity
     val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= TABLET_SHORTEST_SIDE_DP ||
         (activity.isInMultiWindowMode && activity.hasTabletDisplay())
     ZhihuMain(
         navHost = navHost,
         tabsState = activity.tabsState,
-        navigate = { route -> activity.navigate(route) },
-        navigateContent = { route, targetHost -> activity.navigate(route, targetHost) },
+        navigationCoordinator = navigationCoordinator,
         enableLandscapeListDetail = true,
         isListDetailCapable = isTablet,
         blocklistSettingsNlpContent = { onNavigateBack ->

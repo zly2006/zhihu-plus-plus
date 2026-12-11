@@ -48,8 +48,6 @@ import com.github.zly2006.zhihu.i18n.AppLocale
 import com.github.zly2006.zhihu.i18n.SettingsSearchStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
 import com.github.zly2006.zhihu.markdown.SELECTED_MATH_FONT_KEY
-import com.github.zly2006.zhihu.markdown.isCustomMathFontSupported
-import com.github.zly2006.zhihu.markdown.isTiqianMarkdownRendererAvailable
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.NavDestination
@@ -189,11 +187,6 @@ private val requiresDarkMode = SettingsSearchRequirement(
     parent = { Account.AppearanceSettings(setting = "nightMode") },
     isMet = { LocalAppTheme.current.snapshot.themeMode != ThemeMode.LIGHT },
 )
-private val requiresTiqianMarkdown = SettingsSearchRequirement(
-    hint = { SettingsStrings.requiresTiqian },
-    parent = { Account.ReadingSettings(setting = TIQIAN_MARKDOWN_PREFERENCE_KEY) },
-    isMet = { settings -> rememberObservedSetting(settings, TIQIAN_MARKDOWN_PREFERENCE_KEY) { getBoolean(TIQIAN_MARKDOWN_PREFERENCE_KEY, false) }.value },
-)
 private val requiresAnswerSwitch = SettingsSearchRequirement(
     hint = { SettingsStrings.requiresAnswerSwitch },
     parent = { Account.ReadingSettings(setting = "answerSwitchMode") },
@@ -317,13 +310,16 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
         add(SettingsSearchEntry("appearance.floatingBottomBarStyle", SettingsStrings.floatingBottomBarStyle, SettingsSearchSection.Appearance, SettingsStrings.searchFloatingBarStyleDescription, Account.AppearanceSettings(setting = FLOATING_BOTTOM_BAR_STYLE_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::appearanceFloatingBottomBarStyle), requiresFloatingBottomBar))
     }
     add(SettingsSearchEntry("reading.contentAndHome", SettingsStrings.typography, SettingsSearchSection.Reading, SettingsStrings.searchTypographyDescription, Account.ReadingSettings(setting = "contentAndHome"), searchAliases(SettingsSearchStrings::readingContentAndHome)))
-    if (isTiqianMarkdownRendererAvailable) {
-        add(SettingsSearchEntry("reading.tiqianMarkdown", SettingsStrings.tiqianRenderer, SettingsSearchSection.Reading, SettingsStrings.searchTiqianDescription, Account.ReadingSettings(setting = TIQIAN_MARKDOWN_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::readingTiqianMarkdown)))
-        add(SettingsSearchEntry("reading.tiqianMathFont", SettingsStrings.sansMathFont, SettingsSearchSection.Reading, SettingsStrings.searchMathFontDescription, Account.ReadingSettings(setting = TIQIAN_MATH_FONT_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::readingTiqianMathFont), requiresTiqianMarkdown))
-    }
-    if (isCustomMathFontSupported) {
-        add(SettingsSearchEntry("reading.mathFont", SettingsStrings.mathFont, SettingsSearchSection.Reading, SettingsStrings.mathFontDescription, Account.ReadingSettings(setting = SELECTED_MATH_FONT_KEY), searchAliases(SettingsSearchStrings::readingMathFont)))
-    }
+    add(
+        SettingsSearchEntry(
+            "reading.mathFont",
+            SettingsStrings.mathFont,
+            SettingsSearchSection.Reading,
+            SettingsStrings.mathFontPending,
+            Account.ReadingSettings(setting = SELECTED_MATH_FONT_KEY),
+            searchAliases(SettingsSearchStrings::readingMathFont),
+        ),
+    )
     if (isReadingPlayerSupported) {
         add(SettingsSearchEntry("playback.preview", SettingsStrings.readingTemplate, SettingsSearchSection.Playback, SettingsStrings.searchReadingPreviewDescription, Account.ReadingPlaybackSettings(setting = READING_PLAYBACK_TEMPLATE_PREVIEW_KEY), searchAliases(SettingsSearchStrings::playbackPreview)))
         add(SettingsSearchEntry("playback.fields", SettingsStrings.readingContent, SettingsSearchSection.Playback, SettingsStrings.searchReadingFieldsDescription, Account.ReadingPlaybackSettings(setting = READING_PLAYBACK_FIELD_ORDER_KEY), searchAliases(SettingsSearchStrings::playbackFields)))

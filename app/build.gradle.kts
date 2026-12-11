@@ -77,6 +77,12 @@ android {
         localeFilters += listOf("en", "zh")
     }
 
+    // 签名块不写入仅 Google 可解密的依赖清单；F-Droid 等第三方源要求关闭。
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     signingConfigs {
         if (signingKey != null) {
             register("env") {
@@ -296,14 +302,8 @@ androidComponents {
         }
     }
     onVariants(selector().withFlavor("version" to "lite")) { variant ->
-        // Lite 按需获取 KaTeX，提椠只绘制用户导入的字体。
-        variant.androidResources.ignoreAssetsPatterns.addAll(
-            "com.hrm.latex.fonts.katex.resources",
-            "LeteSansMath-Regular.otf",
-            "LeteSansMath-Regular.tqmath",
-            "LeteSansMath-Bold.otf",
-            "LeteSansMath-Bold.tqmath",
-        )
+        // Lite 按需获取 KaTeX，不随包携带默认字体。
+        variant.androidResources.ignoreAssetsPatterns.add("com.hrm.latex.fonts.katex.resources")
     }
     onVariants(selector().all()) { variant ->
         val flavor = variant.productFlavors.single { it.first == "version" }.second

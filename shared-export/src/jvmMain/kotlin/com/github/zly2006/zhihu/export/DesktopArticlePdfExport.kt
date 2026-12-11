@@ -79,7 +79,7 @@ internal suspend fun ArticleExportContentEnvironment.exportDesktopPdf(
 ): ArticleExportResult = desktopPdfExportMutex.withLock {
     withContext(Dispatchers.IO) {
         val html = inlineArticleExportImagesForOfflineHtml(
-            html = buildArticleExportHtml(::loadExportAssetText, content, includeAppAttribution),
+            html = buildArticleExportHtml(::readDesktopExportAsset, content, includeAppAttribution),
             httpClient = httpClient(),
             replaceFailedImagesWithPlaceholder = true,
             maxTotalImageBytes = 128L * 1024 * 1024,

@@ -18,18 +18,14 @@
 package com.github.zly2006.zhihu.ui.subscreens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,20 +33,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.sp
 import com.github.zly2006.zhihu.i18n.SettingsStrings
 import com.github.zly2006.zhihu.markdown.CUSTOM_MATH_FONTS_KEY
-import com.github.zly2006.zhihu.markdown.CustomMathFontState
-import com.github.zly2006.zhihu.markdown.LocalMarkdownWidthManagedByHost
-import com.github.zly2006.zhihu.markdown.MathFontStatus
-import com.github.zly2006.zhihu.markdown.PlatformTiqianMarkdown
 import com.github.zly2006.zhihu.markdown.SELECTED_MATH_FONT_KEY
-import com.github.zly2006.zhihu.markdown.TiqianBrandTitle
 import com.github.zly2006.zhihu.markdown.htmlToMdAst
-import com.github.zly2006.zhihu.markdown.isCustomMathFontSupported
-import com.github.zly2006.zhihu.markdown.isTiqianMarkdownRendererAvailable
-import com.github.zly2006.zhihu.markdown.rememberCustomMathFont
-import com.github.zly2006.zhihu.markdown.rememberMarkdownMath
+import com.github.zly2006.zhihu.markdown.readingMarkdownStyle
+import com.github.zly2006.zhihu.markdown.rememberDefaultMarkdownMath
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.platform.defaultAnswerSwitchMode
@@ -78,8 +66,6 @@ import com.github.zly2006.zhihu.ui.components.normalizedAnswerSwitchSensitivity
 import com.github.zly2006.zhihu.ui.isLegacyWebViewSupported
 import com.github.zly2006.zhihu.ui.rememberObservedSetting
 import com.github.zly2006.zhihu.ui.rememberSetting
-import com.hrm.latex.renderer.model.LatexConfig
-import com.hrm.latex.renderer.model.LatexTheme
 import com.hrm.markdown.renderer.Markdown
 import com.hrm.markdown.renderer.MarkdownComponents
 import com.hrm.markdown.renderer.MarkdownDefaults
@@ -101,8 +87,6 @@ private const val WEBVIEW_HARDWARE_ACCELERATION_PREFERENCE_KEY = "webviewHardwar
 private const val DEFAULT_FONT_SIZE_PERCENT = 100
 private const val DEFAULT_LINE_HEIGHT_PERCENT = 160
 private const val DEFAULT_BLOCK_SPACING_PERCENT = 100
-private const val DEFAULT_TIQIAN_MARKDOWN = false
-private const val TIQIAN_SANS_MATH_FONT = "lete"
 
 val READING_LAYOUT_SETTINGS_KEYS: Set<String> = setOf(
     "fontScale",
@@ -121,8 +105,6 @@ val READING_LAYOUT_SETTINGS_KEYS: Set<String> = setOf(
     ARTICLE_USE_WEBVIEW_PREFERENCE_KEY,
     WEBVIEW_CUSTOM_FONT_NAME_PREFERENCE_KEY,
     WEBVIEW_HARDWARE_ACCELERATION_PREFERENCE_KEY,
-    TIQIAN_MARKDOWN_PREFERENCE_KEY,
-    TIQIAN_MATH_FONT_PREFERENCE_KEY,
     CUSTOM_MATH_FONTS_KEY,
     SELECTED_MATH_FONT_KEY,
 )
@@ -142,9 +124,6 @@ fun ReadingSettingsScreen(
     }
     var lineHeight by rememberSetting(settings, PREF_LINE_HEIGHT, DEFAULT_LINE_HEIGHT_PERCENT)
     var blockSpacing by rememberSetting(settings, PREF_BLOCK_SPACING, DEFAULT_BLOCK_SPACING_PERCENT)
-    var tiqianMarkdown by rememberSetting(settings, TIQIAN_MARKDOWN_PREFERENCE_KEY, DEFAULT_TIQIAN_MARKDOWN)
-    var tiqianMathFont by rememberSetting(settings, TIQIAN_MATH_FONT_PREFERENCE_KEY, TIQIAN_SANS_MATH_FONT)
-    val customMathFont = if (isCustomMathFontSupported) rememberCustomMathFont(settings) else CustomMathFontState.Default
     var answerSwitchMode by rememberSetting(settings, ANSWER_SWITCH_MODE_PREFERENCE_KEY, defaultAnswerSwitchMode)
     var articleUseWebview by rememberSetting(settings, ARTICLE_USE_WEBVIEW_PREFERENCE_KEY, false)
     val useWebView = isLegacyWebViewSupported && articleUseWebview
@@ -154,8 +133,8 @@ fun ReadingSettingsScreen(
         setting == PREF_FONT_SIZE -> "fontScale"
         setting in setOf(WEBVIEW_CUSTOM_FONT_NAME_PREFERENCE_KEY, WEBVIEW_HARDWARE_ACCELERATION_PREFERENCE_KEY) && !useWebView -> ARTICLE_USE_WEBVIEW_PREFERENCE_KEY
         setting == "autoHideSkipAnswerButton" && !settings.getBoolean("buttonSkipAnswer", true) -> "buttonSkipAnswer"
-        setting in setOf(TIQIAN_MARKDOWN_PREFERENCE_KEY, TIQIAN_MATH_FONT_PREFERENCE_KEY, PREF_BLOCK_SPACING, CUSTOM_MATH_FONTS_KEY, SELECTED_MATH_FONT_KEY) && useWebView -> ARTICLE_USE_WEBVIEW_PREFERENCE_KEY
-        setting == TIQIAN_MATH_FONT_PREFERENCE_KEY && !tiqianMarkdown -> TIQIAN_MARKDOWN_PREFERENCE_KEY
+        setting == CUSTOM_MATH_FONTS_KEY || setting == SELECTED_MATH_FONT_KEY -> SELECTED_MATH_FONT_KEY
+        setting == PREF_BLOCK_SPACING && useWebView -> ARTICLE_USE_WEBVIEW_PREFERENCE_KEY
         setting == ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY && answerSwitchMode == "off" -> ANSWER_SWITCH_MODE_PREFERENCE_KEY
         else -> setting.orEmpty()
     }
@@ -187,16 +166,11 @@ fun ReadingSettingsScreen(
             SettingItem(
                 modifier = Modifier.testTag(READING_LAYOUT_SETTINGS_PREVIEW_TAG),
                 title = {
-                    CompositionLocalProvider(LocalMarkdownWidthManagedByHost provides true) {
-                        ReadingTypographyPreview(
-                            fontSize = fontSize,
-                            lineHeight = lineHeight,
-                            blockSpacing = blockSpacing,
-                            useTiqianRenderer = tiqianMarkdown,
-                            mathFontFamilyId = tiqianMathFont.takeIf { it == "stix" },
-                            mathFont = customMathFont,
-                        )
-                    }
+                    ReadingTypographyPreview(
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
+                        blockSpacing = blockSpacing,
+                    )
                 },
                 description = if (useWebView) {
                     { Text(SettingsStrings.composePreviewNote) }
@@ -270,74 +244,20 @@ fun ReadingSettingsScreen(
                     )
                 },
             )
-            if (isTiqianMarkdownRendererAvailable) {
-                SettingItemWithSwitch(
-                    modifier = Modifier.testTag(APPEARANCE_SETTINGS_TIQIAN_MARKDOWN_TAG),
-                    title = { TiqianBrandTitle(prefix = "", suffix = SettingsStrings.typography) },
-                    description = {
-                        Text(
-                            if (useWebView) {
-                                SettingsStrings.disableWebviewFirst
-                            } else {
-                                SettingsStrings.tiqianDescription
-                            },
-                        )
-                    },
-                    checked = tiqianMarkdown,
-                    enabled = !useWebView,
-                    onCheckedChange = { tiqianMarkdown = it },
-                    settingKey = TIQIAN_MARKDOWN_PREFERENCE_KEY,
-                )
-                AnimatedVisibility(visible = tiqianMarkdown) {
-                    SettingItemWithSwitch(
-                        title = { Text(SettingsStrings.sansMathFont) },
-                        description = {
-                            Text(
-                                if (useWebView) {
-                                    SettingsStrings.disableWebviewFirst
-                                } else {
-                                    SettingsStrings.sansMathFontDescription
-                                },
-                            )
-                        },
-                        checked = tiqianMathFont == TIQIAN_SANS_MATH_FONT,
-                        enabled = !useWebView && customMathFont is CustomMathFontState.Default,
-                        onCheckedChange = { tiqianMathFont = if (it) TIQIAN_SANS_MATH_FONT else "stix" },
-                        settingKey = TIQIAN_MATH_FONT_PREFERENCE_KEY,
-                    )
-                }
-            }
-            if (isCustomMathFontSupported) {
-                MathFontSettings(settings, enabled = !useWebView)
-            } else {
-                SettingItem(
-                    title = { Text(SettingsStrings.mathFont) },
-                    description = { Text(SettingsStrings.mathFontUnsupported) },
-                    enabled = false,
-                    settingKey = SELECTED_MATH_FONT_KEY,
-                )
-            }
+            SettingItem(
+                title = { Text(SettingsStrings.mathFont) },
+                description = { Text(SettingsStrings.mathFontPending) },
+                enabled = false,
+                settingKey = SELECTED_MATH_FONT_KEY,
+            )
             SettingItem(
                 title = { Text(SettingsStrings.restoreDefaults) },
-                description = {
-                    Text(
-                        if (isTiqianMarkdownRendererAvailable) {
-                            SettingsStrings.restoreTypographyFull
-                        } else {
-                            SettingsStrings.restoreTypographyBasic
-                        },
-                    )
-                },
+                description = { Text(SettingsStrings.restoreTypographyBasic) },
                 endAction = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
                 onClick = {
                     storedFontSize = DEFAULT_FONT_SIZE_PERCENT
                     lineHeight = DEFAULT_LINE_HEIGHT_PERCENT
                     blockSpacing = DEFAULT_BLOCK_SPACING_PERCENT
-                    if (isTiqianMarkdownRendererAvailable) {
-                        tiqianMarkdown = DEFAULT_TIQIAN_MARKDOWN
-                        tiqianMathFont = TIQIAN_SANS_MATH_FONT
-                    }
-                    if (isCustomMathFontSupported) settings.remove(SELECTED_MATH_FONT_KEY)
                     userMessages.showShortMessage(SettingsStrings.typographyRestored)
                 },
             )
@@ -572,51 +492,22 @@ private fun ReadingTypographyPreview(
     fontSize: Int,
     lineHeight: Int,
     blockSpacing: Int,
-    useTiqianRenderer: Boolean,
-    mathFontFamilyId: String?,
-    mathFont: CustomMathFontState,
 ) {
-    if (MathFontStatus(mathFont)) return
     val previewHtml = SettingsStrings.typographyPreviewFirst + SettingsStrings.typographyPreviewSecond + SettingsStrings.typographyPreviewThird +
         """<p><img src="https://www.zhihu.com/equation?tex=x%5E2%20%2B%20y%5E2%20%3D%20z%5E2"/></p><p><img eeimg="2" src="https://www.zhihu.com/equation?tex=%5Cint_0%5E1%20x%5E2%5C%2Cdx%20%3D%20%5Cfrac%7B1%7D%7B3%7D"/></p>"""
     val document = remember(previewHtml) { htmlToMdAst(previewHtml) }
-    if (useTiqianRenderer && isTiqianMarkdownRendererAvailable) {
-        Box(Modifier.fillMaxWidth()) {
-            PlatformTiqianMarkdown(
-                document = document,
-                sourceMarkdown = null,
-                segmentCommentSnapshot = null,
-                imageUrls = emptyList(),
-                scrollState = rememberScrollState(),
-                selectable = false,
-                enableScroll = false,
-                fontSizeScale = fontSize / 100f,
-                lineHeightFromFontSize = lineHeight / 100f,
-                blockSpacingScale = blockSpacing / 100f,
-                mathFontFamilyId = mathFontFamilyId,
-                mathFont = mathFont,
-                onLinkClick = {},
-                header = null,
-                footer = null,
-            )
-        }
-    } else {
-        val defaultTypography = MarkdownDefaults.typography()
-        val defaultLayout = MarkdownDefaults.layout()
-        val scaledFontSize = 16.sp * fontSize / 100
-        val textStyle = defaultTypography.text.copy(fontSize = scaledFontSize, lineHeight = scaledFontSize * lineHeight / 100)
-        val math = rememberMarkdownMath(document, (mathFont as? CustomMathFontState.Loaded)?.bytes, textStyle)
-        Markdown(
-            document = document,
-            modifier = Modifier.fillMaxWidth(),
-            colors = MarkdownDefaults.material3Colors(),
-            latexConfig = LatexConfig(fontSize = 18.sp * fontSize / 100, theme = LatexTheme.material3(MaterialTheme.colorScheme), fontFamilies = math.fontFamilies),
-            directivePlugins = remember(math.plugin) { listOfNotNull(math.plugin) },
-            components = MarkdownComponents(header = math.header()),
-            typography = defaultTypography.copy(text = textStyle),
-            layout = defaultLayout.copy(blockSpacing = defaultLayout.blockSpacing * (blockSpacing / 100f)),
-            enableScroll = false,
-            enableSelection = false,
-        )
-    }
+    val math = rememberDefaultMarkdownMath(document)
+    val style = readingMarkdownStyle(fontSize, lineHeight, blockSpacing, math)
+    Markdown(
+        document = document,
+        modifier = Modifier.fillMaxWidth(),
+        colors = MarkdownDefaults.material3Colors(),
+        latexConfig = style.latexConfig,
+        directivePlugins = remember(math.plugin) { listOfNotNull(math.plugin) },
+        components = MarkdownComponents(header = math.header()),
+        typography = style.typography,
+        layout = style.layout,
+        enableScroll = false,
+        enableSelection = false,
+    )
 }

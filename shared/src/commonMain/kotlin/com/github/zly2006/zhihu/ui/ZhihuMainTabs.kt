@@ -124,6 +124,7 @@ internal fun MainTabsPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),
         pageNestedScrollConnection = NoOpPagerNestedScrollConnection,
+        overscrollEffect = null,
     ) { pageIndex ->
         val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
         RefreshShortcutScope(active = { isActive && !pagerState.isScrollInProgress && pagerState.currentPage == pageIndex }) {

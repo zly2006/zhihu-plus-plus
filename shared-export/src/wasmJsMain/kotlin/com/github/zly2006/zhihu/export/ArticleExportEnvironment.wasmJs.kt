@@ -30,6 +30,7 @@ import com.github.zly2006.zhihu.runtime.platform.WebFileRuntime
 import com.github.zly2006.zhihu.runtime.platform.webFileRuntime
 import com.github.zly2006.zhihu.util.ARTICLE_EXPORT_TEMPLATE_ASSET
 import com.github.zly2006.zhihu.util.AppLog
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
 import com.github.zly2006.zhihu.util.buildArticleExportHtml
 import com.github.zly2006.zhihu.util.inlineArticleExportImagesInHtml
@@ -65,7 +66,8 @@ private class WebArticleExportEnvironment(
         includeAppAttribution: Boolean,
         extraSectionsHtml: String,
         includeComments: Boolean,
-    ): ArticleExportResult = exportWebArticleImage(content, includeAppAttribution, extraSectionsHtml)
+        width: ArticleExportImageWidth,
+    ): ArticleExportResult = exportWebArticleImage(content, includeAppAttribution, extraSectionsHtml, width)
 
     override suspend fun exportHtml(content: DataHolder.Content, includeAppAttribution: Boolean): ArticleExportResult {
         val (html, linkedImages) = buildWebExportHtml(loadWebExportTemplate(), content, includeAppAttribution, includeImages = true)

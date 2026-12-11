@@ -76,8 +76,9 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar as MiuixSmallTopAppBar
@@ -441,6 +442,7 @@ internal actual fun MiuixBackButton(
 ) {
     val tokens = LocalAppSkinTokens.current
     val isDefaultBack = image.name.substringAfterLast('.') == "ArrowBack"
+    val backImage = if (isDefaultBack) remember { MiuixIcons.Symbol.ChevronBackward.toImageVector() } else image
     val mirrorChevron = isDefaultBack && image.autoMirror && LocalLayoutDirection.current == LayoutDirection.Rtl
     if (useMiuixHyperOS4Style()) {
         GlassIconButton(
@@ -453,7 +455,7 @@ internal actual fun MiuixBackButton(
             style = GlassDefaults.style(LocalAppTheme.current.isDarkTheme),
         ) {
             AppIcon(
-                imageVector = if (isDefaultBack) MiuixIcons.ChevronBackward else image,
+                imageVector = backImage,
                 contentDescription = contentDescription,
                 modifier = if (mirrorChevron) Modifier.graphicsLayer { scaleX = -1f } else Modifier,
                 tint = tokens.onSurface,
@@ -470,7 +472,7 @@ internal actual fun MiuixBackButton(
         minWidth = AppDimens.IconButtonMinSize,
     ) {
         AppIcon(
-            imageVector = if (isDefaultBack) MiuixIcons.ChevronBackward else image,
+            imageVector = backImage,
             contentDescription = contentDescription,
             modifier = if (mirrorChevron) Modifier.graphicsLayer { scaleX = -1f } else Modifier,
             tint = tokens.onSurface,

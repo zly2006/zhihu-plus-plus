@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.data.VoteUpState
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.platform.UserMessageSink
+import com.github.zly2006.zhihu.reading.ReadingPlaybackStatus
+import com.github.zly2006.zhihu.reading.rememberReadingPlayerController
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppDimens
@@ -161,8 +163,8 @@ internal fun ArticleActionBar(
     onShowCollectionDialog: () -> Unit,
 ) {
     val tokens = LocalAppSkinTokens.current
-    val ttsState = rememberArticleTtsState()
-    val toggleArticleSpeech = rememberArticleSpeechToggler()
+    val readingPlayer = rememberReadingPlayerController()
+    val playbackStatus = readingPlayer?.state?.value?.status
     val upvoted = viewModel.voteUpState == VoteUpState.Up
     ContentActionDock(
         tag = "article_action_dock",
@@ -178,16 +180,18 @@ internal fun ArticleActionBar(
         onComments = onShowComments,
         aboveDock = {
             AnimatedVisibility(
-                visible = ttsState.isSpeaking,
+                visible = playbackStatus == ReadingPlaybackStatus.Playing,
                 modifier = Modifier.align(Alignment.End).padding(bottom = AppDimens.Space8),
             ) {
                 AppFloatingToolbar {
                     AppIconButton(
                         onClick = {
-                            toggleArticleSpeech("", "")
+                            if (readingPlayer?.state?.value?.hasSession == true) readingPlayer.stop()
                             userMessages.showMessage(ContentStrings.readingStopped)
                         },
-                        enabled = ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing),
+                        enabled = playbackStatus != null &&
+                            playbackStatus != ReadingPlaybackStatus.Error &&
+                            playbackStatus != ReadingPlaybackStatus.Initializing,
                         modifier = Modifier.size(AppDimens.TouchTarget).testTag("article_stop_tts"),
                     ) {
                         AppIcon(Icons.AutoMirrored.Filled.VolumeOff, contentDescription = ContentStrings.stopReading)

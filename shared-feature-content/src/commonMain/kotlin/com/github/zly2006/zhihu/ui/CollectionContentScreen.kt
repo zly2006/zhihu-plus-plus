@@ -138,7 +138,7 @@ fun CollectionContentScreen(
                         ) {
                             AppDropdownMenuItem(
                                 modifier = Modifier.testTag("collection_content_export_action"),
-                                text = { Text(ContentStrings.exportAllHtml) },
+                                text = ContentStrings.exportAllHtml,
                                 enabled = screenViewModel.exportDialogState?.isCompleted != false,
                                 onClick = {
                                     showActionsMenu = false

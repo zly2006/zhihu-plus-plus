@@ -50,11 +50,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -105,9 +101,9 @@ import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.WebPage
 import com.github.zly2006.zhihu.navigation.resolveNavigationUrl
-import com.github.zly2006.zhihu.notification.rememberNotificationSettingsStore
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberNotificationEnvironment
+import com.github.zly2006.zhihu.runtime.platform.rememberNotificationSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.LocalReadingPlayerOverlayPadding
@@ -115,14 +111,12 @@ import com.github.zly2006.zhihu.ui.commentSelectionWorkaround
 import com.github.zly2006.zhihu.ui.components.AppBottomSheet
 import com.github.zly2006.zhihu.ui.components.AppCheckbox
 import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
+import com.github.zly2006.zhihu.ui.components.AppComposerSendButton
 import com.github.zly2006.zhihu.ui.components.AppDialog
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
-import com.github.zly2006.zhihu.ui.components.AppFilledTonalIconButton
-import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.AppPullToRefreshBox
 import com.github.zly2006.zhihu.ui.components.AppScaffold
-import com.github.zly2006.zhihu.ui.components.AppSpinner
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.AppTextField
 import com.github.zly2006.zhihu.ui.components.PaginatedList
@@ -424,7 +418,6 @@ private val conversationColumnModifier = Modifier
 @Composable
 internal fun PrivateMessageComposer(draft: TextFieldState, isSending: Boolean, onSend: () -> Unit) {
     val skin = LocalAppSkinTokens.current
-    val miuix = settingSkinIsMiuix()
     Surface(color = skin.surface) {
         Row(
             modifier = Modifier
@@ -434,7 +427,7 @@ internal fun PrivateMessageComposer(draft: TextFieldState, isSending: Boolean, o
                 .testTag("private_message_composer")
                 .padding(vertical = AppDimens.Space8),
             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
         ) {
             AppTextField(
                 state = draft,
@@ -447,26 +440,13 @@ internal fun PrivateMessageComposer(draft: TextFieldState, isSending: Boolean, o
                 miuixFocusColor = skin.onSurfaceVariantActions,
                 lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
             )
-            AppFilledTonalIconButton(
+            AppComposerSendButton(
                 onClick = onSend,
-                enabled = draft.text.isNotBlank() && !isSending,
-                modifier = Modifier
-                    .size(AppDimens.TouchTarget)
-                    .testTag("private_message_send")
-                    .semantics { contentDescription = NotificationsStrings.send },
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = if (miuix) skin.onSurface else skin.primary,
-                    contentColor = if (miuix) skin.surface else skin.onPrimary,
-                    disabledContainerColor = skin.surfaceContainerHigh,
-                    disabledContentColor = skin.disabledOnSurface,
-                ),
-            ) {
-                if (isSending) {
-                    AppSpinner(size = AppDimens.IconSizeCompact, color = LocalContentColor.current)
-                } else {
-                    AppIcon(Icons.AutoMirrored.Outlined.Send, null, Modifier.size(AppDimens.IconSizeMedium))
-                }
-            }
+                label = NotificationsStrings.send,
+                enabled = draft.text.isNotBlank(),
+                sending = isSending,
+                modifier = Modifier.testTag("private_message_send"),
+            )
         }
     }
 }

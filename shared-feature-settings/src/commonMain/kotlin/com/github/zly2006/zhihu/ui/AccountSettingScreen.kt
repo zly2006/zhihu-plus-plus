@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.i18n.ReaderStrings
@@ -75,6 +77,7 @@ import com.github.zly2006.zhihu.ui.components.appGroupedPageBackground
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
+import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.rememberAccountUiState
 import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEMS_PREFERENCE_KEY
@@ -162,14 +165,16 @@ fun AccountSettingSheet(
         afterDismiss?.invoke()
     }
 
+    val miuix = settingSkinIsMiuix()
     AppBottomSheet(
         onDismissRequest = { dismissOnce() },
         modifier = Modifier.testTag(ACCOUNT_SETTINGS_SHEET_TAG),
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (miuix) Color.Unspecified else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         AccountSettingContent(
             innerPadding = PaddingValues(AppDimens.ElevationNone),
+            inheritPanelSurface = miuix,
             unreadCount = unreadCount,
             showUnreadBadge = showUnreadBadge,
             onLeave = { action ->
@@ -193,6 +198,7 @@ private fun AccountSettingContent(
     showUnreadBadge: Boolean,
     refreshAccountProfileOnEnter: Boolean = true,
     isActive: Boolean = true,
+    inheritPanelSurface: Boolean = false,
     onLeave: (action: () -> Unit) -> Unit,
 ) {
     val navigator by rememberUpdatedState(LocalNavigator.current)
@@ -279,7 +285,7 @@ private fun AccountSettingContent(
 
     AppScaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = appGroupedPageBackground(),
+        containerColor = if (inheritPanelSurface) Color.Transparent else appGroupedPageBackground(),
     ) { padding ->
         Column(
             modifier = Modifier
@@ -377,6 +383,7 @@ private fun AccountSettingContent(
                         userMessages.showShortMessage(ReaderStrings.versionCopied)
                     },
                     openWebUrl = { navigateAway(WebPage(it)) },
+                    onOpenCommunityCredits = { navigateAway(Account.CommunityCredits) },
                     onOpenLicenses = { navigateAway(Account.OpenSourceLicenses) },
                     onOpenWebDav = { navigateAway(Account.WebDavSync) },
                 )
@@ -436,6 +443,7 @@ private fun AccountSettingAboutSection(
     versionInfo: String,
     onCopyVersion: () -> Unit,
     openWebUrl: (String) -> Unit,
+    onOpenCommunityCredits: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenWebDav: () -> Unit,
 ) {
@@ -475,6 +483,13 @@ private fun AccountSettingAboutSection(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
+        )
+        SettingItem(
+            title = { Text(ReaderStrings.communityCredits) },
+            description = { Text(ReaderStrings.communityCreditsDescription) },
+            icon = { AppIcon(Icons.Default.Groups, null) },
+            modifier = Modifier.testTag("accountSettings.communityCredits"),
+            onClick = onOpenCommunityCredits,
         )
 
         SettingItem(

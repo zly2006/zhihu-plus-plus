@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.ui.components
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,15 +57,17 @@ fun AppSettingsPage(
     pageTurnEnabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
     overlays: @Composable () -> Unit = {},
+    scrollViewport: (@Composable (PaddingValues, @Composable () -> Unit) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val titleBarState = rememberAppPageTitleBarScrollState()
+    val titleScroll = Modifier.appPageTitleBarScroll(titleBarState)
     val pageTurnTarget = rememberPageTurnTarget(scrollState, enabled = pageTurnEnabled)
     val pendingKey = rememberSaveable { mutableStateOf(highlightedKey) }
     val deepLink = remember { SettingsDeepLink(pendingKey, titleBarState) }
     val background = appGroupedPageBackground()
     AppScaffold(
-        modifier = modifier.fillMaxSize().appPageTitleBarScroll(titleBarState),
+        modifier = modifier.fillMaxSize().then(if (scrollViewport == null) titleScroll else Modifier),
         containerColor = background,
         topBar = {
             AppPageTitleBar(
@@ -82,20 +85,25 @@ fun AppSettingsPage(
         },
     ) { innerPadding ->
         CompositionLocalProvider(LocalSettingsDeepLink provides deepLink) {
-            // 顶栏留白放在滚动内容里：内容能滚到玻璃顶栏下面被采样模糊。
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .consumeWindowInsets(innerPadding)
-                    .imePadding()
-                    .pageTurnViewportWithGuide(pageTurnTarget)
-                    .verticalScroll(scrollState)
-                    .then(scrollTag?.let { Modifier.testTag(it) } ?: Modifier)
-                    .padding(innerPadding)
-                    .padding(vertical = AppDimens.Space16),
-            ) {
-                SettingsContent(content = content)
+            @Composable
+            fun ScrollableContent() {
+                // 顶栏留白放在滚动内容里：内容能滚到玻璃顶栏下面被采样模糊。
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .consumeWindowInsets(innerPadding)
+                        .imePadding()
+                        .pageTurnViewportWithGuide(pageTurnTarget)
+                        .then(if (scrollViewport != null) titleScroll else Modifier)
+                        .verticalScroll(scrollState)
+                        .then(scrollTag?.let { Modifier.testTag(it) } ?: Modifier)
+                        .padding(innerPadding)
+                        .padding(vertical = AppDimens.Space16),
+                ) {
+                    SettingsContent(content = content)
+                }
             }
+            if (scrollViewport == null) ScrollableContent() else scrollViewport(innerPadding) { ScrollableContent() }
             overlays()
         }
     }

@@ -181,7 +181,7 @@ class BackupDataSafetyTest {
                 }
             } finally {
                 Dispatchers.resetMain()
-                database.close()
+                database.closeDatabase()
             }
         } finally {
             client.close()

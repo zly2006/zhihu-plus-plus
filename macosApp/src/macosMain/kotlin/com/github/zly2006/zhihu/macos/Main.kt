@@ -37,6 +37,7 @@ import com.github.zly2006.zhihu.ui.components.AppStartupSplash
 import com.github.zly2006.zhihu.ui.components.MacosUserMessageHost
 import com.github.zly2006.zhihu.ui.handlePlatformIncomingUrl
 import com.github.zly2006.zhihu.ui.platform.MacosBackNavigationHost
+import kotlinx.cinterop.CValue
 import kotlinx.cinterop.autoreleasepool
 import platform.AppKit.NSApplication
 import platform.AppKit.NSApplicationActivationPolicy
@@ -44,6 +45,7 @@ import platform.AppKit.NSApplicationDelegateProtocol
 import platform.AppKit.NSImage
 import platform.AppKit.NSWindow
 import platform.AppKit.NSWindowDelegateProtocol
+import platform.CoreGraphics.CGRect
 import platform.Foundation.NSBundle
 import platform.Foundation.NSNotification
 import platform.Foundation.NSURL
@@ -78,9 +80,10 @@ fun main() {
             title = HostStrings.appName,
         ) {
             val title = HostStrings.appName
-            SideEffect { if (window.title != title) window.title = title }
-            applicationDelegate.window = window
-            window.delegate = applicationDelegate
+            SideEffect {
+                if (window.title != title) window.title = title
+                applicationDelegate.attachWindow(window)
+            }
             MacosBackNavigationHost(window) {
                 AppStartupSplash {
                     ZhihuTheme {
@@ -112,13 +115,23 @@ fun main() {
     }
 }
 
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 private class MacosApplicationDelegate(
     private val application: NSApplication,
     private val accountStore: ZhihuAccountStore,
 ) : NSObject(),
     NSApplicationDelegateProtocol,
     NSWindowDelegateProtocol {
-    var window: NSWindow? = null
+    private val placement = MacosWindowPlacement()
+    private var window: NSWindow? = null
+
+    fun attachWindow(window: NSWindow) {
+        if (this.window === window) return
+        this.window = window
+        placement.restore(window)
+        window.delegate = this
+        placement.scheduleCapture(window)
+    }
 
     override fun application(application: NSApplication, openURLs: List<*>) {
         openURLs.filterIsInstance<NSURL>().forEach { url ->
@@ -129,7 +142,37 @@ private class MacosApplicationDelegate(
     }
 
     override fun applicationWillTerminate(notification: NSNotification) {
+        window?.let(placement::capture)
         accountStore.close()
+    }
+
+    override fun windowDidMove(notification: NSNotification) {
+        window?.let(placement::scheduleCapture)
+    }
+
+    override fun windowDidResize(notification: NSNotification) {
+        window?.let(placement::scheduleCapture)
+    }
+
+    override fun windowShouldZoom(window: NSWindow, toFrame: CValue<CGRect>): Boolean {
+        placement.capture(window)
+        return true
+    }
+
+    override fun windowWillMiniaturize(notification: NSNotification) {
+        window?.let(placement::capture)
+    }
+
+    override fun windowWillEnterFullScreen(notification: NSNotification) {
+        window?.let(placement::willEnterFullScreen)
+    }
+
+    override fun windowDidExitFullScreen(notification: NSNotification) {
+        window?.let(placement::didLeaveOrFailFullScreen)
+    }
+
+    override fun windowDidFailToEnterFullScreen(window: NSWindow) {
+        placement.didLeaveOrFailFullScreen(window)
     }
 
     override fun applicationShouldHandleReopen(
@@ -146,6 +189,7 @@ private class MacosApplicationDelegate(
     }
 
     override fun windowShouldClose(sender: NSWindow): Boolean {
+        placement.capture(sender)
         if (isMacosQuitOnWindowCloseEnabled()) {
             application.terminate(null)
             return false

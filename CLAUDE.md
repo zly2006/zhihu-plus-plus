@@ -41,7 +41,7 @@
 - 状态按不变量和生命周期组织；草稿、滚动位置和返回上下文由可跨关闭或导航保留的所有者持有。跨平台修改由同一负责人完整处理 common 声明、调用方和平台实现，不支持时明确禁用或失败，不用静默 no-op 冒充支持。
 - UI、导航、按钮和设置改动先读 [UI 开发指南](docs/ai-ui-design-guide.md)。修复责任组件及共享调用方，不绕开合法输入；新宿主复用共享页面，不复制业务模型。
 - 通知修复不改变 opt-in 默认值。线上写入必须走获准的后台接口并读回，seed 或本地源码修改不算线上写入。质量过滤使用统一配置结构，每条既有规则保留配置入口。
-- 性能优化按[性能与行为回归](.agents/skills/zhihu-performance-regression-review/SKILL.md)检查真实路径成本，保留选择、导航与状态契约。依赖采用官方制品或用户指定的唯一快照来源，只携带当前消费者需要且已验证的补丁。必要补丁按[上游补丁维护](docs/development.md#上游补丁维护)处理，Markdown 边界见[依赖说明](docs/markdown-library-dependency.md)。
+- 性能优化按[性能与行为回归](.agents/skills/zhihu-performance-regression-review/SKILL.md)检查真实路径成本，保留选择、导航与状态契约。依赖采用官方 Maven 制品和公开 API，不依赖私有 Maven 或未合并快照，维护流程见[依赖维护](docs/development.md#依赖维护)；Markdown 边界见[依赖说明](docs/markdown-library-dependency.md)。
 - 注释保留用途、原理、协议、安全和兼容原因，不写流水账或虚构来源。Kotlin 用 KDoc、Rust 用 rustdoc，字段语义用中文。自有 `.kt`、`.kts` 保留完整 AGPLv3 头；其他文件按用途判断，独立脚本和原生源码保留，翻译、资源、普通配置、文档和锁文件不逐文件加头。第三方署名、原许可及分发声明不删。
 - 优先当前编译器已稳定、无需实验开关的 Kotlin 语法和标准库；保持求值次数、短路顺序与业务状态。内部接口不为旧调用保留转发层，有调用方就一起迁移；持久数据与外部协议的兼容按明确支持范围判断。升级按官方制品和平台兼容要求，不以预览版或隐式降级追版本。
 - 类型与函数使用 import，不散落全限定名或把领域名 alias 回通用旧名；同名冲突优先把类型及文件改成明确的领域名称。单处薄包装可内联，重复逻辑按实际职责共享；不因已有调用而保留不合理结构，也不为删除旧接口新造无用工具层。
@@ -49,7 +49,7 @@
 ## 构建与验证
 
 - **按改动选择最小验证范围，只保留值得长期回归的测试。** 文档和注释核对内容、引用与 diff；代码按需编译受影响的模块和目标。不默认打包、安装、全仓格式化或新增测试。长期回归的准入和清理见[测试与 CI 职责](docs/development.md#测试与-ci-职责)，修复问题或允许 mock 不等于必须新增永久用例。
-- 构建环境见[开发说明](docs/development.md#构建环境)；确需验证两种 Android 变体时，Full/Lite [分开构建](docs/development.md#android-变体)。未发布 API 的构建模式见[上游补丁维护](docs/development.md#构建入口)。
+- 构建环境见[开发说明](docs/development.md#构建环境)；确需验证两种 Android 变体时，Full/Lite [分开构建](docs/development.md#android-变体)。
 - 设备验证只用获准且匹配的 AVD，不用真机；明确 `ANDROID_SERIAL`，未指定时仅接受唯一连接设备。不自行创建 AVD、下载系统镜像、重启共享 ADB 或清应用数据。按需使用 [Android 部署](.agents/skills/launch-on-device/SKILL.md)、[UI 测试](.agents/skills/ui-test/SKILL.md)或 [macOS 离屏调试](.agents/skills/background-ui-debug/SKILL.md)。
 - UI 检查从实际入口开始，按当前语义定位并等待目标状态，不以固定延时代替业务终态。布局看目标截图，真实窗口和输入法不能用离屏回调替代。独立文案与操作评估使用[界面可用性评审](.agents/skills/ui-usability-review/SKILL.md)。
 - 发布桌面包需启动至初始化路径，核对资源、ServiceLoader、反射及 JNI 保留；图片导出检查实际绘制与 DPI。构建成功、进程存活、图片非空都不能代替行为通过。资源缺失查生成、聚合和 staging，不换图标或删调用掩盖。

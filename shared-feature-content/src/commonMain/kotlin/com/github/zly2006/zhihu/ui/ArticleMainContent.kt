@@ -50,9 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -65,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.account.ZhihuAccountStore
 import com.github.zly2006.zhihu.data.VoteUpState
 import com.github.zly2006.zhihu.i18n.ContentStrings
-import com.github.zly2006.zhihu.markdown.LocalMarkdownWidthManagedByHost
 import com.github.zly2006.zhihu.markdown.MarkdownSearchState
 import com.github.zly2006.zhihu.markdown.RenderMarkdown
 import com.github.zly2006.zhihu.navigation.Account
@@ -97,6 +93,7 @@ import com.github.zly2006.zhihu.ui.components.LocalSegmentSelectionTarget
 import com.github.zly2006.zhihu.ui.components.PageTurnTarget
 import com.github.zly2006.zhihu.ui.components.SegmentSelectionTarget
 import com.github.zly2006.zhihu.ui.components.SkeletonLayout
+import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import com.github.zly2006.zhihu.ui.components.appPageTitleBarScroll
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
@@ -127,7 +124,6 @@ internal fun ArticleMainContent(
     scrollState: ScrollState,
     pinAnswerDate: Boolean,
     legacyWebViewActive: Boolean,
-    useTiqianMarkdown: Boolean,
     userMessages: UserMessageSink,
     onTitleDoubleClick: () -> Unit,
     onShowComments: () -> Unit,
@@ -154,6 +150,7 @@ internal fun ArticleMainContent(
     onContentReadyChange: (Boolean) -> Unit,
     answerDoubleTapModifier: Modifier,
     onAnswerDoubleTap: () -> Unit,
+    bodyViewport: (@Composable (PaddingValues, @Composable () -> Unit) -> Unit)?,
 ) {
     val density = LocalDensity.current
     val useCards = usesFeedCards()
@@ -161,19 +158,15 @@ internal fun ArticleMainContent(
         if (isImmersiveMode) 0.dp else with(density) { bottomBarState.visibleHeightPx.toDp() }
     }
     val showContentTitle = isImmersiveMode && displayTitle.isNotBlank()
-    val isAtTop by remember(scrollState) { derivedStateOf { scrollState.value == 0 } }
     val questionId = viewModel.questionId.takeIf { it > 0 } ?: article.questionId
-    val onOpenQuestion: (() -> Unit)? = if (article.type == ArticleType.Answer && isAtTop && questionId > 0 && displayTitle.isNotBlank()) {
-        {
-            if (scrollState.value == 0) navigator.onNavigate(Question(questionId, displayTitle))
-        }
+    val onOpenQuestion: (() -> Unit)? = if (article.type == ArticleType.Answer && questionId > 0 && displayTitle.isNotBlank()) {
+        { navigator.onNavigate(Question(questionId, displayTitle)) }
     } else {
         null
     }
+    val titleScroll = if (!isImmersiveMode) Modifier.appPageTitleBarScroll(scrollBehavior) else Modifier
     AppScaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(if (!isImmersiveMode) Modifier.appPageTitleBarScroll(scrollBehavior) else Modifier),
+        modifier = Modifier.fillMaxSize().then(if (bodyViewport == null) titleScroll else Modifier),
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = if (isImmersiveMode) {
             {}
@@ -230,14 +223,13 @@ internal fun ArticleMainContent(
             onToggleImmersiveMode = onToggleImmersiveMode,
         )
 
-        CompositionLocalProvider(
-            LocalBringIntoViewSpec provides articleBringIntoViewSpec,
-            LocalMarkdownWidthManagedByHost provides true,
-        ) {
-            Box(contentAlignment = Alignment.TopCenter) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides articleBringIntoViewSpec) {
+            @Composable
+            fun ScrollableContent() {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (bodyViewport != null) titleScroll else Modifier)
                         .verticalScroll(scrollState)
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding)
@@ -310,13 +302,38 @@ internal fun ArticleMainContent(
                                 scrollState = scrollState,
                                 pinAnswerDate = pinAnswerDate,
                                 useCards = useCards,
-                                useTiqianMarkdown = useTiqianMarkdown,
                                 markdownSearch = markdownSearch,
                                 contentSearch = contentSearch,
                                 onContentReadyChange = onContentReadyChange,
                             )
                         }
                     }
+                }
+            }
+            Box(contentAlignment = Alignment.TopCenter) {
+                if (bodyViewport == null) {
+                    ScrollableContent()
+                } else {
+                    val safePadding = WindowInsets.safeDrawing.asPaddingValues()
+                    // 只扣仍可见的栏位；不缩短平时的正文滚动视口。
+                    val viewportPadding = if (isImmersiveMode) {
+                        innerPadding
+                    } else {
+                        object : PaddingValues by innerPadding {
+                            override fun calculateTopPadding(): Dp = maxOf(
+                                safePadding.calculateTopPadding(),
+                                innerPadding.calculateTopPadding() * (1f - topBarState.hiddenFraction.value),
+                            )
+
+                            override fun calculateBottomPadding(): Dp = maxOf(
+                                safePadding.calculateBottomPadding(),
+                                innerPadding.calculateBottomPadding() - with(density) {
+                                    if (bottomBarState.showSlot) bottomBarState.offset.value.toDp() else 0.dp
+                                },
+                            )
+                        }
+                    }
+                    bodyViewport(viewportPadding) { ScrollableContent() }
                 }
                 ArticleMainOverlays(
                     innerPadding = innerPadding,
@@ -343,7 +360,7 @@ private fun ArticleMainTopBar(
     onWebViewLimitsVisibilityChange: (Boolean) -> Unit,
     onActionsMenuVisibilityChange: (Boolean) -> Unit,
 ) {
-    val actionColor = if (settingSkinIsMiuix()) skin.onSurface else skin.onSurfaceVariantActions
+    val actionColor = appPageActionColor()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -364,7 +381,7 @@ private fun ArticleMainTopBar(
             onBack = navigator.onNavigateBack,
             backTag = ARTICLE_BACK_BUTTON_TAG,
             multilineTitle = true,
-            onExpandedTitleClick = onOpenQuestion,
+            onTitleClick = onOpenQuestion,
             onTitleDoubleClick = onTitleDoubleClick,
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = if (settingSkinIsMiuix()) skin.surface else MaterialTheme.colorScheme.background,
@@ -610,7 +627,6 @@ private fun ArticleMainMarkdown(
     scrollState: ScrollState,
     pinAnswerDate: Boolean,
     useCards: Boolean,
-    useTiqianMarkdown: Boolean,
     markdownSearch: MarkdownSearchState,
     contentSearch: ArticleContentSearchState,
     onContentReadyChange: (Boolean) -> Unit,
@@ -637,7 +653,6 @@ private fun ArticleMainMarkdown(
             scrollState = scrollState,
             selectable = true,
             enableScroll = false,
-            useTiqianRenderer = useTiqianMarkdown,
             searchState = markdownSearch.takeIf { contentSearch.visible },
             onContentReadyChange = onContentReadyChange,
             header = {},
@@ -678,10 +693,11 @@ private fun ArticleMainMarkdown(
 @Composable
 private fun ArticleFooterDivider(useCards: Boolean) {
     val colors = MaterialTheme.colorScheme
+    val useThickDivider = useCards && !settingSkinIsMiuix()
     HorizontalDivider(
         modifier = Modifier.fillMaxWidth().padding(vertical = AppDimens.Space12),
-        thickness = if (useCards) AppDimens.Space4 else AppDimens.DividerThickness,
-        color = if (useCards) colors.surfaceContainerLow else colors.outlineVariant,
+        thickness = if (useThickDivider) AppDimens.Space4 else AppDimens.DividerThickness,
+        color = if (useThickDivider) colors.surfaceContainerLow else colors.outlineVariant,
     )
 }
 

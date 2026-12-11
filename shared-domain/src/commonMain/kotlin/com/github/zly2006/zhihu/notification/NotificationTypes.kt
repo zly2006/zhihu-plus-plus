@@ -17,7 +17,6 @@
 
 package com.github.zly2006.zhihu.notification
 
-import androidx.compose.runtime.Composable
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import kotlinx.serialization.Serializable
 
@@ -38,9 +37,6 @@ interface NotificationSettingsStore {
 
     fun setUnreadBadgeEnabled(enabled: Boolean)
 }
-
-@Composable
-expect fun rememberNotificationSettingsStore(): NotificationSettingsStore
 
 @Serializable
 enum class NotificationType(

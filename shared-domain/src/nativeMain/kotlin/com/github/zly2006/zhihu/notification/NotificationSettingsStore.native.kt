@@ -17,14 +17,7 @@
 
 package com.github.zly2006.zhihu.notification
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import com.github.zly2006.zhihu.platform.nativeSettingsStore
-
-@Composable
-actual fun rememberNotificationSettingsStore(): NotificationSettingsStore = remember {
-    nativeNotificationSettingsStore()
-}
 
 fun nativeNotificationSettingsStore(): NotificationSettingsStore =
     StoredNotificationSettings(nativeSettingsStore("notification_settings.properties"))

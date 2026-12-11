@@ -41,10 +41,13 @@ import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
 import com.github.zly2006.zhihu.runtime.platform.saveBitmapToGallery
 import com.github.zly2006.zhihu.util.AppLog
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.HttpStatusException
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
 import com.github.zly2006.zhihu.util.buildArticleExportHtml
+import com.github.zly2006.zhihu.util.buildOfflineArticleExportHtml
 import com.github.zly2006.zhihu.viewmodel.ArticleExportContentEnvironment
+import com.github.zly2006.zhihu.viewmodel.ArticleExportPermission
 import com.github.zly2006.zhihu.viewmodel.ArticleExportResult
 import com.github.zly2006.zhihu.viewmodel.ensureExportAccountActive
 import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureMessage
@@ -72,7 +75,19 @@ private class AndroidArticleExportEnvironment(
         userMessageSink.showShortMessage(DomainStrings.loadFailed(zhihuFetchFailureMessage(error)))
     }
 
-    override fun saveHtmlToDownloads(
+    override suspend fun exportHtml(content: DataHolder.Content, includeAppAttribution: Boolean): ArticleExportResult {
+        val html = buildOfflineArticleExportHtml(
+            loadAssetText = context::readAndroidExportAsset,
+            content = content,
+            includeAppAttribution = includeAppAttribution,
+            httpClient = httpClient(),
+        )
+        ensureExportAccountActive()
+        val location = saveHtmlToDownloads(buildArticleExportFileName(content, "html"), html)
+        return ArticleExportResult.Completed(DomainStrings.htmlSavedTo(location))
+    }
+
+    private fun saveHtmlToDownloads(
         displayName: String,
         htmlContent: String,
     ): String {
@@ -128,6 +143,7 @@ private class AndroidArticleExportEnvironment(
         includeAppAttribution: Boolean,
         extraSectionsHtml: String,
         includeComments: Boolean,
+        width: ArticleExportImageWidth,
     ): ArticleExportResult {
         val renderer = AndroidArticleExportRenderer(context, accountClient)
         var prepared: AndroidPreparedExportWebView? = null
@@ -137,11 +153,13 @@ private class AndroidArticleExportEnvironment(
         try {
             prepared = renderer.prepareExportWebView(
                 htmlContent = buildArticleExportHtml(
-                    loadAssetText = ::loadExportAssetText,
+                    loadAssetText = context::readAndroidExportAsset,
                     content = content,
                     includeAppAttribution = includeAppAttribution,
                     extraSectionsHtml = extraSectionsHtml,
+                    pageWidth = width,
                 ),
+                viewportWidthCss = width.viewportWidthCss,
                 timeoutMs = if (includeComments) 18_000L else 15_000L,
             )
             val captured = renderer.captureExportBitmap(prepared)
@@ -173,25 +191,23 @@ private class AndroidArticleExportEnvironment(
         return ArticleExportResult.Completed(if (cleanupWarning) "$saved\n${DomainStrings.exportCleanupFailed}" else saved)
     }
 
-    override fun hasImageExportPermission(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
-
     override fun requiresHtmlExportPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
-    override fun requestImageExportPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+    override suspend fun ensureImageExportPermission(): ArticleExportPermission = withContext(Dispatchers.Main) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        ) {
+            ArticleExportPermission.Granted
+        } else {
             ActivityCompat.requestPermissions(
                 context as Activity,
                 arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
                 1001,
             )
+            ArticleExportPermission.RequestStarted
         }
     }
-
-    override fun loadExportAssetText(fileName: String): String = context.readAndroidExportAsset(fileName)
 }
 
 internal fun Context.readAndroidExportAsset(fileName: String): String =

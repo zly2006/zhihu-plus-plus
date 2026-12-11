@@ -22,12 +22,10 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: ./.github/actions/setup-build-inputs
-        with:
-          upstream-tools: 'false'
       - name: Check browser bridge, cache and deletion boundaries
         run: node --test misc/zhihu-web-bridge/bridge.test.mjs webApp/src/test/js/app-cache.test.cjs webApp/src/test/js/app-deletion.test.cjs
       - name: Build static Web distribution
-        run: bash ./gradlew -PzhihuUpstreamPatches=false -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDistribution --max-workers=2
+        run: bash ./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDistribution --max-workers=2
       - name: Verify Web resources and published version
         run: |
           python -I .github/scripts/verify-package-resources.py --web webApp/build/dist/wasmJs/productionExecutable

@@ -23,6 +23,7 @@
     <string name="more">更多</string>
     <string name="more_options">更多选项</string>
     <string name="search_content">搜索正文</string>
+    <string name="search_content_empty_hint">暂无搜索内容，请输入</string>
     <string name="view_question">查看问题</string>
     <string name="webview_deprecated">WebView 渲染已弃用</string>
     <string name="webview_limitations">当前模式不支持正文查找定位与高亮、正文内划线喜欢与句子评论交互，以及电纸书翻页。普通评论、朗读、分享和双击仍可使用。请在“阅读与排版”关闭 WebView 后使用完整功能。</string>
@@ -123,6 +124,10 @@
     <string name="export_html">导出为 HTML</string>
     <string name="export_offline_images_help">图片随文件保存，可离线查看</string>
     <string name="export_image">导出为图片</string>
+    <string name="export_image_width">图片宽度</string>
+    <string name="export_image_width_narrow">窄</string>
+    <string name="export_image_width_standard">标准</string>
+    <string name="export_image_width_wide">宽</string>
     <string name="copy_markdown">复制 Markdown</string>
     <string name="export_with_comments">带评论导出</string>
     <string name="export_image_with_comments">导出图片（含评论）</string>

@@ -136,11 +136,13 @@ internal class ArticleAnswerNavigationState(
         if (!isCurrentVisit() || state.navigator !== source) return
         state.navigatingFromAnswerSwitch = true
         state.pendingInitialContent = cached?.takeIf { it.article == target }
+        val destination = target.withReadingQueueSource(article.readingQueueSourceId)
         val top = navHost?.top
         if (top is Article && top.type == ArticleType.Answer) {
-            navHost.back()
+            navigator.onReplace(destination)
+        } else {
+            navigator.onNavigate(destination)
         }
-        navigator.onNavigate(target.withReadingQueueSource(article.readingQueueSourceId))
     }
 }
 

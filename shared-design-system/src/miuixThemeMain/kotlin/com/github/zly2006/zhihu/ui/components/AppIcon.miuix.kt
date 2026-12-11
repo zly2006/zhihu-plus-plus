@@ -23,61 +23,59 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.basic.Close
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.AddCircle
-import top.yukonga.miuix.kmp.icon.extended.AddFolder
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Cut
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Filter
-import top.yukonga.miuix.kmp.icon.extended.Folder
-import top.yukonga.miuix.kmp.icon.extended.Forward
-import top.yukonga.miuix.kmp.icon.extended.Help
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Image
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.icon.extended.ListView
-import top.yukonga.miuix.kmp.icon.extended.Lock
-import top.yukonga.miuix.kmp.icon.extended.Messages
-import top.yukonga.miuix.kmp.icon.extended.Mic
-import top.yukonga.miuix.kmp.icon.extended.MicSlash
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Paste
-import top.yukonga.miuix.kmp.icon.extended.Pause
-import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.Playlist
-import top.yukonga.miuix.kmp.icon.extended.Recent
-import top.yukonga.miuix.kmp.icon.extended.Redo
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Remove
-import top.yukonga.miuix.kmp.icon.extended.Reply
-import top.yukonga.miuix.kmp.icon.extended.ReplyAll
-import top.yukonga.miuix.kmp.icon.extended.Scan
-import top.yukonga.miuix.kmp.icon.extended.Send
-import top.yukonga.miuix.kmp.icon.extended.Settings
-import top.yukonga.miuix.kmp.icon.extended.Share
-import top.yukonga.miuix.kmp.icon.extended.Show
-import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.icon.extended.Translate
-import top.yukonga.miuix.kmp.icon.extended.Tune
-import top.yukonga.miuix.kmp.icon.extended.Undo
-import top.yukonga.miuix.kmp.icon.extended.Unlock
-import top.yukonga.miuix.kmp.icon.extended.VolumeOff
-import top.yukonga.miuix.kmp.icon.extended.VolumeUp
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.AddCircle
+import top.yukonga.miuix.kmp.icon.symbol.AddFolder
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Cut
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Forward
+import top.yukonga.miuix.kmp.icon.symbol.Help
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.MicSlash
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Paste
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Playlist
+import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.icon.symbol.Redo
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Reply
+import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
+import top.yukonga.miuix.kmp.icon.symbol.Scan
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
+import top.yukonga.miuix.kmp.icon.symbol.Send
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.icon.symbol.Translate
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Undo
+import top.yukonga.miuix.kmp.icon.symbol.Unlock
+import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 /** 只匹配 Material 图标，未确认的业务语义不能用相似字形替代。 */
 @Composable
@@ -89,67 +87,65 @@ internal actual fun miuixAppIconVector(image: ImageVector): ImageVector {
         -> Unit
         else -> return image
     }
-    val native = when (image.name.substringAfterLast('.')) {
-        "Home" -> MiuixIcons.Home
-        "Newspaper", "Summarize" -> MiuixIcons.Notes
-        "History" -> MiuixIcons.Recent
-        "Bookmarks", "Folder" -> MiuixIcons.Folder
-        "AccountCircle", "Person" -> MiuixIcons.Contacts
-        "Add" -> MiuixIcons.Add
-        "AddCircle", "AddCircleOutline" -> MiuixIcons.AddCircle
-        "CreateNewFolder" -> MiuixIcons.AddFolder
-        "ArrowBack" -> MiuixIcons.Back
-        "ArrowBackIos", "ArrowBackIosNew", "KeyboardArrowLeft", "ChevronLeft", "NavigateBefore" -> MiuixIcons.ChevronBackward
-        "ArrowForward" -> MiuixIcons.Forward
-        "ArrowForwardIos" -> MiuixIcons.ChevronForward
-        "KeyboardArrowRight", "ChevronRight", "NavigateNext" -> MiuixIcons.Basic.ArrowRight
-        "Comment", "ChatBubbleOutline" -> MiuixIcons.Messages
-        "Search" -> MiuixIcons.Basic.Search
-        "Clear" -> MiuixIcons.Basic.SearchCleanup
-        "Close" -> MiuixIcons.Basic.Close
-        "Check", "Done" -> MiuixIcons.Basic.Check
-        "MoreVert" -> MiuixIcons.More
-        "Settings" -> MiuixIcons.Settings
-        "Share" -> MiuixIcons.Share
-        "Edit" -> MiuixIcons.Edit
-        "ContentCopy" -> MiuixIcons.Copy
-        "ContentCut" -> MiuixIcons.Cut
-        "ContentPaste" -> MiuixIcons.Paste
-        "Download", "FileDownload", "GetApp" -> MiuixIcons.Download
-        "Send" -> MiuixIcons.Send
-        "PlayArrow" -> MiuixIcons.Play
-        "Pause" -> MiuixIcons.Pause
-        "Mic", "MicNone" -> MiuixIcons.Mic
-        "MicOff" -> MiuixIcons.MicSlash
-        "VolumeUp" -> MiuixIcons.VolumeUp
-        "VolumeOff" -> MiuixIcons.VolumeOff
-        "Visibility" -> MiuixIcons.Show
-        "VisibilityOff" -> MiuixIcons.Hide
-        "Delete", "DeleteOutline" -> MiuixIcons.Delete
-        "Remove" -> MiuixIcons.Remove
-        "Refresh" -> MiuixIcons.Refresh
-        "Undo" -> MiuixIcons.Undo
-        "Redo" -> MiuixIcons.Redo
-        "Reply" -> MiuixIcons.Reply
-        "ReplyAll" -> MiuixIcons.ReplyAll
-        "QueueMusic" -> MiuixIcons.Playlist
-        "Link" -> MiuixIcons.Link
-        "Image" -> MiuixIcons.Image
-        "Info", "InfoOutline" -> MiuixIcons.Info
-        "Help", "HelpOutline" -> MiuixIcons.Help
-        "FilterList", "FilterAlt" -> MiuixIcons.Filter
-        "Sort" -> MiuixIcons.Sort
-        "Tune" -> MiuixIcons.Tune
-        "List", "ViewList" -> MiuixIcons.ListView
-        "Translate", "GTranslate" -> MiuixIcons.Translate
-        "Lock", "LockOutline" -> MiuixIcons.Lock
-        "LockOpen" -> MiuixIcons.Unlock
-        "QrCodeScanner" -> MiuixIcons.Scan
+    val symbol = when (image.name.substringAfterLast('.')) {
+        "Newspaper", "Summarize" -> MiuixIcons.Symbol.Notes
+        "History" -> MiuixIcons.Symbol.Recent
+        "Bookmarks", "Folder" -> MiuixIcons.Symbol.Folder
+        "AccountCircle", "Person" -> MiuixIcons.Symbol.Contacts
+        "Add" -> MiuixIcons.Symbol.Add
+        "AddCircle", "AddCircleOutline" -> MiuixIcons.Symbol.AddCircle
+        "CreateNewFolder" -> MiuixIcons.Symbol.AddFolder
+        "ArrowBack" -> MiuixIcons.Symbol.Back
+        "ArrowBackIos", "ArrowBackIosNew", "KeyboardArrowLeft", "ChevronLeft", "NavigateBefore" -> MiuixIcons.Symbol.ChevronBackward
+        "ArrowForward" -> MiuixIcons.Symbol.Forward
+        "ArrowForwardIos" -> MiuixIcons.Symbol.ChevronForward
+        "KeyboardArrowRight", "ChevronRight", "NavigateNext" -> MiuixIcons.Symbol.Next
+        "Comment", "ChatBubbleOutline" -> MiuixIcons.Symbol.Messages
+        "Search" -> MiuixIcons.Symbol.Search
+        "Clear" -> MiuixIcons.Symbol.SearchBoxClear
+        "Close" -> MiuixIcons.Symbol.Close1
+        "Check", "Done" -> MiuixIcons.Symbol.Ok
+        "MoreVert" -> MiuixIcons.Symbol.More
+        "Settings" -> MiuixIcons.Symbol.Settings
+        "Share" -> MiuixIcons.Symbol.Share
+        "Edit" -> MiuixIcons.Symbol.Edit
+        "ContentCopy" -> MiuixIcons.Symbol.Copy
+        "ContentCut" -> MiuixIcons.Symbol.Cut
+        "ContentPaste" -> MiuixIcons.Symbol.Paste
+        "Download", "FileDownload", "GetApp" -> MiuixIcons.Symbol.Download
+        "Send" -> MiuixIcons.Symbol.Send
+        "PlayArrow" -> MiuixIcons.Symbol.Play
+        "Pause" -> MiuixIcons.Symbol.Pause
+        "Mic", "MicNone" -> MiuixIcons.Symbol.Mic
+        "MicOff" -> MiuixIcons.Symbol.MicSlash
+        "VolumeUp" -> MiuixIcons.Symbol.VolumeUp
+        "VolumeOff" -> MiuixIcons.Symbol.VolumeOff
+        "Visibility" -> MiuixIcons.Symbol.Show
+        "VisibilityOff" -> MiuixIcons.Symbol.Hide
+        "Delete", "DeleteOutline" -> MiuixIcons.Symbol.Delete
+        "Refresh" -> MiuixIcons.Symbol.Refresh
+        "Undo" -> MiuixIcons.Symbol.Undo
+        "Redo" -> MiuixIcons.Symbol.Redo
+        "Reply" -> MiuixIcons.Symbol.Reply
+        "ReplyAll" -> MiuixIcons.Symbol.ReplyAll
+        "QueueMusic" -> MiuixIcons.Symbol.Playlist
+        "Link" -> MiuixIcons.Symbol.Link
+        "Image" -> MiuixIcons.Symbol.Image
+        "Info", "InfoOutline" -> MiuixIcons.Symbol.Info
+        "Help", "HelpOutline" -> MiuixIcons.Symbol.Help
+        "FilterList", "FilterAlt" -> MiuixIcons.Symbol.Filter
+        "Tune" -> MiuixIcons.Symbol.Tune
+        "List", "ViewList" -> MiuixIcons.Symbol.ListView
+        "Translate", "GTranslate" -> MiuixIcons.Symbol.Translate
+        "Lock", "LockOutline" -> MiuixIcons.Symbol.Lock
+        "LockOpen" -> MiuixIcons.Symbol.Unlock
+        "QrCodeScanner" -> MiuixIcons.Symbol.Scan
         else -> return image
     }
-    if (!image.autoMirror || native.autoMirror) return native
-    /** Miuix 0.9.4 方向图标未启用自动镜像，复制几何以保留 RTL 契约。 */
-    return remember(native) {
+    // Symbol 转出的矢量不继承调用者的自动镜像设置。
+    return remember(symbol, image.autoMirror) {
+        val native = symbol.toImageVector()
+        if (!image.autoMirror || native.autoMirror) return@remember native
         val builder = ImageVector.Builder(
             name = native.name,
             defaultWidth = native.defaultWidth,

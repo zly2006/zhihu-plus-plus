@@ -110,7 +110,6 @@ Time for a break.</string>
     <string name="empty_response">The response was empty. Try loading the list again.</string>
     <string name="export_answer">answer</string>
     <string name="export_article">article</string>
-    <string name="export_assets_unsupported">Reading article export resources is not supported on %1$s.</string>
     <string name="export_author_avatar">Author profile picture</string>
     <string name="export_author_type">%1$s_%2$s</string>
     <string name="export_cache_directory_failed">Could not create the export cache folder.</string>
@@ -165,7 +164,6 @@ Time for a break.</string>
     <string name="history_selection_changed">History has changed. Select the items again.</string>
     <string name="history_update_failed">Could not update history. Please try again.</string>
     <string name="pdf_export_failed">Could not export PDF: %1$s</string>
-    <string name="pdf_export_unsupported">PDF export is not supported on %1$s.</string>
     <string name="pdf_export_completed">PDF export completed.</string>
     <string name="pdf_saved_to">PDF saved to %1$s</string>
     <string name="pdf_font_missing_glyph">The export font cannot represent %1$s. No PDF was saved.</string>
@@ -174,7 +172,6 @@ Time for a break.</string>
     <string name="pdf_print_opened">Printing has been opened. Choose Save as PDF where available; the app cannot confirm that a file was saved.</string>
     <string name="pdf_print_completed">The system print job completed. The selected print service determines its output.</string>
     <string name="html_export_failed">Could not export HTML: %1$s</string>
-    <string name="html_export_unsupported">Article HTML export is not supported on %1$s.</string>
     <string name="html_permission">Requesting storage permission to export HTML.</string>
     <string name="html_saved_to">HTML saved to %1$s</string>
     <string name="http_failed">Request failed: HTTP %1$d %2$s</string>
@@ -192,7 +189,6 @@ Time for a break.</string>
     <string name="image_comments_saved">Image with comments saved to your photos.</string>
     <string name="image_encode_failed">Failed to encode image.</string>
     <string name="image_export_failed">Could not export image: %1$s</string>
-    <string name="image_export_unsupported">Article image export is not supported on %1$s.</string>
     <string name="image_link_copied">Image link copied.</string>
     <string name="image_permission">Requesting storage permission to export images.</string>
     <string name="image_save_failed">Could not save the image: %1$s</string>

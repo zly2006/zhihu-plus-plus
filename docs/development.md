@@ -6,12 +6,12 @@
   [Daemon 配置](../gradle/gradle-daemon-jvm.properties)固定主版本 25，不自动下载；Java/Kotlin 工具链及 JVM 字节码目标由[版本目录](../gradle/libs.versions.toml)的 `jvm` 统一为 25。
 - Android 仍由 D8/R8 转为 DEX，JDK 升级不改变 `minSdk`，也不表示 Android 提供全部 Java 25 API。
   JVM 桌面运行、JNI 编译和 Compose 打包使用 daemon 所在 JDK；JVM 包携带裁剪后的 Java 25 运行时，用户无需另装 Java。macOS 正式发布使用 Native 应用包。
-- 打包另需 Python 3.11+、Git 和可用的上游输入。Android 需项目指定 SDK，Full 另需 NDK 与 Rust；Web 使用 Node.js 24（含 npm），Apple 目标需 macOS 与兼容的 Xcode。
-- Kotlin 固定正式版 2.5.0；主工程、`build-logic`、`buildSrc`、Compose 编译插件及 serialization 编译插件共用版本目录，提椠源码构建由准备程序对齐同版编译器。
+- 打包另需 Python 3.11+ 和 Git。Android 需项目指定 SDK，Full 另需 NDK 与 Rust；Web 使用 Node.js 24（含 npm），Apple 目标需 macOS 与兼容的 Xcode。
+- Kotlin 固定正式版 2.5.0；主工程、`build-logic`、`buildSrc`、Compose 编译插件及 serialization 编译插件共用版本目录。
   当前使用 Compose Multiplatform 1.13.0、KSP 2.3.15、kotlinx.serialization 1.13.0；[Compose 兼容规则](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html#kotlin-compatibility)要求编译插件与 Kotlin 同版，不要求运行库跟随编号。
   KSP 2 使用独立分析实现，不能按编号推断兼容；升级仍须实际编译 Room 生成代码及各端 serialization 消费者。
 - [Kotlin 2.5.0 官方兼容表](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html#version-compatibility)列 Gradle 8.14–9.8.1、AGP 8.8.2–9.4.1、Xcode 27.0。
-  仓库保持 Gradle 9.9.3、AGP 9.5.3，runner 当前 Xcode 27.1 高于表中测试版本，需实际构建验证，不视为官方已保证，也不隐式降级。
+  仓库使用 Gradle 9.9.4、AGP 9.5.3，runner 当前 Xcode 27.1 高于表中测试版本，需实际构建验证，不视为官方已保证，也不隐式降级。
 - Maven 与 npm 依赖版本只固定在版本目录，构建脚本引用别名，不写版本字面量；最终解析用目标变体的 `dependencyInsight` 核对，不互换 JetBrains 与 AndroidX 版本号。
   应用版本、独立脚本和平台目标不是依赖，版本留在各自所有者；settings 的工具链解析插件在目录装载前解析，版本写在 `settings.gradle.kts`。
   具体工具版本和 CI 参数以[构建工作流](../.github/workflows/other-branches-test.yml)为准。
@@ -23,7 +23,7 @@
 | 目标 | 入口 |
 | --- | --- |
 | Android Lite / Full | 分别执行 `./gradlew :app:assembleLiteDebug`、`./gradlew :app:assembleFullDebug`，不得合成一次调用 |
-| JVM 桌面应用目录 | `./gradlew :desktopApp:createDistributable`；Windows MSI 输入用 `:desktopApp:createReleaseDistributable -PzhihuUpstreamPatches=true` |
+| JVM 桌面应用目录 | `./gradlew :desktopApp:createDistributable`；Windows MSI 输入用 `:desktopApp:createReleaseDistributable` |
 | macOS 原生 Debug 应用 | `./gradlew :macosApp:packageDebugMacosApp` |
 | Web / iOS | [Web 启动与分发](../webApp/README.md#启动)、[iOS Xcode 工程与构建](../iosApp/README.md#构建) |
 
@@ -35,9 +35,9 @@ Android 静态协议取证可用 [H.d 字符串解码器](../tools/decode_zhihu_
 
 - 宿主或页面入口装配依赖，业务对象接收实际使用的能力；不在业务深处重新取得默认账号或存储。现有手动注入足以表达的依赖不再套容器或转发层。
 - 实现包体现模块所有权：`shared-runtime` 使用 `com.github.zly2006.zhihu.runtime` 下的 `account`、`data`、`environment`、`platform`、`storage.filter`、`storage.local`；`shared-export` 的实现统一在 `com.github.zly2006.zhihu.export`。领域契约、持久化模型及共享协议不跟随实现迁包，跨模块使用显式 import，不借同包省略依赖或保留旧包转发。序列化路由、Room 生成类型、JNI/反射绑定与资源路径保持稳定。
-- `shared-domain/platform` 保留平台事实、业务能力契约及设置存储实现；`UserMessageSink`、URL/剪贴板接口不依赖窗口装配。URL 打开和剪贴板的 Compose 工厂归 `shared-ui-components/ui/platform`，内嵌网页导航与系统浏览器仍走各自原入口。窗口消息、保留型消息绑定、底层剪贴板操作和 `rememberSettingsStore` 归 `shared-runtime`，页面环境和 UI 共用，不能让 runtime 反向依赖 UI。非 Android 的两组消息 Compose actual 由 `nonAndroidMain` 共用；Android 的 Context、主线程 Toast 回退和关闭语义独立保留，各端设置与剪贴板的真实差异不强行合并。
+- `shared-domain/platform` 保留平台事实、业务能力契约及设置存储实现；`UserMessageSink`、URL/剪贴板接口不依赖窗口装配。URL 打开和剪贴板的 Compose 工厂归 `shared-ui-components/ui/platform`，内嵌网页导航与系统浏览器仍走各自原入口。窗口消息、保留型消息绑定、底层剪贴板操作及设置与通知的 Compose 工厂归 `shared-runtime`，页面环境和 UI 共用，不能让 runtime 反向依赖 UI。非 Android 的两组消息 Compose actual 由 `nonAndroidMain` 共用；Android 的 Context、主线程 Toast 回退和关闭语义独立保留，各端设置与剪贴板的真实差异不强行合并。
 - 文件导入与各端选择器由 `shared-runtime` 整体持有，编辑器复用同一入口；数据源仍延迟打开，大小限制、后台读取/关闭与取消反馈保持一致。设置 Compose 入口调用原平台存储工厂，保留 Context、`remember` 键和实例寿命，不复制存储或迁移文件格式。
-- `shared-storage-api` 定义存储模型与 DAO，`shared-local-db` 实现 Room / IndexedDB 并提供显式打开工厂；`shared-runtime` 持有默认路径、实例与页面环境装配。`shared-domain` 只依赖存储契约，业务和宿主不直接取得后端实现。
+- `shared-storage-api` 定义存储模型与 DAO，`shared-local-db` 的各端打开工厂只返回存储契约；Room、SQLite 驱动和 IndexedDB 实现不进入消费者 API。`shared-runtime` 持有默认路径、实例与页面环境装配，`shared-domain` 只依赖存储契约。原子操作依赖由使用它的模块及源集直接声明。
 - `shared-design-system` 不接入账号、数据库或设置存储；`shared-ui-components` 绑定账号展示投影、主题、访问导航和平台 UI，`shared-ui-base` 提供正文渲染及共享页面组件。页面与通知环境的跨端工厂均由 `shared-runtime` 装配，基础 UI 不实例化平台业务环境。评论界面、编辑和线程草稿由 `shared-feature-comments` 持有，编辑器专用查询不向其它功能暴露，`shared` 提供原位组合实现。通知和朗读复用评论协议，不依赖评论 UI 或其 ViewModel。domain 只导出业务转换所需的 Markdown parser/AST，渲染库由 UI 消费者直接声明；HTML 转换上下文按文档独立持有。
 - 首页状态所有者接收同一份 `SettingsStore` 与 `ContentFilterDatabase`，过滤读取、规则变化及远端历史同步复用它们。规则读取和观察的表范围由 `ContentFilterExtensions` 维护；页面仅按可见性与 `RESUMED` 生命周期订阅冷流，构造 ViewModel 不启动订阅。
 - 主 tab、启动目的地和导航偏好的读取由 `shared` 的 `ZhihuMainPreferences` 持有，设置退出时原地重读，分栏偏好即时更新，不重建已加载导航状态。屏蔽规则导入／导出的 common 与平台 UI 接线属于 `shared-feature-settings` 内部能力；备份编解码和通用文件交付仍由底层共享，不把具体设置功能放进基础 UI。
@@ -53,10 +53,10 @@ Android 静态协议取证可用 [H.d 字符串解码器](../tools/decode_zhihu_
 - 长连接响应在 Ktor `prepare…().execute {}` 范围内消费，不用普通请求先缓存全文再伪流式读取。显式 `Accept` 通过 `ContentTypeMergeStrategy.SkipIfPresent` 保留；摘要的内容与失败反馈均核对任务及账号归属，取消释放响应。
 - 收藏夹导出独立读取完整列表，自持游标、标题快照与条目，不驱动 UI 分页或修改刷新、随机浏览状态；循环游标或非终页缺失 next 时停止，不交付半份列表。同一页面只运行一个导出任务，取消后不接收旧进度，并复位自己的未完成状态。它不保证服务器并发增删下的强一致快照。
 - 图片保存／分享的接口、`expect/actual` 和 Compose 装配位于 `shared-ui-components/ui/platform`；入口显式传入 Client，独立图片窗口继续传递同一 Client，异步流程不重新读取 Store。Android WebView 图片菜单复用组合绑定的回调，不启动全局图片任务。文件获取、权限和交付属于原 Client 的操作范围；取消不显示成普通失败，系统交付前核对归属，Web 在面板最终点击时再次核对。
-- Android MediaStore/缓存交付、Apple 文件宿主与临时目录、Web 文件运行时由 `shared-runtime` 提供，普通图片与文章导出复用；`shared-export` 持有文章渲染与导出编排，不反向依赖 UI 组件。Android 的 WebView 准备、位图捕获、保存与清理由 `shared-export/androidMain` 内部实现，使用具体 `Bitmap` 和准备对象；domain 只暴露高层 `exportImage`，不传递 `Any` 位图或 Android 渲染器。桌面图片交付及文本分享/配色 JNI 桥归 UI 组件，原生类名和符号保持稳定。图片站点的无凭据下载、文件类型/预算校验及各平台文件保留策略不因模块迁移改变；账号操作只借用传输与共享引擎。
+- Android MediaStore/缓存交付、Apple 文件宿主与临时目录、Web 文件运行时由 `shared-runtime` 提供，普通图片与文章导出复用；`shared-export` 持有文章渲染与导出编排，不反向依赖 UI 组件。Android 的 HTML 资源读取、权限及文件交付，和 WebView 准备、位图捕获及清理，均由 `shared-export/androidMain` 实现；domain 只声明高层导出动作。模板水平内边距与图片视口用同一个值，Web 打印明确用标准视口，不受图片宽度偏好影响。桌面图片交付及文本分享/配色 JNI 桥归 UI 组件，原生类名和符号保持稳定。图片站点的无凭据下载、文件类型/预算校验及各平台文件保留策略不因模块迁移改变；账号操作只借用传输与共享引擎。
 - 图片与语音上传直接共用 `shared-editor/commonMain` 协议实现，整条申请、OSS 上传与轮询属于发起时的账号操作范围；平台差异只留在选图、录音和传输层。想法的话题推荐、远端草稿保存与发布由绑定原 Client 的 `ZhihuPinApi` 持有，wire DTO 与解析不向页面公开；页面只负责编辑快照、本地草稿、查询节流、反馈及导航，不增加写请求重试。
-- 剪贴板导出等待平台确认写入，再反馈成功与关闭弹层；失败保留原界面，取消不作为导出失败。朗读宿主只装配控制器，首次播放才初始化引擎；Apple 语音查询不占用主线程，播放器控制与回调仍串行执行。
-- macOS 正式及离屏宿主各自导出依赖清单，`buildSrc` 的 `registerMacosLicenseManifest` 统一合并、完整目录输出及 ORT/HanLP 原许可要求；打包使用携带生产任务依赖的目录，不跨宿主借用清单。
+- 剪贴板导出等待平台确认写入，再反馈成功与关闭弹层；失败保留原界面，取消不作为导出失败。朗读宿主和文章操作共用 `ReadingPlayerController`，不维护单篇朗读状态；首次播放才初始化引擎。Apple 语音查询不占用主线程，播放器控制与回调仍串行执行。
+- macOS 正式及离屏宿主各自导出依赖清单，`buildSrc` 共用运行时资源复制与必备文件规则，统一保留 ORT/HanLP 原许可。打包使用携带生产任务依赖的目录，不跨宿主借用清单；入口、Info.plist 和签名校验仍按各宿主处理。
 
 ### 账号域职责
 
@@ -95,48 +95,25 @@ Android KMP 每次只编译一套版本专属 actual，从 APK、bundle、instal
 
 需要更小的分发包时，用 Android SDK Build Tools 的 `zipalign -z -P 16 4 <未签名.apk> <压缩.apk>` 生成副本。用 `zipalign -c -P 16 4 <压缩.apk>` 检查对齐，正式签名放在压缩之后。
 
+### F-Droid
+
+- 商店信息放在 `fastlane/metadata/android/<语言>/`，`en-US` 必须存在，缺图的语言回落到 `en-US`。每次发版按新的 `app.versionCode` 补 `changelogs/<versionCode>.txt`（每种语言 500 字以内）。
+- F-Droid 用 `gradle.properties` 的 `app.versionName` / `app.versionCode` 与纯数字标签检查更新，改版本号的方式不要偏离这两行。
+- Release APK 不写入签名块里的依赖清单（`dependenciesInfo`），否则第三方源无法复核。
+- 扫描器会报 `misc/chrome-open-on-pc/` 下的扩展压缩包，可在元数据中 `scandelete`；应用内更新检查会访问 GitHub Releases。
+
 ## 比较发布包体积
 
 - Android 用相同包型、ABI、签名状态和压缩方式的 Release APK 做对照。APK Analyzer 可定位 `classes*.dex`、`assets/`、`res/` 和 `lib/` 的变化。统计下载大小时取 ZIP 条目的压缩字节数，整包还包含目录、签名和对齐开销。
 - 分析 DEX 时，为每个 APK 配对同次 R8 构建的 `mapping.txt`。内联和类合并会改变字节的源码归属。估算某个功能的成本时只改变该功能，再比较两个完整 APK 的字节数。
 - iOS 用相同设备架构、包型和签名状态的 Release IPA 对照，分别量宿主可执行文件、随包资源和 IPA 下载大小。符号化使用同次归档的 dSYM。构建入口见 [iOS 构建说明](../iosApp/README.md#构建)。
 
-## 上游补丁维护
+## 依赖维护
 
-优先官方 Maven 和公开 API；只有已确认的必要缺口才从所选官方源码重放最小补丁，HRM 始终使用官方发布构件，不依赖私有 Maven。
-提椠来源、固定提交、补丁校验和、原始 PR 与退出条件集中在 [lock](../gradle/upstream-sources.lock.json)，补丁文件位于 `gradle/upstream-patches/`。
-
-### 构建入口
-
-- `assemble…`、`bundle…`、`package…` 等打包入口自动启用补丁。单独运行 `:desktopApp:createReleaseDistributable`，或编译、测试依赖未发布接口的代码时，显式传 `-PzhihuUpstreamPatches=true`。
-- 仅在不依赖补丁的普通编译、测试或依赖检查中使用 `-PzhihuUpstreamPatches=false`；Web 不使用提椠，按 [Web 说明](../webApp/README.md#启动)关闭补丁准备。
-- 补丁模式通过 `includeBuild` / `dependencySubstitution` 替换 lock 登记的提椠模块。MIUIX 图标的二进制及元数据校验见 [verification-metadata.xml](../gradle/verification-metadata.xml)，依赖报告不代替制品校验。
-- [准备程序](../gradle/prepare-upstream-sources.py)从宿主版本目录读取 AGP、Kotlin/Compose 编译器、Compose 插件与库、Material3、backhandler 和 Skiko，适配根插件及宿主消费模块的直接声明，计入输入指纹与来源记录。
-  Skiko 必须与所选 Compose 官方制品匹配，不单独强制版本或关闭兼容检查；宿主编译/运行图和 included-build 编译图分别核对。
-- 新输入需官方 Haxe 工具链。`ZHIHU_TIQIAN_TOOLCHAIN` 指向本地 JSON，`haxe`、`node` 为可执行文件，Windows 便携版可另传 `neko`。
-  `boring`、`reflaxe`、`format`、`formatter` 指向 lock 的 `sources.tiqian-core.generation.tools` 对应干净源码目录（不含 `.git`）。
-  程序校验 Haxe 版本、工具摘要与上游 pin，执行官方 `gen kotlin-f32`，保留生产源码、原测试和发布工程。
-
-直接调用可用下列命令（Windows 可用 `python`）；Gradle 构建会提供当前 Gradle。`--offline` 只复用匹配的成功输入。
-
-```bash
-python3 -I gradle/prepare-upstream-sources.py --package --gradle '<Gradle 可执行文件>' --tiqian-toolchain '<工具链 JSON>'
-```
-
-### 输入与校验
-
-- 源码、工具与生成结果只放 `.gradle/upstream-inputs/`；不提交工具位置文件、上游树、本地 Maven 或缓存，不修改上游或用户的 Git 索引。
-- 快照使用 lock 的 `snapshotCommit`；未固定版本解析官方标签或分支并记录实际提交。配方、准备程序、版本及解析提交参与输入指纹，不能借旧输入绕过当前校验。
-- 输入目录的 `provenance.json` 保存提交、补丁状态、源码树及数学资源的相对路径与摘要，不记录机器路径；该记录只留在构建输入中，不打进 APK 或桌面 JAR。
-- 复用时校验当前来源记录、打包副本、源码树、字体及元数据；冲突、缺失或摘要不符即失败，不回落本地制品或隐式重建字体。准备程序或 lock 变更后，先成功准备新输入再离线使用。
-- 准备完成不代表构建消费完成；`includeBuild` 和资源任务仍会使用快照。准备阶段不按修改时间自动删除旧输入。维护清理须确认没有相关构建，按完整输入指纹保护当前目录和共享 Git 镜像；来源记录不符、源码有修改、链接或未知布局一律保留，不能为了保留数量硬删。
-- 原上游基线测试不替代对齐后消费者的验证，不修改原测试或 golden；应用 Markdown 的[缓存与布局契约](markdown-library-dependency.md#缓存与布局契约)独立保留。
-
-### 补丁增删
-
-1. 在干净上游基线确认缺陷，提交最小上游修复；将同一补丁的基线、校验和、真实来源及退出条件登记到 lock，用 `git apply --check` 核对。
-2. 构建适配与功能补丁分开，上游原测试及来源校验保留；验证分工见[负责范围](#负责范围)。
-3. 所选正式版本包含修复时升级并移除补丁，核对标签和原测试；工具、网络或接线阻塞如实报告。
+- 优先官方 Maven 和公开 API；HRM 使用官方发布构件，不依赖私有 Maven。
+- MIUIX 图标的二进制及元数据校验见 [verification-metadata.xml](../gradle/verification-metadata.xml)，依赖报告不代替制品校验。
+- Skiko 必须与所选 Compose 官方制品匹配，不单独强制版本或关闭兼容检查；宿主编译图和运行图分别核对。
+- 上游原测试不替代应用消费者的验证，不修改原测试或 golden；应用 Markdown 的[缓存与布局契约](markdown-library-dependency.md#缓存与布局契约)独立保留。
 
 ## 测试与 CI 职责
 
@@ -155,8 +132,7 @@ python3 -I gradle/prepare-upstream-sources.py --package --gradle '<Gradle 可执
 | Web PR | 相关改动构建 Wasm 生产目录，检查桥接及删除应用的停写、清理、重入；PR 不部署，Pages 独立手动发布 |
 | macOS PR | 原生专属测试与离屏交互，不重复 common-only 套件，不额外链接无人运行的宿主 |
 | Full/Rust/JNI | 相关源码、依赖或构建变更才触发，验证选定跨语言边界 |
-| 上游维护者 | 完整库套件、生成器、probe、字体工具及跨平台矩阵；应用 CI 不复制这套维护工作 |
-| 本项目补丁作者 | 定向运行相关上游原用例和应用消费者，交付真实结果，不修改 golden 或放宽断言 |
+| 上游维护者 | 完整库套件及跨平台矩阵；应用 CI 不复制这套维护工作 |
 | Nightly／正式发布 | 产物、资源、签名及调试隔离，不重复格式检查或整套应用回归 |
 
 ### 执行与门禁
@@ -194,7 +170,7 @@ Actions → **Build Check** → **Run workflow** 默认构建 Android Lite；仅
 
 macOS 原生打包（Build Check、PR Release 验收、Nightly 和正式发布）、`macosArm64Test`、离屏冒烟及 iOS 作业统一使用 Apple Silicon `xcode-27`。Kotlin 2.5.0 的[宿主分派实现](https://github.com/JetBrains/kotlin/blob/v2.5.0/native/utils/src/org/jetbrains/kotlin/konan/target/HostManager.kt)和[官方 Native 制品](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-native-prebuilt/2.5.0/)已不提供 macOS Intel 宿主，不能继续用 Intel 交叉编译或只改 Xcode 选择。纯打包任务不启动应用；JVM macOS 仍可本地构建，不另设 CI 打包任务。
 
-标准 `xcode-27` 的[官方规格](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)为 7 GB 内存，不使用付费 xlarge。Apple 编译作业只开一个 worker，限定本 job 的 Kotlin JVM 编译为 `in-process`，并以 `--no-daemon` 在阶段结束释放 Gradle；本地默认策略不变。macOS Debug / Release 堆分别为 4 / 5 GiB，metaspace 上限 1 GiB；iOS 的预算与断言见 [iOS 构建说明](../iosApp/README.md#手动构建与-ci-验收)。这些是实际配置上限，不是峰值 RSS 证明：字体自举的父子 JVM、Native 链接及系统仍有额外占用，必须用完整构建和诊断检查 OOM，不能以 runner 分配成功或静态自检替代。
+标准 `xcode-27` 的[官方规格](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)为 7 GB 内存，不使用付费 xlarge。Apple 编译作业只开一个 worker，限定本 job 的 Kotlin JVM 编译为 `in-process`，并以 `--no-daemon` 在阶段结束释放 Gradle；本地默认策略不变。macOS Debug / Release 堆分别为 4 / 5 GiB，metaspace 上限 1 GiB；iOS 的预算与断言见 [iOS 构建说明](../iosApp/README.md#手动构建与-ci-验收)。这些是实际配置上限，不是峰值 RSS 证明：Native 链接及系统仍有额外占用，必须用完整构建和诊断检查 OOM，不能以 runner 分配成功或静态自检替代。
 
 iOS Simulator 的 Full 实际测试由 PR 手动验收执行，构建与测试阶段均使用 `xcode-27`，交接时校验一致的 Xcode 和 SDK。该标签不保证排队容量；Kotlin 2.5.0 / Xcode 27.1 及上述内存预算仍需实际 Apple CI 验证。不另打包 Full/Lite 模拟器归档；Lite 设备交付校验保留，但不覆盖 Lite 模拟器专属问题。
 

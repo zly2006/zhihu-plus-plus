@@ -52,6 +52,28 @@ import kotlin.time.Instant
 
 const val ARTICLE_EXPORT_TEMPLATE_ASSET = "article_export_template.html"
 const val ARTICLE_EXPORT_GITHUB_URL = "https://github.com/zly2006/zhihu-plus-plus"
+const val ARTICLE_EXPORT_IMAGE_WIDTH_KEY = "articleExportImageWidth"
+
+/** 模板 body 单侧内边距，同时用于计算渲染视口。 */
+private const val ARTICLE_EXPORT_BODY_HORIZONTAL_PADDING_CSS = 16
+
+/** 导出图片的版心宽度，决定每行容纳的字数；字号与其余排版沿用模板。 */
+enum class ArticleExportImageWidth(
+    val pageWidthCss: Int,
+) {
+    Narrow(480),
+    Standard(720),
+    Wide(960),
+    ;
+
+    /** 渲染视口宽度，与模板 body 内边距合起来正好放下版心。 */
+    val viewportWidthCss: Int get() = pageWidthCss + 2 * ARTICLE_EXPORT_BODY_HORIZONTAL_PADDING_CSS
+
+    companion object {
+        fun fromSetting(value: String?): ArticleExportImageWidth = entries.firstOrNull { it.name == value } ?: Standard
+    }
+}
+
 private const val ARTICLE_EXPORT_IMAGE_FETCH_CONCURRENCY = 6
 private const val ARTICLE_EXPORT_IMAGE_MAX_BYTES = 32 * 1024 * 1024
 private const val ARTICLE_EXPORT_IMAGE_TIMEOUT_MS = 15_000L
@@ -208,10 +230,12 @@ fun buildArticleExportHtml(
     loadAssetText: (String) -> String,
     exportData: ArticleExportData,
     extraSectionsHtml: String = "",
+    pageWidth: ArticleExportImageWidth = ArticleExportImageWidth.Standard,
 ): String = renderArticleExportHtml(
     template = loadAssetText(ARTICLE_EXPORT_TEMPLATE_ASSET),
     exportData = exportData,
     extraSectionsHtml = extraSectionsHtml,
+    pageWidth = pageWidth,
 )
 
 fun buildArticleExportHtml(
@@ -219,6 +243,7 @@ fun buildArticleExportHtml(
     content: DataHolder.Content,
     includeAppAttribution: Boolean,
     extraSectionsHtml: String = "",
+    pageWidth: ArticleExportImageWidth = ArticleExportImageWidth.Standard,
 ): String = buildArticleExportHtml(
     loadAssetText = loadAssetText,
     exportData = buildArticleExportData(
@@ -226,6 +251,7 @@ fun buildArticleExportHtml(
         includeAppAttribution = includeAppAttribution,
     ),
     extraSectionsHtml = extraSectionsHtml,
+    pageWidth = pageWidth,
 )
 
 suspend fun buildOfflineArticleExportHtml(
@@ -270,6 +296,7 @@ fun renderArticleExportHtml(
     template: String,
     exportData: ArticleExportData,
     extraSectionsHtml: String = "",
+    pageWidth: ArticleExportImageWidth = ArticleExportImageWidth.Standard,
 ): String {
     val bodyHtml = prepareArticleExportContentHtml(exportData.content)
     val extraHtml = prepareArticleExportContentHtml(extraSectionsHtml)
@@ -296,6 +323,8 @@ fun renderArticleExportHtml(
 
     val placeholders = mapOf(
         "{{languageTag}}" to AppLocale.languageTag,
+        "{{pageWidth}}" to pageWidth.pageWidthCss.toString(),
+        "{{horizontalPadding}}" to ARTICLE_EXPORT_BODY_HORIZONTAL_PADDING_CSS.toString(),
         "{{title}}" to escapeArticleExportHtml(exportData.title),
         "{{authorAvatar}}" to authorAvatarHtml,
         "{{authorName}}" to escapeArticleExportHtml(exportData.authorName),
@@ -312,7 +341,7 @@ fun renderArticleExportHtml(
         "{{githubUrl}}" to escapeArticleExportHtml(safeArticleExportUrl(footerPlaceholders.githubUrl).orEmpty()),
     )
     // 只替换模板原有占位符，正文里的同名文本不能被再次当成模板执行。
-    return Regex("\\{\\{[A-Za-z]+}}").replace(template) { match -> placeholders[match.value] ?: match.value }
+    return Regex("\\{\\{[A-Za-z]+\\}\\}").replace(template) { match -> placeholders[match.value] ?: match.value }
 }
 
 /** 借用传输引擎，不继承账号的 Cookie、认证、签名或请求插件；重定向逐跳校验。 */

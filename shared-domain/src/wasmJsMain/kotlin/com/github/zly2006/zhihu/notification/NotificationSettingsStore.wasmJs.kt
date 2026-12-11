@@ -17,10 +17,8 @@
 
 package com.github.zly2006.zhihu.notification
 
-import androidx.compose.runtime.Composable
 import com.github.zly2006.zhihu.platform.WebSettingsStore
 
 private val webNotificationSettings = StoredNotificationSettings(WebSettingsStore("zhihu++:notifications:"))
 
-@Composable
-actual fun rememberNotificationSettingsStore(): NotificationSettingsStore = webNotificationSettings
+fun webNotificationSettingsStore(): NotificationSettingsStore = webNotificationSettings

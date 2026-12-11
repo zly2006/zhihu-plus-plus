@@ -62,7 +62,6 @@ import com.github.zly2006.zhihu.data.redactDiagnosticText
 import com.github.zly2006.zhihu.i18n.AppLocale
 import com.github.zly2006.zhihu.i18n.HostStrings
 import com.github.zly2006.zhihu.navigation.MainTabs
-import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.WebPage
 import com.github.zly2006.zhihu.navigation.resolveContent
 import com.github.zly2006.zhihu.navigation.resolveNavigationUrl
@@ -301,7 +300,7 @@ class MainActivity : ComponentActivity() {
                             LaunchedEffect(navHost) {
                                 if (intent.data != null || androidSystemNotifications(this@MainActivity).handles(intent)) handleIntentData(intent)
                             }
-                            AndroidZhihuMain(navHost = navHost)
+                            AndroidZhihuMain(navHost = navHost, navigationCoordinator = navigationCoordinator)
                             PageTurnFab(dispatcher = pageTurnDispatcher)
                             unsupportedLinkUrl.value?.let { url ->
                                 AppHostlessAlertDialog(
@@ -409,7 +408,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (destination != null && destination != AndroidArticleNavigationHandoff.clipboardDestination) {
                             AndroidArticleNavigationHandoff.markClipboardDestination(destination)
-                            navigate(destination, popup = true)
+                            navigationCoordinator.navigate(destination, targetHost = navHost, popup = true)
                         }
                     }
                 }
@@ -435,7 +434,7 @@ class MainActivity : ComponentActivity() {
             if (!::navHost.isInitialized) return true
             val hasPayload = incomingIntent.data != null
             val consumed = runCatching {
-                notifications.consumeClick(incomingIntent) { navigate(it, popup = true) }
+                notifications.consumeClick(incomingIntent) { navigationCoordinator.navigate(it, targetHost = navHost, popup = true) }
             }.getOrDefault(false)
             if (hasPayload && !consumed) {
                 userMessages.showShortMessage(HostStrings.notificationExpired)
@@ -451,26 +450,17 @@ class MainActivity : ComponentActivity() {
         val destination = resolveNavigationUrl(data.toString())
         if (destination is WebPage) {
             incomingIntent.data = null
-            navigate(destination)
+            navigationCoordinator.navigate(destination, targetHost = navHost)
         } else if (destination != null) {
             if (newIntent || forceNavigation || destination != AndroidArticleNavigationHandoff.clipboardDestination) {
                 AndroidArticleNavigationHandoff.markClipboardDestination(destination)
-                navigate(destination, popup = true)
+                navigationCoordinator.navigate(destination, targetHost = navHost, popup = true)
             }
         } else {
             unsupportedLinkUrl.value = redactDiagnosticText(data.toString())
             incomingIntent.data = null
         }
         return true
-    }
-
-    /** [targetHost] 区分主栈与详情栏；[popup] 清除外部跳转前的非主壳页面。 */
-    fun navigate(
-        route: NavDestination,
-        targetHost: AppNavHost = navHost,
-        popup: Boolean = false,
-    ) {
-        navigationCoordinator.navigate(route, targetHost, popup)
     }
 
     override fun onDestroy() {

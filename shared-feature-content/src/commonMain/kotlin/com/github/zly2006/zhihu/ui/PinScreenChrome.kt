@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppPageTitleBar
 import com.github.zly2006.zhihu.ui.components.AppPageTitleBarScrollState
 import com.github.zly2006.zhihu.ui.components.AppSpinner
+import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -60,6 +62,7 @@ internal fun PinScreenTopBar(
     readingPreferences: ReadingPreferences,
     readingPlaybackSpeed: Float,
     openedAnswerIdsProvider: suspend (List<Long>) -> Set<Long>,
+    onSearchClick: (() -> Unit)?,
     onShareClick: () -> Unit,
 ) {
     AppPageTitleBar(
@@ -74,6 +77,11 @@ internal fun PinScreenTopBar(
         multilineTitle = true,
         onTitleDoubleClick = onTitleDoubleClick,
         actions = {
+            if (onSearchClick != null) {
+                AppIconButton(onClick = onSearchClick, modifier = Modifier.testTag("pin_search")) {
+                    AppIcon(Icons.Default.Search, ContentStrings.searchContent, tint = appPageActionColor())
+                }
+            }
             PinScreenReadingButton(
                 onClick = {
                     val item = readingItem ?: return@PinScreenReadingButton

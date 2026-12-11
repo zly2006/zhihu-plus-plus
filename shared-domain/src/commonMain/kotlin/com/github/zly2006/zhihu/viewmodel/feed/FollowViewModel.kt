@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.viewmodel.feed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,7 +36,10 @@ import com.github.zly2006.zhihu.viewmodel.FeedDisplaySettings
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -123,12 +127,46 @@ class RecentMomentsViewModel : ViewModel() {
         val actor: Actor,
         val unreadCount: Int,
         val brief: String = "",
-    )
+        private val type: String? = null,
+    ) {
+        val isSpecialFollow: Boolean get() = type == "top"
+    }
 
     var users = mutableStateListOf<FollowingUserItem>()
     var isLoading by mutableStateOf(false)
     private var loadFailure by mutableStateOf<Exception?>(null)
     val errorMessage: String? get() = loadFailure?.let { DomainStrings.followActivityFailed(it.message.orEmpty()) }
+    private val pendingSpecialFollowIds = mutableStateSetOf<String>()
+
+    // 已确认的改动只合并到当前读取，避免迟到的列表覆盖它。
+    private val specialFollowChangesDuringLoad = mutableMapOf<String, String>()
+
+    fun isUpdatingSpecialFollow(actorId: String): Boolean = actorId in pendingSpecialFollowIds
+
+    fun toggleSpecialFollow(environment: ZhihuApiEnvironment, actorId: String, onFailure: () -> Unit) {
+        val user = users.firstOrNull { it.actor.id == actorId } ?: return
+        if (!environment.isLoggedIn || !pendingSpecialFollowIds.add(actorId)) return
+        val add = !user.isSpecialFollow
+        viewModelScope.launch {
+            try {
+                val url = "https://api.zhihu.com/moments/recent/people/${actorId.encodeURLPathPart()}/top"
+                val response = if (add) environment.post(url) else environment.delete(url)
+                check(response.status.value in 200..299) { "HTTP ${response.status.value}" }
+                currentCoroutineContext().ensureActive()
+                val type = if (add) "top" else "normal"
+                if (isLoading) specialFollowChangesDuringLoad[actorId] = type
+                val index = users.indexOfFirst { it.actor.id == actorId }
+                if (index != -1) users[index] = users[index].copy(type = type)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onFailure()
+                environment.handleFetchFailure("RecentMomentsVM", e)
+            } finally {
+                pendingSpecialFollowIds.remove(actorId)
+            }
+        }
+    }
 
     /** brief 是服务端的不透明动态令牌，不能从 actor id 推导。 */
     fun markRead(
@@ -178,7 +216,8 @@ class RecentMomentsViewModel : ViewModel() {
                 val loadedUsers = dataArray
                     .mapNotNull { item ->
                         try {
-                            ZhihuJson.decodeJson<FollowingUserItem>(item)
+                            val user = ZhihuJson.decodeJson<FollowingUserItem>(item)
+                            specialFollowChangesDuringLoad[user.actor.id]?.let { user.copy(type = it) } ?: user
                         } catch (e: Exception) {
                             environment.logDecodeFailure("RecentMomentsVM", item, e)
                             null
@@ -193,6 +232,7 @@ class RecentMomentsViewModel : ViewModel() {
                 environment.handleFetchFailure("RecentMomentsVM", e)
                 loadFailure = e
             } finally {
+                specialFollowChangesDuringLoad.clear()
                 isLoading = false
             }
         }

@@ -55,7 +55,7 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.jb.compose.runtime)
             api(libs.ktor.client.core)
-            api(libs.atomicfu)
+            implementation(libs.atomicfu)
             api(libs.kotlinx.serialization.json)
             api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.coroutines.core)

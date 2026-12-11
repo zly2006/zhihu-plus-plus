@@ -54,6 +54,7 @@ import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.WriteAnswer
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.reading.ReadingContentType
+import com.github.zly2006.zhihu.reading.ReadingPlaybackStatus
 import com.github.zly2006.zhihu.reading.ReadingQueueItem
 import com.github.zly2006.zhihu.reading.ReadingQueueSourceRegistry
 import com.github.zly2006.zhihu.reading.ReadingStartRequest
@@ -64,7 +65,6 @@ import com.github.zly2006.zhihu.reading.rememberReadingPlayerController
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
-import com.github.zly2006.zhihu.ui.TtsState
 import com.github.zly2006.zhihu.ui.articleActionText
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
@@ -76,8 +76,6 @@ import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
 import com.github.zly2006.zhihu.ui.components.rememberShareActionExecutor
 import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
 import com.github.zly2006.zhihu.ui.rememberArticleBrowserOpener
-import com.github.zly2006.zhihu.ui.rememberArticleSpeechToggler
-import com.github.zly2006.zhihu.ui.rememberArticleTtsState
 import com.github.zly2006.zhihu.ui.reportUrl
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.util.AppLog
@@ -102,8 +100,6 @@ fun ArticleActionsMenu(
     onExportRequest: () -> Unit,
     onSetImmersiveDoubleTap: () -> Unit = {},
 ) {
-    val ttsState = rememberArticleTtsState()
-    val toggleSpeech = rememberArticleSpeechToggler()
     val environment = rememberPageEnvironment(allowGuestAccess = true)
     val openArticleInBrowser = rememberArticleBrowserOpener()
     val openWebUrl = rememberWebViewUrlOpener()
@@ -178,6 +174,7 @@ fun ArticleActionsMenu(
     @Composable
     fun Content() {
         val readingPlayer = rememberReadingPlayerController()
+        val readingState = readingPlayer?.state?.value
         val readingSettings = rememberSettingsStore()
         val readingItem = ReadingQueueItem(
             contentType = when (article.type) {
@@ -196,7 +193,7 @@ fun ArticleActionsMenu(
         )
         val readingPreferences = loadReadingPreferences(readingSettings)
         val readingPlaybackSpeed = loadReadingPlaybackSpeed(readingSettings)
-        val hasReadingSession = readingPlayer?.state?.value?.hasSession == true
+        val hasReadingSession = readingState?.hasSession == true
         val navigator = LocalNavigator.current
         val accounts by rememberZhihuAccountStore().accountsState.collectAsState()
         if (viewModel.httpClient != null) {
@@ -224,38 +221,18 @@ fun ArticleActionsMenu(
         }
         MenuActionButton(
             icon = {
-                if (hasReadingSession) {
-                    AppIcon(
-                        Icons.AutoMirrored.Filled.VolumeOff,
-                        contentDescription = null,
-                    )
-                } else {
-                    when (ttsState) {
-                        TtsState.Initializing, TtsState.Uninitialized -> AppSpinner(modifier = Modifier.height(24.dp))
-
-                        else -> AppIcon(
-                            if (readingPlayer == null && ttsState.isSpeaking) {
-                                Icons.AutoMirrored.Filled.VolumeOff
-                            } else {
-                                Icons.AutoMirrored.Filled.VolumeUp
-                            },
-                            contentDescription = null,
-                        )
-                    }
+                when {
+                    hasReadingSession -> AppIcon(Icons.AutoMirrored.Filled.VolumeOff, contentDescription = null)
+                    readingState?.status == ReadingPlaybackStatus.Initializing -> AppSpinner(modifier = Modifier.height(24.dp))
+                    else -> AppIcon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
                 }
             },
-            text = if (readingPlayer != null) {
-                if (hasReadingSession) ContentStrings.stopReading else ContentStrings.startContinuousReading
-            } else if (ttsState.isSpeaking) {
-                ContentStrings.stopReading
-            } else {
-                ContentStrings.startReading
+            text = when {
+                hasReadingSession -> ContentStrings.stopReading
+                readingPlayer != null -> ContentStrings.startContinuousReading
+                else -> ContentStrings.startReading
             },
-            enabled = if (readingPlayer != null) {
-                hasReadingSession || readingItem.hasReadableFields(readingPreferences)
-            } else {
-                ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing)
-            },
+            enabled = readingPlayer != null && (hasReadingSession || readingItem.hasReadableFields(readingPreferences)),
             onClick = {
                 if (readingPlayer != null) {
                     if (hasReadingSession) {
@@ -325,8 +302,6 @@ fun ArticleActionsMenu(
                             )
                         }
                     }
-                } else {
-                    toggleSpeech(viewModel.title, viewModel.content)
                 }
             },
         )

@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.zly2006.zhihu.navigation.EmptyDetail
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.NavDestination
@@ -80,31 +81,35 @@ internal fun ZhihuMainListEntryFrame(
     tabs: ZhihuMainTabs,
     listPaneWidth: Dp,
     navigate: (NavDestination) -> Unit,
+    inDetailStack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val destination = entry.destination
+    val stackState = if (inDetailStack) paneState.detailStack else paneState.mainStack
+    val splitStack = if (inDetailStack) layout.showDetailStackListDetail else layout.showMainStackListDetail
+    val listEntry = if (inDetailStack) layout.stacks.detailListEntry else layout.stacks.mainListEntry
     val sourceEntry = remember(entry.id) { navHost.listEntryForMainDetail(detailEntryId = entry.id) }
     DisposableEffect(entry.id, sourceEntry?.id) {
         if (sourceEntry != null) {
-            paneState.renderedMainListEntry = sourceEntry
-            paneState.renderedMainDetailEntryId = entry.id
+            stackState.renderedListEntry = sourceEntry
+            stackState.renderedDetailEntryId = entry.id
         }
         onDispose {
-            if (paneState.renderedMainDetailEntryId == entry.id) {
-                paneState.renderedMainListEntry = null
-                paneState.renderedMainDetailEntryId = null
+            if (stackState.renderedDetailEntryId == entry.id) {
+                stackState.renderedListEntry = null
+                stackState.renderedDetailEntryId = null
             }
         }
     }
-    val isSplitListEntry = if (layout.showMainStackListDetail) {
-        entry.id == layout.mainListEntry?.id
+    val isSplitListEntry = if (splitStack) {
+        entry.id == listEntry?.id
     } else {
-        layout.isLargeLandscape && destination.isListPaneDestination()
+        !inDetailStack && layout.isLargeLandscape && destination.isListPaneDestination()
     }
 
-    /** 退场页按自身目的地测量，不能随新栈顶撑满窗口。主栈分栏时由转场提供栏宽。 */
-    val entryPaneModifier = if (isSplitListEntry && !layout.showMainStackListDetail) {
+    /** 退场页按自身目的地测量，不能随新栈顶撑满窗口；同栈分栏时由转场提供栏宽。 */
+    val entryPaneModifier = if (isSplitListEntry && !splitStack) {
         Modifier.width(listPaneWidth).fillMaxHeight()
     } else {
         Modifier.fillMaxSize()
@@ -132,23 +137,22 @@ internal fun ZhihuMainListEntryFrame(
                     LocalPageTurnPane provides remember(navHost, entry.id) { PageTurnPane() },
                     LocalIsSplitListPane provides isSplitListEntry,
                     LocalIsDualPaneReading provides (
-                        (layout.showMainStackListDetail || layout.showMainReadingListContext) && destination.isDetailPaneDestination()
+                        (splitStack || if (inDetailStack) layout.showListDetail else layout.showMainReadingListContext) && destination.isDetailPaneDestination()
                     ),
-                    LocalNavigator provides if (layout.showMainStackListDetail && entry.id == layout.mainListEntry?.id) {
+                    LocalNavigator provides if (splitStack && entry.id == listEntry?.id) {
                         Navigator(
                             onNavigate = { navigate(it) },
                             onNavigateBack = {
                                 while (navHost.topEntryId != entry.id && navHost.back()) { }
                                 navHost.back()
                             },
-                            onNavigateTopLevel = tabs.navigateTopLevel,
                         )
                     } else {
                         parentNavigator
                     },
                 ) {
                     AppTextContextMenuSkin(content)
-                    if (destination != MainTabs) PanePageTurnFab()
+                    if (destination != MainTabs && destination != EmptyDetail) PanePageTurnFab()
                 }
             }
         }

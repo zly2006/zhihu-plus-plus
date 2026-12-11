@@ -17,6 +17,7 @@
     <string name="cache_read_failed">Could not read the cached home feed. Recommendations will reload.</string>
     <string name="cache_save_failed">Could not save the home feed. Check your browser’s storage space and permissions.</string>
     <string name="cancel">Cancel</string>
+    <string name="cancel_special_follow">Remove priority</string>
     <string name="cast_vote">Vote</string>
     <string name="change_appearance">Change style</string>
     <string name="choose_date">Choose a date</string>
@@ -89,6 +90,7 @@
     <string name="no_search_history">No search history</string>
     <string name="no_topic_results">No matching topics</string>
     <string name="open_daily_web">Open Daily webpage</string>
+    <string name="open_profile_from_selected_avatar">Tap the avatar again to open the profile</string>
     <string name="open_web_page">Open webpage</string>
     <string name="opened_content">You recently opened similar content</string>
     <string name="opening_original">Opening original…</string>
@@ -104,6 +106,7 @@
         <item quantity="other">%1$d people voted</item>
     </plurals>
     <string name="preferred_source">You’ve liked posts from sources like this</string>
+    <string name="priority_activity_state">Priority follow · %1$s</string>
     <string name="recent_activity">Recent activity</string>
     <string name="refresh">Refresh</string>
     <string name="refresh_trending">Refresh trending searches</string>
@@ -118,6 +121,8 @@
     <string name="search_member_posts">Search posts by %1$s</string>
     <string name="sign_in_again">Sign in again</string>
     <string name="sort_order">Sort by</string>
+    <string name="special_follow">Set as priority</string>
+    <string name="special_follow_update_failed">Could not change priority. Try again.</string>
     <string name="time_range">Time range</string>
     <string name="topic_avatar">Topic image for %1$s</string>
     <string name="topic_stats">Views: %1$s · Discussions: %2$s</string>

@@ -85,6 +85,7 @@ import com.github.zly2006.zhihu.ui.components.AppTextField
 import com.github.zly2006.zhihu.ui.components.RecordedVoiceComment
 import com.github.zly2006.zhihu.ui.components.VoiceCommentPlayer
 import com.github.zly2006.zhihu.ui.components.VoiceCommentRecorder
+import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import com.github.zly2006.zhihu.viewmodel.comment.CommentImageAttachment
 import com.github.zly2006.zhihu.viewmodel.comment.CommentSticker
 
@@ -148,7 +149,7 @@ internal fun CommentScreenTools(
                     modifier = Modifier
                         .heightIn(min = AppDimens.TouchTarget)
                         .testTag(COMMENT_VOICE_BUTTON_TAG),
-                    contentColor = if (uploadedVoiceId != null) skin.onSurface else skin.onSurfaceVariantActions,
+                    contentColor = if (uploadedVoiceId != null) skin.onSurface else appPageActionColor(),
                     contentPadding = PaddingValues(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
                 ) {
                     AppIcon(Icons.Outlined.Mic, contentDescription = CommentsStrings.recordVoiceComment)
@@ -164,7 +165,7 @@ internal fun CommentScreenTools(
                 modifier = Modifier
                     .heightIn(min = AppDimens.TouchTarget)
                     .testTag(COMMENT_IMAGE_BUTTON_TAG),
-                contentColor = skin.onSurfaceVariantActions,
+                contentColor = appPageActionColor(),
                 contentPadding = PaddingValues(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
             ) {
                 if (isUploadingImage) {
@@ -193,7 +194,7 @@ internal fun CommentScreenTools(
             modifier = Modifier
                 .heightIn(min = AppDimens.TouchTarget)
                 .testTag(COMMENT_MENTION_BUTTON_TAG),
-            contentColor = skin.onSurfaceVariantActions,
+            contentColor = appPageActionColor(),
             contentPadding = PaddingValues(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
         ) {
             AppIcon(Icons.Outlined.AlternateEmail, contentDescription = CommentsStrings.mentionUser)
@@ -490,7 +491,7 @@ internal fun ColumnScope.CommentScreenReplyBanner(
                     Icons.AutoMirrored.Filled.Reply,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = skin.onSurfaceVariantActions,
+                    tint = appPageActionColor(),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(

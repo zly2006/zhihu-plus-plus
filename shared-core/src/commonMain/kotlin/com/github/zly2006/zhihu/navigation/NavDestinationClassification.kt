@@ -54,6 +54,7 @@ fun NavDestination.isSecondaryDetailDestination(): Boolean = when (this) {
     is Account.SystemAndUpdateSettings,
     Account.SettingsSearch,
     Account.OpenSourceLicenses,
+    Account.CommunityCredits,
     Account.AccountTools,
     is Notification.NotificationSettings,
     is Notification.Message,

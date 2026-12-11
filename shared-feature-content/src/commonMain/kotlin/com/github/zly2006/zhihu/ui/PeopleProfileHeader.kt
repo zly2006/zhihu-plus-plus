@@ -351,10 +351,10 @@ internal fun UserInfoHeader(
                 maxItemsInEachRow = columns,
             ) {
                 StatItem(ContentStrings.answers, viewModel.answerCount, modifier = Modifier.width(statWidth), onClick = {
-                    coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                    coroutineScope.launch { pagerState.animateScrollToPage(PEOPLE_ANSWERS_PAGE) }
                 }, tag = PEOPLE_SCREEN_ANSWER_COUNT_TAG)
                 StatItem(ContentStrings.articles, viewModel.articleCount, modifier = Modifier.width(statWidth), onClick = {
-                    coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                    coroutineScope.launch { pagerState.animateScrollToPage(PEOPLE_ARTICLES_PAGE) }
                 }, tag = PEOPLE_SCREEN_ARTICLE_COUNT_TAG)
                 StatItem(ContentStrings.followers, viewModel.followerCount, modifier = Modifier.width(statWidth), onClick = {
                     coroutineScope.launch { pagerState.animateScrollToPage(7) }

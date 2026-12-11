@@ -26,6 +26,7 @@ import com.github.zly2006.zhihu.runtime.platform.WebFileOperation
 import com.github.zly2006.zhihu.runtime.platform.WebFileRuntime
 import com.github.zly2006.zhihu.runtime.platform.awaitWebFileOperation
 import com.github.zly2006.zhihu.runtime.platform.webFileRuntime
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
 import com.github.zly2006.zhihu.viewmodel.ArticleExportResult
 import com.github.zly2006.zhihu.viewmodel.ensureExportAccountActive
@@ -42,6 +43,7 @@ internal suspend fun exportWebArticlePdf(content: DataHolder.Content, includeApp
             runtime = webFileRuntime,
             prepareDocument = webExportDocumentFactory,
             html = html,
+            viewportWidth = ArticleExportImageWidth.Standard.viewportWidthCss,
             title = buildArticleExportFileName(content, "pdf").removeSuffix(".pdf"),
             language = AppLocale.languageTag,
             printOpened = DomainStrings.pdfPrintOpened,
@@ -53,7 +55,7 @@ internal suspend fun exportWebArticlePdf(content: DataHolder.Content, includeApp
 
 /** 打印只确认调用系统流程；afterprint 无法区分保存、打印或取消，不能用作文件交付凭据。 */
 @JsFun(
-    """(runtime, prepareDocument, html, title, language, printOpened, isActive, done) => {
+    """(runtime, prepareDocument, html, viewportWidth, title, language, printOpened, isActive, done) => {
         const controller = new AbortController();
         const signal = controller.signal;
         const t = (zh, en) => runtime.text(language, zh, en);
@@ -120,7 +122,7 @@ internal suspend fun exportWebArticlePdf(content: DataHolder.Content, includeApp
             try {
                 prepared = await prepareDocument(runtime, html, language, signal, value => {
                     if (!settled) status.textContent = value;
-                }, true);
+                }, true, viewportWidth);
                 signal.throwIfAborted();
                 if (!isActive()) { controller.abort(); done(0, ''); return; }
                 prepared.doc.title = title;
@@ -180,6 +182,7 @@ private external fun printWebArticle(
     runtime: WebFileRuntime,
     prepareDocument: JsAny,
     html: String,
+    viewportWidth: Int,
     title: String,
     language: String,
     printOpened: String,

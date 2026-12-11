@@ -48,8 +48,6 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: ./.github/actions/setup-build-inputs
-        with:
-          upstream-tools: ${{ matrix.target != 'web' }}
       - name: Install Linux reading and AppImage build dependencies
         if: matrix.target == 'linux' || matrix.target == 'desktop'
         run: |
@@ -77,11 +75,11 @@ jobs:
         run: |
           set -euo pipefail
           case "$TARGET" in
-            lite) bash ./gradlew :app:assembleLiteDebug -PzhihuAndroidVariant=lite -PzhihuUpstreamPatches=true --max-workers=2 ;;
-            full) bash ./gradlew :app:assembleFullDebug -PzhihuAndroidVariant=full -PzhihuUpstreamPatches=true --max-workers=2 ;;
+            lite) bash ./gradlew :app:assembleLiteDebug -PzhihuAndroidVariant=lite --max-workers=2 ;;
+            full) bash ./gradlew :app:assembleFullDebug -PzhihuAndroidVariant=full --max-workers=2 ;;
             # JVM 桌面禁用配置缓存，保留诊断与任务输出缓存。
-            linux|desktop) bash ./gradlew :desktopApp:createDistributable -PzhihuUpstreamPatches=true --max-workers=2 --no-configuration-cache --stacktrace ;;
-            web) bash ./gradlew :webApp:wasmJsBrowserDistribution -PzhihuUpstreamPatches=false -Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=2 ;;
+            linux|desktop) bash ./gradlew :desktopApp:createDistributable --max-workers=2 --no-configuration-cache --stacktrace ;;
+            web) bash ./gradlew :webApp:wasmJsBrowserDistribution -Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=2 ;;
             *) exit 1 ;;
           esac
       - name: Package Linux x64 AppImage with private reading libraries
@@ -140,11 +138,11 @@ jobs:
           native-cache-scope: desktop-native-build-only
       - name: Compile desktop and platform helpers
         shell: bash
-        run: bash ./gradlew :desktopApp:jar -PzhihuUpstreamPatches=true --max-workers=2 --no-configuration-cache --stacktrace
+        run: bash ./gradlew :desktopApp:jar --max-workers=2 --no-configuration-cache --stacktrace
       - name: Build Windows release app-image
         shell: bash
         run: |
-          bash ./gradlew :desktopApp:createReleaseDistributable -PzhihuUpstreamPatches=true --max-workers=2 --no-configuration-cache --stacktrace
+          bash ./gradlew :desktopApp:createReleaseDistributable --max-workers=2 --no-configuration-cache --stacktrace
           python -I .github/scripts/verify-package-resources.py --platform windows \
             --desktop 'desktopApp/build/compose/binaries/main-release/app/Zhihu++'
       - name: Package Windows x64 MSI and unsigned MSIX
@@ -226,7 +224,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          bash ./gradlew :macosApp:syncDebugMacosApp -PzhihuUpstreamPatches=true --no-daemon --max-workers=1 \
+          bash ./gradlew :macosApp:syncDebugMacosApp --no-daemon --max-workers=1 \
             -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
       - name: Save Kotlin Native after successful compilation
         if: steps.native_compile.outcome == 'success' && steps.inputs.outputs.native-cache-writable == 'true' && steps.inputs.outputs.native-cache-hit != 'true'
@@ -236,7 +234,7 @@ jobs:
           key: ${{ steps.inputs.outputs.native-cache-key }}
       - name: Validate and sign native macOS app bundle
         run: |
-          bash ./gradlew :macosApp:packageDebugMacosApp -PzhihuUpstreamPatches=true --no-daemon --max-workers=1 \
+          bash ./gradlew :macosApp:packageDebugMacosApp --no-daemon --max-workers=1 \
             -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
       - name: Archive native macOS app preserving bundle metadata
         run: |

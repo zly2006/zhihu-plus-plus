@@ -30,83 +30,20 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.platform.androidSettingsStore
-import com.github.zly2006.zhihu.reading.ReadingContentType
-import com.github.zly2006.zhihu.reading.ReadingPreferences
-import com.github.zly2006.zhihu.reading.ReadingQueueItem
-import com.github.zly2006.zhihu.reading.ReadingStartRequest
-import com.github.zly2006.zhihu.reading.ReadingTemplateField
-import com.github.zly2006.zhihu.reading.loadReadingPlaybackSpeed
-import com.github.zly2006.zhihu.reading.rememberReadingPlayerController
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.ui.article.prepareContentDocument
 import com.github.zly2006.zhihu.ui.components.WebviewComp
 import com.github.zly2006.zhihu.ui.components.setupUpWebviewClient
-import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
+import com.github.zly2006.zhihu.ui.platform.filterUnsupportedProcessTextActions
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.OPEN_IN_BROWSER_PLUGIN_VERSION
 import com.github.zly2006.zhihu.util.OpenInBrowser
-import com.github.zly2006.zhihu.util.fuckHonorService
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
-
-@Composable
-actual fun rememberArticleTtsState(): TtsState = rememberContinuousArticleTtsState()
-
-@Composable
-actual fun rememberArticleSpeechToggler(): (String, String) -> Unit {
-    val context = LocalContext.current
-    val player = rememberReadingPlayerController()
-    val coroutineScope = rememberAccountCoroutineScope()
-    val userMessages = rememberUserMessageSink()
-    val ttsState = rememberArticleTtsState()
-    return { title, content ->
-        if (ttsState.isSpeaking) {
-            player?.stop()
-        } else if (ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing)) {
-            coroutineScope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        val textToRead = articleSpeechText(title, content)
-                        withContext(Dispatchers.Main) {
-                            if (textToRead.isNotBlank()) {
-                                player?.start(
-                                    ReadingStartRequest(
-                                        queue = listOf(
-                                            ReadingQueueItem(
-                                                contentType = ReadingContentType.Article,
-                                                id = title.hashCode().toLong() and 0xffffffffL,
-                                                title = title,
-                                                bodyHtml = textToRead,
-                                            ),
-                                        ),
-                                        preferences = ReadingPreferences(
-                                            fieldOrder = listOf(ReadingTemplateField.Body),
-                                            enabledFields = setOf(ReadingTemplateField.Body),
-                                            queueLimit = 1,
-                                            transitionText = "",
-                                        ),
-                                        playbackSpeed = loadReadingPlaybackSpeed(androidSettingsStore(context)),
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    userMessages.showMessage(ReaderStrings.speechFailed(e.message.orEmpty()))
-                }
-            }
-        }
-    }
-}
 
 @Composable
 actual fun rememberArticleBrowserOpener(): (Article) -> Unit {
@@ -170,7 +107,7 @@ actual fun ArticleWebViewContent(
     }
 }
 
-actual fun Modifier.articleMarkdownSelectionWorkaround(): Modifier = fuckHonorService()
+actual fun Modifier.articleMarkdownSelectionWorkaround(): Modifier = filterUnsupportedProcessTextActions()
 
 @Composable
 actual fun ZhihuHtmlWebViewContent(html: String) {
@@ -199,7 +136,7 @@ actual fun QuestionDetailWebViewContent(
     }
 }
 
-actual fun Modifier.questionSelectionWorkaround(): Modifier = fuckHonorService()
+actual fun Modifier.questionSelectionWorkaround(): Modifier = filterUnsupportedProcessTextActions()
 
 @Composable
 actual fun ArticleImmersiveModeEffect(immersive: Boolean) {

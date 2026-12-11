@@ -23,13 +23,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -318,9 +317,11 @@ fun DraggablePageTurnButtons(
         defaultBottomGap = defaultBottomGap,
         edgeMargin = AppDimens.Space16,
     ) { draggableModifier ->
-        Column(modifier = draggableModifier) {
+        Column(
+            modifier = draggableModifier,
+            verticalArrangement = Arrangement.spacedBy(if (settingSkinIsMiuix()) AppDimens.Space12 else AppDimens.Space8),
+        ) {
             PageTurnButton(true, WidgetsStrings.pageUp, onPageUp, onJumpToTop, opacityFraction)
-            Spacer(modifier = Modifier.height(AppDimens.Space8))
             PageTurnButton(false, WidgetsStrings.pageDown, onPageDown, onJumpToBottom, opacityFraction)
         }
     }

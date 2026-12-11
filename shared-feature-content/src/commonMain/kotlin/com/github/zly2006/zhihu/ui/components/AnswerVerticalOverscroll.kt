@@ -27,24 +27,21 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,10 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -98,7 +98,7 @@ import kotlin.math.tanh
 /**
  * 上下 overscroll 切换回答容器。
  * 当内容滚动到顶部/底部边界后继续滑动，显示预览卡片并提供切换。
- * 预览卡片固定在视口边缘，主内容滑动露出卡片。
+ * 预览卡片固定在正文视口边缘，正文移开时露出卡片；页面栏位不跟随位移。
  */
 @Composable
 fun AnswerVerticalOverscroll(
@@ -109,6 +109,8 @@ fun AnswerVerticalOverscroll(
     isAtTop: () -> Boolean,
     isAtBottom: () -> Boolean,
     scrollState: ScrollState,
+    viewportPadding: PaddingValues,
+    containerColor: Color,
     answerSwitchSensitivity: Float = DEFAULT_ANSWER_SWITCH_SENSITIVITY,
     isContentNonScrollable: Boolean = scrollState.maxValue == 0,
     onOverscrollOffsetChange: (Float) -> Unit = {},
@@ -205,45 +207,47 @@ fun AnswerVerticalOverscroll(
                 )
             },
     ) {
-        if (overscrollOffset.value > 0 && previousAnswer != null) {
-            val progress = (overscrollOffset.value / triggerThresholdPx).coerceIn(0f, 1.5f)
-            AnswerPreviewCard(
-                authorName = previousAnswer.authorName,
-                excerpt = previousAnswer.title,
-                avatarUrl = previousAnswer.authorAvatarUrl,
-                label = ContentStrings.previousAnswerFrom(previousAnswer.sourceLabel),
-                icon = Icons.Filled.ArrowUpward,
-                isTriggered = overscrollOffset.value >= triggerThresholdPx,
-                progress = progress,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()),
-            )
-        }
-
-        if (overscrollOffset.value < 0 && nextAnswer != null) {
-            val progress = (abs(overscrollOffset.value) / triggerThresholdPx).coerceIn(0f, 1.5f)
-            AnswerPreviewCard(
-                authorName = nextAnswer.authorName,
-                excerpt = nextAnswer.title,
-                avatarUrl = nextAnswer.authorAvatarUrl,
-                label = ContentStrings.nextAnswerFrom(nextAnswer.sourceLabel),
-                icon = Icons.Filled.ArrowDownward,
-                isTriggered = abs(overscrollOffset.value) >= triggerThresholdPx,
-                progress = progress,
-                reverseLayout = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()),
-            )
+        val offset = overscrollOffset.value
+        val showPrevious = offset > 0f
+        val preview = if (showPrevious) previousAnswer else nextAnswer
+        if (offset.roundToInt() != 0 && preview != null) {
+            Box(Modifier.matchParentSize().padding(viewportPadding).clipToBounds()) {
+                AnswerPreviewCard(
+                    authorName = preview.authorName,
+                    excerpt = preview.title,
+                    avatarUrl = preview.authorAvatarUrl,
+                    label = if (showPrevious) ContentStrings.previousAnswerFrom(preview.sourceLabel) else ContentStrings.nextAnswerFrom(preview.sourceLabel),
+                    icon = if (showPrevious) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
+                    isTriggered = abs(offset) >= triggerThresholdPx,
+                    reverseLayout = !showPrevious,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(if (showPrevious) Alignment.TopCenter else Alignment.BottomCenter)
+                        .padding(vertical = AppDimens.Space8),
+                )
+            }
         }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .offset { IntOffset(0, overscrollOffset.value.roundToInt()) },
+                .offset { IntOffset(0, overscrollOffset.value.roundToInt()) }
+                .drawWithContent {
+                    val shift = overscrollOffset.value.roundToInt().toFloat()
+                    if (shift == 0f) {
+                        drawContent()
+                    } else {
+                        // 移动前后的视口取交集，给预览留出空间，也不让正文从栏位下穿过去。
+                        val top = viewportPadding.calculateTopPadding().roundToPx() - minOf(0f, shift)
+                        val bottom = size.height - viewportPadding.calculateBottomPadding().roundToPx() - maxOf(0f, shift)
+                        if (top < bottom) {
+                            clipRect(top = top, bottom = bottom) {
+                                drawRect(containerColor)
+                                this@drawWithContent.drawContent()
+                            }
+                        }
+                    }
+                },
         ) {
             content()
         }
@@ -256,10 +260,9 @@ private fun AnswerPreviewCard(
     excerpt: String,
     avatarUrl: String,
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     isTriggered: Boolean,
-    progress: Float,
-    reverseLayout: Boolean = false,
+    reverseLayout: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val bgColor = if (isTriggered) {
@@ -275,26 +278,32 @@ private fun AnswerPreviewCard(
 
     Box(
         modifier = modifier
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .padding(horizontal = AppDimens.PageHorizontalPadding)
+            .clip(RoundedCornerShape(AppDimens.Space16))
             .background(bgColor)
-            .alpha((progress).coerceIn(0f, 1f))
-            .padding(12.dp),
+            .padding(
+                start = AppDimens.Space12,
+                end = AppDimens.Space12,
+                top = if (reverseLayout) AppDimens.Space12 else AppDimens.Space4,
+                bottom = if (reverseLayout) AppDimens.Space4 else AppDimens.Space12,
+            ),
     ) {
         val labelRow: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
+                AppIcon(
                     imageVector = icon,
                     contentDescription = label,
                     tint = contentColor,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(AppDimens.IconSizeSmall),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(AppDimens.Space4))
                 Text(
                     text = if (isTriggered) ContentStrings.releaseToSwitch else label,
                     style = MaterialTheme.typography.labelSmall,
                     color = contentColor,
                     fontWeight = if (isTriggered) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

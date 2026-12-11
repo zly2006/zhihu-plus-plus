@@ -24,10 +24,14 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransition
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 
-fun appNavTransition(preset: String = "miuix", enabled: Boolean = true): NavTransition = when {
+const val DEFAULT_PAGE_TRANSITION_PRESET = "aosp"
+
+fun resolvePageTransitionPreset(preset: String): String = if (preset == "miuix") preset else DEFAULT_PAGE_TRANSITION_PRESET
+
+fun appNavTransition(preset: String = DEFAULT_PAGE_TRANSITION_PRESET, enabled: Boolean = true): NavTransition = when {
     !enabled -> ImmediateNavTransition
-    preset == "aosp" -> SystemStyleNavTransition
-    else -> NavTransitions.MiuixDefault
+    preset == "miuix" -> NavTransitions.MiuixDefault
+    else -> SystemStyleNavTransition
 }
 
 fun appNavSwipeDismiss(isRtl: Boolean): NavSwipeDirection =

@@ -29,6 +29,7 @@ import com.github.zly2006.zhihu.runtime.platform.NativeFileDelivery
 import com.github.zly2006.zhihu.runtime.platform.validateNativeImageFile
 import com.github.zly2006.zhihu.runtime.platform.withNativeExportDirectory
 import com.github.zly2006.zhihu.util.ArticleExportBudgetExceeded
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
 import com.github.zly2006.zhihu.util.buildArticleExportHtml
 import com.github.zly2006.zhihu.util.buildOfflineArticleExportHtml
@@ -91,12 +92,13 @@ internal suspend fun exportNativeArticleImage(
     includeAppAttribution: Boolean,
     extraSectionsHtml: String,
     includeComments: Boolean,
+    width: ArticleExportImageWidth,
     httpClient: HttpClient,
     delivery: NativeFileDelivery,
 ): ArticleExportResult = withNativeExportDirectory { directory ->
     val path = "$directory/${buildArticleExportFileName(content, "png")}"
-    val html = prepareNativeArticleForRendering(content, includeAppAttribution, extraSectionsHtml, includeComments, httpClient, directory)
-    renderNativeArticlePng(html, path, delivery)
+    val html = prepareNativeArticleForRendering(content, includeAppAttribution, extraSectionsHtml, includeComments, httpClient, directory, width)
+    renderNativeArticlePng(html, path, delivery, width.viewportWidthCss)
     delivery.saveFile(path, image = true)
 }
 
@@ -107,8 +109,9 @@ internal suspend fun prepareNativeArticleForRendering(
     includeComments: Boolean,
     httpClient: HttpClient,
     directory: String,
+    pageWidth: ArticleExportImageWidth = ArticleExportImageWidth.Standard,
 ): String = withContext(Dispatchers.Default) {
-    val source = buildArticleExportHtml(::readNativeExportAsset, content, includeAppAttribution, extraSectionsHtml)
+    val source = buildArticleExportHtml(::readNativeExportAsset, content, includeAppAttribution, extraSectionsHtml, pageWidth)
     if (source.length > 64 * 1024 * 1024) throw ArticleExportBudgetExceeded()
     val inlined = withTimeoutOrNull(if (includeComments) 18_000L else 15_000L) {
         inlineArticleExportImagesForOfflineHtml(
@@ -169,6 +172,7 @@ private const val EXPORT_PIXEL_SCALE = 2
 internal suspend fun <T> withNativeArticleExportView(
     html: String,
     delivery: NativeFileDelivery,
+    widthCss: Int = EXPORT_CSS_WIDTH,
     render: suspend (webView: WKWebView, contentHeight: Int) -> T,
 ): T {
     var webView: WKWebView? = null
@@ -182,7 +186,7 @@ internal suspend fun <T> withNativeArticleExportView(
                 websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore()
             }
             val view = WKWebView(
-                frame = CGRectMake(0.0, 0.0, EXPORT_CSS_WIDTH.toDouble(), EXPORT_TILE_HEIGHT.toDouble()),
+                frame = CGRectMake(0.0, 0.0, widthCss.toDouble(), EXPORT_TILE_HEIGHT.toDouble()),
                 configuration = configuration,
             )
             webView = view
@@ -296,8 +300,8 @@ internal suspend fun <T> withNativeArticleExportView(
     }
 }
 
-private suspend fun renderNativeArticlePng(html: String, filePath: String, delivery: NativeFileDelivery) =
-    withNativeArticleExportView(html, delivery) { view, height ->
+private suspend fun renderNativeArticlePng(html: String, filePath: String, delivery: NativeFileDelivery, widthCss: Int) =
+    withNativeArticleExportView(html, delivery, widthCss) { view, height ->
         // 截图不能裁掉屏幕布局溢出；PDF 由打印媒体重新排版，不适用这项检查。
         val fitsWidth = withContext(Dispatchers.Main) {
             view.evaluateExportScript(
@@ -318,7 +322,7 @@ private suspend fun renderNativeArticlePng(html: String, filePath: String, deliv
         var pendingSnapshot: NativeExportSnapshot? = null
         var primary: Throwable? = null
         try {
-            val outputWidth = EXPORT_CSS_WIDTH * EXPORT_PIXEL_SCALE
+            val outputWidth = widthCss * EXPORT_PIXEL_SCALE
             val outputHeight = height * EXPORT_PIXEL_SCALE
             check(outputWidth.toLong() * outputHeight <= 400_000_000L) { DomainStrings.exportTooLarge }
             val freeSpace = NSFileManager.defaultManager
@@ -335,7 +339,7 @@ private suspend fun renderNativeArticlePng(html: String, filePath: String, deliv
                 currentCoroutineContext().ensureActive()
                 val tileHeight = minOf(EXPORT_TILE_HEIGHT, height - top)
                 val image = withContext(Dispatchers.Main) {
-                    resizeNativeExportView(view, EXPORT_CSS_WIDTH, tileHeight)
+                    resizeNativeExportView(view, widthCss, tileHeight)
                     view.evaluateExportScript("window.scrollTo(0, $top); window.__zhihuExportScrolled = false; requestAnimationFrame(function() { requestAnimationFrame(function() { window.__zhihuExportScrolled = true; }); });")
                     withTimeoutOrNull(5_000L) {
                         while (view.evaluateExportScript("window.__zhihuExportScrolled === true") != true) kotlinx.coroutines.delay(16)
@@ -343,7 +347,7 @@ private suspend fun renderNativeArticlePng(html: String, filePath: String, deliv
                     val actualTop = (view.evaluateExportScript("window.scrollY") as? Number)?.toDouble() ?: -1.0
                     check(kotlin.math.abs(actualTop - top) < 1.0) { DomainStrings.exportRenderFailed }
                     withTimeoutOrNull(15_000L) {
-                        snapshotNativeExportView(view, EXPORT_CSS_WIDTH, tileHeight, outputWidth).also { pendingSnapshot = it }
+                        snapshotNativeExportView(view, widthCss, tileHeight, outputWidth).also { pendingSnapshot = it }
                     } ?: error(DomainStrings.renderTimedOut)
                 }
                 try {

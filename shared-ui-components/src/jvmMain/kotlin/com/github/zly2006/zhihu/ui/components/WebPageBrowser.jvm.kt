@@ -118,12 +118,15 @@ private class DesktopWebPageBrowser(
             }
             return
         }
+        val menuStyle = desktopWebContextMenuStyle()
         DisposableEffect(target) {
             val disposed = AtomicBoolean(false)
             Platform.setImplicitExit(false)
             Platform.runLater {
                 if (disposed.get()) return@runLater
-                runCatching { target.scene = Scene(createView()) }.onFailure {
+                runCatching {
+                    target.scene = Scene(createView()).apply { updateDesktopWebContextMenuStyle(menuStyle) }
+                }.onFailure {
                     releaseEngine()
                     val detail = it.localizedMessage.orEmpty()
                     errorMessage = { WidgetsStrings.webEngineFailed(detail) }
@@ -136,6 +139,9 @@ private class DesktopWebPageBrowser(
                     target.scene = null
                 }
             }
+        }
+        LaunchedEffect(target, menuStyle) {
+            Platform.runLater { target.scene?.updateDesktopWebContextMenuStyle(menuStyle) }
         }
         SwingPanel(factory = { target }, modifier = modifier)
     }

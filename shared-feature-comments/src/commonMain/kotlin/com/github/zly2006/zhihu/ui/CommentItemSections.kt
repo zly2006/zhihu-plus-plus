@@ -96,8 +96,8 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.LocalFeedItemSurfaceColor
 import com.github.zly2006.zhihu.ui.components.RecordedVoiceComment
 import com.github.zly2006.zhihu.ui.components.VoiceCommentPlayer
+import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import com.github.zly2006.zhihu.ui.components.contentClickable
-import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.util.formatCompactCount
 import com.github.zly2006.zhihu.viewmodel.CommentItem
 import kotlinx.serialization.json.contentOrNull
@@ -286,12 +286,13 @@ private fun CommentItemMoreMenu(
         modifier = Modifier.testTag("${tagPrefix}_more_button_$id"),
         menuModifier = Modifier.testTag("${tagPrefix}_more_menu_$id"),
         renderInRootScaffold = false,
+        compact = true,
     ) {
         if (onViewContent != null) {
             AppDropdownMenuItem(
                 modifier = Modifier.testTag("${tagPrefix}_detail_$id"),
-                text = { Text(ReaderStrings.viewContent) },
-                leadingIcon = { AppIcon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
+                text = ReaderStrings.viewContent,
+                icon = Icons.AutoMirrored.Filled.OpenInNew,
                 onClick = {
                     expanded = false
                     onViewContent()
@@ -299,12 +300,12 @@ private fun CommentItemMoreMenu(
             )
         }
         if (onDelete != null) {
-            val deleteColor = if (deleteEnabled) MaterialTheme.colorScheme.error else LocalAppSkinTokens.current.disabledOnSurface
             AppDropdownMenuItem(
                 modifier = Modifier.testTag("${tagPrefix}_delete_menu_item_$id"),
                 enabled = deleteEnabled,
-                text = { Text(CommentsStrings.delete, color = deleteColor) },
-                leadingIcon = { AppIcon(Icons.Default.Delete, contentDescription = null, tint = deleteColor) },
+                text = CommentsStrings.delete,
+                icon = Icons.Default.Delete,
+                contentColor = MaterialTheme.colorScheme.error,
                 onClick = {
                     expanded = false
                     onDelete()
@@ -314,8 +315,8 @@ private fun CommentItemMoreMenu(
         if (onReport != null) {
             AppDropdownMenuItem(
                 modifier = Modifier.testTag("${tagPrefix}_report_menu_item_$id"),
-                text = { Text(CommentsStrings.report) },
-                leadingIcon = { AppIcon(Icons.Filled.Report, contentDescription = null) },
+                text = CommentsStrings.report,
+                icon = Icons.Filled.Report,
                 onClick = {
                     expanded = false
                     onReport()
@@ -343,7 +344,7 @@ internal fun CommentItemActions(
 ) {
     BoxWithConstraints {
         val tokens = LocalAppSkinTokens.current
-        val actionContentColor = if (settingSkinIsMiuix()) tokens.onSurface else tokens.onSurfaceVariantActions
+        val actionContentColor = appPageActionColor()
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
         val likeLabel = likeCount?.let(::formatCompactCount).orEmpty()
@@ -362,10 +363,12 @@ internal fun CommentItemActions(
                 maxOf(target, textWidth + AppDimens.Space16 + AppDimens.Space4 + AppDimens.Space8 * 2)
             }
         }
+        val showReplies = onReplies != null || replyCount != null
         val likeWidth = chipWidth(likeLabel)
-        val replyWidth = chipWidth(replyLabel)
-        val showCounts = maxWidth >= target + AppDimens.Space4 + likeWidth + gap + replyWidth
-        val minimumWidth = target * 3 + AppDimens.Space4 + gap
+        val replyWidth = if (showReplies) chipWidth(replyLabel) else 0.dp
+        val replyGap = if (showReplies) gap else 0.dp
+        val showCounts = maxWidth >= target + AppDimens.Space4 + likeWidth + replyGap + replyWidth
+        val minimumWidth = target * (if (showReplies) 3 else 2) + AppDimens.Space4 + replyGap
         Row(
             modifier = if (maxWidth < minimumWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier,
             verticalAlignment = Alignment.CenterVertically,
@@ -388,7 +391,7 @@ internal fun CommentItemActions(
                             stateDescription = ContentStrings.liked
                         }
                     },
-                shape = ButtonGroupDefaults.connectedLeadingButtonShape,
+                shape = if (showReplies) ButtonGroupDefaults.connectedLeadingButtonShape else null,
                 containerColor = if (isLiked == true) tokens.primary else tokens.surfaceContainerHigh,
                 contentColor = if (isLiked == true) tokens.onPrimary else actionContentColor,
                 contentPadding = PaddingValues(horizontal = AppDimens.Space8),
@@ -399,24 +402,26 @@ internal fun CommentItemActions(
                     Text(likeLabel, Modifier.testTag("${tagPrefix}_like_count_$id"), style = tokens.footnote2, maxLines = 1, softWrap = false)
                 }
             }
-            Spacer(Modifier.width(gap))
-            CommentActionPill(
-                onClick = { onReplies?.invoke() },
-                enabled = onReplies != null,
-                modifier = Modifier
-                    .width(if (showCounts) replyWidth else target)
-                    .heightIn(min = target)
-                    .testTag("${tagPrefix}_reply_button_$id")
-                    .semantics {
-                        contentDescription = replyDescription
-                        if (replyCount != null && replyCount > 0) stateDescription = CommentsStrings.viewChildCommentCount(replyCount)
-                    },
-                shape = ButtonGroupDefaults.connectedTrailingButtonShape,
-            ) {
-                AppIcon(Icons.AutoMirrored.Outlined.Comment, contentDescription = null, modifier = Modifier.size(16.dp))
-                if (showCounts && replyLabel.isNotEmpty()) {
-                    Spacer(Modifier.width(AppDimens.Space4))
-                    Text(replyLabel, Modifier.testTag("${tagPrefix}_reply_count_$id"), style = tokens.footnote2, maxLines = 1, softWrap = false)
+            if (showReplies) {
+                Spacer(Modifier.width(replyGap))
+                CommentActionPill(
+                    onClick = { onReplies?.invoke() },
+                    enabled = onReplies != null,
+                    modifier = Modifier
+                        .width(if (showCounts) replyWidth else target)
+                        .heightIn(min = target)
+                        .testTag("${tagPrefix}_reply_button_$id")
+                        .semantics {
+                            contentDescription = replyDescription
+                            if (replyCount != null && replyCount > 0) stateDescription = CommentsStrings.viewChildCommentCount(replyCount)
+                        },
+                    shape = ButtonGroupDefaults.connectedTrailingButtonShape,
+                ) {
+                    AppIcon(Icons.AutoMirrored.Outlined.Comment, contentDescription = null, modifier = Modifier.size(16.dp))
+                    if (showCounts && replyLabel.isNotEmpty()) {
+                        Spacer(Modifier.width(AppDimens.Space4))
+                        Text(replyLabel, Modifier.testTag("${tagPrefix}_reply_count_$id"), style = tokens.footnote2, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }
@@ -439,7 +444,7 @@ internal fun CommentActionPill(
         enabled = enabled,
         shape = shape,
         containerColor = skin.surfaceContainerHigh,
-        contentColor = if (settingSkinIsMiuix()) skin.onSurface else skin.onSurfaceVariantActions,
+        contentColor = appPageActionColor(),
         contentPadding = PaddingValues(horizontal = AppDimens.Space8),
         content = content,
     )

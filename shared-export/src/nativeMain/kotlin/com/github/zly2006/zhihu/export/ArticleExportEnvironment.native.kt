@@ -26,6 +26,7 @@ import com.github.zly2006.zhihu.runtime.platform.LocalNativeFileDelivery
 import com.github.zly2006.zhihu.runtime.platform.NativeFileDelivery
 import com.github.zly2006.zhihu.runtime.platform.requireNativeFileDelivery
 import com.github.zly2006.zhihu.util.AppLog
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.viewmodel.ArticleExportContentEnvironment
 import com.github.zly2006.zhihu.viewmodel.ArticleExportPermission
 import com.github.zly2006.zhihu.viewmodel.ArticleExportResult
@@ -45,8 +46,6 @@ private class NativeArticleExportEnvironment(
         AppLog.e(tag ?: "ArticleExport", "Failed to fetch export content", error)
     }
 
-    override fun loadExportAssetText(fileName: String): String = readNativeExportAsset(fileName)
-
     override suspend fun ensureImageExportPermission(): ArticleExportPermission =
         requireNativeFileDelivery(fileDelivery).ensureImagePermission()
 
@@ -61,11 +60,13 @@ private class NativeArticleExportEnvironment(
         includeAppAttribution: Boolean,
         extraSectionsHtml: String,
         includeComments: Boolean,
+        width: ArticleExportImageWidth,
     ): ArticleExportResult = exportNativeArticleImage(
         content,
         includeAppAttribution,
         extraSectionsHtml,
         includeComments,
+        width,
         httpClient(),
         requireNativeFileDelivery(fileDelivery),
     )

@@ -100,6 +100,7 @@ private val fixedPages = mapOf(
     "settings/blocklist" to Account.RecommendSettings.Blocklist,
     "settings/blocked-history" to Account.RecommendSettings.BlockedFeedHistory,
     "settings/identities" to Account.IdentityManagement,
+    "settings/community-credits" to Account.CommunityCredits,
     "settings/licenses" to Account.OpenSourceLicenses,
     "settings/account-tools" to Account.AccountTools,
     "write/question" to WriteQuestion,

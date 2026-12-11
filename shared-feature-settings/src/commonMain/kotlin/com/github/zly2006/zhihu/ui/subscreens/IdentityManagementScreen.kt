@@ -18,10 +18,7 @@
 package com.github.zly2006.zhihu.ui.subscreens
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -162,45 +159,49 @@ fun IdentityManagementScreen() {
         }
     }
     val scrollState = rememberScrollState()
-    AppPullToRefreshBox(
-        isRefreshing = state.loading && state.accounts.isNotEmpty(),
-        refreshEnabled = canRefresh,
-        onRefresh = refreshRemote,
-        showRefreshButton = false,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + LocalReadingPlayerOverlayPadding.current),
+    AppSettingsPage(
+        title = SettingsStrings.identityManagement,
+        onBack = navigator.onNavigateBack,
+        backTag = "identity_management_back_button",
+        modifier = Modifier.testTag(IDENTITY_MANAGEMENT_SCREEN_TAG),
         scrollState = scrollState,
-    ) {
-        AppSettingsPage(
-            title = SettingsStrings.identityManagement,
-            onBack = navigator.onNavigateBack,
-            backTag = "identity_management_back_button",
-            modifier = Modifier.testTag(IDENTITY_MANAGEMENT_SCREEN_TAG),
-            scrollState = scrollState,
-            actions = {
-                if (platformPrefersRefreshButton()) {
-                    AppIconButton(onClick = refreshRemote, enabled = canRefresh, modifier = Modifier.testTag("identityManagement.refresh")) {
-                        AppIcon(Icons.Default.Refresh, contentDescription = WidgetsStrings.refresh)
-                    }
+        actions = {
+            if (platformPrefersRefreshButton()) {
+                AppIconButton(onClick = refreshRemote, enabled = canRefresh, modifier = Modifier.testTag("identityManagement.refresh")) {
+                    AppIcon(Icons.Default.Refresh, contentDescription = WidgetsStrings.refresh)
                 }
+            }
+        },
+        pageTurnEnabled = !showCreateDialog && switchTarget == null && switchLoginAccount == null && removeLoginAccount == null,
+        scrollViewport = { padding, body ->
+            AppPullToRefreshBox(
+                isRefreshing = state.loading && state.accounts.isNotEmpty(),
+                refreshEnabled = canRefresh,
+                onRefresh = refreshRemote,
+                showRefreshButton = false,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = padding.calculateTopPadding(),
+                    bottom = padding.calculateBottomPadding() + LocalReadingPlayerOverlayPadding.current,
+                ),
+                scrollState = scrollState,
+            ) { body() }
+        },
+    ) {
+        IdentityManagementContent(
+            state = state,
+            savedAccounts = savedAccounts,
+            browserPlatform = accountStore.isBrowserPlatform,
+            sessionChangeBlocked = sessionChangeBlocked,
+            onRetry = refreshRemote,
+            onSwitchTargetChange = { switchTarget = it },
+            onRemoveLoginAccountChange = { removeLoginAccount = it },
+            onSwitchLoginAccountChange = { switchLoginAccount = it },
+            onCreate = {
+                acceptedCreateRules = false
+                showCreateDialog = true
             },
-            pageTurnEnabled = !showCreateDialog && switchTarget == null && switchLoginAccount == null && removeLoginAccount == null,
-        ) {
-            IdentityManagementContent(
-                state = state,
-                savedAccounts = savedAccounts,
-                browserPlatform = accountStore.isBrowserPlatform,
-                sessionChangeBlocked = sessionChangeBlocked,
-                onRetry = refreshRemote,
-                onSwitchTargetChange = { switchTarget = it },
-                onRemoveLoginAccountChange = { removeLoginAccount = it },
-                onSwitchLoginAccountChange = { switchLoginAccount = it },
-                onCreate = {
-                    acceptedCreateRules = false
-                    showCreateDialog = true
-                },
-            )
-        }
+        )
     }
 
     switchTarget?.let { account ->

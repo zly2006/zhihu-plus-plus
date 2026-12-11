@@ -16,7 +16,8 @@
  */
 
 import buildlogic.ValidateAndSignMacosApp
-import buildlogic.macosLicenseBundleFiles
+import buildlogic.includeMacosRuntimeResources
+import buildlogic.macosRuntimeBundleFiles
 import buildlogic.registerMacosLicenseManifest
 import com.mikepenz.aboutlibraries.plugin.AboutLibrariesTask
 import org.apache.tools.ant.filters.ReplaceTokens
@@ -116,30 +117,7 @@ val syncDebugApp =
             into("Contents/MacOS")
             rename("ZhihuPlusPlusUiDebug\\.kexe", "ZhihuPlusPlusUiDebug")
         }
-        from(rootProject.file("misc/emoji_mapping.json")) {
-            into("Contents/Resources/misc")
-        }
-        from(rootProject.file("misc/emojis")) {
-            into("Contents/Resources/misc/emojis")
-        }
-        from(rootProject.file("desktopApp/src/main/composeResources/drawable/desktop_icon.png")) {
-            into("Contents/Resources")
-            rename { "desktop-icon.png" }
-        }
-        from(macosLicenses) {
-            into("Contents/Resources")
-        }
-        from(rootProject.file("shared-export/src/commonMain/resources")) {
-            include("article_export_template.html", "footnotes.js")
-            into("Contents/Resources/export")
-        }
-        from(sharedMacosResources) {
-            into("Contents/Resources/compose-resources")
-        }
-        from(appleOnnxRuntime.map { it.file("macosArm64/libonnxruntime.1.dylib") }) {
-            into("Contents/Frameworks")
-            filePermissions { unix("rwxr-xr-x") }
-        }
+        includeMacosRuntimeResources(rootProject.layout.projectDirectory, sharedMacosResources, macosLicenses, appleOnnxRuntime)
     }
 
 val validateAndSignDebugApp =
@@ -148,15 +126,7 @@ val validateAndSignDebugApp =
         appBundle.set(debugBundle)
         composeResources.set(sharedMacosResources)
         requiredBundleFiles.set(
-            macosLicenseBundleFiles +
-                listOf(
-                    "Contents/Info.plist",
-                    "Contents/MacOS/ZhihuPlusPlusUiDebug",
-                    "Contents/Resources/misc/emoji_mapping.json",
-                    "Contents/Resources/export/article_export_template.html",
-                    "Contents/Resources/export/footnotes.js",
-                    "Contents/Frameworks/libonnxruntime.1.dylib",
-                ),
+            macosRuntimeBundleFiles + listOf("Contents/Info.plist", "Contents/MacOS/ZhihuPlusPlusUiDebug"),
         )
     }
 

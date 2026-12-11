@@ -23,13 +23,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.i18n.ReaderStrings
+import com.github.zly2006.zhihu.markdown.MarkdownSearchState
 import com.github.zly2006.zhihu.markdown.RenderMarkdown
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
-import com.github.zly2006.zhihu.ui.subscreens.TIQIAN_MARKDOWN_PREFERENCE_KEY
 
 /** 技术诊断保留原文；持久错误的展示文案在读取时按当前语言计算。 */
 class ReaderDisplayFailure(
@@ -39,7 +38,7 @@ class ReaderDisplayFailure(
 
 /** 与文章、问题共用渲染设置，避免用户的 WebView/Markdown 选择仅对部分正文生效。 */
 @Composable
-fun PinHtmlContent(html: String) {
+fun PinHtmlContent(html: String, scrollState: ScrollState, searchState: MarkdownSearchState?) {
     val settings = rememberSettingsStore()
     if (settings.getBoolean(ARTICLE_USE_WEBVIEW_PREFERENCE_KEY, false) &&
         isLegacyWebViewSupported
@@ -50,9 +49,10 @@ fun PinHtmlContent(html: String) {
         RenderMarkdown(
             html = html,
             modifier = Modifier.questionSelectionWorkaround(),
+            scrollState = scrollState,
             selectable = true,
             enableScroll = false,
-            useTiqianRenderer = settings.getBoolean(TIQIAN_MARKDOWN_PREFERENCE_KEY, false),
+            searchState = searchState,
         )
     }
 }
@@ -98,7 +98,6 @@ fun QuestionDetailContent(
             modifier = Modifier.questionSelectionWorkaround(),
             selectable = true,
             enableScroll = false,
-            useTiqianRenderer = settings.getBoolean(TIQIAN_MARKDOWN_PREFERENCE_KEY, false),
         )
     }
 }
@@ -108,12 +107,6 @@ expect fun QuestionDetailWebViewContent(
     questionId: Long,
     html: String,
 )
-
-@Composable
-expect fun rememberArticleTtsState(): TtsState
-
-@Composable
-expect fun rememberArticleSpeechToggler(): (String, String) -> Unit
 
 @Composable
 expect fun rememberArticleBrowserOpener(): (Article) -> Unit
@@ -138,38 +131,6 @@ fun articleWebUrl(article: Article): String =
         ArticleType.Answer -> "https://www.zhihu.com/answer/${article.id}"
         ArticleType.Article -> "https://zhuanlan.zhihu.com/p/${article.id}"
     }
-
-fun articleSpeechText(
-    title: String,
-    content: String,
-    maxContentLength: Int = 50_000,
-): String =
-    buildString {
-        append(title)
-        append("。")
-        if (content.isNotEmpty()) {
-            val contentToProcess =
-                if (content.length > maxContentLength) {
-                    content.substring(0, maxContentLength) + "..."
-                } else {
-                    content
-                }
-            append(Ksoup.parse(contentToProcess).text())
-        }
-    }
-
-enum class TtsState(
-    val isSpeaking: Boolean = false,
-) {
-    Uninitialized,
-    Initializing,
-    Ready,
-    Error,
-    LoadingText,
-    Speaking(true),
-    Paused,
-    SwitchingChunk(true),
-}
 
 /** 仅 Android 支持状态栏沉浸控制；Desktop/iOS 不执行此效果。 */
 @Composable

@@ -79,7 +79,7 @@ kotlin {
             api(project(":shared-core"))
             api(libs.jb.compose.runtime)
             api(libs.jetbrains.lifecycle.viewmodel.core)
-            implementation(libs.jb.compose.foundation)
+            implementation(libs.atomicfu)
             implementation(libs.jb.compose.ui)
             implementation(libs.jb.compose.components.resources)
             implementation(libs.kotlinx.coroutines.core)

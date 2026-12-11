@@ -251,13 +251,12 @@ private fun WebMainContent(notifications: WebSystemNotificationOwner) {
             openVideo = openVideo,
         )
     }
-    WebSystemNotificationHost(rememberZhihuAccountStore(), notifications, { coordinator.navigate(it) }) {
+    WebSystemNotificationHost(rememberZhihuAccountStore(), notifications, { coordinator.navigate(it, targetHost = main) }) {
         WebBrowserNavigation(main, tabsState, onUnsupported = { messages.showShortMessage(AppStrings.unsupportedLink) }) {
             ZhihuMain(
                 navHost = main,
                 tabsState = tabsState,
-                navigate = { coordinator.navigate(it) },
-                navigateContent = { destination, target -> coordinator.navigate(destination, target) },
+                navigationCoordinator = coordinator,
                 openWebPage = openUrl::invoke,
                 enableLandscapeListDetail = true,
             )

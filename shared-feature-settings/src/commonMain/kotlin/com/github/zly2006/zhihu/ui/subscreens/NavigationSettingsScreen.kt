@@ -30,8 +30,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import com.github.zly2006.zhihu.i18n.PlatformStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
@@ -53,14 +55,18 @@ import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppSettingsPage
 import com.github.zly2006.zhihu.ui.components.AppSortableCheckList
+import com.github.zly2006.zhihu.ui.components.DEFAULT_PAGE_TRANSITION_PRESET
 import com.github.zly2006.zhihu.ui.components.SettingItem
 import com.github.zly2006.zhihu.ui.components.SettingItemGroup
 import com.github.zly2006.zhihu.ui.components.SettingItemSelect
 import com.github.zly2006.zhihu.ui.components.SettingItemWithSwitch
 import com.github.zly2006.zhihu.ui.components.SortableCheckItem
 import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
+import com.github.zly2006.zhihu.ui.components.resolvePageTransitionPreset
+import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.rememberObservedSetting
 import com.github.zly2006.zhihu.ui.rememberSetting
+import kotlinx.coroutines.launch
 
 const val NAVIGATION_SETTINGS_BACK_BUTTON_TAG = "navigation_settings_back_button"
 internal val landscapeListDetailDescription: String
@@ -102,6 +108,7 @@ fun NavigationSettingsScreen(
     val requestedKey = setting.orEmpty()
     val settings = rememberSettingsStore()
     val userMessages = rememberUserMessageSink()
+    val scope = rememberCoroutineScope()
 
     var showBottomBarItemsSheet by remember { mutableStateOf(false) }
     val bottomBarSheetState = rememberAppBottomSheetState(skipPartiallyExpanded = true)
@@ -184,21 +191,22 @@ fun NavigationSettingsScreen(
                 AppBottomSheet(
                     onDismissRequest = { showBottomBarItemsSheet = false },
                     sheetState = bottomBarSheetState,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    title = SettingsStrings.bottomBarItems,
+                    containerColor = if (settingSkinIsMiuix()) Color.Unspecified else MaterialTheme.colorScheme.surfaceContainer,
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        Text(
-                            text = SettingsStrings.bottomBarItems,
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(horizontal = AppDimens.PageHorizontalPadding).padding(top = AppDimens.Space8),
-                        )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
                         Text(
                             text = SettingsStrings.bottomBarItemsDescription,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .padding(horizontal = AppDimens.PageHorizontalPadding)
-                                .padding(top = AppDimens.Space4, bottom = AppDimens.Space12),
+                                .padding(bottom = AppDimens.Space8),
                         )
                         SettingItemGroup {
                             AppSortableCheckList(
@@ -221,14 +229,18 @@ fun NavigationSettingsScreen(
                                 testTagPrefix = "appearanceSettings:bottomBar",
                             )
                         }
-                        AppButton(
-                            text = SettingsStrings.done,
-                            onClick = { showBottomBarItemsSheet = false },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space16),
-                        )
                     }
+                    AppButton(
+                        text = SettingsStrings.done,
+                        onClick = {
+                            scope.launch {
+                                if (bottomBarSheetState.hide()) showBottomBarItemsSheet = false
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space8),
+                    )
                 }
             }
         },
@@ -293,13 +305,14 @@ fun NavigationSettingsScreen(
         }
 
         SettingItemGroup(title = SettingsStrings.backAndSharing) {
-            var pageTransition by rememberSetting(settings, PAGE_TRANSITION_PREFERENCE_KEY, "miuix")
+            var pageTransition by rememberSetting(settings, PAGE_TRANSITION_PREFERENCE_KEY, DEFAULT_PAGE_TRANSITION_PRESET)
             val pageTransitionOptions = arrayOf("none" to SettingsStrings.noAnimation, "miuix" to SettingsStrings.slideTransition, "aosp" to "AOSP")
+            val selectedPreset = resolvePageTransitionPreset(pageTransition)
             SettingItemSelect(
                 modifier = Modifier.testTag("navigation_settings_page_transition"),
                 title = { Text(SettingsStrings.pageTransition) },
                 options = pageTransitionOptions.map { it.second },
-                selectedIndex = if (predictiveBackEnabled) pageTransitionOptions.indexOfFirst { it.first == pageTransition }.coerceAtLeast(1) else 0,
+                selectedIndex = if (predictiveBackEnabled) pageTransitionOptions.indexOfFirst { it.first == selectedPreset } else 0,
                 onSelect = { index ->
                     if (index > 0) pageTransition = pageTransitionOptions[index].first
                     predictiveBackEnabled = index > 0

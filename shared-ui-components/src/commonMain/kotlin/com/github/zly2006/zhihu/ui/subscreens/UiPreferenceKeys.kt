@@ -17,8 +17,6 @@
 
 package com.github.zly2006.zhihu.ui.subscreens
 
-const val TIQIAN_MARKDOWN_PREFERENCE_KEY = "tiqian_markdown"
-const val TIQIAN_MATH_FONT_PREFERENCE_KEY = "tiqian_math_font"
 const val APP_BLUR_PREFERENCE_KEY = "appBlurEnabled"
 const val FEED_CARD_STYLE_PREFERENCE_KEY = "feedCardStyle"
 

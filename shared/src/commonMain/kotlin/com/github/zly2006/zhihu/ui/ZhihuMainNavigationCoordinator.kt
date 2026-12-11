@@ -45,7 +45,7 @@ class ZhihuMainNavigationCoordinator(
 ) {
     fun navigate(
         route: NavDestination,
-        targetHost: AppNavHost = mainHost(),
+        targetHost: AppNavHost,
         popup: Boolean = false,
     ) {
         if (route is CommentHolder) {

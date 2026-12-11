@@ -54,6 +54,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.SwitchDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
@@ -64,7 +65,12 @@ internal actual fun MiuixSettingSwitch(
     modifier: Modifier,
     enabled: Boolean,
 ) {
-    Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
+    val colors = if (enabled && !LocalAppTheme.current.isDarkTheme) {
+        SwitchDefaults.switchColors(uncheckedTrackColor = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    } else {
+        SwitchDefaults.switchColors()
+    }
+    Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled, colors = colors)
 }
 
 internal actual object MiuixSettingsRenderer {

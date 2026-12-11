@@ -18,13 +18,7 @@
 package com.github.zly2006.zhihu.viewmodel
 
 import com.github.zly2006.zhihu.data.DataHolder
-import com.github.zly2006.zhihu.i18n.DomainStrings
-import com.github.zly2006.zhihu.platform.isJvm
-import com.github.zly2006.zhihu.platform.platformName
-import com.github.zly2006.zhihu.util.buildArticleExportFileName
-import com.github.zly2006.zhihu.util.buildOfflineArticleExportHtml
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 
 /** 用户关闭系统交付面板不是协程取消；完成文案由真正交付产物的平台提供。 */
 sealed interface ArticleExportResult {
@@ -45,57 +39,24 @@ enum class ArticleExportPermission {
     Denied,
 }
 
-interface ArticleExportEnvironment {
-    fun hasImageExportPermission(): Boolean = false
-
+interface ArticleExportContentEnvironment : ZhihuApiEnvironment {
     fun requiresHtmlExportPermission(): Boolean = false
 
-    fun requestImageExportPermission() = Unit
-
     /** Android 请求后由既有宿主接收结果；原生平台可以挂起等待系统授权。 */
-    suspend fun ensureImageExportPermission(): ArticleExportPermission = withContext(Dispatchers.Main) {
-        if (hasImageExportPermission()) {
-            ArticleExportPermission.Granted
-        } else {
-            requestImageExportPermission()
-            ArticleExportPermission.RequestStarted
-        }
-    }
+    suspend fun ensureImageExportPermission(): ArticleExportPermission
 
-    fun loadExportAssetText(fileName: String): String = error(DomainStrings.exportAssetsUnsupported(platformName))
-
-    fun saveHtmlToDownloads(
-        displayName: String,
-        htmlContent: String,
-    ): String = error(DomainStrings.htmlExportUnsupported(platformName))
-}
-
-interface ArticleExportContentEnvironment :
-    ArticleExportEnvironment,
-    ZhihuApiEnvironment {
     /** 使用平台的文本 PDF 渲染和文件交付，不将整页截图包装为 PDF。 */
-    suspend fun exportPdf(content: DataHolder.Content, includeAppAttribution: Boolean): ArticleExportResult =
-        error(DomainStrings.pdfExportUnsupported(platformName))
+    suspend fun exportPdf(content: DataHolder.Content, includeAppAttribution: Boolean): ArticleExportResult
 
     /** 平台负责资源读取与交付；浏览器只能确认下载已请求，不能确认文件已保存。 */
-    suspend fun exportHtml(content: DataHolder.Content, includeAppAttribution: Boolean): ArticleExportResult {
-        val html = buildOfflineArticleExportHtml(
-            loadAssetText = ::loadExportAssetText,
-            content = content,
-            includeAppAttribution = includeAppAttribution,
-            httpClient = httpClient(),
-            useOriginalOnImageFetchFailure = isJvm,
-        )
-        ensureExportAccountActive()
-        val location = saveHtmlToDownloads(buildArticleExportFileName(content, "html"), html)
-        return ArticleExportResult.Completed(DomainStrings.htmlSavedTo(location))
-    }
+    suspend fun exportHtml(content: DataHolder.Content, includeAppAttribution: Boolean): ArticleExportResult
 
-    /** 平台负责图片渲染与交付，遵循各自的编码、内存及系统交付约束。 */
+    /** 平台负责图片渲染与交付，遵循各自的编码、内存及系统交付约束；[width] 同时决定版心与渲染视口。 */
     suspend fun exportImage(
         content: DataHolder.Content,
         includeAppAttribution: Boolean,
         extraSectionsHtml: String,
         includeComments: Boolean,
-    ): ArticleExportResult = error(DomainStrings.imageExportUnsupported(platformName))
+        width: ArticleExportImageWidth,
+    ): ArticleExportResult
 }

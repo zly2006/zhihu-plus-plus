@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.paneTitle
@@ -92,8 +93,10 @@ import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.CommentThreadState
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
+import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import com.github.zly2006.zhihu.ui.components.prefersCommentComposerSheet
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
+import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.platform.PlatformBackHandler
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
@@ -322,7 +325,7 @@ internal fun CommentScreen(
     val commentBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow
     val commentInputBarColor = LocalAppSkinTokens.current.surfaceContainer
     val actionChipColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val actionChipIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val actionChipIconColor = appPageActionColor()
 
     commentPendingDeletion?.let { target ->
         CommentScreenDeleteDialog(
@@ -777,7 +780,7 @@ internal fun CommentScreen(
                     val keyboardController = LocalSoftwareKeyboardController.current
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = commentInputBarColor,
+                        color = if (mobileComposer && settingSkinIsMiuix()) Color.Transparent else commentInputBarColor,
                         contentColor = skin.onSurface,
                     ) {
                         Column {

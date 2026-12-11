@@ -348,6 +348,7 @@ fun OpenImagePreviewContent(
                 state = pagerState,
                 key = { page -> "$page:${imageUrls[page]}" },
                 userScrollEnabled = imageUrls.size > 1 && currentPageSwipeEnabled,
+                overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)

@@ -51,10 +51,7 @@ fun ImagePreviewTheme(content: @Composable () -> Unit) {
         },
     ) {
         val backdrop = if (useMiuixGlassStyle()) {
-            rememberLayerBackdrop {
-                drawRect(Color.Black)
-                drawContent()
-            }
+            rememberLayerBackdrop(backgroundColor = Color.Black)
         } else {
             null
         }

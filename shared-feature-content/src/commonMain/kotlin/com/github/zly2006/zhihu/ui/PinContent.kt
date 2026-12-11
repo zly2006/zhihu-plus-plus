@@ -33,7 +33,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.officialBadge
 import com.github.zly2006.zhihu.i18n.ContentStrings
-import com.github.zly2006.zhihu.markdown.LocalMarkdownWidthManagedByHost
+import com.github.zly2006.zhihu.markdown.MarkdownSearchState
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Topic
@@ -73,6 +72,7 @@ import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 internal fun PinContent(
     pin: DataHolder.Pin,
     scrollState: ScrollState,
+    searchState: MarkdownSearchState?,
     contentPadding: PaddingValues,
     pageTurnTarget: PageTurnTarget,
     topBarScrollBehavior: AppPageTitleBarScrollState,
@@ -189,9 +189,7 @@ internal fun PinContent(
                     modifier = Modifier.testTag(PIN_SCREEN_BODY_EMPTY_TAG),
                 )
             } else {
-                CompositionLocalProvider(LocalMarkdownWidthManagedByHost provides true) {
-                    PinHtmlContent(pin.contentHtml)
-                }
+                PinHtmlContent(pin.contentHtml, scrollState, searchState)
             }
 
             val votingPoll = pin.bottomPoll?.voting

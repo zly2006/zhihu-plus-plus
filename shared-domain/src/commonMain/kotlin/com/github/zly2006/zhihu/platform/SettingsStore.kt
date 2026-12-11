@@ -186,7 +186,6 @@ private val legacySettingTypes: Map<String, SettingType> = buildMap {
         "showSearchHistory",
         "showSearchHotSearch",
         "show_unread_badge",
-        "tiqian_markdown",
         "titleAutoHide",
         "useDynamicColor",
         "volumeKeyPageTurn",

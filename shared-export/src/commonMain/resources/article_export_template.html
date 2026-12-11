@@ -35,11 +35,11 @@
             font-family: 'PingFang SC', 'Helvetica Neue', STHeiti, 'Microsoft Yahei', sans-serif;
         }
         body {
-            padding: 20px 16px 32px;
+            padding: 20px {{horizontalPadding}}px 32px;
         }
         .page {
             width: 100%;
-            max-width: 720px;
+            max-width: {{pageWidth}}px;
             margin: 0 auto;
             padding: 28px 20px 36px;
             border-radius: 24px;
@@ -125,6 +125,16 @@
             height: auto;
             margin: 16px auto;
             background: #fff;
+        }
+        .content img[eeimg],
+        .content img.ee_img {
+            display: inline-block;
+            margin: 0 0.12em;
+            vertical-align: middle;
+        }
+        .content img[eeimg="2"] {
+            display: block;
+            margin: 16px auto;
         }
         .content figure {
             margin: 18px 0;

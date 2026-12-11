@@ -210,30 +210,22 @@ fun OnlineHistoryScreen(
                         menuModifier = Modifier.testTag("online_history_more_menu"),
                         enabled = !busy,
                     ) {
-                        AppDropdownMenuItem(text = { Text(AccountStrings.historyViewLocalRecords) }, onClick = {
+                        AppDropdownMenuItem(text = AccountStrings.historyViewLocalRecords, onClick = {
                             showActions = false
                             openLocalHistory()
                         })
-                        AppDropdownMenuItem(text = { Text(AccountStrings.historyBulkDelete) }, enabled = !busy && model.recordingEnabled, onClick = {
+                        AppDropdownMenuItem(text = AccountStrings.historyBulkDelete, enabled = !busy && model.recordingEnabled, onClick = {
                             showActions = false
                             selectedKeys = emptySet()
                             selectionMode = true
                         })
-                        AppDropdownMenuItem(text = { Text(AccountStrings.historyClear) }, enabled = model.recordingEnabled, onClick = {
+                        AppDropdownMenuItem(text = AccountStrings.historyClear, enabled = model.recordingEnabled, onClick = {
                             showActions = false
                             showClear = true
                         })
                         AppDropdownMenuItem(
                             modifier = Modifier.testTag(HISTORY_RECORDING_TOGGLE_TAG),
-                            text = {
-                                Text(
-                                    if (model.recordingEnabled) {
-                                        AccountStrings.historyDisable
-                                    } else {
-                                        AccountStrings.historyEnable
-                                    },
-                                )
-                            },
+                            text = if (model.recordingEnabled) AccountStrings.historyDisable else AccountStrings.historyEnable,
                             onClick = {
                                 showActions = false
                                 if (model.recordingEnabled) {

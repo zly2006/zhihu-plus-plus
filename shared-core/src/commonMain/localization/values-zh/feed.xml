@@ -17,6 +17,7 @@
     <string name="cache_read_failed">无法读取首页缓存，将重新加载推荐</string>
     <string name="cache_save_failed">无法保存首页缓存，请检查浏览器存储空间和权限</string>
     <string name="cancel">取消</string>
+    <string name="cancel_special_follow">取消特别关注</string>
     <string name="cast_vote">去投票</string>
     <string name="change_appearance">切换皮肤</string>
     <string name="choose_date">选择日期</string>
@@ -87,6 +88,7 @@
     <string name="no_search_history">暂无搜索历史</string>
     <string name="no_topic_results">没有找到相关话题</string>
     <string name="open_daily_web">打开日报网页</string>
+    <string name="open_profile_from_selected_avatar">再点头像进入主页</string>
     <string name="open_web_page">打开网页</string>
     <string name="opened_content">你最近点开过类似内容</string>
     <string name="opening_original">正在打开原文…</string>
@@ -100,6 +102,7 @@
         <item quantity="other">%1$d 人已参与</item>
     </plurals>
     <string name="preferred_source">你最近更偏好这类来源</string>
+    <string name="priority_activity_state">特别关注 · %1$s</string>
     <string name="recent_activity">最近动态</string>
     <string name="refresh">刷新</string>
     <string name="refresh_trending">刷新热搜</string>
@@ -114,6 +117,8 @@
     <string name="search_member_posts">搜索 %1$s 的创作</string>
     <string name="sign_in_again">重新登录</string>
     <string name="sort_order">排序</string>
+    <string name="special_follow">特别关注</string>
+    <string name="special_follow_update_failed">更改特别关注失败，请重试</string>
     <string name="time_range">时间范围</string>
     <string name="topic_avatar">%1$s的话题头像</string>
     <string name="topic_stats">%1$s 浏览 · %2$s 讨论</string>

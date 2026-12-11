@@ -29,19 +29,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.data.Feed
 import com.github.zly2006.zhihu.data.FeedDisplayItem
@@ -50,6 +56,7 @@ import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.contentClickable
+import com.github.zly2006.zhihu.ui.components.usesFeedCards
 import com.github.zly2006.zhihu.util.formatRelativeTime
 
 /** 缓存保留原始数据，日期与计数只在展示时按当前语言格式化。 */
@@ -70,6 +77,8 @@ internal fun QuestionAnswerStrip(
     onSelect: (FeedDisplayItem) -> Unit,
 ) {
     val skin = LocalAppSkinTokens.current
+    val useCards = usesFeedCards()
+    val shape = if (useCards) RoundedCornerShape(AppDimens.SmallCornerRadius) else RectangleShape
     val stripState = rememberLazyListState()
     val snap = rememberSnapFlingBehavior(stripState)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -79,15 +88,26 @@ internal fun QuestionAnswerStrip(
             state = stripState,
             flingBehavior = snap,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
+            horizontalArrangement = Arrangement.spacedBy(if (useCards) AppDimens.Space12 else 0.dp),
         ) {
-            items(items, key = { it.stableKey }) { sourceItem ->
+            itemsIndexed(items, key = { _, item -> item.stableKey }) { index, sourceItem ->
                 val item = sourceItem.localizedQuestionAnswer()
+                val separator = if (!useCards && index < items.lastIndex) {
+                    Modifier
+                        .drawBehind {
+                            val halfGap = AppDimens.Space12.toPx() / 2
+                            val x = if (layoutDirection == LayoutDirection.Ltr) size.width - halfGap else halfGap
+                            val inset = AppDimens.Space8.toPx()
+                            drawLine(skin.outline, Offset(x, inset), Offset(x, size.height - inset), AppDimens.DividerThickness.toPx())
+                        }.padding(end = AppDimens.Space12)
+                } else {
+                    Modifier
+                }
                 Column(
-                    modifier = Modifier
+                    modifier = separator
                         .width(previewWidth)
                         .testTag("question_answer_strip_${item.stableKey}")
-                        .contentClickable { onSelect(item) }
+                        .contentClickable(shape = shape) { onSelect(item) }
                         .padding(AppDimens.Space8),
                     verticalArrangement = Arrangement.spacedBy(AppDimens.Space4),
                 ) {

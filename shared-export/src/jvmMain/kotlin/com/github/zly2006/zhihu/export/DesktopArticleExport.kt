@@ -29,10 +29,12 @@ import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.util.AppLog
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
 import com.github.zly2006.zhihu.util.buildArticleExportHtml
 import com.github.zly2006.zhihu.util.inlineArticleExportImagesForOfflineHtml
 import com.github.zly2006.zhihu.viewmodel.ArticleExportContentEnvironment
+import com.github.zly2006.zhihu.viewmodel.ArticleExportPermission
 import com.github.zly2006.zhihu.viewmodel.ArticleExportResult
 import com.github.zly2006.zhihu.viewmodel.ensureExportAccountActive
 import javafx.animation.AnimationTimer
@@ -92,13 +94,9 @@ private class DesktopArticleExportEnvironment(
         AppLog.e(tag ?: "ArticleExport", "Failed to fetch export content", error)
     }
 
-    override fun hasImageExportPermission(): Boolean = true
-
-    override fun requiresHtmlExportPermission(): Boolean = false
-
-    override fun requestImageExportPermission() = Unit
-
-    override fun loadExportAssetText(fileName: String): String = readDesktopExportAsset(fileName)
+    override suspend fun ensureImageExportPermission(): ArticleExportPermission = withContext(Dispatchers.Main) {
+        ArticleExportPermission.Granted
+    }
 
     override suspend fun exportHtml(
         content: DataHolder.Content,
@@ -115,7 +113,8 @@ private class DesktopArticleExportEnvironment(
         includeAppAttribution: Boolean,
         extraSectionsHtml: String,
         includeComments: Boolean,
-    ): ArticleExportResult = exportDesktopImage(content, includeAppAttribution, extraSectionsHtml, includeComments)
+        width: ArticleExportImageWidth,
+    ): ArticleExportResult = exportDesktopImage(content, includeAppAttribution, extraSectionsHtml, includeComments, width)
 }
 
 internal fun readDesktopExportAsset(fileName: String): String =
@@ -123,7 +122,6 @@ internal fun readDesktopExportAsset(fileName: String): String =
         .bufferedReader(Charsets.UTF_8)
         .use { it.readText() }
 
-private const val EXPORT_WIDTH_CSS = 900.0
 private const val EXPORT_DPI = 200.0
 private const val EXPORT_SCALE = EXPORT_DPI / 96.0
 private const val EXPORT_STRIP_HEIGHT = 1024
@@ -151,7 +149,9 @@ internal suspend fun ArticleExportContentEnvironment.exportDesktopImage(
     includeAppAttribution: Boolean,
     extraSectionsHtml: String,
     includeComments: Boolean,
+    width: ArticleExportImageWidth,
 ): ArticleExportResult {
+    val widthCss = width.viewportWidthCss.toDouble()
     var stage: Stage? = null
     var view: WebView? = null
     val dismissed = AtomicBoolean(false)
@@ -164,7 +164,7 @@ internal suspend fun ArticleExportContentEnvironment.exportDesktopImage(
     try {
         val height = withTimeoutOrNull(if (includeComments) 18_000L else 15_000L) {
             val html = withContext(Dispatchers.IO) {
-                desktopOfflineExportHtml(content, includeAppAttribution, extraSectionsHtml, placeholders = true)
+                desktopOfflineExportHtml(content, includeAppAttribution, extraSectionsHtml, placeholders = true, pageWidth = width)
             }
             imageMessage = html.imageMessage
             withContext(Dispatchers.Main) {
@@ -176,9 +176,9 @@ internal suspend fun ArticleExportContentEnvironment.exportDesktopImage(
                 view = exportView
                 exportView.apply {
                     isContextMenuEnabled = false
-                    minWidth = EXPORT_WIDTH_CSS
-                    maxWidth = EXPORT_WIDTH_CSS
-                    resize(EXPORT_WIDTH_CSS, EXPORT_STRIP_HEIGHT / EXPORT_SCALE)
+                    minWidth = widthCss
+                    maxWidth = widthCss
+                    resize(widthCss, EXPORT_STRIP_HEIGHT / EXPORT_SCALE)
                     engine.createPopupHandler = Callback { null }
                     engine.locationProperty().addListener { _, _, location ->
                         if (!location.isNullOrBlank() && location != "about:blank") engine.loadWorker.cancel()
@@ -205,7 +205,7 @@ internal suspend fun ArticleExportContentEnvironment.exportDesktopImage(
             }
             awaitDesktopExportLayout(checkNotNull(view), ::ensureOpen)
         } ?: error(DomainStrings.renderTimedOut)
-        val pixelWidth = ceil(EXPORT_WIDTH_CSS * EXPORT_SCALE).toInt()
+        val pixelWidth = ceil(widthCss * EXPORT_SCALE).toInt()
         val scaledHeight = ceil(height * EXPORT_SCALE)
         check(scaledHeight.isFinite() && scaledHeight in 1.0..Int.MAX_VALUE.toDouble()) { DomainStrings.renderEmpty }
         val pixelHeight = scaledHeight.toInt()
@@ -273,9 +273,10 @@ private suspend fun ArticleExportContentEnvironment.desktopOfflineExportHtml(
     includeAppAttribution: Boolean,
     extraSectionsHtml: String,
     placeholders: Boolean,
+    pageWidth: ArticleExportImageWidth = ArticleExportImageWidth.Standard,
 ): DesktopExportHtml {
     val html = inlineArticleExportImagesForOfflineHtml(
-        html = buildArticleExportHtml(::loadExportAssetText, content, includeAppAttribution, extraSectionsHtml),
+        html = buildArticleExportHtml(::readDesktopExportAsset, content, includeAppAttribution, extraSectionsHtml, pageWidth),
         httpClient = httpClient(),
         replaceFailedImagesWithPlaceholder = placeholders,
         maxTotalImageBytes = 128L * 1024 * 1024,
@@ -286,7 +287,7 @@ private suspend fun ArticleExportContentEnvironment.desktopOfflineExportHtml(
         .prependElement("meta")
         .attr("http-equiv", "Content-Security-Policy")
         .attr("content", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'")
-    document.body().appendElement("script").appendChild(DataNode(loadExportAssetText("footnotes.js")))
+    document.body().appendElement("script").appendChild(DataNode(readDesktopExportAsset("footnotes.js")))
     val imageMessage = if (placeholders) {
         document.head().appendElement("style").appendChild(
             DataNode(

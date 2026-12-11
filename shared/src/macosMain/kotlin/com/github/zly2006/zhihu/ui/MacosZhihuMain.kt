@@ -100,14 +100,14 @@ private fun MacosMainContent(
 
     PlatformIncomingLinksHost {
         onNotificationOpen()
-        navigationCoordinator.navigate(it)
+        navigationCoordinator.navigate(it, targetHost = navHost)
     }
     val content: @Composable (Modifier) -> Unit = { modifier ->
         AppleSystemNotificationHost(
             accountStore = accountStore,
             onOpen = {
                 onNotificationOpen()
-                navigationCoordinator.navigate(it)
+                navigationCoordinator.navigate(it, targetHost = navHost)
             },
         ) {
             CompositionLocalProvider(LocalPageTurnDispatcher provides pageTurnDispatcher) {
@@ -117,8 +117,7 @@ private fun MacosMainContent(
                         ZhihuMain(
                             navHost = navHost,
                             tabsState = tabsState,
-                            navigate = { navigationCoordinator.navigate(it) },
-                            navigateContent = { destination, targetHost -> navigationCoordinator.navigate(destination, targetHost) },
+                            navigationCoordinator = navigationCoordinator,
                             enableLandscapeListDetail = true,
                             showMainNavigationBar = windowChrome == null,
                             showHomeTopActions = windowChrome == null,
@@ -191,13 +190,13 @@ private fun MacosMainContent(
                         identifier = "search",
                         label = AppStrings.search,
                         systemSymbolName = "magnifyingglass",
-                        action = { navigationCoordinator.navigate(Search()) },
+                        action = { navigationCoordinator.navigate(Search(), targetHost = navHost) },
                     ),
                     MacosWindowToolbarItem(
                         identifier = "notifications",
                         label = AppStrings.notifications,
                         systemSymbolName = "bell",
-                        action = { navigationCoordinator.navigate(Notification) },
+                        action = { navigationCoordinator.navigate(Notification, targetHost = navHost) },
                     ),
                 ),
             ),

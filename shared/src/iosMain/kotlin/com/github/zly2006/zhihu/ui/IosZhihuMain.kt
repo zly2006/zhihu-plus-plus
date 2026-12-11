@@ -182,13 +182,12 @@ private fun IosZhihuMain() {
             openVideo = openVideo,
         )
     }
-    PlatformIncomingLinksHost { coordinator.navigate(it) }
-    AppleSystemNotificationHost(accountStore, { coordinator.navigate(it) }) {
+    PlatformIncomingLinksHost { coordinator.navigate(it, targetHost = navHost) }
+    AppleSystemNotificationHost(accountStore, { coordinator.navigate(it, targetHost = navHost) }) {
         ZhihuMain(
             navHost = navHost,
             tabsState = tabsState,
-            navigate = { coordinator.navigate(it) },
-            navigateContent = { destination, targetHost -> coordinator.navigate(destination, targetHost) },
+            navigationCoordinator = coordinator,
             enableLandscapeListDetail = true,
         )
     }

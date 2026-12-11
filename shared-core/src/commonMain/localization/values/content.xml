@@ -23,6 +23,7 @@
     <string name="more">More</string>
     <string name="more_options">More options</string>
     <string name="search_content">Search in content</string>
+    <string name="search_content_empty_hint">Nothing to find yet. Enter a search term.</string>
     <string name="view_question">View question</string>
     <string name="webview_deprecated">WebView rendering is deprecated</string>
     <string name="webview_limitations">This mode does not support locating and highlighting search results, liking selected passages, sentence comments, or e-reader page turning. Regular comments, read aloud, sharing, and double-tap actions still work. Turn off WebView in Reading &amp; typography to use all features.</string>
@@ -123,6 +124,10 @@
     <string name="export_html">Export as HTML</string>
     <string name="export_offline_images_help">Images are saved with the file for offline viewing</string>
     <string name="export_image">Export as image</string>
+    <string name="export_image_width">Image width</string>
+    <string name="export_image_width_narrow">Narrow</string>
+    <string name="export_image_width_standard">Standard</string>
+    <string name="export_image_width_wide">Wide</string>
     <string name="copy_markdown">Copy Markdown</string>
     <string name="export_with_comments">Export with comments</string>
     <string name="export_image_with_comments">Export image with comments</string>

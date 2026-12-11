@@ -1,0 +1,3 @@
+- Unified UI style with switchable Material 3, Miuix and Liquid Glass skins
+- Compact style for the comment input bar
+- Fixed Liquid Glass icon flicker, button material, search bar height and slider gestures

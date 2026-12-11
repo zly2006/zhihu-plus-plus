@@ -6,7 +6,7 @@
 
 - [路由与参数](../shared-core/src/commonMain/kotlin/com/github/zly2006/zhihu/navigation/NavDestination.kt)、[目的地分类](../shared-core/src/commonMain/kotlin/com/github/zly2006/zhihu/navigation/NavDestinationClassification.kt)。
 - [访问导航](../shared-ui-components/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/navigation/)、[账号与访问状态](../shared-ui-components/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/state/)、[平台 UI 接线](../shared-ui-components/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/platform/) 属于应用组件层。只有 `AppNavEntry` 是框架栈键；业务目标不依赖导航框架。
-- [主壳](../shared/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/ZhihuMain.kt)：主栈、详情栈、主 pager 和分栏；导航偏好状态同属 `shared` 的 [ZhihuMainPreferences](../shared/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/ZhihuMainPreferences.kt)。各平台复用 `ZhihuMainNavigationCoordinator`，宿主接入窗口、通知和生命周期。
+- [主壳](../shared/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/ZhihuMain.kt)：主栈、详情栈、主 pager 和分栏；导航偏好状态同属 `shared` 的 [ZhihuMainPreferences](../shared/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/ZhihuMainPreferences.kt)。各平台向主壳提供同一个 `ZhihuMainNavigationCoordinator` 处理路由提交，宿主接入窗口、通知和生命周期。布局和路由共用两栈事实读取；导航动作读取当前栈，沿用渲染时的窗口约束。
 - 功能模块注册业务路由：[搜索](../shared-feature-feed/src/commonMain/kotlin/com/github/zly2006/zhihu/navigation/FeedNavEntries.kt)、[内容与创作](../shared-feature-content/src/commonMain/kotlin/com/github/zly2006/zhihu/navigation/ContentNavEntries.kt)、[账号、设置与通知](../shared-feature-settings/src/commonMain/kotlin/com/github/zly2006/zhihu/navigation/SettingsNavEntries.kt)。
 - [基础控件](../shared-design-system/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/components/)与[主题和 token](../shared-design-system/src/commonMain/kotlin/com/github/zly2006/zhihu/theme/)属于纯设计系统，不读取业务设置或账号；[应用组件](../shared-ui-components/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/components/)负责设置绑定、页面可见性与消息接入。
 - [图片保存与分享](../shared-ui-components/src/commonMain/kotlin/com/github/zly2006/zhihu/ui/platform/ImageDelivery.kt)由 UI 平台层装配，入口显式传入原账号 Client；Android 独立图片窗口也通过参数传入，不假定新 Compose 树继承账号注入。Android WebView 的图片菜单复用同一组账号绑定回调，不自行启动全局任务。
@@ -43,14 +43,13 @@ rg '<组件名或 preference key>' app shared* desktopApp macosApp iosApp webApp
 - `fabSize` 默认 100%，范围 70%–150%、步长 10%；外观页、设置搜索和运行时共用该键，通过可观察绑定即时生效。作用于翻页、跳答／收藏夹随机刷新、列表回顶／刷新、收起朗读控件等现有可拖动小控件，不包括账号面板的创作行或展开的朗读面板。缩小视觉尺寸仍保留至少 48dp 触摸热区；拖动边界沿用 `DraggableFloatingPlacement` 对实际布局的测量，并同步页面避让留白。
 - 父项禁用时，行内分段控件和按钮也禁用；不只改说明文字。恢复备份不覆盖本机连接信息和凭据。
 - `themeMode`、`uiThemeStyle`、`bottom_bar_items`、`startDestination` 等状态只从权威设置读取，平台 toolbar 不维护另一份选择。
-- 提椠只读取正式设置键 `tiqian_markdown`、`tiqian_math_font`。
 - 账号设置按“账号与安全／显示与阅读／内容与隐私／系统／关于”分组，账号与登录维护不依赖开发者模式。手机底栏默认主页、关注、日报；历史从账号面板进入，不占手机底栏位置。桌面和 Web 侧栏里的历史和主页一样是主分页，直接显示在列表栏，不另压页面。其余可选项目保留用户选择，没有主页时须保留账号设置出口。
 
 ## 皮肤与共享组件
 
 - Lite 与 Full 共用 Material 3 Expressive 和 Miuix 两套皮肤。外观设置、搜索和主题根使用同一份皮肤偏好。
 - 共享页面通过 `App*` 和 `LocalAppSkinTokens` 取控件、颜色与字阶，不直接依赖 miuix theme/basic/popup。
-- API 与平台能力以版本目录、上游 lock 及源码为准；参考镜像保留出处与许可，不当作运行实现。
+- API 与平台能力以版本目录及源码为准；参考镜像保留出处与许可，不当作运行实现。
 - 主题根的组合位置保持不变，换肤只更新值，避免重建导航和浮层状态。两套皮肤共用业务状态，不复制页面或 ViewModel。
 - Miuix 的「HyperOS 风格」通过独立 `miuixStyle` 偏好选择 HyperOS 3 / 4，默认 HyperOS 4。风格决定官方控件类型，「模糊效果」和平台能力只决定是否提供采样背景；关闭模糊时保留 HyperOS 4 形状、选中态和布局，使用官方实心回退，不换回 HyperOS 3。复杂标题、复合菜单及导航标签不能为更换材质而丢失。
 - M3E 的控件风格与 Material 动态配色算法是不同维度。保留 Miuix 原生色表及 Markdown 等消费者所需的 Material 颜色投影；可见控件优先按皮肤分派，不能仅凭 `Text`、`Icon` 或 `ColorScheme` 的 import 判断混用。
@@ -100,10 +99,10 @@ rg '<组件名或 preference key>' app shared* desktopApp macosApp iosApp webApp
 - 加载、失败和成功空态分开。首屏无内容时保留低成本处理后的渐进展示，详情、NLP 等耗时过滤随后更新；不要为统一提交而让页面等待全部过滤。候选展示不等于游标、缓存和曝光已确认，反向过滤等特殊模式沿用自身契约。
 - 刷新与追加失败保留已有内容；旧请求或异步过滤不能回写新一轮状态。不擅自改变分阶段显示、单项失败容错和重试反馈。
 - 回顶和刷新共用一个浮动位置，只在至少 600 × 480dp 的桌面窗口或短边至少 600dp 的平板窗口启用；按应用窗口而非栏宽判断。向列表起点滚动时提供回顶，倒序私信回到最新；回顶不触发请求，抵达起点后才在同一位置显示刷新。小窗不预留浮钮空间，触屏仍可下拉。手动刷新指示不跟启动或追加；桌面快捷键调用当前可见栏的业务动作，输入、弹层、预组合分页和退场条目不触发后台刷新。
-- 上下翻页按钮按可见栏绑定滚动视口，在各自栏内使用相同边距；菜单或退场使目标暂停时不接管另一栏。标题双击回到本页起点，不依赖翻页按钮是否开启；输入框、正文选择及顶栏其他动作保留原手势。
+- 上下翻页按钮按可见栏绑定滚动视口，在各自栏内使用相同边距；菜单或退场使目标暂停时不接管另一栏。回答标题在展开、折叠和沉浸模式下单击进入所属问题，不依赖正文是否在顶部；标题双击只回到本页起点，不同时导航，也不依赖翻页按钮是否开启。输入框、正文选择及顶栏其他动作保留原手势。
 - 触摸拖拽、鼠标滚轮和键盘滚动按各自输入路径验证，短内容也单独核对 overscroll；框架默认效果与自定义效果只保留一份，不用触摸结果代替桌面输入验收。
 - 回答拖拽切换只接收触摸或笔的真实释放，鼠标拖选和滚轮留给正文；失焦、取消或丢失释放只复位，不用静止计时伪造松手。底栏鼠标拖选须核对主键和真实释放，子分页交接结束后释放父分页的临时归属。
-- 正文字号、行高、段间距变化不需要重建 AST。WebView 正文仅保留兼容，不接新阅读功能。
+- 正文和排版样张共用字号、行高、段间距及公式字号的换算，变化不需要重建 AST；样张不装配正文搜索、选择或段评。Android 的 Compose 选区和 WebView 共用 `shared-ui-components` 的外部文本处理项过滤规则，无法识别的菜单项原样保留。WebView 正文仅保留兼容，不接新阅读功能。
 - 正文搜索的匹配、定位与状态隔离见 [Markdown 依赖](markdown-library-dependency.md#正文搜索)。
 - 段评创建、已有划线与计数见 [段评选区契约](segment-selection-contract.md)。
 - 段评末端图标不占原文字符，复制、搜索和选区不能泄漏布局占位符。

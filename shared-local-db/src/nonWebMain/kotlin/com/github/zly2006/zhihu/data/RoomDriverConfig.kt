@@ -23,4 +23,4 @@ import androidx.room3.RoomDatabase
  * 平台专用的 Room 数据库驱动配置。
  * Android 使用系统 SQLite；JVM/Apple 使用 BundledSQLiteDriver 自带的原生 SQLite。
  */
-expect fun <T : RoomDatabase> RoomDatabase.Builder<T>.applyPlatformDriver(): RoomDatabase.Builder<T>
+internal expect fun <T : RoomDatabase> RoomDatabase.Builder<T>.applyPlatformDriver(): RoomDatabase.Builder<T>

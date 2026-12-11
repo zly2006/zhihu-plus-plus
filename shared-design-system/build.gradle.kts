@@ -43,7 +43,7 @@ kotlin {
                     implementation(libs.miuix.core)
                     implementation(libs.miuix.ui)
                     implementation(libs.miuix.preference)
-                    implementation(libs.miuix.icons)
+                    implementation(libs.miuix.icons.symbol)
                     implementation(libs.miuix.glass)
                     implementation(libs.androidx.navigationevent.compose)
                 }

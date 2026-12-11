@@ -30,8 +30,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.em
+import com.github.zly2006.zhihu.ui.platform.filterUnsupportedProcessTextActions
 import com.github.zly2006.zhihu.util.EmojiManager
-import com.github.zly2006.zhihu.util.fuckHonorService
 
 @Composable
 actual fun rememberCommentEmojiInlineContent(emojiKeys: Set<String>): Map<String, InlineTextContent> =
@@ -91,4 +91,4 @@ actual fun rememberCommentEmojiBitmaps(inlineKeys: Set<String>): Map<String, Ima
             }.toMap()
     }
 
-actual fun Modifier.commentSelectionWorkaround(): Modifier = fuckHonorService()
+actual fun Modifier.commentSelectionWorkaround(): Modifier = filterUnsupportedProcessTextActions()

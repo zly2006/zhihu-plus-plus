@@ -67,11 +67,11 @@ private fun DesktopMainContent() {
     val wakeWindow = LocalJvmNotificationWindow.current
     // 运行中收到的系统链接与通知点击一致，先唤起窗口再切换，避免路由已变而窗口仍在后台；无唤起能力时直接切换。
     PlatformIncomingLinksHost { destination ->
-        if (wakeWindow?.invoke() != false) navigationCoordinator.navigate(destination)
+        if (wakeWindow?.invoke() != false) navigationCoordinator.navigate(destination, targetHost = navHost)
     }
     JvmSystemNotificationHost(
         accounts = accountStore,
-        onOpen = { navigationCoordinator.navigate(it) },
+        onOpen = { navigationCoordinator.navigate(it, targetHost = navHost) },
         wakeWindow = wakeWindow,
     ) {
         CompositionLocalProvider(LocalPageTurnDispatcher provides pageTurnDispatcher) {
@@ -80,8 +80,7 @@ private fun DesktopMainContent() {
                 ZhihuMain(
                     navHost = navHost,
                     tabsState = tabsState,
-                    navigate = { navigationCoordinator.navigate(it) },
-                    navigateContent = { destination, targetHost -> navigationCoordinator.navigate(destination, targetHost) },
+                    navigationCoordinator = navigationCoordinator,
                     enableLandscapeListDetail = true,
                 )
                 PageTurnFab(dispatcher = pageTurnDispatcher)

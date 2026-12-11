@@ -206,32 +206,17 @@
     </string-array>
     <string-array name="reading_content_and_home">
         <item>正文排版</item>
-        <item>提椠</item>
         <item>Markdown</item>
         <item>排版恢复默认</item>
         <item>重置排版</item>
     </string-array>
-    <string-array name="reading_tiqian_markdown">
-        <item>提椠</item>
-        <item>Markdown</item>
-        <item>正文渲染</item>
-        <item>排版引擎</item>
-    </string-array>
     <string-array name="reading_math_font">
         <item>公式字体</item>
         <item>自定义数学字体</item>
-        <item>导入字体</item>
-        <item>删除字体</item>
-        <item>恢复默认字体</item>
+        <item>待实现</item>
         <item>OTF</item>
         <item>TTF</item>
         <item>MATH</item>
-    </string-array>
-    <string-array name="reading_tiqian_math_font">
-        <item>公式</item>
-        <item>数学字体</item>
-        <item>Lete</item>
-        <item>STIX</item>
     </string-array>
     <string-array name="playback_preview">
         <item>朗读预览</item>

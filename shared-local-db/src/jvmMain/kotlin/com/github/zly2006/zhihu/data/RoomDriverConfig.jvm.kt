@@ -21,5 +21,5 @@ import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 /** JVM/桌面使用 BundledSQLiteDriver 自带的原生 SQLite。 */
-actual fun <T : RoomDatabase> RoomDatabase.Builder<T>.applyPlatformDriver(): RoomDatabase.Builder<T> =
+internal actual fun <T : RoomDatabase> RoomDatabase.Builder<T>.applyPlatformDriver(): RoomDatabase.Builder<T> =
     setDriver(BundledSQLiteDriver())

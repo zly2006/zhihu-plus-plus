@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -146,7 +145,7 @@ internal fun ClickableImageWithMenu(
         ) {
             AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_OPEN_TAG),
-                text = { Text(CommentsStrings.viewImage) },
+                text = CommentsStrings.viewImage,
                 onClick = {
                     openImagePreview(imageUrl)
                     showContextMenu = false
@@ -154,7 +153,7 @@ internal fun ClickableImageWithMenu(
             )
             AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_BROWSER_TAG),
-                text = { Text(CommentsStrings.openInBrowser) },
+                text = CommentsStrings.openInBrowser,
                 onClick = {
                     openSystemUrl(imageUrl)
                     showContextMenu = false
@@ -162,7 +161,7 @@ internal fun ClickableImageWithMenu(
             )
             AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_SAVE_TAG),
-                text = { Text(CommentsStrings.saveImage) },
+                text = CommentsStrings.saveImage,
                 onClick = {
                     saveImage(imageUrl)
                     showContextMenu = false
@@ -170,7 +169,7 @@ internal fun ClickableImageWithMenu(
             )
             AppDropdownMenuItem(
                 modifier = Modifier.testTag(COMMENT_IMAGE_MENU_SHARE_TAG),
-                text = { Text(CommentsStrings.shareImage) },
+                text = CommentsStrings.shareImage,
                 onClick = {
                     showContextMenu = false
                     shareImage(imageUrl)

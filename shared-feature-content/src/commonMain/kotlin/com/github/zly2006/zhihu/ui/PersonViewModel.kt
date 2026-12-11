@@ -338,9 +338,9 @@ class PersonViewModel(
     val followingTopicsFeedModel = childModel { PeopleFollowingTopicsViewModel(person) }
     val followingColumnsFeedModel = childModel { PeopleFollowingColumnsViewModel(person) }
     val subFeedModels = listOf(
+        activitiesFeedModel,
         answersFeedModel,
         articlesFeedModel,
-        activitiesFeedModel,
         collectionsFeedModel,
         questionsFeedModel,
         pinsFeedModel,

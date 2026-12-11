@@ -167,12 +167,10 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: ./.github/actions/setup-build-inputs
-        with:
-          upstream-tools: 'false'
       - name: Check browser bridge, cache and deletion boundaries
         run: node --test misc/zhihu-web-bridge/bridge.test.mjs webApp/src/test/js/app-cache.test.cjs webApp/src/test/js/app-deletion.test.cjs
       - name: Build static Web distribution
-        run: bash ./gradlew -PzhihuUpstreamPatches=false -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDistribution --max-workers=2
+        run: bash ./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDistribution --max-workers=2
       - uses: actions/upload-artifact@v7
         with:
           name: Web production distribution
@@ -228,7 +226,7 @@ jobs:
               printf '%s\n' "$module:jvmTest: NO-SOURCE，不计为测试通过" >> "$GITHUB_STEP_SUMMARY"
             fi
           done
-          ./gradlew "${tasks[@]}" -PzhihuAndroidVariant=lite -PzhihuUpstreamPatches=true --continue --max-workers=2 --no-configuration-cache
+          ./gradlew "${tasks[@]}" -PzhihuAndroidVariant=lite --continue --max-workers=2 --no-configuration-cache
           python3 -I .github/scripts/verify-test-results.py "${reports[@]}"
 
       - name: Upload test reports
@@ -239,8 +237,6 @@ jobs:
           path: |
             shared*/build/reports
             shared*/build/test-results
-            .gradle/upstream-inputs/*/provenance.json
-          include-hidden-files: true
           if-no-files-found: error
 
   rust-verification:
@@ -295,7 +291,7 @@ jobs:
       - name: Build tokenizer AAR and test APK
         if: ${{ !cancelled() }}
         id: tokenizer_apks
-        run: ./gradlew :sentence_embeddings:assembleDebug :sentence_embeddings:assembleDebugAndroidTest -PzhihuAndroidVariant=full -PzhihuUpstreamPatches=true --max-workers=2
+        run: ./gradlew :sentence_embeddings:assembleDebug :sentence_embeddings:assembleDebugAndroidTest -PzhihuAndroidVariant=full --max-workers=2
 
       - name: Enable KVM
         if: ${{ !cancelled() && steps.tokenizer_apks.outcome == 'success' }}
@@ -314,7 +310,7 @@ jobs:
           profile: pixel_7
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: ./gradlew :sentence_embeddings:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.ml.shubham0204.sentence_embeddings.HFTokenizerInstrumentedTest -PzhihuAndroidVariant=full -PzhihuUpstreamPatches=true --max-workers=2
+          script: ./gradlew :sentence_embeddings:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.ml.shubham0204.sentence_embeddings.HFTokenizerInstrumentedTest -PzhihuAndroidVariant=full --max-workers=2
 
       - name: Verify JNI tests ran
         if: ${{ !cancelled() && steps.tokenizer_apks.outcome == 'success' }}
@@ -338,7 +334,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      # 同步约束字体自举子构建，避免额外常驻的 2 GiB Kotlin daemon。
+      # Kotlin JVM 编译使用本 job 的 in-process 预算。
       GRADLE_OPTS: -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     strategy:
       fail-fast: false
@@ -380,7 +376,7 @@ jobs:
               reports+=("$module/build/test-results/macosArm64Test")
             fi
           done
-          /usr/bin/time -lp ./gradlew "${tasks[@]}" -PzhihuAndroidVariant=lite -PzhihuUpstreamPatches=true --profile --continue --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          /usr/bin/time -lp ./gradlew "${tasks[@]}" -PzhihuAndroidVariant=lite --profile --continue --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
           python3 -I .github/scripts/verify-test-results.py "${reports[@]}"
           echo 'Native-specific suites ran here; common-only suites run on JVM.' >> "$GITHUB_STEP_SUMMARY"
 
@@ -403,7 +399,7 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           /usr/bin/time -lp ./gradlew :macosApp:packageReleaseMacosApp :macosUiDebug:verifyMacosReleaseIsolation \
-            -PzhihuAndroidVariant=lite -PzhihuUpstreamPatches=true --profile --no-daemon --max-workers=1 \
+            -PzhihuAndroidVariant=lite --profile --no-daemon --max-workers=1 \
             -Dorg.gradle.jvmargs="-Xmx5120m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
           app_bundle='macosApp/build/bin/macosArm64/releaseApp/Zhihu++.app'
           output="$RUNNER_TEMP/macos-release-acceptance"
@@ -447,9 +443,7 @@ jobs:
             macosApp/build/reports/tests/macosArm64Test/**
             macosApp/build/test-results/macosArm64Test/**
             build/reports/profile/**
-            .gradle/upstream-inputs/*/provenance.json
             ${{ runner.temp }}/macos-native-smoke/**
-          include-hidden-files: true
           if-no-files-found: error
 
   ios-simulator-build:

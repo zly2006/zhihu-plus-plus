@@ -372,19 +372,15 @@ private fun LoginWelcomeStage(
                     Spacer(Modifier.height(AppDimens.Space8))
                     Text(
                         text = AccountStrings.loginNoticeIntro,
-                        style = if (miuix) {
-                            LocalAppSkinTokens.current.footnote2
-                        } else {
-                            MaterialTheme.typography.bodyLarge
-                        },
+                        style = if (miuix) LocalAppSkinTokens.current.main else MaterialTheme.typography.bodyLarge,
                         color = secondaryTextColor(),
                     )
                     Spacer(Modifier.height(AppDimens.Space16))
                     Text(
                         text = AccountStrings.loginNoticeProgress(readNoticeCount, loginNotices.size),
-                        style = if (miuix) LocalAppSkinTokens.current.footnote2 else MaterialTheme.typography.labelLarge,
+                        style = if (miuix) LocalAppSkinTokens.current.body2 else MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = accentColor(),
+                        color = if (miuix && theme.isDarkTheme) primaryTextColor() else accentColor(),
                     )
                     Spacer(Modifier.height(AppDimens.Space4))
                     AppLinearProgress(progress = readNoticeCount.toFloat() / loginNotices.size, modifier = Modifier.fillMaxWidth())
@@ -502,7 +498,13 @@ private fun LoginNoticeRow(
                 }
             }.animateContentSize(),
         title = { Text(notice.title, modifier = Modifier.testTag("login_notice_step_${index + 1}_title")) },
-        description = { Text(notice.summary) },
+        description = {
+            if (miuix) {
+                Text(notice.summary, style = LocalAppSkinTokens.current.body2)
+            } else {
+                Text(notice.summary)
+            }
+        },
         icon = {
             if (read) {
                 AppIcon(Icons.Filled.Check, contentDescription = AccountStrings.read, tint = accentColor())
@@ -594,7 +596,7 @@ private fun LinkifiedNotice(
     Text(
         text = annotated,
         style = if (settingSkinIsMiuix()) {
-            LocalAppSkinTokens.current.footnote2
+            LocalAppSkinTokens.current.main
         } else {
             MaterialTheme.typography.bodyMedium
         },

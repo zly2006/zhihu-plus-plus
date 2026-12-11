@@ -1,10 +1,6 @@
 name: Prepare build inputs
-description: Configure Gradle and install the host SDK and locked Tiqian generation tools
+description: 配置 Gradle、宿主 SDK 与 Web 构建工具
 inputs:
-  upstream-tools:
-    description: Install locked generation tools for builds that consume Tiqian sources
-    required: false
-    default: 'true'
   native-cache-scope:
     description: Native build stage used to select the closest compatible cache
     required: false
@@ -72,22 +68,7 @@ runs:
       with:
         node-version: '24'
         package-manager-cache: false
-    - name: Read Haxe version
-      if: inputs.upstream-tools == 'true'
-      id: haxe
-      shell: bash
-      run: |
-        python -I -c 'import json; from pathlib import Path; version = json.loads(Path("gradle/upstream-sources.lock.json").read_text(encoding="utf-8"))["sources"]["tiqian-core"]["generation"]["haxeVersion"]; print("version=" + version)' >> "$GITHUB_OUTPUT"
-    - name: Set up Haxe
-      if: inputs.upstream-tools == 'true'
-      uses: krdlab/setup-haxe@18e4b483cfffca2fb8881530bf8a6cec39dac8fb
-      with:
-        haxe-version: ${{ steps.haxe.outputs.version }}
     - name: Set up Android SDK
       uses: android-actions/setup-android@v4
       with:
         packages: platform-tools
-    - name: Prepare locked generation tools
-      if: inputs.upstream-tools == 'true'
-      shell: bash
-      run: python -I .github/scripts/prepare-tiqian-toolchain.py --output "$RUNNER_TEMP/zhihu-tiqian-toolchain" --env "$GITHUB_ENV"

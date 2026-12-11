@@ -47,6 +47,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +94,7 @@ import com.github.zly2006.zhihu.reading.RegisterReadingQueueSource
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
+import com.github.zly2006.zhihu.ui.components.ActivityStatsRow
 import com.github.zly2006.zhihu.ui.components.AppBackButton
 import com.github.zly2006.zhihu.ui.components.AppBadge
 import com.github.zly2006.zhihu.ui.components.AppDimens
@@ -277,6 +279,7 @@ fun FollowScreen(
                     ),
                 ).testTag(FOLLOW_SCREEN_PAGER_TAG),
             pageNestedScrollConnection = NoOpPagerNestedScrollConnection,
+            overscrollEffect = null,
         ) { page ->
             val contentPadding = PaddingValues(
                 top = AppDimens.Space8,
@@ -376,6 +379,8 @@ private fun FollowingUsersRow(
 ) {
     val skin = LocalAppSkinTokens.current
     val navigator = LocalNavigator.current
+    val userMessages = rememberUserMessageSink()
+    val selectedUser = person?.let { current -> model.users.firstOrNull { it.actor.id == current.id } }
     FeedItemSurface {
         Row(
             modifier = Modifier
@@ -401,7 +406,7 @@ private fun FollowingUsersRow(
                 )
                 Text(
                     when {
-                        person != null -> FeedStrings.recentActivity
+                        person != null -> FeedStrings.openProfileFromSelectedAvatar
                         model.users.isNotEmpty() -> FeedStrings.followedPeopleActivity(model.users.size)
                         model.isLoading -> FeedStrings.loadingActivity
                         model.errorMessage != null -> FeedStrings.activityUnavailable
@@ -412,11 +417,19 @@ private fun FollowingUsersRow(
                 )
             }
             if (person != null) {
-                AppTextButton(
-                    text = FeedStrings.viewProfile,
-                    onClick = { navigator.onNavigate(person.copy(jumpTo = "动态")) },
-                    modifier = Modifier.testTag("following_user_open_profile"),
-                )
+                if (selectedUser != null) {
+                    val actorId = selectedUser.actor.id
+                    AppTextButton(
+                        text = if (selectedUser.isSpecialFollow) FeedStrings.cancelSpecialFollow else FeedStrings.specialFollow,
+                        onClick = {
+                            model.toggleSpecialFollow(environment, actorId) {
+                                userMessages.showMessage(FeedStrings.specialFollowUpdateFailed, UserMessageDuration.Short)
+                            }
+                        },
+                        enabled = isActive && !model.isUpdatingSpecialFollow(actorId),
+                        modifier = Modifier.testTag("following_user_special_follow"),
+                    )
+                }
             } else if (model.isLoading) {
                 AppSpinner(size = AppDimens.InlineSpinnerSize)
             } else {
@@ -444,6 +457,7 @@ private fun FollowingUsersRow(
         }
         if (model.users.isNotEmpty()) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val (specialUsers, regularUsers) = model.users.partition { it.isSpecialFollow }
                 val itemWidth = (maxWidth / 4).coerceIn(AppDimens.Space80, AppDimens.Space120)
                 LazyRow(
                     modifier = Modifier
@@ -454,39 +468,56 @@ private fun FollowingUsersRow(
                     contentPadding = PaddingValues(top = AppDimens.Space8),
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
                 ) {
-                    items(model.users, key = { it.actor.id }) { user ->
-                        val isSelected = user.actor.id == person?.id
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .width(itemWidth)
-                                .testTag("following_users_item_${user.actor.id}")
-                                .semantics {
-                                    selected = isSelected
-                                    stateDescription = if (user.unreadCount > 0) FeedStrings.unreadActivity(user.unreadCount) else FeedStrings.activityRead
-                                }.contentClickable(enabled = isActive) {
-                                    onSelectionChange(user.actor)
-                                    model.markRead(environment, user.actor.id)
-                                }.background(if (isSelected) skin.secondaryVariant else Color.Transparent)
-                                .padding(vertical = AppDimens.Space4),
-                        ) {
-                            BadgedBox(badge = { if (user.unreadCount > 0) AppBadge() }) {
-                                AsyncImage(
-                                    model = user.actor.avatarUrl,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AppDimens.Space56).clip(CircleShape),
+                    listOf(specialUsers, regularUsers).forEachIndexed { index, group ->
+                        if (index == 1 && specialUsers.isNotEmpty() && group.isNotEmpty()) {
+                            item(key = "special_follow_divider") {
+                                VerticalDivider(
+                                    modifier = Modifier.padding(top = AppDimens.Space4).height(AppDimens.Space56).testTag("following_users_special_follow_divider"),
+                                    thickness = AppDimens.DividerThickness,
+                                    color = skin.outline,
                                 )
                             }
-                            Spacer(Modifier.height(AppDimens.Space8))
-                            Text(
-                                text = user.actor.name,
-                                style = skin.footnote2,
-                                color = if (isSelected) skin.onSecondaryVariant else skin.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                        }
+                        items(group, key = { it.actor.id }) { user ->
+                            val isSelected = user.actor.id == person?.id
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .width(itemWidth)
+                                    .testTag("following_users_item_${user.actor.id}")
+                                    .semantics {
+                                        selected = isSelected
+                                        val readStatus = if (user.unreadCount > 0) FeedStrings.unreadActivity(user.unreadCount) else FeedStrings.activityRead
+                                        stateDescription = if (user.isSpecialFollow) FeedStrings.priorityActivityState(readStatus) else readStatus
+                                    }.contentClickable(enabled = isActive, onClickLabel = FeedStrings.viewProfile.takeIf { isSelected }) {
+                                        val actor = user.actor
+                                        if (isSelected) {
+                                            navigator.onNavigate(Person(actor.id, actor.urlToken, actor.name))
+                                        } else {
+                                            onSelectionChange(actor)
+                                            model.markRead(environment, actor.id)
+                                        }
+                                    }.background(if (isSelected) skin.secondaryVariant else Color.Transparent)
+                                    .padding(vertical = AppDimens.Space4),
+                            ) {
+                                BadgedBox(badge = { if (user.unreadCount > 0) AppBadge() }) {
+                                    AsyncImage(
+                                        model = user.actor.avatarUrl,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(AppDimens.Space56).clip(CircleShape),
+                                    )
+                                }
+                                Spacer(Modifier.height(AppDimens.Space8))
+                                Text(
+                                    text = user.actor.name,
+                                    style = skin.footnote2,
+                                    color = if (isSelected) skin.onSecondaryVariant else skin.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
@@ -643,11 +674,20 @@ private fun FollowFeedScreen(
                 loadError = { viewModel.errorMessage },
                 onRetry = { viewModel.retry(environment) },
             ) { item ->
+                val activityTarget = if (page == 1 && !item.isFiltered) {
+                    when (val target = item.feed?.target) {
+                        is Feed.AnswerTarget, is Feed.ArticleTarget, is Feed.PinTarget, is Feed.VideoTarget -> target
+                        else -> null
+                    }
+                } else {
+                    null
+                }
                 FeedCard(
                     item = item,
                     readingQueueSourceId = readingQueueSourceId.takeIf { isActive },
                     modifier = Modifier.testTag("$itemTagPrefix${item.stableKey}"),
                     showSourceLabel = !recommendation,
+                    detailsContent = activityTarget?.let { target -> { FollowActivityDetails(target) } },
                     menuItems = { dismissMenu ->
                         AppDropdownMenuItem(
                             text = { Text(FeedStrings.blockUser) },
@@ -711,5 +751,21 @@ private fun FollowFeedScreen(
                 feedAuthorBlockRequest = null
             },
         )
+    }
+}
+
+@Composable
+private fun FollowActivityDetails(target: Feed.Target) {
+    val skin = LocalAppSkinTokens.current
+    Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Space4)) {
+        Text(target.description(), style = skin.footnote2, color = skin.onSurfaceVariantSummary)
+        // 强制默认为零的字段无法区分未下发；不把缺失值画成真实计数。
+        when (target) {
+            is Feed.AnswerTarget -> ActivityStatsRow(target.voteupCount.takeIf { it >= 0 }, target.favoriteCount.takeIf { it > 0 }, target.commentCount.takeIf { it >= 0 })
+            is Feed.ArticleTarget -> ActivityStatsRow(target.voteupCount.takeIf { it > 0 }, target.favoriteCount.takeIf { it > 0 }, target.commentCount.takeIf { it > 0 })
+            is Feed.PinTarget -> ActivityStatsRow(target.likeCount.takeIf { it > 0 }, target.favoriteCount.takeIf { it > 0 }, target.commentCount.takeIf { it > 0 })
+            is Feed.VideoTarget -> ActivityStatsRow(target.voteCount.takeIf { it >= 0 }, null, target.commentCount.takeIf { it >= 0 })
+            is Feed.QuestionTarget -> Unit
+        }
     }
 }

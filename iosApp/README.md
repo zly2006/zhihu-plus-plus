@@ -4,7 +4,7 @@ SwiftUI 嵌入一个 `ComposeUIViewController`，启动页、主题、页面、�
 
 ## 构建
 
-使用 Apple Silicon macOS、Xcode 27、正式 Temurin JDK 25 和项目要求的 Android SDK；Kotlin 2.5.0 的官方测试基线及仓库较新工具版本的验证边界见[构建环境](../docs/development.md#构建环境)。按[上游补丁维护](../docs/development.md#上游补丁维护)准备工具链，并确保 Xcode Run Script 可访问。直接打开 `ZhihuPlusPlus.xcodeproj`，无需生成工程或安装 CocoaPods。
+使用 Apple Silicon macOS、Xcode 27、正式 Temurin JDK 25 和项目要求的 Android SDK；Kotlin 2.5.0 的官方测试基线及仓库较新工具版本的验证边界见[构建环境](../docs/development.md#构建环境)。确保 Xcode Run Script 可访问上述构建工具。直接打开 `ZhihuPlusPlus.xcodeproj`，无需生成工程或安装 CocoaPods。
 
 工程默认 Full；Lite 使用独立应用标识 `com.github.zly2006.zhihu.ios.lite`，不含 NLP。两种包型共用导航、布局和 `miuixThemeMain`，均可切换 Material 3 Expressive / Miuix，默认 Material 3 Expressive。
 
@@ -46,9 +46,9 @@ Xcode 配置通过 `ZHIHU_IOS_VARIANT` 向 Gradle 传递 `-PzhihuIosVariant=full
 
 设备 Release 统一通过 [ios-device-build.yml](../.github/workflows/ios-device-build.yml) 验收，供 Build Check 与发布流程复用：在 Apple Silicon `xcode-27` 链接优化的 `Release` / `ReleaseLite` / `iosArm64`，检查应用身份、arm64、资源及调试协议隔离，生成并校验 unsigned IPA 的结构、CRC 和内容，不在 PR 中重复执行。
 
-设备 Full / Lite 的实际 Gradle 堆分别为 5 / 4 GiB，metaspace 上限 1 GiB；脚本仍严格要求宿主物理内存不小于“堆 + 2 GiB”，即 Full 至少 7 GiB、Lite 至少 6 GiB。每次仅一个 worker，Kotlin JVM 编译限定 `in-process`（含字体自举子构建），CI 的 Xcode Run Script 使用 `--no-daemon`，同步完成 Gradle 后再编译 Swift 与最终链接；本地默认不变。保留单阶段 9000 秒及设备 job 180 分钟超时、GC 日志、profile、timings 和 `host-budget.json`。预算通过不代表编译一定够用，尤其 Full 优化链接和字体自举的额外进程仍可能 OOM；`heapMeasured=false` 表示未实测，需以完整 Apple 构建验证，不降优化级别、跳校验或混用 Full/Lite 产物。
+设备 Full / Lite 的实际 Gradle 堆分别为 5 / 4 GiB，metaspace 上限 1 GiB；脚本仍严格要求宿主物理内存不小于“堆 + 2 GiB”，即 Full 至少 7 GiB、Lite 至少 6 GiB。每次仅一个 worker，Kotlin JVM 编译限定 `in-process`，CI 的 Xcode Run Script 使用 `--no-daemon`，同步完成 Gradle 后再编译 Swift 与最终链接；本地默认不变。保留单阶段 9000 秒及设备 job 180 分钟超时、GC 日志、profile、timings 和 `host-budget.json`。预算通过不代表编译一定够用，尤其 Full 优化链接仍可能 OOM；`heapMeasured=false` 表示未实测，需以完整 Apple 构建验证，不降优化级别、跳校验或混用 Full/Lite 产物。
 
-`Pull Request Check` 默认不运行 iOS。`checks=ios` 单独验收 Full 模拟器；`checks=all` 配合 `apple_release` 额外验收 macOS Release 和 iOS Simulator，聚合门禁要求所有已选阶段成功。Apple Silicon `xcode-27` 的构建 job 在临时工程副本生成 XCTest target，执行 Debug `build-for-testing`，按唯一 `.xctestrun` 归档应用、测试宿主和依赖。测试 job 不安装 Gradle/Haxe，以 `test-without-building` 在本任务创建的 Simulator 检查 Full 游客登录说明展开/收起、进入外观及返回；不用真实账号或生产调试协议，结束后删除该 Simulator。CI 不单独打包 Lite 模拟器，Lite 设备交付校验不代表其模拟器行为已通过。
+`Pull Request Check` 默认不运行 iOS。`checks=ios` 单独验收 Full 模拟器；`checks=all` 配合 `apple_release` 额外验收 macOS Release 和 iOS Simulator，聚合门禁要求所有已选阶段成功。Apple Silicon `xcode-27` 的构建 job 在临时工程副本生成 XCTest target，执行 Debug `build-for-testing`，按唯一 `.xctestrun` 归档应用、测试宿主和依赖。测试 job 不安装 Gradle，以 `test-without-building` 在本任务创建的 Simulator 检查 Full 游客登录说明展开/收起、进入外观及返回；不用真实账号或生产调试协议，结束后删除该 Simulator。CI 不单独打包 Lite 模拟器，Lite 设备交付校验不代表其模拟器行为已通过。
 
 脚本阶段参数为 `--stage release|simulator-build|simulator-test`，模拟器阶段另需 `--handoff`。Simulator 证据位于 Actions 制品 `iOS Acceptance-simulator-build-<attempt>`、`iOS Acceptance-simulator-test-<attempt>`；设备包由调用流程按包型上传 IPA、`SHA256SUMS` 及诊断制品。Simulator 以实际 XCTest 结果为准，失败阶段也可能上传诊断制品。
 

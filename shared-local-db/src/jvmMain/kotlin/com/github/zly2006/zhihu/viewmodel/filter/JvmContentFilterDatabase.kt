@@ -20,6 +20,6 @@ package com.github.zly2006.zhihu.viewmodel.filter
 import androidx.room3.Room
 import java.io.File
 
-fun openContentFilterDatabase(databaseFile: File): RoomContentFilterDatabase = buildContentFilterDatabase(
+fun openContentFilterDatabase(databaseFile: File): ContentFilterDatabase = buildContentFilterDatabase(
     Room.databaseBuilder<RoomContentFilterDatabase>(name = databaseFile.absolutePath),
 )

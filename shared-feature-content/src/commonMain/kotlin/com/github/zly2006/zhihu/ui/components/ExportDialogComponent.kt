@@ -51,6 +51,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
+import com.github.zly2006.zhihu.util.ARTICLE_EXPORT_IMAGE_WIDTH_KEY
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -65,19 +68,28 @@ fun ExportDialogComponent(
     onDismiss: () -> Unit,
     onExportPdf: suspend (includeAppAttribution: Boolean, onComplete: (Boolean) -> Unit) -> Unit,
     onExportHtml: suspend (includeAppAttribution: Boolean, onComplete: (Boolean) -> Unit) -> Unit,
-    onExportImage: suspend (includeAppAttribution: Boolean, onComplete: (Boolean) -> Unit) -> Unit,
+    onExportImage: suspend (
+        includeAppAttribution: Boolean,
+        width: ArticleExportImageWidth,
+        onComplete: (Boolean) -> Unit,
+    ) -> Unit,
     onExportMarkdown: suspend () -> Boolean,
     onExportImageWithComments: suspend (
         commentCount: Int,
         includeAppAttribution: Boolean,
+        width: ArticleExportImageWidth,
         onComplete: (Boolean) -> Unit,
     ) -> Unit,
 ) {
     if (showDialog) {
         val coroutineScope = rememberCoroutineScope()
+        val settings = rememberSettingsStore()
         val commentCount = rememberSliderState(value = 3f, steps = 9, trackRange = 0f..10f)
         var isExporting by remember { mutableStateOf(false) }
         var includeAppAttribution by remember { mutableStateOf(true) }
+        var imageWidth by remember(settings) {
+            mutableStateOf(ArticleExportImageWidth.fromSetting(settings.getStringOrNull(ARTICLE_EXPORT_IMAGE_WIDTH_KEY)))
+        }
 
         AppAlertDialog(
             onDismissRequest = { if (!isExporting) onDismiss() },
@@ -199,7 +211,7 @@ fun ExportDialogComponent(
                                 isExporting = true
                                 coroutineScope.launch {
                                     try {
-                                        onExportImage(includeAppAttribution) { success ->
+                                        onExportImage(includeAppAttribution, imageWidth) { success ->
                                             if (success) {
                                                 onDismiss()
                                             }
@@ -313,7 +325,7 @@ fun ExportDialogComponent(
                                 isExporting = true
                                 coroutineScope.launch {
                                     try {
-                                        onExportImageWithComments(commentCount.value.roundToInt(), includeAppAttribution) { success ->
+                                        onExportImageWithComments(commentCount.value.roundToInt(), includeAppAttribution, imageWidth) { success ->
                                             if (success) {
                                                 onDismiss()
                                             }
@@ -348,6 +360,29 @@ fun ExportDialogComponent(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    /** 两种图片导出共用；只改变每行字数，其余排版不变。 */
+                    Text(
+                        text = ContentStrings.exportImageWidth,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    )
+                    AppSegmentedControl(
+                        options = listOf(
+                            ContentStrings.exportImageWidthNarrow,
+                            ContentStrings.exportImageWidthStandard,
+                            ContentStrings.exportImageWidthWide,
+                        ),
+                        selectedIndex = imageWidth.ordinal,
+                        onSelect = { index ->
+                            imageWidth = ArticleExportImageWidth.entries[index]
+                            settings.putString(ARTICLE_EXPORT_IMAGE_WIDTH_KEY, imageWidth.name)
+                        },
+                        enabled = isImageExportSupported && !isExporting,
+                    )
 
                     Spacer(modifier = Modifier.height(16.dp))
 

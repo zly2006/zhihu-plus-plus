@@ -4,61 +4,61 @@
       <verify-metadata>true</verify-metadata>
       <verify-signatures>false</verify-signatures>
       <trusted-artifacts>
-         <!-- Only the three MIUIX icon components below have reviewed checksums. -->
+         <!-- Verify published MIUIX Symbol artifacts, including the shared Kotlin archive. -->
          <trust group="^(?!top\.yukonga\.miuix\.kmp$).*$" regex="true"/>
-         <trust group="^top\.yukonga\.miuix\.kmp$" name="^(?!miuix-icons(-android|-desktop)?$).*$" regex="true"/>
+         <trust group="^top\.yukonga\.miuix\.kmp$" name="^(?!miuix-icons(-symbol)?(-android|-desktop)?$).*$" regex="true"/>
       </trusted-artifacts>
    </configuration>
    <components>
-      <component group="top.yukonga.miuix.kmp" name="miuix-icons" version="0.9.5-beta03">
-         <artifact name="miuix-icons-0.9.5-beta03.jar">
-            <sha256 value="3c27c09d1993f1806a37f6a7a42694dc6ddece5651dccecb1055c19d59d0242e"/>
+      <component group="top.yukonga.miuix.kmp" name="miuix-icons-symbol" version="0.9.5-rc06">
+         <artifact name="miuix-icons-symbol-0.9.5-rc06-sources.jar">
+            <sha256 value="7f3b611d63c881affed79d93c57e2adf5a6cc0691a1ef72897202bd62482d923"/>
          </artifact>
-         <artifact name="miuix-icons-metadata-0.9.5-beta03.jar">
-            <sha256 value="3c27c09d1993f1806a37f6a7a42694dc6ddece5651dccecb1055c19d59d0242e"/>
+         <artifact name="miuix-icons-symbol-0.9.5-rc06.kar.xz">
+            <sha256 value="171f1a478bb8beb1d7f0b70c02921f81def6f4f28b5516b8e889354a6fde03fd"/>
          </artifact>
-         <artifact name="miuix-icons-0.9.5-beta03-sources.jar">
-            <sha256 value="8387a980fb1791191f25f7c0aafe829846cc431343cbd88615161c73e5539b53"/>
+         <artifact name="miuix-icons-symbol-0.9.5-rc06.module">
+            <sha256 value="3c5854bc3506c3f6037a310ab04b73bc85fb4c1c48709ac9ccd1e43b9c813e22"/>
          </artifact>
-         <artifact name="miuix-icons-kotlin-0.9.5-beta03-sources.jar">
-            <sha256 value="8387a980fb1791191f25f7c0aafe829846cc431343cbd88615161c73e5539b53"/>
+         <artifact name="miuix-icons-symbol-0.9.5-rc06.pom">
+            <sha256 value="25fd75c21e4212291ec50fb7156923fd15b4a8d41ad55090200034f68cfb9c78"/>
          </artifact>
-         <artifact name="miuix-icons-0.9.5-beta03.module">
-            <sha256 value="9b556744edf0beb42cdc512080fa7cf264645caa148091b49a42e44f40a070ce"/>
+         <artifact name="miuix-icons-symbol-kotlin-0.9.5-rc06-sources.jar">
+            <sha256 value="7f3b611d63c881affed79d93c57e2adf5a6cc0691a1ef72897202bd62482d923"/>
          </artifact>
-         <artifact name="miuix-icons-0.9.5-beta03.pom">
-            <sha256 value="33aeb9783cabcb9922282d6b42f8d377d277120a67606887ab89f67d2ef730a6"/>
-         </artifact>
-      </component>
-      <component group="top.yukonga.miuix.kmp" name="miuix-icons-android" version="0.9.5-beta03">
-         <artifact name="miuix-icons.aar">
-            <sha256 value="d3e87114681a5c4d2e83b47b011a905df9f52ecd0514473457ad90f511db3bca"/>
-         </artifact>
-         <artifact name="miuix-icons-android-0.9.5-beta03-sources.jar">
-            <sha256 value="8387a980fb1791191f25f7c0aafe829846cc431343cbd88615161c73e5539b53"/>
-         </artifact>
-         <artifact name="miuix-icons-android-0.9.5-beta03.aar">
-            <sha256 value="d3e87114681a5c4d2e83b47b011a905df9f52ecd0514473457ad90f511db3bca"/>
-         </artifact>
-         <artifact name="miuix-icons-android-0.9.5-beta03.module">
-            <sha256 value="f5211e2d337e0159d288df6dc1e9180a436f7b028011c59f6b124f25c64898a4"/>
-         </artifact>
-         <artifact name="miuix-icons-android-0.9.5-beta03.pom">
-            <sha256 value="ae883c1c5705ba167944a086bb0596ce535d92250d1a241d62648e777e647614"/>
+         <artifact name="miuix-icons-symbol.kar.xz">
+            <sha256 value="171f1a478bb8beb1d7f0b70c02921f81def6f4f28b5516b8e889354a6fde03fd"/>
          </artifact>
       </component>
-      <component group="top.yukonga.miuix.kmp" name="miuix-icons-desktop" version="0.9.5-beta03">
-         <artifact name="miuix-icons-desktop-0.9.5-beta03-sources.jar">
-            <sha256 value="8387a980fb1791191f25f7c0aafe829846cc431343cbd88615161c73e5539b53"/>
+      <component group="top.yukonga.miuix.kmp" name="miuix-icons-symbol-android" version="0.9.5-rc06">
+         <artifact name="miuix-icons-symbol-android-0.9.5-rc06-sources.jar">
+            <sha256 value="7f3b611d63c881affed79d93c57e2adf5a6cc0691a1ef72897202bd62482d923"/>
          </artifact>
-         <artifact name="miuix-icons-desktop-0.9.5-beta03.jar">
-            <sha256 value="743484d3093aa5b9e41b0fa357490fb0e38c82047df5e185e9515627937cb205"/>
+         <artifact name="miuix-icons-symbol-android-0.9.5-rc06.aar">
+            <sha256 value="c8c541387c581d4252db963ae149ddf0720de81d869affe2889143c05d9a8708"/>
          </artifact>
-         <artifact name="miuix-icons-desktop-0.9.5-beta03.module">
-            <sha256 value="a89836c7ddbf2d9bfc3dccf1186cf1e154bd9cacd2b2ce688be46241e8d7fe76"/>
+         <artifact name="miuix-icons-symbol-android-0.9.5-rc06.module">
+            <sha256 value="66522319bc9d72322d3c4738b9c4590c757aa0d64727cb8d272ea7dc7fc7ed05"/>
          </artifact>
-         <artifact name="miuix-icons-desktop-0.9.5-beta03.pom">
-            <sha256 value="bcb61c341dcabd7098b2c59dd631ab62a34a5cdad0c8f0da6a54d005b148acab"/>
+         <artifact name="miuix-icons-symbol-android-0.9.5-rc06.pom">
+            <sha256 value="9f8b46ba1d7af32a6fd2bbd3aa62abe7ddf41babc0ff59089c324b638e1a1135"/>
+         </artifact>
+         <artifact name="miuix-icons-symbol.aar">
+            <sha256 value="c8c541387c581d4252db963ae149ddf0720de81d869affe2889143c05d9a8708"/>
+         </artifact>
+      </component>
+      <component group="top.yukonga.miuix.kmp" name="miuix-icons-symbol-desktop" version="0.9.5-rc06">
+         <artifact name="miuix-icons-symbol-desktop-0.9.5-rc06-sources.jar">
+            <sha256 value="7f3b611d63c881affed79d93c57e2adf5a6cc0691a1ef72897202bd62482d923"/>
+         </artifact>
+         <artifact name="miuix-icons-symbol-desktop-0.9.5-rc06.jar">
+            <sha256 value="3dae3fbe24a05896498490782d646658003ce6cf74920bfde25d7c8d7b7fe436"/>
+         </artifact>
+         <artifact name="miuix-icons-symbol-desktop-0.9.5-rc06.module">
+            <sha256 value="eef069dd5cb571fd7fc32cad69f5c3cb5eb7cdfb4796b0203496c97a41b2537f"/>
+         </artifact>
+         <artifact name="miuix-icons-symbol-desktop-0.9.5-rc06.pom">
+            <sha256 value="df58f869cc86b7462bb5924ef34adb0e77fa8a3295745de92add89a8a916ed78"/>
          </artifact>
       </component>
    </components>

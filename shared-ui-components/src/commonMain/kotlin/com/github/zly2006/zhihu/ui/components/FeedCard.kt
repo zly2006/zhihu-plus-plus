@@ -103,6 +103,7 @@ fun FeedCard(
     /** 卡片点击执行原地操作（例如批量选择）时，用实际命令代替「查看内容」。 */
     previewActionLabel: String? = null,
     previewActionEnabled: Boolean = true,
+    detailsContent: (@Composable () -> Unit)? = null,
     /**
      * 默认点击行为：优先跳转到信息流条目的详情页；如果只能识别为外链则打开外链，否则提示暂不支持。
      */
@@ -177,6 +178,7 @@ fun FeedCard(
                 showSourceLabel = showSourceLabel,
                 titleTrailingContent = titleTrailingContent,
                 prominentMetadata = prominentMetadata,
+                detailsContent = detailsContent,
             )
         }
     }

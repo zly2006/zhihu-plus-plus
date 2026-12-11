@@ -62,7 +62,6 @@ import com.github.zly2006.zhihu.navigation.EmptyDetail
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Login
 import com.github.zly2006.zhihu.navigation.MainTabs
-import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Navigator
 import com.github.zly2006.zhihu.navigation.isListPaneDestination
 import com.github.zly2006.zhihu.navigation.isSystemContactUri
@@ -77,11 +76,13 @@ import com.github.zly2006.zhihu.ui.components.AppOverlayBlurController
 import com.github.zly2006.zhihu.ui.components.AppOverlayHost
 import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.BindRefreshShortcutPanes
+import com.github.zly2006.zhihu.ui.components.DEFAULT_PAGE_TRANSITION_PRESET
 import com.github.zly2006.zhihu.ui.components.LocalAppGlassEnabled
 import com.github.zly2006.zhihu.ui.components.LocalAppOverlayBlurController
 import com.github.zly2006.zhihu.ui.components.LocalNavHostLifecycleOwner
 import com.github.zly2006.zhihu.ui.components.appNavSwipeDismiss
 import com.github.zly2006.zhihu.ui.components.appNavTransition
+import com.github.zly2006.zhihu.ui.components.resolvePageTransitionPreset
 import com.github.zly2006.zhihu.ui.navigation.AppNavDisplay
 import com.github.zly2006.zhihu.ui.navigation.AppNavHost
 import com.github.zly2006.zhihu.ui.navigation.LocalAppNavEntry
@@ -100,8 +101,7 @@ fun ZhihuMain(
     modifier: Modifier = Modifier,
     navHost: AppNavHost,
     tabsState: ZhihuMainTabsState,
-    navigate: (NavDestination) -> Unit,
-    navigateContent: (NavDestination, AppNavHost) -> Unit = { destination, _ -> navigate(destination) },
+    navigationCoordinator: ZhihuMainNavigationCoordinator,
     openWebPage: ((String) -> Unit)? = null,
     enableLandscapeListDetail: Boolean = false,
     isListDetailCapable: Boolean = true,
@@ -130,7 +130,7 @@ fun ZhihuMain(
         getBoolean("enable_predictive_back", true)
     }
     val pageTransition by rememberObservedSetting(settings, PAGE_TRANSITION_PREFERENCE_KEY) {
-        getString(PAGE_TRANSITION_PREFERENCE_KEY, "miuix")
+        resolvePageTransitionPreset(getString(PAGE_TRANSITION_PREFERENCE_KEY, DEFAULT_PAGE_TRANSITION_PRESET))
     }
     val swipeBack = if (predictiveBackEnabled) {
         appNavSwipeDismiss(layoutDirection == LayoutDirection.Rtl)
@@ -166,39 +166,40 @@ fun ZhihuMain(
         isListDetailCapable = isListDetailCapable,
         landscapeListDetailEnabled = preferenceState.landscapeListDetailEnabled,
     )
-    val currentDestination = panes.currentDestination
+    val stacks = panes.stacks
+    val currentDestination = stacks.currentDestination
     val detailEntryId = detailHost.topEntryId
-    val refreshPrimaryEntry = if (panes.showDetailPane || panes.hasMainReadingListContext) detailEntryId else panes.currentEntryId
+    val refreshPrimaryEntry = if (panes.showDetailPane || panes.hasMainReadingListContext) detailEntryId else stacks.currentEntryId
     val refreshSecondaryEntry = when {
-        (panes.showListDetail && panes.showDetailPane) || panes.showMainReadingListContext -> panes.currentEntryId
-        panes.showMainStackListDetail && currentDestination != Login -> panes.mainListEntry?.id
+        (panes.showListDetail && panes.showDetailPane) || panes.showMainReadingListContext -> stacks.currentEntryId
+        panes.showMainStackListDetail && currentDestination != Login -> stacks.mainListEntry?.id
+        panes.showDetailStackListDetail -> stacks.detailListEntry?.id
         else -> null
     }
     BindRefreshShortcutPanes(refreshPrimaryEntry, refreshSecondaryEntry) {
-        navHost.topEntryId == panes.currentEntryId &&
+        navHost.topEntryId == stacks.currentEntryId &&
             detailHost.topEntryId == detailEntryId &&
-            paneState.detailOwnerEntryId == panes.detailOwnerEntryId &&
+            paneState.detailOwnerEntryId == stacks.detailOwnerEntryId &&
             overlayBlurController.openedOverlayCount == 0 &&
-            (refreshSecondaryEntry == null || navHost.containsEntry(refreshSecondaryEntry))
+            (refreshSecondaryEntry == null || navHost.containsEntry(refreshSecondaryEntry) || detailHost.containsEntry(refreshSecondaryEntry))
     }
     val mainPaneLifecycleOwner = rememberLifecycleOwner(
-        maxLifecycle = if (panes.hasMainReadingListContext && !panes.isLargeLandscape) Lifecycle.State.CREATED else Lifecycle.State.RESUMED,
+        maxLifecycle = if (panes.mainPaneVisible) Lifecycle.State.RESUMED else Lifecycle.State.CREATED,
     )
-    val detailPaneVisible = !panes.showMainStackListDetail && (panes.showListDetail || panes.showDetailPane || panes.hasMainReadingListContext)
 
     /** 两栏同时可见时只让较晚打开的一栏接收返回，详情栏只剩占位页时仍由主栈处理。 */
-    val detailPaneTakesBack = detailPaneVisible && panes.hasOpenSecondaryDetail && panes.detailPaneHandlesBack
+    val detailPaneTakesBack = panes.detailPaneVisible && panes.hasOpenSecondaryDetail && panes.detailPaneHandlesBack
     val mainPaneDispatcherOwner = rememberNavigationEventDispatcherOwner(
-        enabled = !detailPaneTakesBack,
+        enabled = panes.mainPaneVisible && !detailPaneTakesBack,
         parent = LocalNavigationEventDispatcherOwner.current,
     )
-    LaunchedEffect(panes.currentEntryId, panes.detailOwnerEntryId, detailEntryId) {
+    LaunchedEffect(stacks.currentEntryId, stacks.detailOwnerEntryId, detailEntryId) {
         /** 主栈退掉打开详情的页面后，详情栈只退到仍有来源的那一层。 */
         while (paneState.detailOwnerEntryId?.let(navHost::containsEntry) == false && detailHost.back()) { }
         paneState.pruneDetailOwners()
     }
-    val router = remember(navHost, detailHost, paneState, panes, navigate, navigateContent) {
-        ZhihuMainRouter(navHost, detailHost, paneState, panes, navigate, navigateContent)
+    val router = remember(navHost, detailHost, paneState, panes, navigationCoordinator) {
+        ZhihuMainRouter(navHost, detailHost, paneState, panes, navigationCoordinator)
     }
 
     val isReadingPlayerExpanded = readingPlayerState.hasSession &&
@@ -218,7 +219,6 @@ fun ZhihuMain(
     val tabs = rememberZhihuMainTabs(
         state = tabsState,
         navHost = navHost,
-        detailHost = detailHost,
         layout = panes,
         animatePageScroll = predictiveBackEnabled,
         onTabClicked = { readingUi.isExpandedByUser = false },
@@ -226,12 +226,12 @@ fun ZhihuMain(
     val playerEntryId = if (panes.showDetailPane || (panes.hasMainReadingListContext && !panes.isLargeLandscape)) {
         detailHost.topEntryId
     } else {
-        panes.currentEntryId
+        stacks.currentEntryId
     }
     val compactBottomBarHeight = if (readingPlayerState.hasSession && !isReadingPlayerExpanded) {
         maxOf(
             playerEntryId?.let { readingUi.bottomBarHeightReaders[it]?.invoke() } ?: 0.dp,
-            if (playerEntryId == panes.currentEntryId && panes.showMainNavigation && showMainNavigationBar && !panes.sideRailEligible && (!autoHideBottomBar || tabs.state.isBottomBarVisible)) {
+            if (playerEntryId == stacks.currentEntryId && panes.showMainNavigation && showMainNavigationBar && !panes.sideRailEligible && (!autoHideBottomBar || tabs.state.isBottomBarVisible)) {
                 with(density) { tabs.state.navigationBarHeightPx.toDp() }
             } else {
                 0.dp
@@ -247,7 +247,7 @@ fun ZhihuMain(
     val mainPaneNavigator = Navigator(
         onNavigate = navigateWithWebPageOpener(openWebPage, router::navigateFromMainPane),
         onNavigateBack = navHost::back,
-        onNavigateTopLevel = tabs.navigateTopLevel,
+        onReplace = router::replaceFromMainPane,
     )
 
     val platformUriHandler = LocalUriHandler.current
@@ -298,10 +298,10 @@ fun ZhihuMain(
                         .toDp()
                 }
                 val detailPaneStart = containerWidth - detailPaneWidth
-                if (panes.showListDetail || !panes.showDetailPane) {
+                Box(Modifier.retainVisibleConstraints(panes.mainPaneVisible)) {
                     paneStateHolder.SaveableStateProvider("list") {
                         AppScaffold(
-                            modifier = if (panes.hasMainReadingListContext && !panes.isLargeLandscape) Modifier.size(0.dp) else Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize(),
                         ) { innerPadding ->
                             CompositionLocalProvider(
                                 LocalArticleNavHost provides navHost,
@@ -321,16 +321,16 @@ fun ZhihuMain(
                                     onBack = navHost::onBack,
                                     transition = navTransition,
                                     effects = if (panes.isLargeLandscape) navEffects.copy(enableCornerClip = false, dimAmount = 0f) else navEffects,
-                                    interactiveEntryId = if (panes.showMainStackListDetail && currentDestination != Login) panes.mainListEntry?.id else null,
+                                    interactiveEntryId = if (panes.showMainStackListDetail && currentDestination != Login) stacks.mainListEntry?.id else null,
                                     entryTransition = if (panes.isLargeLandscape) {
                                         { entry, base ->
                                             val entryIndex = navHost.pageEntries.indexOfFirst { it.id == entry.id }
                                             val isRight = entry.destination != Login &&
                                                 (panes.showMainStackListDetail || panes.showMainReadingListContext) &&
-                                                (entryIndex < 0 || entryIndex >= panes.mainDetailStartIndex)
+                                                (entryIndex < 0 || entryIndex >= stacks.mainDetailStartIndex)
                                             listDetailEntryTransition(
                                                 base = base,
-                                                isLeft = panes.showMainStackListDetail && entry.id == panes.mainListEntry?.id,
+                                                isLeft = panes.showMainStackListDetail && entry.id == stacks.mainListEntry?.id,
                                                 isRight = isRight,
                                                 paneWidth = when {
                                                     isRight -> detailPaneWidth
@@ -354,7 +354,9 @@ fun ZhihuMain(
                                                 layout = panes,
                                                 tabs = tabs,
                                                 listPaneWidth = listPaneWidth,
-                                                navigate = navigateWithWebPageOpener(openWebPage, navigate),
+                                                navigate = navigateWithWebPageOpener(openWebPage) { destination ->
+                                                    navigationCoordinator.navigate(destination, targetHost = navHost)
+                                                },
                                                 content = content,
                                             )
                                         }
@@ -385,16 +387,22 @@ fun ZhihuMain(
                     }
                 }
 
-                if (panes.showListDetail || panes.showDetailPane || panes.showMainStackListDetail || panes.hasMainReadingListContext || panes.hasOpenSecondaryDetail || panes.detailTop == null) {
+                if (panes.showListDetail || panes.showDetailPane || panes.showMainStackListDetail || panes.hasMainReadingListContext || panes.hasOpenSecondaryDetail || stacks.detailTop == null) {
                     paneStateHolder.SaveableStateProvider("detail") {
                         /** 隐藏时保存导航子树，独立窗口随所属页面暂停；改宽只调整原宿主布局。 */
                         Box(if (panes.showListDetail || panes.showDetailPane || panes.showMainStackListDetail || panes.hasMainReadingListContext) Modifier.fillMaxSize() else Modifier.size(0.dp)) {
                             if (!panes.showMainStackListDetail || panes.hasOpenSecondaryDetail) {
                                 ZhihuMainDetailPane(
-                                    visible = detailPaneVisible,
+                                    visible = panes.detailPaneVisible,
                                     handlesBack = detailPaneTakesBack,
-                                    isDualPaneReading = panes.showListDetail,
+                                    paneState = paneState,
+                                    layout = panes,
+                                    tabs = tabs,
+                                    listPaneWidth = listPaneWidth,
+                                    detailPaneWidth = detailPaneWidth,
+                                    detailPaneStart = detailPaneStart,
                                     modifier = when {
+                                        panes.showDetailStackListDetail -> Modifier.fillMaxSize()
                                         panes.showMainReadingListContext ->
                                             Modifier
                                                 .align(Alignment.CenterStart)
@@ -413,7 +421,7 @@ fun ZhihuMain(
                                     navigator = Navigator(
                                         onNavigate = navigateWithWebPageOpener(openWebPage, router::navigateFromDetailPane),
                                         onNavigateBack = detailHost::back,
-                                        onNavigateTopLevel = tabs.navigateTopLevel,
+                                        onReplace = router::replaceFromDetailPane,
                                     ),
                                     selectedContentDestination = panes.selectedContentDestination,
                                     navTransition = navTransition,
@@ -428,7 +436,7 @@ fun ZhihuMain(
                 }
 
                 /** 与两栏同级且后绘制，使拖拽层先命中并向下共享输入；浮动栏仍在它之上。 */
-                if (currentDestination != Login && (panes.showListDetail || panes.showMainStackListDetail || panes.showMainReadingListContext)) {
+                if (currentDestination != Login && panes.hasSplitPanes) {
                     ZhihuMainPaneDivider(
                         modifier = Modifier.align(Alignment.CenterStart).offset(x = listPaneWidth),
                         paneState = paneState,
@@ -442,7 +450,7 @@ fun ZhihuMain(
                 if (readingPlayer != null) {
                     val playerPane = when {
                         panes.showListDetail && !panes.showDetailPane -> Modifier.align(Alignment.CenterStart).width(listPaneWidth)
-                        currentDestination != Login && (panes.showListDetail || panes.showMainStackListDetail || panes.showMainReadingListContext) ->
+                        currentDestination != Login && panes.hasSplitPanes ->
                             Modifier.align(Alignment.CenterEnd).width(detailPaneWidth)
                         else -> Modifier.fillMaxWidth()
                     }
@@ -475,14 +483,14 @@ fun ZhihuMain(
                     onOpenDestination = { router.openReadingDestination(it) },
                     onOpenSettings = {
                         if (currentDestination !is Account.ReadingPlaybackSettings) {
-                            navigate(Account.ReadingPlaybackSettings())
+                            navigationCoordinator.navigate(Account.ReadingPlaybackSettings(), targetHost = navHost)
                         }
                     },
                 )
             }
             ZhihuMainAccountDialogs(
                 showExpiryPrompt = currentDestination != Login,
-                onRelogin = { navigate(Login) },
+                onRelogin = { navigationCoordinator.navigate(Login, targetHost = navHost) },
             )
         }
     }

@@ -60,11 +60,15 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.github.zly2006.zhihu.navigation.Search as SearchDestination
 
+internal const val PEOPLE_ACTIVITY_PAGE = 0
+internal const val PEOPLE_ANSWERS_PAGE = 1
+internal const val PEOPLE_ARTICLES_PAGE = 2
+
 /** jumpTo 的旧中文值是持久化导航协议，不随界面语言变化。 */
 private val PEOPLE_SCREEN_NAVIGATION_TOKENS = listOf(
+    "动态",
     "回答",
     "文章",
-    "动态",
     "收藏",
     "提问",
     "想法",
@@ -76,9 +80,9 @@ private val PEOPLE_SCREEN_NAVIGATION_TOKENS = listOf(
 
 internal val PEOPLE_SCREEN_TITLES: List<String>
     get() = listOf(
+        ContentStrings.activity,
         ContentStrings.answers,
         ContentStrings.articles,
-        ContentStrings.activity,
         ContentStrings.savedContent,
         ContentStrings.questionsAsked,
         ContentStrings.posts,
@@ -89,7 +93,7 @@ internal val PEOPLE_SCREEN_TITLES: List<String>
     )
 
 internal fun peopleScreenInitialPage(person: Person): Int =
-    PEOPLE_SCREEN_NAVIGATION_TOKENS.indexOf(person.jumpTo).takeIf { it >= 0 } ?: 2
+    PEOPLE_SCREEN_NAVIGATION_TOKENS.indexOf(person.jumpTo).coerceAtLeast(0)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -108,8 +112,8 @@ fun PeopleScreen(
         pageCount = { PEOPLE_SCREEN_TITLES.size },
     )
     val readingQueueSourceId = when (pagerState.currentPage) {
-        0 -> "people:${person.userTokenOrId}:answers:${viewModel.answersFeedModel.sortBy}"
-        1 -> "people:${person.userTokenOrId}:articles:${viewModel.articlesFeedModel.sortBy}"
+        PEOPLE_ANSWERS_PAGE -> "people:${person.userTokenOrId}:answers:${viewModel.answersFeedModel.sortBy}"
+        PEOPLE_ARTICLES_PAGE -> "people:${person.userTokenOrId}:articles:${viewModel.articlesFeedModel.sortBy}"
         5 -> "people:${person.userTokenOrId}:pins"
         else -> null
     }
@@ -194,6 +198,7 @@ fun PeopleScreen(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .testTag(PEOPLE_SCREEN_PAGER_TAG),
+            overscrollEffect = null,
         ) { page ->
             val listState = rememberLazyListState()
             DisposableEffect(page, listState) {

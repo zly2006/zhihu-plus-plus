@@ -96,7 +96,7 @@ internal fun FeedCardMenuBox(
     ) {
         menuItems { onShowMenuChange(false) }
         AppDropdownMenuItem(
-            text = { Text(WidgetsStrings.appearanceSettings) },
+            text = WidgetsStrings.appearanceSettings,
             onClick = {
                 onShowMenuChange(false)
                 navigator.onNavigate(Account.AppearanceSettings())
@@ -104,7 +104,7 @@ internal fun FeedCardMenuBox(
         )
         if (item.isQualityFiltered) {
             AppDropdownMenuItem(
-                text = { Text(WidgetsStrings.adjustQualityFilter) },
+                text = WidgetsStrings.adjustQualityFilter,
                 onClick = {
                     onShowMenuChange(false)
                     navigator.onNavigate(Account.RecommendSettings(QUALITY_FILTER_MODE_PREFERENCE_KEY))
@@ -129,6 +129,7 @@ internal fun FeedCardContent(
     showSourceLabel: Boolean,
     titleTrailingContent: (@Composable () -> Unit)?,
     prominentMetadata: (@Composable () -> Unit)?,
+    detailsContent: (@Composable () -> Unit)?,
 ) {
     val settings = rememberSettingsStore()
     val fontSizePercent by rememberObservedSetting(settings, PREF_FONT_SIZE) { getInt(PREF_FONT_SIZE, 100) }
@@ -216,14 +217,16 @@ internal fun FeedCardContent(
             }
         }
         PinFeedImages(images = visiblePinImages, modifier = Modifier.padding(top = AppDimens.Space8))
-        val details = if (prominentMetadata == null) item.displayDetails else ""
+        val customDetails = detailsContent.takeIf { prominentMetadata == null && !item.isFiltered }
+        val details = if (prominentMetadata == null && customDetails == null) item.displayDetails else ""
+        val hasDetails = details.isNotEmpty() || customDetails != null
         val rawAuthor = item.rawAuthor
         val avatarSrc = (item.avatarSrc ?: rawAuthor?.avatarUrl)?.takeIf(String::isNotBlank)
         val authorName = (item.authorName ?: rawAuthor?.name)
             ?.let { item.feed.plainSearchText(it) }
             ?.takeUnless { it.isBlank() || it == "loading..." }
         val hasAuthorLine = avatarSrc != null || authorName != null
-        if (details.isNotEmpty() || hasAuthorLine) {
+        if (hasDetails || hasAuthorLine) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = AppDimens.Space8),
                 verticalAlignment = Alignment.CenterVertically,
@@ -278,7 +281,9 @@ internal fun FeedCardContent(
                             }
                         }
                     }
-                    if (details.isNotEmpty()) {
+                    if (customDetails != null) {
+                        customDetails()
+                    } else if (details.isNotEmpty()) {
                         Text(
                             text = item.feed.plainSearchText(details),
                             style = if (isMiuix) LocalAppSkinTokens.current.footnote2 else MaterialTheme.typography.labelSmall,
@@ -288,7 +293,7 @@ internal fun FeedCardContent(
                         )
                     }
                 }
-                if (details.isNotEmpty()) moreMenu()
+                if (hasDetails) moreMenu()
             }
         }
     }

@@ -41,10 +41,3 @@ fun AppNavEntryBuilder.mainNotificationEntries(swipeBack: NavSwipeDirection) {
         )
     }
 }
-
-fun AppNavEntryBuilder.detailNotificationEntries(swipeBack: NavSwipeDirection) {
-    entry<Notification.NotificationSettings>(swipeDismiss = swipeBack) { args ->
-        NotificationSettingsScreen(setting = args.setting)
-    }
-    privateMessageEntry(swipeBack)
-}

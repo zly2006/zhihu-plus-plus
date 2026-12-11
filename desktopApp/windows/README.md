@@ -4,7 +4,7 @@ Windows x64 JVM 宿主默认 Full。正式 MSI 使用 [package-windows-msi.ps1](
 
 ## MSIX 正式分发
 
-从仓库根目录运行 `./gradlew.bat -PzhihuUpstreamPatches=true :desktopApp:createReleaseDistributable` 生成 Windows x64 app-image，再将它包装为可选的 MSIX：
+从仓库根目录运行 `./gradlew.bat :desktopApp:createReleaseDistributable` 生成 Windows x64 app-image，再将它包装为可选的 MSIX：
 
 ```powershell
 ./desktopApp/windows/package-msix.ps1 `

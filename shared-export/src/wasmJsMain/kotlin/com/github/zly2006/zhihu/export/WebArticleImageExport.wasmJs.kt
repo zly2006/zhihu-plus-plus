@@ -25,6 +25,7 @@ import com.github.zly2006.zhihu.runtime.platform.WebFileOperation
 import com.github.zly2006.zhihu.runtime.platform.WebFileRuntime
 import com.github.zly2006.zhihu.runtime.platform.awaitWebFileOperation
 import com.github.zly2006.zhihu.runtime.platform.webFileRuntime
+import com.github.zly2006.zhihu.util.ArticleExportImageWidth
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
 import com.github.zly2006.zhihu.viewmodel.ArticleExportResult
 import com.github.zly2006.zhihu.viewmodel.ensureExportAccountActive
@@ -36,8 +37,9 @@ internal suspend fun exportWebArticleImage(
     content: DataHolder.Content,
     includeAppAttribution: Boolean,
     extraSectionsHtml: String,
+    width: ArticleExportImageWidth,
 ): ArticleExportResult {
-    val html = buildWebRenderHtml(content, includeAppAttribution, extraSectionsHtml)
+    val html = buildWebRenderHtml(content, includeAppAttribution, extraSectionsHtml, width)
     ensureExportAccountActive()
     val job = currentCoroutineContext().job
     return awaitWebFileOperation { done ->
@@ -45,6 +47,7 @@ internal suspend fun exportWebArticleImage(
             runtime = webFileRuntime,
             prepareDocument = webExportDocumentFactory,
             html = html,
+            viewportWidth = width.viewportWidthCss,
             fileName = buildArticleExportFileName(content, "png"),
             language = AppLocale.languageTag,
             isActive = { job.isActive },
@@ -55,7 +58,7 @@ internal suspend fun exportWebArticleImage(
 
 /** 分条 Canvas 绘制及连续 zlib/IDAT 编码；从未创建正文全高 Canvas，也不把长图悄悄拆成多张。 */
 @JsFun(
-    """(runtime, prepareDocument, html, fileName, language, isActive, done) => {
+    """(runtime, prepareDocument, html, viewportWidth, fileName, language, isActive, done) => {
         const controller = new AbortController();
         const signal = controller.signal;
         const panel = runtime.panel(language, controller, 'image', isActive);
@@ -90,7 +93,7 @@ internal suspend fun exportWebArticleImage(
             const view = doc.defaultView;
             const bodyStyle = view.getComputedStyle(doc.body);
             // 根 scrollHeight 至少是视口高；按 .page 边界及其实际滚动溢出测量，body 的外圈 padding 只计一次。
-            const widthCss = Math.ceil(Math.max(752, view.scrollX + Math.max(
+            const widthCss = Math.ceil(Math.max(viewportWidth, view.scrollX + Math.max(
                 pageBounds.right + parseFloat(bodyStyle.paddingRight), pageBounds.left + page.clientLeft + page.scrollWidth
             )));
             const heightCss = Math.ceil(view.scrollY + Math.max(
@@ -142,7 +145,7 @@ internal suspend fun exportWebArticleImage(
                     if (!canvas.getContext('2d')) throw new Error('canvas');
                     const rendering = render(doc.body, {
                         canvas, width: widthCss, height: rows / scale, x: 0, y: y / scale, scale,
-                        windowWidth: 752, windowHeight: 1024, scrollX: 0, scrollY: 0,
+                        windowWidth: viewportWidth, windowHeight: 1024, scrollX: 0, scrollY: 0,
                         foreignObjectRendering: false, allowTaint: false, useCORS: false, proxy: null, signal,
                         imageTimeout: 15000, removeContainer: true, logging: false, backgroundColor: '#f5f7fb',
                         onclone: async clone => {
@@ -192,7 +195,7 @@ internal suspend fun exportWebArticleImage(
                 try { module = await runtime.wait(import('html2canvas-pro'), signal); } catch { throw new Error('assets'); }
                 const render = module.default;
                 if (typeof render !== 'function') throw new Error('assets');
-                prepared = await prepareDocument(runtime, html, language, signal, panel.status, false);
+                prepared = await prepareDocument(runtime, html, language, signal, panel.status, false, viewportWidth);
                 const blob = await encode(prepared.doc, render);
                 check();
                 panel.ready(blob, fileName, prepared.warning);
@@ -216,6 +219,7 @@ private external fun renderWebArticleImage(
     runtime: WebFileRuntime,
     prepareDocument: JsAny,
     html: String,
+    viewportWidth: Int,
     fileName: String,
     language: String,
     isActive: () -> Boolean,

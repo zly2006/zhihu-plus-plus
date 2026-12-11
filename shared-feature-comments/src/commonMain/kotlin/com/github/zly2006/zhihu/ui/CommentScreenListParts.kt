@@ -17,7 +17,6 @@
 
 package com.github.zly2006.zhihu.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -60,7 +58,6 @@ import com.github.zly2006.zhihu.navigation.SegmentCommentHolder
 import com.github.zly2006.zhihu.theme.AppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
-import com.github.zly2006.zhihu.ui.components.AppChip
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.AppIconButton
@@ -71,6 +68,7 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.FeedItemSurface
 import com.github.zly2006.zhihu.ui.components.RecordedVoiceComment
 import com.github.zly2006.zhihu.ui.components.VoiceCommentPlayer
+import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.viewmodel.CommentItem
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
@@ -124,11 +122,16 @@ internal fun CommentScreenHeader(
                 AppIconButton(
                     onClick = { sortMenuExpanded = true },
                     modifier = Modifier
-                        .size(AppDimens.TouchTarget)
                         .testTag(COMMENT_SORT_BUTTON_TAG)
                         .semantics { stateDescription = options[selectedIndex] },
+                    compact = true,
                 ) {
-                    AppIcon(Icons.AutoMirrored.Filled.Sort, contentDescription = CommentsStrings.sort, tint = skin.onSurfaceVariantActions)
+                    AppIcon(
+                        Icons.AutoMirrored.Filled.Sort,
+                        contentDescription = CommentsStrings.sort,
+                        modifier = Modifier.size(AppDimens.IconSizeCompact),
+                        tint = appPageActionColor(),
+                    )
                 }
                 AppSelectionDropdownMenu(
                     expanded = sortMenuExpanded,
@@ -146,12 +149,14 @@ internal fun CommentScreenHeader(
         if (onDismiss != null) {
             AppIconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(AppDimens.TouchTarget).testTag(COMMENT_CLOSE_BUTTON_TAG),
+                modifier = Modifier.testTag(COMMENT_CLOSE_BUTTON_TAG),
+                compact = true,
             ) {
                 AppIcon(
                     Icons.Filled.Close,
                     contentDescription = CommentsStrings.closePanel(commentTitle),
-                    tint = skin.onSurfaceVariantActions,
+                    modifier = Modifier.size(AppDimens.IconSizeCompact),
+                    tint = appPageActionColor(),
                 )
             }
         }
@@ -200,31 +205,16 @@ internal fun CommentScreenTabs(
             else -> tab.label
         }
     }
-    if (settingSkinIsMiuix()) {
-        AppTabRow(
-            titles = labels,
-            selectedIndex = tabs.indexOf(selected).coerceAtLeast(0),
-            onSelect = { onSelect(tabs[it]) },
-            modifier = Modifier.fillMaxWidth().testTag("comment_tabs"),
-            testTags = tabs.map { it.tag },
-        )
-        return
-    }
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        tabs.forEachIndexed { index, tab ->
-            AppChip(
-                selected = selected == tab,
-                modifier = Modifier.testTag(tab.tag),
-                label = {
-                    Text(labels[index], color = if (selected == tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                onClick = { onSelect(tab) },
-            )
-        }
-    }
+    val isMaterial = !settingSkinIsMiuix()
+    AppTabRow(
+        titles = labels,
+        selectedIndex = tabs.indexOf(selected).coerceAtLeast(0),
+        onSelect = { onSelect(tabs[it]) },
+        modifier = Modifier.fillMaxWidth().testTag("comment_tabs"),
+        scrollable = isMaterial,
+        secondary = isMaterial,
+        testTags = tabs.map { it.tag },
+    )
 }
 
 @Composable
@@ -280,6 +270,7 @@ internal fun CommentScreenRow(
                     { child -> openReplies(commentItem, child) }
                 },
                 onDelete = if (!isThreadHeader && data.canDelete) ({ onDeleteComment(row) }) else null,
+                replyCount = data.childCommentCount.takeUnless { isThreadHeader },
             )
         }
     }

@@ -1,0 +1,3 @@
+- 统一 UI 风格，支持 Material 3、Miuix 和 Liquid Glass 切换
+- 评论区输入栏支持简洁样式
+- 修复 Liquid Glass 图标突变、按钮材质、搜索栏高度与滑块手势问题

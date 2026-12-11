@@ -51,7 +51,7 @@ kotlin {
             create("nonWebMain") {
                 dependsOn(commonMain.get())
                 dependencies {
-                    api(libs.room.runtime)
+                    implementation(libs.room.runtime)
                     implementation(libs.sqlite.async)
                 }
             }

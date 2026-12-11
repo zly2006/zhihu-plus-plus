@@ -12,7 +12,7 @@
 本地开发使用 Node.js 24（含 npm）和 [Temurin JDK 25](../docs/development.md#构建环境)，再在仓库根目录执行（Windows 使用 `gradlew.bat`）：
 
 ```sh
-./gradlew -PzhihuUpstreamPatches=false -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDevelopmentRun
+./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDevelopmentRun
 ```
 
 开发服务器仅监听 `127.0.0.1:8080`。Node/npm 使用本机工具链；生产优化所需 Binaryen 由 Kotlin 插件从 settings 中限定的官方发行源取得。
@@ -20,7 +20,7 @@
 ### 生产构建与 GitHub Pages
 
 ```sh
-./gradlew -PzhihuUpstreamPatches=false -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDistribution
+./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :webApp:wasmJsBrowserDistribution
 ```
 
 将 **`webApp/build/dist/wasmJs/productionExecutable/` 的完整内容**作为站点分发。根目录保留启动页面、版本指针 `web-version.json`、配套用户脚本、启动／缓存脚本、`zhihu-notifications-sw.js` 及站点图标；应用 JavaScript/Wasm、动态 chunk、Compose 资源、导出模板、编解码器、NLP 运行库和许可位于 `app-resources/<versionCode>-<versionName>/`，并附大小及 SHA-256 资源清单。不要只上传 HTML/JS，也不要遗漏版本目录。页面基址与资源基址独立，支持 `/zhihu-plus-plus/`、`index.html` 和 hash 路由；无需改 `<base>` 或添加 404 回退。生产 source map 不随站点发布。

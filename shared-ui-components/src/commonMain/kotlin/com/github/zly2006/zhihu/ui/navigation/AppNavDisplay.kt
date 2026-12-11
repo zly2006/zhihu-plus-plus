@@ -32,13 +32,13 @@ import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Search
+import com.github.zly2006.zhihu.ui.components.appNavTransition
 import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransition
 import top.yukonga.miuix.kmp.nav.transition.NavTransitionScope
-import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import kotlin.reflect.KClass
 
 /** 当前正在组合的访问实例；退场条目仍保留自身身份，不能用实时栈顶反推。 */
@@ -84,7 +84,7 @@ fun AppNavDisplay(
     navHost: AppNavHost,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = navHost::onBack,
-    transition: NavTransition = NavTransitions.MiuixDefault,
+    transition: NavTransition = appNavTransition(),
     effects: NavDisplayEffects = NavDisplayEffects(),
     entryWrapper: @Composable (AppNavEntry, @Composable () -> Unit) -> Unit = { _, content -> content() },
     entryTransition: ((AppNavEntry, NavTransition) -> NavTransition)? = null,
