@@ -17,8 +17,6 @@
 
 package com.github.zly2006.zhihu.ui.subscreens
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -46,10 +44,8 @@ import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
-import com.github.zly2006.zhihu.ui.LocalReadingPlayerOverlayPadding
 import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.AppIconButton
-import com.github.zly2006.zhihu.ui.components.AppPullToRefreshBox
 import com.github.zly2006.zhihu.ui.components.AppSettingsPage
 import com.github.zly2006.zhihu.ui.components.platformPrefersRefreshButton
 import io.ktor.client.request.setBody
@@ -173,20 +169,6 @@ fun IdentityManagementScreen() {
             }
         },
         pageTurnEnabled = !showCreateDialog && switchTarget == null && switchLoginAccount == null && removeLoginAccount == null,
-        scrollViewport = { padding, body ->
-            AppPullToRefreshBox(
-                isRefreshing = state.loading && state.accounts.isNotEmpty(),
-                refreshEnabled = canRefresh,
-                onRefresh = refreshRemote,
-                showRefreshButton = false,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding() + LocalReadingPlayerOverlayPadding.current,
-                ),
-                scrollState = scrollState,
-            ) { body() }
-        },
     ) {
         IdentityManagementContent(
             state = state,

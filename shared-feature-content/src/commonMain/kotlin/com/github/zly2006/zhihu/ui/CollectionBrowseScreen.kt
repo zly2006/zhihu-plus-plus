@@ -393,7 +393,7 @@ fun CollectionBrowseScreen(
                     Box(modifier) { content(viewportPadding) }
                 } else {
                     AppPullToRefreshBox(
-                        isRefreshing = collectionsViewModel.isLoading || contentViewModel.isLoading,
+                        isRefreshing = collectionsViewModel.isRefreshingPage || contentViewModel.isRefreshingPage,
                         scrollState = listState.takeUnless { showEmptyState },
                         contentPadding = viewportPadding,
                         onRefresh = {

@@ -87,12 +87,10 @@ import com.github.zly2006.zhihu.ui.components.AppPageTitleBarScrollState
 import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.ContentEndMarker
-import com.github.zly2006.zhihu.ui.components.ContentSkeleton
 import com.github.zly2006.zhihu.ui.components.LocalOnRequestContentRefresh
 import com.github.zly2006.zhihu.ui.components.LocalSegmentSelectionTarget
 import com.github.zly2006.zhihu.ui.components.PageTurnTarget
 import com.github.zly2006.zhihu.ui.components.SegmentSelectionTarget
-import com.github.zly2006.zhihu.ui.components.SkeletonLayout
 import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import com.github.zly2006.zhihu.ui.components.appPageTitleBarScroll
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
@@ -574,8 +572,6 @@ private fun ArticleMainLoadState(
                 },
             )
         }
-    } else if (!hasBody && awaitingDetail) {
-        ContentSkeleton(SkeletonLayout.Paragraph, Modifier.testTag(ARTICLE_LOADING_TAG), description = ContentStrings.loadingContent)
     } else if (!hasBody && !viewModel.isLoading && viewModel.hasLoaded) {
         AppEmptyState(
             title = ContentStrings.noBody,

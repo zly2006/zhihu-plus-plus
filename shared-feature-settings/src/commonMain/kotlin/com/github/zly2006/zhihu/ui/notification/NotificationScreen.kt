@@ -142,7 +142,7 @@ fun NotificationScreen() {
         },
     ) { paddingValues ->
         AppPullToRefreshBox(
-            isRefreshing = viewModel.isLoadingFirstPage,
+            isRefreshing = viewModel.isLoadingFirstPage && viewModel.allData.isNotEmpty(),
             onRefresh = { viewModel.refresh(environment) },
             modifier = Modifier.fillMaxSize().consumeWindowInsets(paddingValues),
             contentPadding = notificationListPadding(paddingValues),

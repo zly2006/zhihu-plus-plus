@@ -277,7 +277,7 @@ fun PrivateMessageScreen(destination: Notification.Message) {
         },
     ) { paddingValues ->
         AppPullToRefreshBox(
-            isRefreshing = viewModel.isLoadingFirstPage,
+            isRefreshing = viewModel.isLoadingFirstPage && viewModel.allData.isNotEmpty(),
             onRefresh = { viewModel.refresh(environment) },
             modifier = Modifier.fillMaxSize().padding(paddingValues),
             contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp + LocalReadingPlayerOverlayPadding.current),
