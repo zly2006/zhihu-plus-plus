@@ -477,21 +477,17 @@ fun ArticleScreen(
         if (!canRefreshArticle) {
             MainContent()
         } else {
-            AppPullToRefreshBox(
-                isRefreshing = viewModel.isLoading && hasBody,
-                refreshEnabled = refreshArticleEnabled,
-                onRefresh = refreshArticle,
-                showRefreshButton = false,
-                registerKeyboardRefresh = false,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = if (isImmersiveMode) {
-                        WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-                    } else {
-                        with(density) { topBarState.heightPx.toDp() }
-                    },
-                ),
-            ) { MainContent() }
+            MainContent { padding, body ->
+                AppPullToRefreshBox(
+                    isRefreshing = viewModel.isLoading && hasBody,
+                    refreshEnabled = refreshArticleEnabled,
+                    onRefresh = refreshArticle,
+                    showRefreshButton = false,
+                    registerKeyboardRefresh = false,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = padding,
+                ) { body() }
+            }
         }
     }
     val direction = LocalLayoutDirection.current

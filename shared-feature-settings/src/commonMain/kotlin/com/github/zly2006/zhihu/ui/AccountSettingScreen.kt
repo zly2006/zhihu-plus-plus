@@ -170,7 +170,7 @@ fun AccountSettingSheet(
         onDismissRequest = { dismissOnce() },
         modifier = Modifier.testTag(ACCOUNT_SETTINGS_SHEET_TAG),
         sheetState = sheetState,
-        containerColor = if (miuix) Color.Unspecified else MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (miuix) appGroupedPageBackground() else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         AccountSettingContent(
             innerPadding = PaddingValues(AppDimens.ElevationNone),

@@ -261,7 +261,7 @@ fun AnswerVerticalOverscroll(
                     if (shift == 0f) {
                         drawContent()
                     } else {
-                        // 移动前后的视口取交集，给预览留出空间，也不让正文从栏位下穿过去。
+                        // 在顶栏下方和底栏上方之间裁剪正文，外层实色背景避免玻璃底栏透底。
                         val top = viewportPadding.calculateTopPadding().roundToPx() - minOf(0f, shift)
                         val bottom = size.height - viewportPadding.calculateBottomPadding().roundToPx() - maxOf(0f, shift)
                         if (top < bottom) {
