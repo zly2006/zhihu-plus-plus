@@ -71,7 +71,7 @@ import com.github.zly2006.zhihu.ui.navigation.AppNavEntry
 import com.github.zly2006.zhihu.ui.navigation.AppNavHost
 import com.github.zly2006.zhihu.ui.subscreens.FLOATING_BOTTOM_BAR_STYLE_PREFERENCE_KEY
 
-/** 主栈每个条目的外框：登记阅读条目的来源列表页，按目的地限制栏宽，并在主页条目旁放侧边栏。 */
+/** 主栈和详情栈共用的条目外框：登记来源列表并限制栏宽，主页可显示侧边栏。 */
 @Composable
 internal fun ZhihuMainListEntryFrame(
     entry: AppNavEntry,
@@ -108,6 +108,13 @@ internal fun ZhihuMainListEntryFrame(
         !inDetailStack && layout.isLargeLandscape && destination.isListPaneDestination()
     }
 
+    val ownsListTag = when {
+        layout.showDetailStackListDetail -> inDetailStack && isSplitListEntry
+        layout.hasMainReadingListContext || inDetailStack -> false
+        layout.showMainStackListDetail -> isSplitListEntry
+        else -> entry.id == navHost.topEntryId
+    }
+
     /** 退场页按自身目的地测量，不能随新栈顶撑满窗口；同栈分栏时由转场提供栏宽。 */
     val entryPaneModifier = if (isSplitListEntry && !splitStack) {
         Modifier.width(listPaneWidth).fillMaxHeight()
@@ -117,7 +124,7 @@ internal fun ZhihuMainListEntryFrame(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
         Row(
             entryPaneModifier.clipToBounds().refreshShortcutPane(entry.id).then(
-                if (layout.hasMainReadingListContext) Modifier else Modifier.testTag("list_pane"),
+                if (ownsListTag) Modifier.testTag("list_pane") else Modifier,
             ),
         ) {
             if (layout.sideRailEligible && destination == MainTabs) {
@@ -128,7 +135,7 @@ internal fun ZhihuMainListEntryFrame(
                         .onSizeChanged {
                             paneState.navigationRailWidth = with(density) { it.width.toDp() }
                         }.testTag("nav_rail"),
-                    items = mainTabBarItems(tabs.barItems, currentBottomDestination, tabs.onTabClick),
+                    items = mainTabBarItems(tabs.pages, currentBottomDestination, tabs.onTabClick),
                 )
             }
             Box(Modifier.weight(1f).fillMaxSize()) {
@@ -189,7 +196,7 @@ internal fun ZhihuMainTabsSurface(
                         exit = slideOutVertically(tween(200)) { it },
                     ) {
                         AppBottomBar(
-                            items = mainTabBarItems(tabs.barItems, currentBottomDestination, tabs.onTabClick),
+                            items = mainTabBarItems(tabs.pages, currentBottomDestination, tabs.onTabClick),
                             floating = floatingBottomBar,
                             floatingStyle = floatingStyle,
                             bottomPadding = bottomPadding,

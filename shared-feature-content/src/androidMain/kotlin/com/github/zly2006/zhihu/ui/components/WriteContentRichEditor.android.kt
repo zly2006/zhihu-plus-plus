@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,15 +62,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.ByteArrayInputStream
+import java.io.IOException
 
-actual val isRichEditorSupported: Boolean = true
-
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 actual fun WriteContentRichEditor(
     state: RichEditorState,
@@ -77,7 +77,17 @@ actual fun WriteContentRichEditor(
     enabled: Boolean,
     modifier: Modifier,
 ) {
+    val attempt = remember(state) { mutableIntStateOf(0) }
+    key(state, attempt.intValue) {
+        AndroidRichEditor(state, placeholder, enabled, modifier, onRetry = { attempt.intValue++ })
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun AndroidRichEditor(state: RichEditorState, placeholder: String, enabled: Boolean, modifier: Modifier, onRetry: () -> Unit) {
     val account = rememberZhihuAccountStore().client
+    val failed = remember(state, account) { mutableStateOf(false) }
     val observeHttpFailure = remember(account) { account.webViewFailureObserver() }
     val contentHeight = remember(state, account) { mutableStateOf(224.dp) }
     val main = remember { Handler(Looper.getMainLooper()) }
@@ -112,7 +122,7 @@ actual fun WriteContentRichEditor(
 
                                 @JavascriptInterface
                                 fun contentChanged(html: String, text: String) {
-                                    main.post { if (active.value) state.update(html, text) }
+                                    main.post { if (active.value && !failed.value) state.update(html, text) }
                                 }
 
                                 @JavascriptInterface
@@ -163,7 +173,12 @@ actual fun WriteContentRichEditor(
                                     return WebResourceResponse(
                                         mime,
                                         "utf-8",
-                                        context.assets.open("composeResources/zhihu.uicomponents.generated.resources/files/rich-editor/$file"),
+                                        try {
+                                            context.assets.open("composeResources/zhihu.uicomponents.generated.resources/files/rich-editor/$file")
+                                        } catch (_: IOException) {
+                                            main.post { if (active.value) failed.value = true }
+                                            ByteArrayInputStream(ByteArray(0))
+                                        },
                                     )
                                 }
                                 if (uri.scheme == "https" && uri.host == "pic-private.zhihu.com") {
@@ -198,26 +213,39 @@ actual fun WriteContentRichEditor(
                         verticalArrangement = Arrangement.spacedBy(AppDimens.Space12),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        AppSpinner()
-                        Text(
-                            text = ContentStrings.loadingRichEditor,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                        )
+                        if (failed.value) {
+                            Text(ContentStrings.richEditorLoadFailed)
+                            AppButton(text = ContentStrings.retry, onClick = onRetry)
+                        } else {
+                            AppSpinner()
+                            Text(
+                                text = ContentStrings.loadingRichEditor,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }
         }
     }
     LaunchedEffect(state, account) {
-        ready.await()
-        withContext(Dispatchers.Main.immediate) {
-            /** 配置与初始正文同批执行后才标记就绪，避免显示未配置的编辑器。 */
-            view.value?.evaluateJavascript("${configuration.value};editorLoad(${Json.encodeToString(state.html)})") {
-                if (active.value) state.setReady(true)
+        val configured = withTimeoutOrNull(20_000) {
+            ready.await()
+            val loaded = CompletableDeferred<Boolean>()
+            val editor = view.value ?: return@withTimeoutOrNull false
+            editor.evaluateJavascript("${configuration.value};editorLoad(${Json.encodeToString(state.html)});true") {
+                loaded.complete(it == "true")
             }
+            loaded.await()
         }
+        if (configured != true || failed.value) {
+            failed.value = true
+            active.value = false
+            return@LaunchedEffect
+        }
+        state.setReady(true)
         state.commands.collect { command ->
             withContext(Dispatchers.Main.immediate) {
                 when (command) {

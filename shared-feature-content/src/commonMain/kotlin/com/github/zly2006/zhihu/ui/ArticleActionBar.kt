@@ -157,7 +157,7 @@ internal fun ContentActionDock(
 @Composable
 internal fun ArticleActionBar(
     viewModel: ArticleViewModel,
-    onVote: ((VoteUpState) -> Unit)?,
+    onVote: (VoteUpState) -> Unit,
     userMessages: UserMessageSink,
     onShowComments: () -> Unit,
     onShowCollectionDialog: () -> Unit,
@@ -171,10 +171,10 @@ internal fun ArticleActionBar(
         reactionTag = "article_vote_up",
         reactionCount = viewModel.voteUpCount,
         reactionSelected = upvoted,
-        reactionEnabled = onVote != null,
-        reactionLabel = if (onVote == null) ContentStrings.upvoteReadOnly else ContentStrings.upvote,
+        reactionEnabled = true,
+        reactionLabel = ContentStrings.upvote,
         reactionStateDescription = if (upvoted) ContentStrings.upvoted else ContentStrings.notUpvoted,
-        onReaction = { onVote?.invoke(if (viewModel.voteUpState == VoteUpState.Up) VoteUpState.Neutral else VoteUpState.Up) },
+        onReaction = { onVote(if (viewModel.voteUpState == VoteUpState.Up) VoteUpState.Neutral else VoteUpState.Up) },
         commentsTag = "article_comments",
         commentCount = viewModel.commentCount,
         onComments = onShowComments,
@@ -219,9 +219,8 @@ internal fun ArticleActionBar(
             }
             AppIconToggleButton(
                 checked = viewModel.voteUpState == VoteUpState.Down,
-                enabled = onVote != null,
                 onCheckedChange = { checked ->
-                    onVote?.invoke(if (checked) VoteUpState.Down else VoteUpState.Neutral)
+                    onVote(if (checked) VoteUpState.Down else VoteUpState.Neutral)
                 },
                 modifier = Modifier
                     .size(AppDimens.TouchTarget)
@@ -237,7 +236,7 @@ internal fun ArticleActionBar(
             ) {
                 Icon(
                     painter = painterResource(Res.drawable.ic_vote_down_24dp),
-                    contentDescription = if (onVote == null) ContentStrings.downvoteReadOnly else ContentStrings.downvote,
+                    contentDescription = ContentStrings.downvote,
                     modifier = Modifier.size(AppDimens.IconSizeMedium),
                 )
             }

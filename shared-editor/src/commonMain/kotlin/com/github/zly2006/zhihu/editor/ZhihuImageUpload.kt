@@ -32,6 +32,8 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.toHttpDate
+import io.ktor.util.date.GMTDate
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -125,7 +127,7 @@ private suspend fun uploadGifMultipart(
     bytes: ByteArray,
     token: UploadToken,
 ) {
-    val date = rfc1123Now()
+    val date = GMTDate().toHttpDate()
     val ossUserAgent = OSS_USER_AGENT
     val uploadId = initMultipartUpload(client, imageHash, token, date, ossUserAgent)
 

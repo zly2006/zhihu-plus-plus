@@ -66,7 +66,9 @@ internal class DesktopWindowPlacement(
     }.apply { isRepeats = false }
     private val componentListener = object : ComponentAdapter() {
         override fun componentShown(e: ComponentEvent) = scheduleRead()
+
         override fun componentMoved(e: ComponentEvent) = scheduleRead()
+
         override fun componentResized(e: ComponentEvent) = scheduleRead()
     }
     private val stateListener = WindowStateListener { scheduleRead() }
@@ -127,7 +129,7 @@ internal class DesktopWindowPlacement(
         if (placement == lastSaved) return
         val (bounds, maximized) = placement
         try {
-            store.restore(
+            store.putAll(
                 mapOf(
                     "x" to SettingValue.IntValue(bounds.x),
                     "y" to SettingValue.IntValue(bounds.y),

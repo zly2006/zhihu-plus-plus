@@ -19,7 +19,6 @@ package com.github.zly2006.zhihu.editor
 
 import com.github.zly2006.zhihu.util.hmacSha1
 import com.github.zly2006.zhihu.util.raiseForStatus
-import com.github.zly2006.zhihu.util.twoDigitString
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.put
@@ -27,10 +26,9 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import io.ktor.http.toHttpDate
+import io.ktor.util.date.GMTDate
 import kotlin.io.encoding.Base64
-import kotlin.time.Clock
 
 internal data class ZhihuOssCredentials(
     val accessId: String,
@@ -78,7 +76,7 @@ internal suspend fun putZhihuOssObject(
     credentials: ZhihuOssCredentials,
     userAgent: String,
 ) {
-    val date = rfc1123Now()
+    val date = GMTDate().toHttpDate()
     val stringToSign = buildZhihuOssStringToSign(
         method = "PUT",
         contentType = contentType,
@@ -99,14 +97,6 @@ internal suspend fun putZhihuOssObject(
         }.raiseForStatus()
 }
 
-internal fun rfc1123Now(): String {
-    val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-    val day = RFC1123_DAY_NAMES[now.dayOfWeek.ordinal]
-    val month = RFC1123_MONTH_NAMES[now.month.ordinal]
-    return "$day, ${now.day.twoDigitString()} $month ${now.year} " +
-        "${now.hour.twoDigitString()}:${now.minute.twoDigitString()}:${now.second.twoDigitString()} GMT"
-}
-
 internal fun hmacSha1Base64(secret: String, message: String): String =
     Base64.Default.encode(hmacSha1(secret.encodeToByteArray(), message.encodeToByteArray()))
 
@@ -115,6 +105,3 @@ internal fun readUInt32BigEndian(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset + 1].toInt() and 0xff) shl 16) or
         ((bytes[offset + 2].toInt() and 0xff) shl 8) or
         (bytes[offset + 3].toInt() and 0xff)
-
-private val RFC1123_DAY_NAMES = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-private val RFC1123_MONTH_NAMES = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")

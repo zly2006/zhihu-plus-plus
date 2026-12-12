@@ -65,14 +65,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.github.zly2006.zhihu.account.CommentSender
 import com.github.zly2006.zhihu.comments.MentionCandidate
 import com.github.zly2006.zhihu.comments.fetchCommentLinkTitles
 import com.github.zly2006.zhihu.comments.fetchMentionCandidates
 import com.github.zly2006.zhihu.data.CommentSortOrder
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.editor.ZhihuImageUploadSource
-import com.github.zly2006.zhihu.editor.isImagePickerSupported
 import com.github.zly2006.zhihu.editor.rememberImagePickerLauncher
 import com.github.zly2006.zhihu.editor.uploadZhihuImage
 import com.github.zly2006.zhihu.i18n.CommentsStrings
@@ -106,7 +104,6 @@ import com.github.zly2006.zhihu.viewmodel.comment.ChildCommentViewModel
 import com.github.zly2006.zhihu.viewmodel.comment.CommentForwardList
 import com.github.zly2006.zhihu.viewmodel.comment.CommentImageAttachment
 import com.github.zly2006.zhihu.viewmodel.comment.CommentMention
-import com.github.zly2006.zhihu.viewmodel.comment.CommentSticker
 import com.github.zly2006.zhihu.viewmodel.comment.RootCommentViewModel
 import com.github.zly2006.zhihu.viewmodel.comment.loadRecentCommentEmojis
 import com.github.zly2006.zhihu.viewmodel.comment.recordRecentCommentEmoji
@@ -118,15 +115,6 @@ private class QuickCommentReply(
     val thread: NavDestination,
     val author: String?,
 )
-
-private class CommentComposerAttachments {
-    var images by mutableStateOf<List<CommentImageAttachment>>(emptyList())
-    var stickers by mutableStateOf<List<CommentSticker>>(emptyList())
-    var mentions by mutableStateOf<List<CommentMention>>(emptyList())
-    var uploadingImage by mutableStateOf(false)
-    var sender by mutableStateOf<CommentSender?>(null)
-    var syncOnce by mutableStateOf(false)
-}
 
 /** 页面可嵌入评论弹层，不能假设自己拥有完整 NavHost。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -392,8 +380,11 @@ internal fun CommentScreen(
     val userMessages = rememberUserMessageSink()
     val attachmentsByThread = remember(resolvedContent, commentClient) { mutableMapOf<String, CommentComposerAttachments>() }
     val attachments = attachmentsByThread.getOrPut(editorContent.commentThreadKey()) { CommentComposerAttachments() }
+    val commentStyle by rememberSetting(readingSettings, COMMENT_STYLE_PREFERENCE_KEY, COMMENT_STYLE_DEFAULT)
+    val compact = commentStyle == COMMENT_STYLE_COMPACT
     var defaultSyncToPin by rememberSetting(readingSettings, "commentSyncToPinDefault", false)
-    val syncToPin = attachments.syncOnce || defaultSyncToPin
+    // 不显示同步选项时，既不能采用上次默认值，也不能沿用单次勾选。
+    val syncToPin = if (compact || editorRoot is SegmentCommentHolder) null else attachments.syncOnce || defaultSyncToPin
 
     fun canAttachMedia(): Boolean {
         if (attachments.sender == null) return true
@@ -401,41 +392,37 @@ internal fun CommentScreen(
         return false
     }
     val coroutineScope = rememberCoroutineScope()
-    val launchImagePicker = if (isImagePickerSupported) {
-        key(commentClient) {
-            rememberImagePickerLauncher { picked ->
-                if (commentAccount.client !== commentClient || attachments.uploadingImage || isSending || !canAttachMedia()) return@rememberImagePickerLauncher
-                attachments.uploadingImage = true
-                accountScope.launch {
-                    try {
-                        val uploaded = uploadZhihuImage(
-                            paginationEnvironment,
-                            picked.bytes,
-                            picked.mimeType,
-                            picked.fileName,
-                            ZhihuImageUploadSource.Comment,
-                        )
-                        attachments.images = listOf(
-                            CommentImageAttachment(
-                                url = uploaded.url,
-                                width = uploaded.rawWidth,
-                                height = uploaded.rawHeight,
-                                isGif = picked.mimeType.equals("image/gif", ignoreCase = true) ||
-                                    picked.fileName?.endsWith(".gif", ignoreCase = true) == true,
-                            ),
-                        )
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        userMessages.showShortMessage(CommentsStrings.imageUploadFailed(e.message.orEmpty()))
-                    } finally {
-                        attachments.uploadingImage = false
-                    }
+    val launchImagePicker = key(commentClient) {
+        rememberImagePickerLauncher { picked ->
+            if (commentAccount.client !== commentClient || attachments.uploadingImage || isSending || !canAttachMedia()) return@rememberImagePickerLauncher
+            attachments.uploadingImage = true
+            accountScope.launch {
+                try {
+                    val uploaded = uploadZhihuImage(
+                        paginationEnvironment,
+                        picked.bytes,
+                        picked.mimeType,
+                        picked.fileName,
+                        ZhihuImageUploadSource.Comment,
+                    )
+                    attachments.images = listOf(
+                        CommentImageAttachment(
+                            url = uploaded.url,
+                            width = uploaded.rawWidth,
+                            height = uploaded.rawHeight,
+                            isGif = picked.mimeType.equals("image/gif", ignoreCase = true) ||
+                                picked.fileName?.endsWith(".gif", ignoreCase = true) == true,
+                        ),
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    userMessages.showShortMessage(CommentsStrings.imageUploadFailed(e.message.orEmpty()))
+                } finally {
+                    attachments.uploadingImage = false
                 }
             }
         }
-    } else {
-        null
     }
 
     /** 固定面板快照，避免点击表情后位置变化。 */
@@ -452,14 +439,20 @@ internal fun CommentScreen(
         recordRecentCommentEmoji(readingSettings, placeholder)
     }
 
-    val stickerPanel = key(commentClient) {
-        rememberCommentStickerPanelState(
-            emojiPickerState = emojiPickerState,
-            isSendingState = isSendingState,
-            paginationEnvironment = paginationEnvironment,
-            userMessages = userMessages,
-            coroutineScope = accountScope,
-        )
+    val stickerPanel = remember(commentClient, paginationEnvironment, userMessages, accountScope) {
+        CommentStickerPanelState(paginationEnvironment, userMessages, accountScope)
+    }
+    // 选图器随账号而非弹出面板注册，系统窗口打开时不可卸载。
+    val launchStickerPicker = key(commentClient) {
+        rememberImagePickerLauncher { picked ->
+            if (commentAccount.client === commentClient && !isSending) stickerPanel.upload(picked)
+        }
+    }
+    LaunchedEffect(stickerPanel, showEmojiPicker) {
+        if (showEmojiPicker) stickerPanel.loadGroups()
+    }
+    LaunchedEffect(stickerPanel, stickerPanel.emojiEntry, showEmojiPicker) {
+        if (showEmojiPicker) stickerPanel.loadEntry(stickerPanel.emojiEntry)
     }
 
     @Composable
@@ -487,7 +480,7 @@ internal fun CommentScreen(
         stickerPanel.isUploadingSticker ||
         attachments.images.isNotEmpty() ||
         attachments.stickers.isNotEmpty()
-    val commentToolsVisible = showCommentTools || commentToolsRequired
+    val commentToolsVisible = (!compact && showCommentTools) || commentToolsRequired
 
     var showMentionPicker by remember(commentClient) { mutableStateOf(false) }
     val mentionQuery = remember(commentClient) { TextFieldState() }
@@ -578,26 +571,16 @@ internal fun CommentScreen(
         }
     }
 
+    fun canSendComment(): Boolean = !isSending &&
+        !voice.isUploadingVoice &&
+        !attachments.uploadingImage &&
+        !stickerPanel.isUploadingSticker &&
+        !voice.recorder.isRecording &&
+        !voice.recorder.isBusy &&
+        (commentFieldState.text.isNotBlank() || attachments.images.isNotEmpty() || attachments.stickers.isNotEmpty() || voice.uploadedVoiceId != null)
+
     fun submitComment(onSent: () -> Unit) {
-        if (
-            commentAccount.client !== commentClient ||
-            !composerAllowed ||
-            currentReply !== quickReply ||
-            (
-                commentFieldState.text.isBlank() &&
-                    attachments.images.isEmpty() &&
-                    attachments.stickers.isEmpty() &&
-                    voice.uploadedVoiceId == null
-            ) ||
-            isSending ||
-            voice.isUploadingVoice ||
-            attachments.uploadingImage ||
-            stickerPanel.isUploadingSticker ||
-            voice.recorder.isRecording ||
-            voice.recorder.isBusy
-        ) {
-            return
-        }
+        if (commentAccount.client !== commentClient || !composerAllowed || currentReply !== quickReply || !canSendComment()) return
 
         isSending = true
         editorModel.submitComment(
@@ -607,7 +590,7 @@ internal fun CommentScreen(
             images = attachments.images,
             stickers = attachments.stickers,
             mentions = attachments.mentions,
-            syncToPin = syncToPin && editorRoot !is SegmentCommentHolder,
+            syncToPin = syncToPin == true,
             sender = attachments.sender,
             voiceId = voice.uploadedVoiceId,
             onFinished = {
@@ -617,11 +600,7 @@ internal fun CommentScreen(
         ) {
             onSent()
             commentFieldState.clearText()
-            attachments.images = emptyList()
-            attachments.stickers = emptyList()
-            attachments.mentions = emptyList()
-            attachments.syncOnce = false
-            if (mobileComposer) attachments.sender = null
+            attachments.clearAfterSend(resetSender = mobileComposer)
             quickReply = null
             showEmojiPicker = false
             voice.uploadedVoiceId?.let { voiceId ->
@@ -667,11 +646,6 @@ internal fun CommentScreen(
                     skin = skin,
                     loadedCount = if (forwardMode) checkNotNull(forwards).items.size else viewModel.allData.size,
                     sortOrder = viewModel.sortOrder.takeIf { !forwardMode && activeCommentItem == null && viewModel.supportsSorting },
-                    onRetryForwards = if (tabChecked && forwards != null && forwards.tabError != null) {
-                        { accountScope.launch { forwards.loadTab(refresh = true) } }
-                    } else {
-                        null
-                    },
                     onDismiss = onDismiss,
                     onSelectSort = { index ->
                         val order = if (index == 0) CommentSortOrder.SCORE else CommentSortOrder.TIME
@@ -750,6 +724,12 @@ internal fun CommentScreen(
                             else -> null
                         },
                         onQuickReply = if (closedMessage == null && replyRestriction == null) ::replyToRow else null,
+                        onRefresh = {
+                            viewModel.refresh(paginationEnvironment)
+                            if (activeCommentItem == null) {
+                                accountScope.launch { forwards?.loadTab(refresh = true) }
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -824,7 +804,7 @@ internal fun CommentScreen(
                                 onShowEmojiPickerChange = { showEmojiPicker = it },
                                 onInputFocusChange = { isCommentInputFocused = it },
                                 isSending = isSending,
-                                sendEnabled = !isSending && !attachments.uploadingImage && !stickerPanel.isUploadingSticker && !voice.isUploadingVoice && !voice.recorder.isRecording && !voice.recorder.isBusy && (commentFieldState.text.isNotBlank() || attachments.images.isNotEmpty() || attachments.stickers.isNotEmpty() || voice.uploadedVoiceId != null),
+                                sendEnabled = canSendComment(),
                                 onSend = {
                                     submitComment {
                                         focusManager.clearFocus(force = true)
@@ -834,31 +814,34 @@ internal fun CommentScreen(
                                 },
                             )
 
-                            CommentScreenOptionsRow(
-                                syncToPin = syncToPin.takeUnless { editorRoot is SegmentCommentHolder },
-                                defaultSyncToPin = defaultSyncToPin,
-                                enabled = !isSending,
-                                onSyncToPinChange = { thisComment, byDefault ->
-                                    attachments.syncOnce = thisComment && !byDefault
-                                    defaultSyncToPin = byDefault
-                                },
-                                senderMenu = {
-                                    CommentSenderMenu(commentAccount, attachments.sender, !isSending) { newSender ->
-                                        if (newSender != null && commentToolsRequired) {
-                                            userMessages.showShortMessage(CommentsStrings.removeAttachmentsBeforeSwitching)
-                                        } else {
-                                            attachments.sender = newSender
+                            // 已选身份必须保持可见，不能因换样式把草稿改投另一个账号。
+                            if (!compact || attachments.sender != null) {
+                                CommentScreenOptionsRow(
+                                    syncToPin = syncToPin,
+                                    defaultSyncToPin = defaultSyncToPin,
+                                    enabled = !isSending,
+                                    onSyncToPinChange = { thisComment, byDefault ->
+                                        attachments.syncOnce = thisComment && !byDefault
+                                        defaultSyncToPin = byDefault
+                                    },
+                                    senderMenu = {
+                                        CommentSenderMenu(commentAccount, attachments.sender, !isSending) { newSender ->
+                                            if (newSender != null && commentToolsRequired) {
+                                                userMessages.showShortMessage(CommentsStrings.removeAttachmentsBeforeSwitching)
+                                            } else {
+                                                attachments.sender = newSender
+                                            }
                                         }
-                                    }
-                                },
-                                recentEmojis = recentEmojis,
-                                emojiInlineContent = emojiInlineContent,
-                                onEmojiClick = ::insertCommentEmoji,
-                                showCommentTools = showCommentTools,
-                                commentToolsRequired = commentToolsRequired,
-                                commentToolsVisible = commentToolsVisible,
-                                onToggleCommentTools = { showCommentTools = !showCommentTools },
-                            )
+                                    },
+                                    recentEmojis = recentEmojis,
+                                    emojiInlineContent = emojiInlineContent,
+                                    onEmojiClick = ::insertCommentEmoji,
+                                    showCommentTools = showCommentTools,
+                                    commentToolsRequired = commentToolsRequired,
+                                    commentToolsVisible = commentToolsVisible,
+                                    onToggleCommentTools = { showCommentTools = !showCommentTools },
+                                )
+                            }
 
                             if (commentToolsVisible) {
                                 CommentScreenTools(
@@ -870,12 +853,10 @@ internal fun CommentScreen(
                                     uploadedVoiceId = voice.uploadedVoiceId,
                                     stopVoiceRecording = voice.stopVoiceRecording,
                                     requestVoicePermission = { if (canAttachMedia()) voice.requestVoicePermission() },
-                                    launchImagePicker = launchImagePicker?.let { picker ->
-                                        {
-                                            if (canAttachMedia()) {
-                                                onPickerLaunched()
-                                                picker.launch()
-                                            }
+                                    launchImagePicker = {
+                                        if (canAttachMedia()) {
+                                            onPickerLaunched()
+                                            launchImagePicker.launch()
                                         }
                                     },
                                     onMentionClick = {
@@ -896,7 +877,10 @@ internal fun CommentScreen(
                                     emojiInlineContent = emojiInlineContent,
                                     onEmojiClick = ::insertCommentEmoji,
                                     onStickerClick = { sticker -> if (canAttachMedia()) attachments.stickers = listOf(sticker) },
-                                    onPickerLaunched = onPickerLaunched,
+                                    onUpload = {
+                                        onPickerLaunched()
+                                        launchStickerPicker.launch()
+                                    },
                                 )
                             }
                         }

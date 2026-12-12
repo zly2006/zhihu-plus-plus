@@ -77,7 +77,6 @@
     <string name="expand_player">展开朗读播放器，当前进度 %1$d/%2$d</string>
     <string name="playback_speed">播放速度</string>
     <string name="speed_description">当前 %1$s 倍</string>
-    <string name="current_speed">当前速度</string>
     <string name="reading_settings">朗读设置</string>
     <string name="paused">当前已暂停</string>
     <string name="reading_now">正在朗读</string>
@@ -97,5 +96,4 @@
     <string name="continuous_reading">连续朗读</string>
     <string name="channel_reading">内容朗读</string>
     <string name="channel_description">连续朗读的播放控制</string>
-    <string name="unsupported_platform">%1$s 暂不支持内容朗读播放器</string>
 </resources>

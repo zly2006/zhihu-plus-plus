@@ -44,28 +44,29 @@ val FEED_SETTINGS_KEYS: Set<String> = setOf(
 @Composable
 fun FeedSettingsScreen(setting: String?) {
     val settings = rememberSettingsStore()
+    var loginForRecommendation by rememberSetting(settings, "loginForRecommendation", true)
     AppSettingsPage(
         title = SettingsStrings.recommendationsFeed,
         onBack = LocalNavigator.current.onNavigateBack,
         backTag = "feed_settings_back_button",
-        highlightedKey = setting.orEmpty(),
+        highlightedKey = if (setting == "recommendationMode" && !loginForRecommendation) "loginForRecommendation" else setting.orEmpty(),
         scrollTag = "feedSettings:scroll",
     ) {
         SettingItemGroup(title = SettingsStrings.recommendationSource) {
             val modes = RecommendationMode.entries
             var modeKey by rememberSetting(settings, "recommendationMode", RecommendationMode.MIXED.key)
-            val mode = modes.find { it.key == modeKey } ?: RecommendationMode.MIXED
+            val mode = RecommendationMode.resolve(modeKey, loginForRecommendation)
             SettingItemSelect(
                 title = { Text(SettingsStrings.recommendationAlgorithm) },
                 description = { Text(mode.description) },
                 options = modes.map { it.displayName },
                 summaries = modes.map { it.description },
+                enabled = loginForRecommendation,
                 selectedIndex = modes.indexOf(mode),
                 onSelect = { index -> modeKey = modes[index].key },
                 fieldModifier = Modifier.testTag("contentFilterSettings:recommendationModeField"),
                 settingKey = "recommendationMode",
             )
-            var loginForRecommendation by rememberSetting(settings, "loginForRecommendation", true)
             SettingItemWithSwitch(
                 modifier = Modifier.testTag("contentFilterSettings:loginForRecommendation"),
                 title = { Text(SettingsStrings.recommendationLogin) },

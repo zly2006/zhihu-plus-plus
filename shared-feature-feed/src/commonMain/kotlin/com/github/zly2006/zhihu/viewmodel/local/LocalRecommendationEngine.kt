@@ -66,10 +66,8 @@ class LocalRecommendationEngine(
             if (initialized) {
                 return@withContext
             }
-            localRecommendationEngineForTesting?.initializeContent?.invoke()
-                ?: contentInitializer.initializeIfNeeded()
-            localRecommendationEngineForTesting?.startScheduling?.invoke()
-                ?: taskScheduler.startScheduling()
+            contentInitializer.initializeIfNeeded()
+            taskScheduler.startScheduling()
             initialized = true
         }
     }
@@ -137,8 +135,7 @@ class LocalRecommendationEngine(
             .take(3)
             .forEach { task ->
                 try {
-                    localRecommendationEngineForTesting?.executeTask?.invoke(task)
-                        ?: crawlingExecutor.executeTask(task)
+                    crawlingExecutor.executeTask(task)
                     delay(1_000L)
                 } catch (e: CancellationException) {
                     throw e
@@ -148,14 +145,6 @@ class LocalRecommendationEngine(
             }
     }
 }
-
-data class LocalRecommendationEngineTestOverrides(
-    val initializeContent: suspend () -> Unit = {},
-    val startScheduling: () -> Unit = {},
-    val executeTask: suspend (CrawlingTask) -> Unit = {},
-)
-
-var localRecommendationEngineForTesting: LocalRecommendationEngineTestOverrides? = null
 
 data class RankedLocalResult(
     val result: CrawlingResult,
@@ -271,14 +260,18 @@ internal suspend fun ensurePendingTasks(dao: LocalContentDao) {
         val inProgressCount = dao.getTaskCountByReasonAndStatus(reason, CrawlingStatus.InProgress)
 
         if (pendingCount + inProgressCount < 2) {
+            val count = 3 - pendingCount - inProgressCount
             val (url, priority) = when (reason) {
                 CrawlingReason.Following -> zhihuFollowingRecommendUrl() to 8
                 CrawlingReason.Trending -> zhihuTopstoryRecommendUrl(limit = 20) to 7
-                CrawlingReason.UpvotedQuestion -> zhihuTopstoryRecommendUrl(limit = 15) to 6
+                CrawlingReason.UpvotedQuestion -> {
+                    tasks += questionTasks(dao.getMostLikedContent(3).map { it.contentId }, count)
+                    return@forEach
+                }
                 CrawlingReason.FollowingUpvote -> zhihuFollowingUpvoteRecommendUrl(limit = 15) to 5
                 CrawlingReason.CollaborativeFiltering -> zhihuTopstoryRecommendUrl(limit = 10) to 4
             }
-            repeat(3 - pendingCount - inProgressCount) {
+            repeat(count) {
                 tasks.add(
                     CrawlingTask(
                         url = url,
@@ -374,18 +367,14 @@ internal fun CrawlingResult.filterFactsFor(accountId: String?): FeedFilterFacts?
 internal fun isVoteupFeed(feed: Feed): Boolean =
     feed is CommonFeed && (feed.brief.contains("赞同") || feed.brief.contains("点赞") || feed.attachedInfo.contains("VOTEUP"))
 
-internal fun extractQuestionIdFromUrl(url: String): String? {
-    val regex = """question/(\d+)""".toRegex()
-    return regex.find(url)?.groupValues?.get(1)
-}
-
 internal fun extractQuestionIdFromContentId(contentId: String): String? {
     val identity = parseLocalContentIdentity(contentId, "")
-    return when {
-        identity?.type == "question" -> identity.id
-        ':' !in contentId -> contentId.filter(Char::isDigit).ifBlank { null }
-        else -> null
+    val id = when {
+        identity?.type == LOCAL_CONTENT_TYPE_QUESTION -> identity.id
+        ':' !in contentId -> contentId.trim()
+        else -> return null
     }
+    return id.toLongOrNull()?.takeIf { it > 0 }?.toString()
 }
 
 internal fun rankCandidate(

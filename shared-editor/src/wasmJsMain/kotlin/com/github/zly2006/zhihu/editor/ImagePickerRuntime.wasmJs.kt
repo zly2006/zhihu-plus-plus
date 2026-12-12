@@ -22,8 +22,6 @@ import androidx.compose.runtime.remember
 import com.github.zly2006.zhihu.i18n.EditorStrings
 import com.github.zly2006.zhihu.runtime.platform.rememberFileImporter
 
-actual val isImagePickerSupported: Boolean = true
-
 @Composable
 actual fun rememberImagePickerLauncher(onPicked: (PickedImage) -> Unit): ImagePickerLauncher {
     val pick = rememberFileImporter(

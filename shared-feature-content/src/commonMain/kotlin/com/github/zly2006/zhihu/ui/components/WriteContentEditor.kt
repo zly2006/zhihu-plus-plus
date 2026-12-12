@@ -20,10 +20,8 @@ package com.github.zly2006.zhihu.ui.components
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -33,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,12 +81,10 @@ fun WriteContentMarkdownEditor(
                 }
             },
         )
-        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-            MarkdownShortcutToolbar(
-                onApplyShortcut = { shortcut -> state.edit { applyMarkdownShortcut(shortcut) } },
-                shortcuts = MarkdownShortcut.entries.filterNot { it == MarkdownShortcut.Topic },
-                enabled = enabled,
-            )
-        }
+        MarkdownShortcutToolbar(
+            onApplyShortcut = { shortcut -> state.edit { applyMarkdownShortcut(shortcut) } },
+            shortcuts = MarkdownShortcut.entries.filterNot { it == MarkdownShortcut.Topic },
+            enabled = enabled,
+        )
     }
 }

@@ -19,6 +19,7 @@ package com.github.zly2006.zhihu.viewmodel.comment
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.account.CommentSender
@@ -232,29 +233,32 @@ abstract class BaseCommentViewModel(
         }
     }
 
-    var isLikeLoading by mutableStateOf(false)
+    private val pendingLikes = mutableStateSetOf<String>()
+
+    fun isLikePending(commentId: String): Boolean = commentId in pendingLikes
 
     fun toggleLikeComment(
         commentData: DataHolder.Comment,
         environment: ZhihuApiEnvironment,
-        onSuccess: () -> Unit,
+        onFailure: (String) -> Unit,
+        onSuccess: (Boolean) -> Unit,
     ) {
-        if (isLikeLoading) return
-        isLikeLoading = true
-
         val commentId = commentData.id
+        if (!pendingLikes.add(commentId)) return
+        val owner = environment.accountClient
         val newLikeState = !commentData.liked
         viewModelScope.launch {
             try {
                 environment.setCommentLiked(commentId, newLikeState)
-                onSuccess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorText = { DomainStrings.operationFailed(e.message.orEmpty()) }
+                if (owner.isCurrent) onFailure(DomainStrings.operationFailed(e.message.orEmpty()))
+                return@launch
             } finally {
-                isLikeLoading = false
+                pendingLikes.remove(commentId)
             }
+            onSuccess(newLikeState)
         }
     }
 

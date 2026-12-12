@@ -92,21 +92,6 @@ fun AccountVerificationDialogs(
     val scope = rememberCoroutineScope()
     if (!visible) return
 
-    if (!isLoginRiskControlSupported &&
-        (state.phase == HumanVerificationPhase.PROMPT || state.phase == HumanVerificationPhase.VERIFYING)
-    ) {
-        AppDialog(
-            title = AccountStrings.verificationUnsupportedTitle,
-            summary = AccountStrings.verificationUnsupportedSummary,
-            confirmText = AccountStrings.verificationUnsupportedConfirm,
-            confirmEnabled = false,
-            onConfirm = {},
-            onDismissRequest = {},
-            modifier = Modifier.testTag("human_verification_unsupported"),
-        )
-        return
-    }
-
     when (state.phase) {
         HumanVerificationPhase.PROMPT -> AppDialog(
             title = AccountStrings.verificationRequiredTitle,

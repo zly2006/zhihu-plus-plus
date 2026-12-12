@@ -21,10 +21,14 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-actual fun rememberAppVersionInfo(): String = LocalContext.current.zhihuVersionInfo()
+actual fun rememberAppVersionInfo(): String {
+    val context = LocalContext.current
+    return remember(context) { context.zhihuVersionInfo() }
+}
 
 private fun Context.zhihuVersionInfo(): String {
     val versionName = runCatching {

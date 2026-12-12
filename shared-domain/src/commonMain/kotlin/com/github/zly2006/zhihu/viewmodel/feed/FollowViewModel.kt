@@ -31,6 +31,7 @@ import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.sourceLabel
 import com.github.zly2006.zhihu.data.target
 import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.viewmodel.FeedDisplaySettings
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
@@ -146,6 +147,7 @@ class RecentMomentsViewModel : ViewModel() {
     fun toggleSpecialFollow(environment: ZhihuApiEnvironment, actorId: String, onFailure: () -> Unit) {
         val user = users.firstOrNull { it.actor.id == actorId } ?: return
         if (!environment.isLoggedIn || !pendingSpecialFollowIds.add(actorId)) return
+        val owner = environment.accountClient
         val add = !user.isSpecialFollow
         viewModelScope.launch {
             try {
@@ -153,6 +155,7 @@ class RecentMomentsViewModel : ViewModel() {
                 val response = if (add) environment.post(url) else environment.delete(url)
                 check(response.status.value in 200..299) { "HTTP ${response.status.value}" }
                 currentCoroutineContext().ensureActive()
+                if (!owner.isCurrent || owner !== environment.accountClient) return@launch
                 val type = if (add) "top" else "normal"
                 if (isLoading) specialFollowChangesDuringLoad[actorId] = type
                 val index = users.indexOfFirst { it.actor.id == actorId }
@@ -160,8 +163,8 @@ class RecentMomentsViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onFailure()
-                environment.handleFetchFailure("RecentMomentsVM", e)
+                AppLog.w("RecentMomentsVM", "特别关注操作失败：${e::class.simpleName}")
+                if (owner.isCurrent && owner === environment.accountClient) onFailure()
             } finally {
                 pendingSpecialFollowIds.remove(actorId)
             }

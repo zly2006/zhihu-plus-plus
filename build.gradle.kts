@@ -17,6 +17,8 @@
 
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
 
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinWasmJsTargetDsl
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenPlugin
 import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec
@@ -47,6 +49,14 @@ plugins.withType<WasmNodeJsRootPlugin> {
 
 // Web 使用已安装的 Node/npm；优化器的官方发行仓库由 settings 限定。
 allprojects {
+    plugins.withId("org.jetbrains.kotlin.multiplatform") {
+        // Wasm 会保留部分 KLIB 源文件标识，使用仓库相对路径以免带入构建机目录。
+        extensions.configure<KotlinMultiplatformExtension> {
+            targets.withType<KotlinWasmJsTargetDsl>().configureEach {
+                compilerOptions.freeCompilerArgs.add("-Xklib-relative-path-base=${rootDir.absolutePath}")
+            }
+        }
+    }
     plugins.withType<WasmNodeJsPlugin> {
         extensions.configure<WasmNodeJsEnvSpec> { download = false }
     }

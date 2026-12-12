@@ -85,6 +85,7 @@ fun AppNavEntryBuilder.contentBrowseEntries(
 
 private fun AppNavEntryBuilder.webPageEntry() {
     entry<WebPage>(swipeDismiss = NavSwipeDirection.None) { page ->
-        WebPageScreen(page.url, onClose = LocalNavigator.current.onNavigateBack)
+        val navigator = LocalNavigator.current
+        WebPageScreen(page.url, onClose = navigator.onNavigateBack) { _, destination -> navigator.onReplace(destination) }
     }
 }

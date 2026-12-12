@@ -18,9 +18,7 @@
 package com.github.zly2006.zhihu.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,13 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import com.github.zly2006.zhihu.account.accountIdentityKey
-import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Question
@@ -58,11 +52,9 @@ import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppButton
-import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.AppTextField
-import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.util.json
@@ -75,18 +67,11 @@ import io.ktor.http.encodeURLParameter
 import io.ktor.http.formUrlEncode
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 
 const val WRITE_QUESTION_BACK_BUTTON_TAG = "write_question_back_button"
 const val WRITE_QUESTION_TITLE_TAG = "write_question_title"
 const val WRITE_QUESTION_DETAIL_TAG = "write_question_detail"
 const val WRITE_QUESTION_PUBLISH_TAG = "write_question_publish"
-
-@Serializable
-private data class LocalQuestionDraft(
-    val title: String = "",
-    val detail: String = "",
-)
 
 @Serializable
 private data class CreatedQuestionResponse(
@@ -107,26 +92,18 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
     val accounts by account.accountsState.collectAsState()
     val accountId = accounts.session.accountIdentityKey() ?: accounts.activeAccountId ?: "guest"
     val draftKey = "creation.question.${accountId.encodeURLParameter()}.draft"
-    val initialDraft = remember(settings, draftKey) {
-        runCatching { ZhihuJson.json.decodeFromString<LocalQuestionDraft>(settings.getString(draftKey, "")) }
-            .getOrDefault(LocalQuestionDraft())
+    val localDraft = remember(settings, draftKey) {
+        LocalEditorDraft(settings, draftKey, LocalQuestionDraft.serializer(), LocalQuestionDraft())
     }
+    val initialDraft = localDraft.initial
 
     val title = key(draftKey) { rememberTextFieldState(initialDraft.title) }
     val detail = key(draftKey) { rememberTextFieldState(initialDraft.detail) }
-    var localDraftSaved by remember(draftKey) { mutableStateOf(settings.getStringOrNull(draftKey) != null) }
-    var draftPublished by remember(draftKey) { mutableStateOf(false) }
     var isSubmitting by remember(accountClient) { mutableStateOf(false) }
     var errorMessage by remember(accountClient) { mutableStateOf<String?>(null) }
     val skin = LocalAppSkinTokens.current
 
     fun currentDraft() = LocalQuestionDraft(title.text.toString(), detail.text.toString())
-
-    fun persistDraft(draft: LocalQuestionDraft) {
-        if (draftPublished) return
-        settings.putString(draftKey, ZhihuJson.json.encodeToString(draft))
-        localDraftSaved = true
-    }
 
     /** 退出或换号时，仍按原草稿键补写状态流尚未看到的最后一次编辑。 */
     DisposableEffect(draftKey, settings, coroutineScope) {
@@ -134,7 +111,7 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
 
         fun saveChanges(draft: LocalQuestionDraft) {
             if (draft != lastWritten) {
-                persistDraft(draft)
+                localDraft.save(draft)
                 lastWritten = draft
             }
         }
@@ -148,7 +125,7 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
     fun submit() {
         if (account.client !== accountClient || isSubmitting) return
         val draft = currentDraft()
-        persistDraft(draft)
+        localDraft.save(draft)
         val trimmedTitle = draft.title.trim()
         if (trimmedTitle.length < 5) {
             userMessages.showShortMessage(ContentStrings.questionTitleMinLength)
@@ -178,9 +155,7 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
                     .id
             }.onSuccess { questionId ->
                 if (account.client !== accountClient) return@onSuccess
-                draftPublished = true
-                settings.remove(draftKey)
-                localDraftSaved = false
+                localDraft.published()
                 userMessages.showShortMessage(ContentStrings.questionPublished)
                 navigator.onNavigateBack()
                 navigator.onNavigate(
@@ -198,43 +173,18 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
     AppScaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            val textMeasurer = rememberTextMeasurer()
-            val titleStyle = if (settingSkinIsMiuix()) skin.title3 else MaterialTheme.typography.titleLarge
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val requiredWidth = with(LocalDensity.current) {
-                    (
-                        textMeasurer.measure(ContentStrings.askQuestion, style = titleStyle, softWrap = false).size.width +
-                            textMeasurer.measure(ContentStrings.publishQuestion, style = if (settingSkinIsMiuix()) skin.main else MaterialTheme.typography.labelLarge, softWrap = false).size.width
-                    ).toDp()
-                } + AppDimens.TouchTarget + AppDimens.PageHorizontalPadding * 2 + AppDimens.Space24 * 2
-                val separateAction = maxWidth < requiredWidth
-                Column {
-                    AppCompactTopBar(
-                        title = ContentStrings.askQuestion,
-                        onBack = navigator.onNavigateBack,
-                        backTag = WRITE_QUESTION_BACK_BUTTON_TAG,
-                        actions = {
-                            if (!separateAction) {
-                                AppButton(
-                                    text = if (isSubmitting) ContentStrings.publishingEllipsis else ContentStrings.publishQuestion,
-                                    onClick = { submit() },
-                                    enabled = !isSubmitting,
-                                    modifier = Modifier.testTag(WRITE_QUESTION_PUBLISH_TAG),
-                                )
-                            }
-                        },
-                    )
-                    if (separateAction) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space4), horizontalArrangement = Arrangement.End) {
-                            AppButton(
-                                text = if (isSubmitting) ContentStrings.publishingEllipsis else ContentStrings.publishQuestion,
-                                onClick = { submit() },
-                                enabled = !isSubmitting,
-                                modifier = Modifier.testTag(WRITE_QUESTION_PUBLISH_TAG),
-                            )
-                        }
-                    }
-                }
+            CreationTopBar(
+                title = ContentStrings.askQuestion,
+                actionLabel = ContentStrings.publish,
+                onBack = navigator.onNavigateBack,
+                backTag = WRITE_QUESTION_BACK_BUTTON_TAG,
+            ) {
+                AppButton(
+                    text = if (isSubmitting) ContentStrings.publishingEllipsis else ContentStrings.publish,
+                    onClick = { submit() },
+                    enabled = !isSubmitting,
+                    modifier = Modifier.testTag(WRITE_QUESTION_PUBLISH_TAG),
+                )
             }
         },
     ) { innerPadding ->
@@ -250,11 +200,12 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
             AppTextField(
                 state = title,
                 enabled = !isSubmitting,
-                placeholder = ContentStrings.questionTitleHint,
-                labelText = ContentStrings.questionTitle,
+                labelText = ContentStrings.questionTitleHint,
                 modifier = Modifier.fillMaxWidth().testTag(WRITE_QUESTION_TITLE_TAG),
             )
-            if (localDraftSaved) {
+            if (localDraft.unreadable) {
+                Text(ContentStrings.localDraftReadOnly, style = skin.footnote2, color = skin.onSurfaceVariantSummary)
+            } else if (localDraft.saved) {
                 Text(ContentStrings.draftSavedLocally, style = skin.footnote2, color = skin.onSurfaceVariantSummary)
             }
             Text(

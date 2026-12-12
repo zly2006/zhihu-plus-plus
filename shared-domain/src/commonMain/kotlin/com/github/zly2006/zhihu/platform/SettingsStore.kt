@@ -64,9 +64,33 @@ sealed interface SettingValue {
     ) : SettingValue
 }
 
-/** 平台只负责存取与通知；类型转换、默认值和快照由 common 唯一实现。 */
-abstract class SettingsStore {
+/** 单键和同批读取共用类型转换与默认值，不把写入和监听能力带入批读。 */
+abstract class SettingsReader {
     protected abstract fun readValue(key: String): SettingValue?
+
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+        (readValue(key) as? SettingValue.BooleanValue)?.value ?: defaultValue
+
+    fun getString(key: String, defaultValue: String): String = getStringOrNull(key) ?: defaultValue
+
+    fun getStringOrNull(key: String): String? = (readValue(key) as? SettingValue.StringValue)?.value
+
+    fun getStringSet(key: String, defaultValue: Set<String>): Set<String> =
+        (readValue(key) as? SettingValue.StringSetValue)?.value?.toSet() ?: defaultValue
+
+    fun getInt(key: String, defaultValue: Int): Int =
+        (readValue(key) as? SettingValue.IntValue)?.value ?: defaultValue
+
+    fun getLong(key: String, defaultValue: Long): Long =
+        (readValue(key) as? SettingValue.LongValue)?.value ?: defaultValue
+
+    fun getFloat(key: String, defaultValue: Float): Float =
+        (readValue(key) as? SettingValue.FloatValue)?.value ?: defaultValue
+}
+
+abstract class SettingsStore : SettingsReader() {
+    /** 同步读取一组关联值。整文件存储在本次调用内只读一次，按键存储仍只读取所需键。 */
+    open fun <T> readBatch(read: SettingsReader.() -> T): T = read()
 
     /** null 删除键；整批写入结束后才通知变化键，原子性与落盘保证由平台存储提供。 */
     protected abstract fun commit(updates: Map<String, SettingValue?>)
@@ -77,40 +101,22 @@ abstract class SettingsStore {
 
     abstract fun observeKeyChanges(onChanged: (String) -> Unit): AutoCloseable
 
-    fun getBoolean(key: String, defaultValue: Boolean): Boolean =
-        (readValue(key) as? SettingValue.BooleanValue)?.value ?: defaultValue
-
     fun putBoolean(key: String, value: Boolean) = commit(mapOf(key to SettingValue.BooleanValue(value)))
-
-    fun getString(key: String, defaultValue: String): String = getStringOrNull(key) ?: defaultValue
-
-    fun getStringOrNull(key: String): String? = (readValue(key) as? SettingValue.StringValue)?.value
 
     fun putString(key: String, value: String) = commit(mapOf(key to SettingValue.StringValue(value)))
 
-    fun getStringSet(key: String, defaultValue: Set<String>): Set<String> =
-        (readValue(key) as? SettingValue.StringSetValue)?.value?.toSet() ?: defaultValue
-
     fun putStringSet(key: String, value: Set<String>) = commit(mapOf(key to SettingValue.StringSetValue(value.toSet())))
-
-    fun getInt(key: String, defaultValue: Int): Int =
-        (readValue(key) as? SettingValue.IntValue)?.value ?: defaultValue
 
     fun putInt(key: String, value: Int) = commit(mapOf(key to SettingValue.IntValue(value)))
 
-    fun getLong(key: String, defaultValue: Long): Long =
-        (readValue(key) as? SettingValue.LongValue)?.value ?: defaultValue
-
     fun putLong(key: String, value: Long) = commit(mapOf(key to SettingValue.LongValue(value)))
-
-    fun getFloat(key: String, defaultValue: Float): Float =
-        (readValue(key) as? SettingValue.FloatValue)?.value ?: defaultValue
 
     fun putFloat(key: String, value: Float) = commit(mapOf(key to SettingValue.FloatValue(value.toRawBits())))
 
     fun snapshot(): Map<String, SettingValue> = readEntries()
 
-    fun restore(entries: Map<String, SettingValue>) = commit(
+    /** 一组关联值只提交一次；null 表示删除该键，未提及的键保持不变。 */
+    fun putAll(entries: Map<String, SettingValue?>) = commit(
         entries.mapValues { (_, value) ->
             if (value is SettingValue.StringSetValue) value.copy(value = value.value.toSet()) else value
         },

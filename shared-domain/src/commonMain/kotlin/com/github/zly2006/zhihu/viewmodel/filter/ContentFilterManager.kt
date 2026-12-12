@@ -17,44 +17,32 @@
 
 package com.github.zly2006.zhihu.viewmodel.filter
 
-import com.github.zly2006.zhihu.filter.clearAllData
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
-/**
- * 内容曝光记录管理器。
- * 只负责维护“某个内容身份在 feed 中被看过几次、是否发生过交互”这类本地状态，
- * 真正的 feed 过滤编排由上层过滤流水线完成。
- */
+/** 只维护推荐曝光，打开记录和远端历史由各自的存储管理。 */
 class ContentFilterManager(
     private val dao: ContentFilterDao,
 ) {
     /** 记录某个内容身份在 feed 中曝光了一次。 */
     suspend fun recordContentView(targetType: String, targetId: String) {
-        val recordId = ContentViewRecord.generateId(targetType, targetId)
-        val existingRecord = dao.getViewRecord(recordId)
-
-        if (existingRecord != null) {
-            dao.incrementViewCount(recordId)
-        } else {
-            val newRecord = ContentViewRecord(
-                id = recordId,
+        dao.recordView(
+            ContentViewRecord(
+                id = ContentViewRecord.generateId(targetType, targetId),
                 targetType = targetType,
                 targetId = targetId,
                 viewCount = 1,
-            )
-            dao.insertOrUpdateViewRecord(newRecord)
-        }
+            ),
+        )
     }
 
-    /** 批量查询这些内容身份是否已经出现在本地 feed 曝光记录里。 */
-    suspend fun getAlreadyViewedContentIds(content: List<Pair<String, String>>): Set<String> {
-        val idsToCheck = content.map { (targetType, targetId) ->
-            ContentViewRecord.generateId(targetType, targetId)
-        }
-        return dao.getViewedContentIdsByIds(idsToCheck).toSet()
+    /** 为旧版 SQLite 的绑定参数上限留出阈值参数。 */
+    suspend fun overexposedIds(keys: List<String>): Set<String> = buildSet {
+        for (batch in keys.chunked(500)) addAll(dao.getFilteredContentIds(batch))
     }
 
-    /** 清除所有曝光记录（用于测试或重置）。 */
-    suspend fun clearAllData() {
-        dao.clearAllData()
+    /** 按首次展示时间清理；再次展示不会延长这轮计数的寿命。 */
+    suspend fun clearExpiredViews() {
+        dao.deleteViewsBefore((Clock.System.now() - 7.days).toEpochMilliseconds())
     }
 }

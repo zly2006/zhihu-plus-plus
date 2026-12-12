@@ -39,7 +39,7 @@ Android 静态协议取证可用 [H.d 字符串解码器](../tools/decode_zhihu_
 - 文件导入与各端选择器由 `shared-runtime` 整体持有，编辑器复用同一入口；数据源仍延迟打开，大小限制、后台读取/关闭与取消反馈保持一致。设置 Compose 入口调用原平台存储工厂，保留 Context、`remember` 键和实例寿命，不复制存储或迁移文件格式。
 - `shared-storage-api` 定义存储模型与 DAO，`shared-local-db` 的各端打开工厂只返回存储契约；Room、SQLite 驱动和 IndexedDB 实现不进入消费者 API。`shared-runtime` 持有默认路径、实例与页面环境装配，`shared-domain` 只依赖存储契约。原子操作依赖由使用它的模块及源集直接声明。
 - `shared-design-system` 不接入账号、数据库或设置存储；`shared-ui-components` 绑定账号展示投影、主题、访问导航和平台 UI，`shared-ui-base` 提供正文渲染及共享页面组件。页面与通知环境的跨端工厂均由 `shared-runtime` 装配，基础 UI 不实例化平台业务环境。评论界面、编辑和线程草稿由 `shared-feature-comments` 持有，编辑器专用查询不向其它功能暴露，`shared` 提供原位组合实现。通知和朗读复用评论协议，不依赖评论 UI 或其 ViewModel。domain 只导出业务转换所需的 Markdown parser/AST，渲染库由 UI 消费者直接声明；HTML 转换上下文按文档独立持有。
-- 首页状态所有者接收同一份 `SettingsStore` 与 `ContentFilterDatabase`，过滤读取、规则变化及远端历史同步复用它们。规则读取和观察的表范围由 `ContentFilterExtensions` 维护；页面仅按可见性与 `RESUMED` 生命周期订阅冷流，构造 ViewModel 不启动订阅。
+- 首页状态所有者接收同一份 `SettingsStore` 与 `ContentFilterDatabase`，过滤读取、规则变化及远端历史同步复用它们。规则读取和观察的表范围由 `FeedFilterPolicy.kt` 维护；页面仅按可见性与 `RESUMED` 生命周期订阅冷流，构造 ViewModel 不启动订阅。
 - 主 tab、启动目的地和导航偏好的读取由 `shared` 的 `ZhihuMainPreferences` 持有，设置退出时原地重读，分栏偏好即时更新，不重建已加载导航状态。屏蔽规则导入／导出的 common 与平台 UI 接线属于 `shared-feature-settings` 内部能力；备份编解码和通用文件交付仍由底层共享，不把具体设置功能放进基础 UI。
 - 分页模型独占可写列表，消费者取得只读快照。`PaginationViewModel` 管任务和提交边界，不要求初始 URL；`JsonPaginationViewModel` 和 `RemoteFeedViewModel` 接入单来源网络协议。本地历史、本地推荐与混合首页只复用实际需要的列表状态；在线历史直接投影自身卡片结构，不先尝试 Feed 解码。通用任务以发起时的账号客户端和分页代次校验失效，不强取默认 Web 传输。标准 JSON 解码接收已确定的序列化器，坏条目不丢掉同页其他条目，取消保持传播。自动解码日志只写数据形状和异常类型；启用首页诊断的入口从当前 ViewModel 复制最多 100 条、总计不超过 1 MiB 的已脱敏 JSON，不持久化原始响应。
 - 作者屏蔽写入通过 `ContentBlocklistEnvironment`；存储能力必须显式实现，持久化成功后才通知规则失效，不以默认空集合或空写入掩盖漏接依赖。分页展示设置来自 `FeedDisplayEnvironment`，本地推荐 DAO 和阅读队列已读查询从入口注入；取消继续传播。
@@ -113,6 +113,9 @@ Android KMP 每次只编译一套版本专属 actual，从 APK、bundle、instal
 - 优先官方 Maven 和公开 API；HRM 使用官方发布构件，不依赖私有 Maven。
 - MIUIX 图标的二进制及元数据校验见 [verification-metadata.xml](../gradle/verification-metadata.xml)，依赖报告不代替制品校验。
 - Skiko 必须与所选 Compose 官方制品匹配，不单独强制版本或关闭兼容检查；宿主编译图和运行图分别核对。
+- ONNX Runtime 的 Android、Apple 与 JVM 依赖统一版本；JVM 制品不含 `osx-x64`，与 macOS 仅支持 Apple Silicon 一致。各端按官方方式关闭运行库遥测；升级时同步更新 `desktopApp/src/main/resources/META-INF/licenses/onnxruntime/` 下的声明。
+- 桌面 PDF 导出用 `Ksoup` 转 W3C DOM；`openhtmltopdf-svg-support` 排除 Batik 传递的 `xml-apis:xml-apis`，避免遮蔽 JDK 内置 `java.xml`。
+- Android 音视频与朗读通知使用平台 `MediaPlayer` / `MediaSession` / `MediaStyle`。
 - 上游原测试不替代应用消费者的验证，不修改原测试或 golden；应用 Markdown 的[缓存与布局契约](markdown-library-dependency.md#缓存与布局契约)独立保留。
 
 ## 测试与 CI 职责

@@ -66,9 +66,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.skia.Image
 import kotlin.io.encoding.Base64
 
-actual val supportedLoginMethods: List<LoginMethod> = listOf(LoginMethod.Phone, LoginMethod.Qr, LoginMethod.Web)
-actual val isLoginRiskControlSupported = true
-
 /** 安装当前受信部署的配套脚本；空地址交由既有外链宿主提示无效入口。 */
 @JsFun(
     """() => {
@@ -82,14 +79,13 @@ actual val isLoginRiskControlSupported = true
 private external fun browserBridgeInstallUrl(): String
 
 @Composable
-actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
+actual fun WebLoginPane() {
     val store = rememberZhihuAccountStore()
     val owner = store.client
     val accounts by store.accountsState.collectAsState()
     val verification by owner.humanVerification.state.collectAsState()
     val open = rememberSystemUrlOpener()
     val scope = rememberCoroutineScope()
-    val onVerified by rememberUpdatedState(onLoginSuccess)
     val bridgeIssue = browserLoginIssue(requireCookies = true)
     var refreshing by remember(owner) { mutableStateOf(false) }
     var failure by remember(owner) { mutableStateOf<(() -> String)?>(null) }
@@ -115,7 +111,6 @@ actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
                             } else if (store.login(owner, cookies.toMutableMap())) {
                                 awaitingConfirmation = false
                                 store.reportLoginSuccess(store.client, store.session.username)
-                                onVerified(store.session.username)
                             } else {
                                 failure = { AccountStrings.webVerificationFailed }
                             }
@@ -222,7 +217,7 @@ actual fun decodePhoneLoginCaptchaImage(content: String): ImageBitmap? = runCatc
 actual fun generateQrLoginBitmap(content: String): ImageBitmap = webQrLoginBitmap(content)
 
 @Composable
-actual fun QrLoginPane(onLoginSuccess: (String) -> Unit) = AccountQrLoginPane(onLoginSuccess)
+actual fun QrLoginPane() = AccountQrLoginPane()
 
 @Composable
 internal actual fun AccountQrConfirmationPane(url: String, owner: ZhihuAccountClient, modifier: Modifier) =

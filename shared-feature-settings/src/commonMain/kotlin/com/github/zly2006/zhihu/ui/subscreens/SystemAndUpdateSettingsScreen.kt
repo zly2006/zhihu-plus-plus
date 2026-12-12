@@ -315,7 +315,6 @@ internal fun SystemUpdateStatusCard(
         SystemUpdateState.NoUpdate -> SettingsStrings.appName to null
         SystemUpdateState.Checking -> SettingsStrings.checkingUpdates to null
         SystemUpdateState.Latest -> SettingsStrings.alreadyLatest to null
-        SystemUpdateState.Unpublished -> SettingsStrings.webUnpublished to SettingsStrings.webUnpublishedDescription
         is SystemUpdateState.Web -> when {
             transferringResources -> SettingsStrings.webPreparingResources to null
             web!!.phase == "starting" || web.phase == "checking" -> SettingsStrings.checkingUpdates to null
@@ -361,7 +360,6 @@ internal fun SystemUpdateStatusCard(
     val primaryAction: Pair<String, (() -> Unit)?> = when (state) {
         SystemUpdateState.NoUpdate, SystemUpdateState.Latest -> SettingsStrings.checkUpdates to onCheck
         SystemUpdateState.Checking -> SettingsStrings.checking to null
-        SystemUpdateState.Unpublished -> SettingsStrings.checkUpdates to null
         is SystemUpdateState.Web -> when {
             web!!.busy -> title to null
             web.mode == "debug" -> SettingsStrings.webDebugRefresh to { showReloadConfirmation = true }
@@ -378,7 +376,7 @@ internal fun SystemUpdateStatusCard(
         is SystemUpdateState.Error -> {
             val retry = when {
                 state.update == null -> onCheck
-                state.step == UpdateStep.Install -> onInstall
+                state.retryStep == UpdateStep.Install -> onInstall
                 else -> onDownload
             }
             SettingsStrings.retry to retry
@@ -490,6 +488,9 @@ internal fun SystemUpdateStatusCard(
                         verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
                     ) {
                         AppButton(text = actionLabel, onClick = { action?.invoke() }, enabled = action != null)
+                        if (state is SystemUpdateState.Error && pending != null) {
+                            AppOutlinedButton(text = SettingsStrings.checkUpdates, onClick = onCheck)
+                        }
                         if (state is SystemUpdateState.Downloading || web?.phase in listOf("checking", "downloading", "verifying")) {
                             AppOutlinedButton(text = SettingsStrings.cancel, onClick = onCancel)
                         }

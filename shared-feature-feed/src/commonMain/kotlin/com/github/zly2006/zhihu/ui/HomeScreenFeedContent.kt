@@ -141,7 +141,7 @@ internal fun HomeScreenFeedContent(
                     readingQueueSourceId = readingQueueSourceId,
                     thumbnailUrl = (item.feed?.target as? Feed.AnswerTarget)?.thumbnail,
                     menuItems = { dismissMenu ->
-                        HomeFeedCardMenuItems(
+                        FeedBlockMenuItems(
                             item = item,
                             viewModel = viewModel,
                             paginationEnvironment = paginationEnvironment,

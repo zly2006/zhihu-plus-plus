@@ -43,7 +43,8 @@ import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppSpinner
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
-import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
+import com.github.zly2006.zhihu.viewmodel.AigcFlagOperation
+import com.github.zly2006.zhihu.viewmodel.ArticleAigcController
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,7 +115,8 @@ internal fun ArticleSummarySheet(
 @Composable
 internal fun AigcFlagSheet(
     showDialog: Boolean,
-    viewModel: ArticleViewModel,
+    enabled: Boolean,
+    votes: ArticleAigcController,
     onDismissRequest: () -> Unit,
     onSubmitRequest: () -> Unit,
 ) {
@@ -130,13 +132,13 @@ internal fun AigcFlagSheet(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val canSubmitAigcFlag = viewModel.aigcVoteAvailable &&
-                !viewModel.aigcVoteLoading &&
-                !viewModel.aigcFlagged &&
-                viewModel.aigcVoterName.isNotBlank() &&
+            val canSubmitAigcFlag = enabled &&
+                votes.operation == AigcFlagOperation.Idle &&
+                !votes.flagged &&
+                votes.voterName.isNotBlank() &&
                 (
-                    viewModel.aigcCreditBypassAvailable ||
-                        (viewModel.aigcVoteCredit > 0 && viewModel.isAigcFlagEvidenceReady())
+                    votes.creditBypassAvailable ||
+                        (votes.credit > 0 && votes.isEvidenceReady())
                 )
             Text(
                 text = ContentStrings.flagAiContent,
@@ -144,41 +146,41 @@ internal fun AigcFlagSheet(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = ContentStrings.aiFlaggingHelp(viewModel.aigcVoteCap),
+                text = ContentStrings.aiFlaggingHelp(votes.creditCap),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = if (!viewModel.aigcVoteAvailable) {
+                text = if (!enabled) {
                     ContentStrings.aiFlaggingDisabled
-                } else if (viewModel.aigcVoterName.isBlank()) {
+                } else if (votes.voterName.isBlank()) {
                     ContentStrings.aiVoteLoginRequired
                 } else {
-                    ContentStrings.voterName(viewModel.aigcVoterName)
+                    ContentStrings.voterName(votes.voterName)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = if (viewModel.aigcCreditBypassAvailable) {
-                    ContentStrings.creditsExempt(viewModel.aigcVoteCredit, viewModel.aigcVoteCap)
+                text = if (votes.creditBypassAvailable) {
+                    ContentStrings.creditsExempt(votes.credit, votes.creditCap)
                 } else {
-                    ContentStrings.creditsProgress(viewModel.aigcVoteCredit, viewModel.aigcVoteCap, viewModel.aigcVoteProgress)
+                    ContentStrings.creditsProgress(votes.credit, votes.creditCap, votes.progress)
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = if (viewModel.aigcEffectiveFlagCount > 0) {
-                    ContentStrings.effectiveFlagCount(viewModel.aigcEffectiveFlagCount)
+                text = if (votes.effectiveFlagCount > 0) {
+                    ContentStrings.effectiveFlagCount(votes.effectiveFlagCount)
                 } else {
                     ContentStrings.noEffectiveFlags
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (viewModel.aigcNamedVoters.isNotEmpty()) {
+            if (votes.namedVoters.isNotEmpty()) {
                 Text(
                     text = ContentStrings.namedVoters(
-                        viewModel.aigcNamedVoters.joinToString(ContentStrings.listSeparator) { voter ->
+                        votes.namedVoters.joinToString(ContentStrings.listSeparator) { voter ->
                             if (voter.creditBypassed) ContentStrings.voterCreditExempt(voter.voterName) else voter.voterName
                         },
                     ),
@@ -186,7 +188,7 @@ internal fun AigcFlagSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            viewModel.aigcVoteError?.let { error ->
+            votes.errorMessage?.let { error ->
                 Text(
                     text = error,
                     color = MaterialTheme.colorScheme.error,
@@ -205,13 +207,14 @@ internal fun AigcFlagSheet(
                 Spacer(modifier = Modifier.width(8.dp))
                 AppButton(
                     text = when {
-                        !viewModel.aigcVoteAvailable -> ContentStrings.notEnabled
-                        viewModel.aigcFlagged -> ContentStrings.flagged
-                        viewModel.aigcVoteLoading -> ContentStrings.submitting
-                        viewModel.aigcVoterName.isBlank() -> ContentStrings.loginRequired
-                        viewModel.aigcCreditBypassAvailable -> ContentStrings.flagWithoutCredit
-                        viewModel.aigcVoteCredit <= 0 -> ContentStrings.insufficientCredits
-                        !viewModel.isAigcFlagEvidenceReady() -> ContentStrings.keepReading
+                        !enabled -> ContentStrings.notEnabled
+                        votes.flagged -> ContentStrings.flagged
+                        votes.operation == AigcFlagOperation.Checking -> ContentStrings.loading
+                        votes.operation == AigcFlagOperation.Submitting -> ContentStrings.submitting
+                        votes.voterName.isBlank() -> ContentStrings.loginRequired
+                        votes.creditBypassAvailable -> ContentStrings.flagWithoutCredit
+                        votes.credit <= 0 -> ContentStrings.insufficientCredits
+                        !votes.isEvidenceReady() -> ContentStrings.keepReading
                         else -> ContentStrings.flagWithCredit
                     },
                     onClick = onSubmitRequest,

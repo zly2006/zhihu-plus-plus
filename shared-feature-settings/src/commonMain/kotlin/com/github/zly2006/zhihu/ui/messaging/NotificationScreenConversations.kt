@@ -71,6 +71,7 @@ import com.github.zly2006.zhihu.ui.notification.avatarUrl
 import com.github.zly2006.zhihu.ui.notification.displayTitle
 import com.github.zly2006.zhihu.ui.notification.formatUnreadCount
 import com.github.zly2006.zhihu.ui.notification.navDestination
+import com.github.zly2006.zhihu.util.twoDigitString
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -204,5 +205,5 @@ private fun MobileNotificationTimelineItem.notificationListDate(): String {
     val epochSeconds = created.takeIf { it > 0 } ?: createdStr.toLongOrNull()
         ?: return createdStr
     val dateTime = Instant.fromEpochSeconds(epochSeconds).toLocalDateTime(TimeZone.currentSystemDefault())
-    return "${dateTime.month.number.toString().padStart(2, '0')}-${dateTime.day.toString().padStart(2, '0')}"
+    return "${dateTime.month.number.twoDigitString()}-${dateTime.day.twoDigitString()}"
 }

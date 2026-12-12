@@ -20,40 +20,21 @@ package com.github.zly2006.zhihu.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.window.PopupProperties
 import com.github.zly2006.zhihu.desktop.DesktopFileShareBridge
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.nlp.KeywordAnalyzerCore
-import com.github.zly2006.zhihu.nlp.KeywordWithWeight
-import com.github.zly2006.zhihu.nlp.offlineKeywordWeightExtractor
 import com.github.zly2006.zhihu.runtime.platform.copyDesktopPlainText
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.awt.KeyboardFocusManager
 
-internal actual val hrmSelectionToolbarPopupProperties = PopupProperties(focusable = true)
-
 @Composable
 actual fun platformPrefersRefreshButton(): Boolean = true
 
 @Composable
 internal actual fun platformAllowsListFloatingControls(tabletSized: Boolean): Boolean = true
-
-actual suspend fun extractFeedKeywords(
-    title: String,
-    excerpt: String?,
-): List<KeywordWithWeight> = KeywordAnalyzerCore.extractFromFeedWithWeight(
-    title = title,
-    excerpt = excerpt,
-    content = null,
-    topN = 10,
-    extractor = offlineKeywordWeightExtractor,
-)
-
-actual val feedKeywordExtractionAvailable: Boolean = true
 
 @Composable
 actual fun rememberShareActionExecutor(): ShareActionExecutor {

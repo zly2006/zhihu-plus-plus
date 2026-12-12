@@ -41,12 +41,6 @@ import platform.Foundation.dataUsingEncoding
 import platform.Foundation.setValue
 import platform.darwin.NSObject
 
-actual val supportedLoginMethods: List<LoginMethod> = listOf(
-    LoginMethod.Phone,
-    LoginMethod.Qr,
-    LoginMethod.Web,
-)
-
 actual fun generateQrLoginBitmap(content: String): ImageBitmap {
     val messageData = NSString.create(string = content).dataUsingEncoding(NSUTF8StringEncoding)
         ?: throw LoginMessageException { AccountStrings.qrContentEncodingFailed }

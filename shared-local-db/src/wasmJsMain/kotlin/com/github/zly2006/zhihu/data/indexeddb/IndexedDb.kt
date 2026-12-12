@@ -277,12 +277,16 @@ internal class IndexedTransaction(
 
     suspend fun count(table: Table<*>): Int = checkNotNull(tx.objectStore(table.name).count().await()).toInt()
 
-    suspend fun <T> change(table: TextTable<T>, key: String, transform: (T) -> T?) {
+    suspend fun <T> change(table: TextTable<T>, key: String, ifMissing: T? = null, transform: (T) -> T?) {
         val row = tx
             .objectStore(table.name)
             .index(NATURAL_KEY)
             .get(key)
-            .await() ?: return
+            .await()
+        if (row == null) {
+            if (ifMissing != null) replace(table, ifMissing)
+            return
+        }
         transform(decode(table, row))?.let { put(table, row.key.toULong(16).toLong() xor Long.MIN_VALUE, it, true) }
     }
 

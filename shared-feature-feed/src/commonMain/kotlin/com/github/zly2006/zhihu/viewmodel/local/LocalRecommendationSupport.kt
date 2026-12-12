@@ -237,11 +237,16 @@ fun buildLocalRecommendationReason(
 
 fun stableLocalFeedId(contentId: String): String = "local_feed_${contentId.replace(':', '_')}"
 
+private val questionPath = Regex("""/questions?/([0-9]+)(?=[/?#]|$)""")
+
+/** 同时接受问题详情路径与问题下的回答列表路径，不把查询参数作为问题来源。 */
+internal fun extractQuestionIdFromUrl(url: String): String? = questionPath.find(url.substringBefore('?').substringBefore('#'))?.groupValues?.get(1)
+
 private fun inferIdentityFromUrl(url: String): LocalContentIdentity? {
     val patterns = listOf(
         LOCAL_CONTENT_TYPE_ANSWER to Regex("""/(?:answer|answers)/(\d+)"""),
         LOCAL_CONTENT_TYPE_ARTICLE to Regex("""/(?:articles|p)/(\d+)"""),
-        LOCAL_CONTENT_TYPE_QUESTION to Regex("""/(?:question|questions)/(\d+)"""),
+        LOCAL_CONTENT_TYPE_QUESTION to questionPath,
         LOCAL_CONTENT_TYPE_PIN to Regex("""/(?:pin|pins)/(\d+)"""),
     )
 

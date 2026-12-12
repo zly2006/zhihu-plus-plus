@@ -45,6 +45,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLProtocol
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -93,14 +95,20 @@ interface ZhihuApiEnvironment {
 
     suspend fun delete(url: String, profile: ZhihuRequestProfile = ZhihuRequestProfile.Web, block: suspend HttpRequestBuilder.() -> Unit = {}): HttpResponse = request(url, HttpMethod.Delete, profile, block)
 
-    suspend fun fetchJson(url: String, include: String, configure: HttpRequestBuilder.() -> Unit = {}): JsonObject? {
-        val loggedIn = isLoggedIn
-        val response = get(url) {
+    suspend fun fetchJson(url: String, include: String, asGuest: Boolean = false, configure: HttpRequestBuilder.() -> Unit = {}): JsonObject? {
+        val loggedIn = !asGuest && isLoggedIn
+        val prepare: suspend HttpRequestBuilder.() -> Unit = {
             url {
                 protocol = URLProtocol.HTTPS
                 if (include.isNotEmpty()) parameters["include"] = include
             }
             configure()
+        }
+        val response = if (asGuest) {
+            if (!allowGuestAccess) throw ZhihuLoginRequiredException()
+            accountClient.request(url, useCookies = false, block = prepare)
+        } else {
+            get(url, block = prepare)
         }
         return response.readValidatedJson(loggedIn)
     }
@@ -175,34 +183,38 @@ suspend fun ContentLoadEnvironment.addReadHistory(
 internal suspend fun HttpResponse.readValidatedJson(loggedIn: Boolean?): JsonObject? {
     raiseForStatus()
     if (status == HttpStatusCode.NoContent) return null
-    val body = readValidatedText(loggedIn)
-    val code = status.value
-    return try {
-        ZhihuJson.json.parseToJsonElement(body) as? JsonObject
-    } catch (_: SerializationException) {
-        throw PageFormatException { DomainStrings.invalidJsonHttp(code) }
-    } ?: throw PageFormatException { DomainStrings.notJsonObjectHttp(code) }
-}
-
-private suspend fun HttpResponse.readValidatedText(loggedIn: Boolean?): String {
     val body = bodyAsText()
-    val failure = classifyHttpFailure(
-        HttpFailureRecord(
-            id = "display",
-            timestampMillis = 0,
-            method = request.method.value,
-            url = request.url.toString(),
-            status = status.value,
-            headers = emptyMap(),
-            loggedIn = loggedIn,
-            authenticatedRequest = false,
-            kind = HttpFailureKind.FORBIDDEN,
-        ),
-        headers[HttpHeaders.Location],
-        body,
-    )
-    if (failure.kind != HttpFailureKind.FORBIDDEN) {
-        throw HttpStatusException(status, request.url, body, request.method)
+    return withContext(Dispatchers.Default) {
+        val parsed = try {
+            ZhihuJson.json.parseToJsonElement(body)
+        } catch (_: SerializationException) {
+            null
+        }
+        // 即使响应不是 JSON，也要先识别原有 HTML/跳转错误，再报告列表格式错误。
+        val failure = classifyHttpFailure(
+            HttpFailureRecord(
+                id = "display",
+                timestampMillis = 0,
+                method = request.method.value,
+                url = request.url.toString(),
+                status = status.value,
+                headers = emptyMap(),
+                loggedIn = loggedIn,
+                authenticatedRequest = false,
+                kind = HttpFailureKind.FORBIDDEN,
+            ),
+            headers[HttpHeaders.Location],
+            body,
+            parsed,
+        )
+        if (failure.kind != HttpFailureKind.FORBIDDEN) {
+            throw HttpStatusException(status, request.url, body, request.method)
+        }
+        val code = status.value
+        when (parsed) {
+            is JsonObject -> parsed
+            null -> throw PageFormatException { DomainStrings.invalidJsonHttp(code) }
+            else -> throw PageFormatException { DomainStrings.notJsonObjectHttp(code) }
+        }
     }
-    return body
 }

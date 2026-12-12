@@ -93,6 +93,7 @@ import com.github.zly2006.zhihu.ui.components.rememberAppPageTitleBarScrollState
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
+import com.github.zly2006.zhihu.util.twoDigitString
 import com.github.zly2006.zhihu.viewmodel.notification.MobileNotificationCategory
 import com.github.zly2006.zhihu.viewmodel.notification.NotificationTimelineViewModel
 import com.github.zly2006.zhihu.viewmodel.notification.shouldShowNotification
@@ -418,9 +419,9 @@ private fun MobileNotificationTimelineItem.invitationTime(): String {
         .date
     val date = dateTime.date
     return when {
-        date == today -> "${dateTime.hour.toString().padStart(2, '0')}:${dateTime.minute.toString().padStart(2, '0')}"
+        date == today -> "${dateTime.hour.twoDigitString()}:${dateTime.minute.twoDigitString()}"
         date.toEpochDays() == today.toEpochDays() - 1 -> NotificationsStrings.yesterday
-        else -> "${date.month.number.toString().padStart(2, '0')}-${date.day.toString().padStart(2, '0')}"
+        else -> "${date.month.number.twoDigitString()}-${date.day.twoDigitString()}"
     }
 }
 

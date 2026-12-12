@@ -19,10 +19,11 @@ package com.github.zly2006.zhihu.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,9 +32,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -46,12 +51,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.i18n.AccountStrings
+import com.github.zly2006.zhihu.theme.readableContainerContentColor
 import kotlin.math.roundToInt
 
 @Composable
@@ -124,15 +130,21 @@ fun ColorPickerDialog(
                 Text(AccountStrings.presetColors, style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    presetColors.forEach { presetColor ->
-                        PresetColor(presetColor, selected = currentColor.toArgb() == presetColor.toArgb()) {
-                            red.value = it.red * 255f
-                            green.value = it.green * 255f
-                            blue.value = it.blue * 255f
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // 六色放不下时按两排三列展示，不压缩末项或留下单独一格。
+                    val columns = if (maxWidth < AppDimens.TouchTarget * 6) 3 else 6
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        maxItemsInEachRow = columns,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.Space4),
+                    ) {
+                        presetColors.forEach { presetColor ->
+                            PresetColor(presetColor, selected = currentColor.toArgb() == presetColor.toArgb()) {
+                                red.value = it.red * 255f
+                                green.value = it.green * 255f
+                                blue.value = it.blue * 255f
+                            }
                         }
                     }
                 }
@@ -189,23 +201,31 @@ private fun PresetColor(
     selected: Boolean,
     onSelect: (Color) -> Unit,
 ) {
+    val hex = color
+        .toArgb()
+        .toUInt()
+        .toString(16)
+        .padStart(6, '0')
+        .takeLast(6)
+        .uppercase()
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(AppDimens.TouchTarget)
             .clip(CircleShape)
-            .background(color)
-            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-            .semantics {
-                contentDescription = AccountStrings.presetColorDescription(
-                    color
-                        .toArgb()
-                        .toUInt()
-                        .toString(16)
-                        .padStart(6, '0')
-                        .takeLast(6)
-                        .uppercase(),
-                )
-                this.selected = selected
-            }.clickable { onSelect(color) },
-    )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(color) })
+            .semantics { contentDescription = AccountStrings.presetColorDescription(hex) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(AppDimens.Space40)
+                .background(color, CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                AppIcon(Icons.Default.Check, contentDescription = null, tint = readableContainerContentColor(color, Color.White))
+            }
+        }
+    }
 }

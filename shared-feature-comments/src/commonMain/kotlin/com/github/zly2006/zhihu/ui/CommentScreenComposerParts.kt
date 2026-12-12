@@ -100,7 +100,7 @@ internal fun CommentScreenTools(
     uploadedVoiceId: String?,
     stopVoiceRecording: () -> Unit,
     requestVoicePermission: () -> Unit,
-    launchImagePicker: (() -> Unit)?,
+    launchImagePicker: () -> Unit,
     onMentionClick: () -> Unit,
 ) {
     val skin = LocalAppSkinTokens.current
@@ -158,32 +158,26 @@ internal fun CommentScreenTools(
                 }
             }
         }
-        if (launchImagePicker != null) {
-            AppTextButton(
-                onClick = launchImagePicker,
-                enabled = !isUploadingImage && !isSending,
-                modifier = Modifier
-                    .heightIn(min = AppDimens.TouchTarget)
-                    .testTag(COMMENT_IMAGE_BUTTON_TAG),
-                contentColor = appPageActionColor(),
-                contentPadding = PaddingValues(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
-            ) {
-                if (isUploadingImage) {
-                    AppSpinner(size = AppDimens.IconSizeCompact, color = skin.onSurfaceVariantActions)
-                } else {
-                    AppIcon(Icons.Outlined.Image, contentDescription = CommentsStrings.addImage)
-                }
-                Spacer(modifier = Modifier.width(AppDimens.Space4))
-                Text(CommentsStrings.image, style = skin.footnote1)
+        AppTextButton(
+            onClick = launchImagePicker,
+            enabled = !isUploadingImage && !isSending,
+            modifier = Modifier
+                .heightIn(min = AppDimens.TouchTarget)
+                .testTag(COMMENT_IMAGE_BUTTON_TAG),
+            contentColor = appPageActionColor(),
+            contentPadding = PaddingValues(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
+        ) {
+            if (isUploadingImage) {
+                AppSpinner(size = AppDimens.IconSizeCompact, color = skin.onSurfaceVariantActions)
+            } else {
+                AppIcon(Icons.Outlined.Image, contentDescription = CommentsStrings.addImage)
             }
+            Spacer(modifier = Modifier.width(AppDimens.Space4))
+            Text(CommentsStrings.image, style = skin.footnote1)
         }
-        if (!voiceRecorder.isSupported || launchImagePicker == null) {
+        if (!voiceRecorder.isSupported) {
             Text(
-                when {
-                    !voiceRecorder.isSupported && launchImagePicker == null -> CommentsStrings.recordingAndImagesUnavailable
-                    !voiceRecorder.isSupported -> CommentsStrings.recordingUnavailable
-                    else -> CommentsStrings.imagePickerUnavailable
-                },
+                CommentsStrings.recordingUnavailable,
                 style = skin.footnote2,
                 color = skin.onSurfaceVariantSummary,
             )

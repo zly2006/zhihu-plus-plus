@@ -21,23 +21,16 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.github.zly2006.zhihu.data.HttpFailureRecord
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.toCookieHeaderString
 import com.github.zly2006.zhihu.i18n.AccountStrings
-import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.util.ZhihuMessageBodyEncryptor
 import com.github.zly2006.zhihu.util.hmacSha1Hex
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
@@ -115,21 +108,11 @@ private const val RESEND_COOLDOWN_SECONDS = 60
 private const val SUPPORTED_COUNTRIES_URL = "https://www.zhihu.com/api/v3/oauth/sms/supported_countries"
 
 @Serializable
-internal data class PhoneLoginCountry(
-    val code: String,
-    val name: String,
-    val abbr: String,
-)
-
-@Serializable
 private data class SupportedCountriesResponse(
     val data: List<PhoneLoginCountry>,
 )
 
-private val DEFAULT_COUNTRY = PhoneLoginCountry(code = "+86", name = "中国", abbr = "CN")
-
-internal val PhoneLoginCountry.displayName: String
-    get() = if (this == DEFAULT_COUNTRY) AccountStrings.china else name
+private enum class PhoneLoginAction { SendDigits, SignIn }
 
 /**
  * LoginScreen 持有表单与访客会话，切登录方式不重建。
@@ -167,10 +150,9 @@ class PhoneLoginState internal constructor(
     private var smsSent by mutableStateOf(false)
     val hasRequestedDigits: Boolean
         get() = smsSent && currentRequestPhone != null
-    var isSendingDigits by mutableStateOf(false)
-        private set
-    var isLoggingIn by mutableStateOf(false)
-        private set
+    private var pendingAction by mutableStateOf<PhoneLoginAction?>(null)
+    val isSendingDigits: Boolean get() = pendingAction == PhoneLoginAction.SendDigits
+    val isLoggingIn: Boolean get() = pendingAction == PhoneLoginAction.SignIn
     var resendSeconds by mutableIntStateOf(0)
         private set
     private var errorText by mutableStateOf<(() -> String)?>(null)
@@ -187,7 +169,7 @@ class PhoneLoginState internal constructor(
 
     /** 在途请求锁住输入与方式切换，避免提交值与界面不一致。 */
     val isBusy: Boolean
-        get() = isSendingDigits || isLoggingIn
+        get() = pendingAction != null
 
     val isPhoneNumberValid: Boolean
         get() = normalizePhoneNumber(phoneNumber.text.toString(), country.code) != null
@@ -268,7 +250,7 @@ class PhoneLoginState internal constructor(
             requestedPhone = number
         }
         errorText = null
-        isSendingDigits = true
+        pendingAction = PhoneLoginAction.SendDigits
         try {
             val username = normalizePhoneNumber(number, country.code) ?: throw LoginMessageException {
                 if (country.code == "+86") INVALID_PHONE_NUMBER_MESSAGE else INVALID_INTERNATIONAL_PHONE_NUMBER_MESSAGE
@@ -288,7 +270,7 @@ class PhoneLoginState internal constructor(
         } catch (error: Exception) {
             if (currentRequestPhone == number) errorText = { error.message ?: AccountStrings.smsFailed }
         } finally {
-            isSendingDigits = false
+            pendingAction = null
         }
     }
 
@@ -313,7 +295,7 @@ class PhoneLoginState internal constructor(
         val number = currentRequestPhone ?: return
         if (isBusy || !needsCaptcha) return
         errorText = null
-        isSendingDigits = true
+        pendingAction = PhoneLoginAction.SendDigits
         try {
             ensureGuestToken()
             if (currentRequestPhone != number) return
@@ -324,7 +306,7 @@ class PhoneLoginState internal constructor(
         } catch (error: Exception) {
             if (currentRequestPhone == number) errorText = { error.message ?: AccountStrings.captchaRefreshFailed }
         } finally {
-            isSendingDigits = false
+            pendingAction = null
         }
     }
 
@@ -332,7 +314,7 @@ class PhoneLoginState internal constructor(
         val number = currentRequestPhone ?: return
         if (isBusy || !needsCaptcha) return
         errorText = null
-        isSendingDigits = true
+        pendingAction = PhoneLoginAction.SendDigits
         val verified = try {
             val captcha = captchaInput.text.toString().trim()
             if (captcha.isEmpty()) throw LoginMessageException { AccountStrings.captchaRequired }
@@ -351,7 +333,7 @@ class PhoneLoginState internal constructor(
             if (currentRequestPhone == number) errorText = { error.message ?: AccountStrings.captchaVerifyFailed }
             return
         } finally {
-            isSendingDigits = false
+            pendingAction = null
         }
         if (currentRequestPhone != number) return
         if (verified) {
@@ -361,12 +343,12 @@ class PhoneLoginState internal constructor(
         }
     }
 
-    suspend fun signIn(accountStore: ZhihuAccountStore, owner: ZhihuAccountClient): String? {
-        if (!owner.isCurrent || accountStore.client !== owner) return null
-        val number = currentRequestPhone ?: return null
-        if (isBusy || !smsSent) return null
+    suspend fun signIn(accountStore: ZhihuAccountStore, owner: ZhihuAccountClient) {
+        if (!owner.isCurrent || accountStore.client !== owner) return
+        val number = currentRequestPhone ?: return
+        if (isBusy || !smsSent) return
         errorText = null
-        isLoggingIn = true
+        pendingAction = PhoneLoginAction.SignIn
         try {
             val username = normalizePhoneNumber(number, country.code) ?: throw LoginMessageException {
                 if (country.code == "+86") INVALID_PHONE_NUMBER_MESSAGE else INVALID_INTERNATIONAL_PHONE_NUMBER_MESSAGE
@@ -374,7 +356,7 @@ class PhoneLoginState internal constructor(
             val code = digits.text.toString().trim()
             if (code.isEmpty()) throw LoginMessageException { AccountStrings.smsRequired }
             ensureGuestToken()
-            if (currentRequestPhone != number) return null
+            if (currentRequestPhone != number) return
             val timestamp = Clock.System.now().epochSeconds
             val signature = hmacSha1Hex(MOBILE_CLIENT_SECRET, "$DIGITS_GRANT_TYPE$MOBILE_CLIENT_ID$MOBILE_SOURCE$timestamp")
             val response = loginHttpClient.value.post("$PHONE_LOGIN_API_BASE_URL$SIGN_IN_PATH") {
@@ -390,7 +372,7 @@ class PhoneLoginState internal constructor(
                 )
             }
             val body = response.bodyAsText()
-            if (currentRequestPhone != number) return null
+            if (currentRequestPhone != number) return
             if (!response.status.isSuccess()) {
                 val message = runCatching {
                     val root = ZhihuJson.json.parseToJsonElement(body).jsonObject
@@ -410,9 +392,7 @@ class PhoneLoginState internal constructor(
                 cookies = cookies.toMap(),
             )
             if (accountStore.login(owner, token)) {
-                val username = accountStore.session.username
-                accountStore.reportLoginSuccess(accountStore.client, username)
-                return username
+                accountStore.reportLoginSuccess(accountStore.client, accountStore.session.username)
             }
             errorText = { AccountStrings.loginTokenInvalid }
         } catch (error: CancellationException) {
@@ -420,9 +400,8 @@ class PhoneLoginState internal constructor(
         } catch (error: Exception) {
             if (currentRequestPhone == number) errorText = { error.message ?: AccountStrings.loginFailed }
         } finally {
-            isLoggingIn = false
+            pendingAction = null
         }
-        return null
     }
 
     private suspend fun sendDigits(
@@ -619,76 +598,7 @@ class PhoneLoginState internal constructor(
     }
 }
 
-@Composable
-fun rememberPhoneLoginState(): PhoneLoginState {
-    val owner = rememberZhihuAccountStore()
-    val client = owner.client
-    val saver = remember(owner, client) {
-        listSaver<PhoneLoginState, Any>(
-            save = { listOf(it.phoneNumber.text.toString(), it.agreementAccepted, it.country.code, it.country.name, it.country.abbr) },
-            restore = {
-                PhoneLoginState(
-                    engine = owner.engine,
-                    initialCookies = owner.accountsState.value.guestCookies,
-                    onFailure = { record, cookies -> client.reportHttpFailure(record, ZhihuRequestIdentity.LoginCandidate(cookies)) },
-                    phoneNumber = it[0] as String,
-                    agreementAccepted = it[1] as Boolean,
-                    country = if (it.size >= 5) {
-                        PhoneLoginCountry(code = it[2] as String, name = it[3] as String, abbr = it[4] as String)
-                    } else {
-                        DEFAULT_COUNTRY
-                    },
-                )
-            },
-        )
-    }
-    val state = rememberSaveable(owner, client, saver = saver) {
-        PhoneLoginState(
-            owner.engine,
-            initialCookies = owner.accountsState.value.guestCookies,
-            onFailure = { record, cookies -> client.reportHttpFailure(record, ZhihuRequestIdentity.LoginCandidate(cookies)) },
-        )
-    }
-    LaunchedEffect(state) { state.runResendCooldown() }
-    LaunchedEffect(state) { state.clearVerificationOnPhoneChanges() }
-    DisposableEffect(state) {
-        onDispose(state::close)
-    }
-    return state
-}
-
 internal expect val phoneLoginDeviceInfo: ZhihuPhoneLoginDeviceInfo
-
-internal const val MAINLAND_PHONE_NUMBER_LENGTH = 11
-internal const val MAX_PHONE_NUMBER_DIGITS = 15
-internal val INVALID_PHONE_NUMBER_MESSAGE: String get() = AccountStrings.invalidMainlandPhone
-internal val INVALID_INTERNATIONAL_PHONE_NUMBER_MESSAGE: String get() = AccountStrings.invalidInternationalPhone
-
-/** 表单和请求共用归一化规则，非大陆号码只限制 E.164 的总长度与字符。 */
-internal fun normalizePhoneNumber(phoneNumber: String, countryCode: String): String? {
-    val prefix = countryCode.trim().replace(" ", "").replace("-", "")
-    if (!prefix.startsWith('+') ||
-        prefix.length < 2 ||
-        prefix[1] !in '1'..'9' ||
-        !prefix.drop(1).all { it in '0'..'9' }
-    ) {
-        return null
-    }
-    val compact = phoneNumber.trim().replace(" ", "").replace("-", "")
-    val local = if (prefix == "+86") {
-        when {
-            compact.startsWith("+86") -> compact.removePrefix("+86")
-            compact.startsWith("86") && compact.length == MAINLAND_PHONE_NUMBER_LENGTH + 2 -> compact.removePrefix("86")
-            else -> compact
-        }.takeIf { it.length == MAINLAND_PHONE_NUMBER_LENGTH && it.startsWith('1') }
-    } else {
-        compact
-    } ?: return null
-    if (local.isEmpty() || !local.all { it in '0'..'9' } || prefix.length - 1 + local.length > MAX_PHONE_NUMBER_DIGITS) {
-        return null
-    }
-    return prefix + local
-}
 
 @Serializable
 private data class GuestTokenResponse(

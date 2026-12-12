@@ -51,7 +51,6 @@ import com.github.zly2006.zhihu.editor.UnknownImageFormatException
 import com.github.zly2006.zhihu.editor.ZhihuImageUploadSource
 import com.github.zly2006.zhihu.editor.ZhihuPinApi
 import com.github.zly2006.zhihu.editor.compilePinMarkdown
-import com.github.zly2006.zhihu.editor.isImagePickerSupported
 import com.github.zly2006.zhihu.editor.rememberImagePickerLauncher
 import com.github.zly2006.zhihu.editor.toPinMarkdown
 import com.github.zly2006.zhihu.editor.uploadZhihuImage
@@ -286,45 +285,41 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
         }
     }
 
-    val launchImagePicker = if (isImagePickerSupported) {
-        key(draftKey, accountClient) {
-            rememberImagePickerLauncher { picked ->
-                if (account.client !== accountClient || isSubmitting || isUploadingImage) return@rememberImagePickerLauncher
-                if (images.size >= PIN_IMAGE_LIMIT) {
-                    userMessages.showShortMessage(ContentStrings.imageLimit(PIN_IMAGE_LIMIT))
-                    return@rememberImagePickerLauncher
-                }
-                isUploadingImage = true
-                coroutineScope.launch {
-                    if (account.client !== accountClient) return@launch
-                    runCatching {
-                        uploadZhihuImage(
-                            environment,
-                            picked.bytes,
-                            picked.mimeType,
-                            picked.fileName,
-                            ZhihuImageUploadSource.Pin,
-                        )
-                    }.onSuccess { uploaded ->
-                        if (account.client !== accountClient) return@onSuccess
-                        images = images + uploaded
-                        persistDraft()
-                        userMessages.showShortMessage(ContentStrings.imageAdded)
-                    }.onFailure { e ->
-                        if (e is CancellationException) throw e
-                        if (account.client !== accountClient) return@onFailure
-                        if (e is UnknownImageFormatException) {
-                            userMessages.showShortMessage(e.message ?: ContentStrings.unsupportedImageFormat)
-                        } else {
-                            errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, e)
-                        }
+    val launchImagePicker = key(draftKey, accountClient) {
+        rememberImagePickerLauncher { picked ->
+            if (account.client !== accountClient || isSubmitting || isUploadingImage) return@rememberImagePickerLauncher
+            if (images.size >= PIN_IMAGE_LIMIT) {
+                userMessages.showShortMessage(ContentStrings.imageLimit(PIN_IMAGE_LIMIT))
+                return@rememberImagePickerLauncher
+            }
+            isUploadingImage = true
+            coroutineScope.launch {
+                if (account.client !== accountClient) return@launch
+                runCatching {
+                    uploadZhihuImage(
+                        environment,
+                        picked.bytes,
+                        picked.mimeType,
+                        picked.fileName,
+                        ZhihuImageUploadSource.Pin,
+                    )
+                }.onSuccess { uploaded ->
+                    if (account.client !== accountClient) return@onSuccess
+                    images = images + uploaded
+                    persistDraft()
+                    userMessages.showShortMessage(ContentStrings.imageAdded)
+                }.onFailure { e ->
+                    if (e is CancellationException) throw e
+                    if (account.client !== accountClient) return@onFailure
+                    if (e is UnknownImageFormatException) {
+                        userMessages.showShortMessage(e.message ?: ContentStrings.unsupportedImageFormat)
+                    } else {
+                        errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, e)
                     }
-                    if (account.client === accountClient) isUploadingImage = false
                 }
+                if (account.client === accountClient) isUploadingImage = false
             }
         }
-    } else {
-        null
     }
 
     WritePinScaffold(
@@ -338,7 +333,7 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
         onBoundsChanged = { floatingActionBounds = it },
         onPreview = ::showPreview,
         contentText = content.text.toString(),
-        onAddImage = { launchImagePicker?.launch() },
+        onAddImage = { launchImagePicker.launch() },
         onSaveDraft = { submitPin(publish = false) },
     ) { innerPadding ->
         WritePinEditorFrame(

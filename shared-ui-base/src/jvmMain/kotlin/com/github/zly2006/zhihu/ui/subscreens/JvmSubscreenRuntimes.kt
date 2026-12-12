@@ -32,18 +32,12 @@ import com.github.zly2006.zhihu.updater.downloadReleaseAsset
 import com.github.zly2006.zhihu.updater.verifySha256
 import com.github.zly2006.zhihu.updater.withUpdateHttpClient
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 import java.awt.Desktop
 import java.io.File
 import java.nio.file.Files
@@ -51,8 +45,7 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 internal val desktopSystemUpdateState = MutableStateFlow<SystemUpdateState>(SystemUpdateState.NoUpdate)
-private val desktopUpdateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-private var desktopDownloadJob: Job? = null
+private val desktopDownload = SystemUpdateDownload(desktopSystemUpdateState, Dispatchers.IO)
 private var desktopDownloadedFile: File? = null
 
 @Composable
@@ -99,26 +92,11 @@ actual fun rememberSystemUpdateVersionSkipper(): (String) -> Unit {
 actual fun rememberSystemUpdateDownloader(): suspend () -> Unit {
     val openWebUrl = rememberWebViewUrlOpener()
     val engine = rememberZhihuAccountStore().engine
-    return download@{
-        val before = desktopSystemUpdateState.value
-        if (before !is SystemUpdateState.UpdateAvailable && before !is SystemUpdateState.Error) return@download
-        val update = before.pendingUpdate ?: return@download
-        if (update.opensExternally) {
-            try {
-                openWebUrl(update.downloadUrl)
-                desktopSystemUpdateState.compareAndSet(before, update)
-            } catch (error: Exception) {
-                desktopSystemUpdateState.compareAndSet(before, SystemUpdateState.Error({ describeUpdateFailure(error) }, UpdateStep.Download, update))
-            }
-            return@download
-        }
-        val asset = update.asset ?: return@download
-        val downloading = SystemUpdateState.Downloading(update)
-        if (!desktopSystemUpdateState.compareAndSet(before, downloading)) return@download
-        desktopDownloadJob = desktopUpdateScope.launch(start = CoroutineStart.UNDISPATCHED) {
+    return {
+        desktopDownload.start(openWebUrl::invoke) { update ->
+            val asset = checkNotNull(update.asset) { SettingsStrings.updateFileInvalid }
             var temporary: File? = null
             try {
-                yield()
                 val directory = Files.createTempDirectory("zhihu-update-").toFile()
                 val output = File(directory, asset.name)
                 val partial = File(directory, "download.part")
@@ -136,12 +114,7 @@ actual fun rememberSystemUpdateDownloader(): suspend () -> Unit {
                 currentCoroutineContext().ensureActive()
                 Files.move(partial.toPath(), output.toPath(), StandardCopyOption.ATOMIC_MOVE)
                 desktopDownloadedFile = output
-                desktopSystemUpdateState.compareAndSet(downloading, SystemUpdateState.Downloaded(update, output.absolutePath))
-            } catch (error: CancellationException) {
-                desktopSystemUpdateState.compareAndSet(downloading, update)
-                throw error
-            } catch (error: Exception) {
-                desktopSystemUpdateState.compareAndSet(downloading, SystemUpdateState.Error({ describeUpdateFailure(error) }, UpdateStep.Download, update))
+                output.absolutePath
             } finally {
                 temporary?.delete()
                 temporary?.parentFile?.delete()
@@ -153,7 +126,7 @@ actual fun rememberSystemUpdateDownloader(): suspend () -> Unit {
 @Composable
 actual fun rememberDownloadedSystemUpdateInstaller(): suspend () -> Unit = open@{
     val before = desktopSystemUpdateState.value
-    if (before !is SystemUpdateState.Downloaded && !(before is SystemUpdateState.Error && before.step == UpdateStep.Install)) return@open
+    if (before !is SystemUpdateState.Downloaded && !(before is SystemUpdateState.Error && before.retryStep == UpdateStep.Install)) return@open
     val update = before.pendingUpdate ?: return@open
     val file = desktopDownloadedFile?.takeIf { it.isFile }
     if (file == null) {
@@ -171,24 +144,14 @@ actual fun rememberDownloadedSystemUpdateInstaller(): suspend () -> Unit = open@
 }
 
 @Composable
-actual fun rememberSystemUpdateCanceller(): () -> Unit = { desktopDownloadJob?.cancel() }
+actual fun rememberSystemUpdateCanceller(): () -> Unit = desktopDownload::cancel
 
 @Composable
 actual fun rememberWebAppCacheAction(): suspend (WebAppCacheAction) -> Unit = { error("Web cache is unavailable on $platformName") }
 
-actual fun resetSystemUpdateState() {
-    val before = desktopSystemUpdateState.value
-    if (before !is SystemUpdateState.Downloading && before != SystemUpdateState.Checking) {
-        desktopSystemUpdateState.compareAndSet(before, SystemUpdateState.NoUpdate)
-    }
-}
+actual fun resetSystemUpdateState() = desktopDownload.reset()
 
-actual fun setSystemUpdateError(message: String, step: UpdateStep) {
-    val before = desktopSystemUpdateState.value
-    if (before !is SystemUpdateState.Downloading) {
-        desktopSystemUpdateState.compareAndSet(before, SystemUpdateState.Error(message, step, before.pendingUpdate))
-    }
-}
+actual fun setSystemUpdateError(message: String, step: UpdateStep) = desktopDownload.reportFailure(message, step)
 
 actual val isApkUpdateInstallSupported: Boolean = false
 

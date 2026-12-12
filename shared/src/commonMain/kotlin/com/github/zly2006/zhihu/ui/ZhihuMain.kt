@@ -70,6 +70,7 @@ import com.github.zly2006.zhihu.reading.ReadingPlayerState
 import com.github.zly2006.zhihu.reading.rememberReadingPlayerController
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.runtime.storage.filter.getContentFilterDatabase
 import com.github.zly2006.zhihu.ui.comments.LocalCommentPanel
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppOverlayBlurController
@@ -91,6 +92,9 @@ import com.github.zly2006.zhihu.ui.state.AccountViewModelStoreProvider
 import com.github.zly2006.zhihu.ui.subscreens.APP_BLUR_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.FLOATING_BOTTOM_BAR_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.PAGE_TRANSITION_PREFERENCE_KEY
+import com.github.zly2006.zhihu.util.AppLog
+import com.github.zly2006.zhihu.viewmodel.filter.ContentFilterManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
@@ -120,6 +124,15 @@ fun ZhihuMain(
     val readingPlayer = rememberReadingPlayerController()
     val readingPlayerState = readingPlayer?.state?.value ?: remember { ReadingPlayerState() }
     val settings = rememberSettingsStore()
+    LaunchedEffect(Unit) {
+        try {
+            ContentFilterManager(getContentFilterDatabase().contentFilterDao()).clearExpiredViews()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.e("ZhihuMain", "Failed to expire feed exposures", e)
+        }
+    }
     val floatingBottomBar by rememberObservedSetting(settings, FLOATING_BOTTOM_BAR_PREFERENCE_KEY) {
         getBoolean(FLOATING_BOTTOM_BAR_PREFERENCE_KEY, true)
     }

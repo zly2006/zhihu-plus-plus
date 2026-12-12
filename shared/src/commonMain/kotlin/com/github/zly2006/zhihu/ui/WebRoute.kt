@@ -52,7 +52,7 @@ internal data class WebRoute(
     val source: NavDestination? = null,
 ) {
     fun hash(): String? {
-        val tabKey = tabPages.find { it.bottomDestination == tab }?.key
+        val tabKey = MainTabPage.entries.find { it.bottomDestination == tab }?.key
         if (page == MainTabs) return tabKey?.let { "#/tab/$it" }
         val path = page.path() ?: return null
         return "#/$path".param("tab", tabKey).param("from", source?.takeIf { canPair(it, page) }?.path())
@@ -64,9 +64,9 @@ internal data class WebRoute(
             val path = RoutePath(hash.drop(2))
             if (path.name.startsWith("tab/")) {
                 require(path.params.isEmpty())
-                WebRoute(tab = tabPages.first { "tab/${it.key}" == path.name }.bottomDestination)
+                WebRoute(tab = MainTabPage.entries.first { "tab/${it.key}" == path.name }.bottomDestination)
             } else {
-                val tab = path.params.remove("tab")?.let { key -> tabPages.first { it.key == key }.bottomDestination }
+                val tab = path.params.remove("tab")?.let { key -> MainTabPage.entries.first { it.key == key }.bottomDestination }
                 val source = path.params.remove("from")?.let { RoutePath(it).page() }
                 val page = path.page()
                 require(source == null || canPair(source, page))
@@ -75,16 +75,6 @@ internal data class WebRoute(
         }.getOrNull()
     }
 }
-
-private val tabPages = listOf(
-    MainTabPage.HomePage,
-    MainTabPage.FollowPage,
-    MainTabPage.HotListPage,
-    MainTabPage.DailyPage,
-    MainTabPage.HistoryPage,
-    MainTabPage.MyCollectionsPage,
-    MainTabPage.AccountPage,
-)
 
 private fun canPair(source: NavDestination, page: NavDestination) =
     (source.isListPaneDestination() && page.opensInDetailPane()) || (source.isDetailPaneDestination() && page is Question)

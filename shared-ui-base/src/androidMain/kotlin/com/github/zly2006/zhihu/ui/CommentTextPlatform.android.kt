@@ -18,7 +18,6 @@
 package com.github.zly2006.zhihu.ui
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,8 +29,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.em
+import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.ui.platform.filterUnsupportedProcessTextActions
 import com.github.zly2006.zhihu.util.EmojiManager
+import java.io.File
 
 @Composable
 actual fun rememberCommentEmojiInlineContent(emojiKeys: Set<String>): Map<String, InlineTextContent> =
@@ -42,21 +43,15 @@ actual fun rememberCommentEmojiInlineContent(emojiKeys: Set<String>): Map<String
                 val fileName = emojiKey.removePrefix("emoji_")
                 val path = EmojiManager.getEmojiPathByFileName(fileName) ?: return@mapNotNull null
 
+                val image = File(path)
                 emojiKey to InlineTextContent(
                     placeholder = Placeholder(
                         width = 1.3.em,
                         height = 1.3.em,
                         placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter,
                     ),
-                ) {
-                    val bitmap = BitmapFactory.decodeFile(path)
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = emojiKey,
-                            modifier = Modifier,
-                        )
-                    }
+                ) { placeholder ->
+                    AsyncImage(model = image, contentDescription = placeholder)
                 }
             }.toMap()
     }

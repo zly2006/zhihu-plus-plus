@@ -251,7 +251,6 @@ sealed interface Feed {
         @SerialName("title")
         val _title: String? = null,
         override val url: String,
-        val type: String,
         val questionType: String = "",
         val created: Long = 0,
         val answerCount: Int = 0,

@@ -283,54 +283,65 @@ fun CollectionScreen(
     )
 
     collectionPendingDeletion?.let { collection ->
-        val isDeleting = viewModel.deletingCollectionId != null
-        AppAlertDialog(
-            modifier = Modifier.testTag("collection_screen_delete_dialog_${collection.id}"),
-            onDismissRequest = {
-                if (!isDeleting) {
-                    collectionPendingDeletion = null
-                }
-            },
-            title = { Text(ContentStrings.deleteCollection) },
-            text = {
-                Column {
-                    Text(ContentStrings.deleteCollectionConfirm(collection.title))
-                    viewModel.deleteCollectionError?.let {
-                        Text(
-                            text = it,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+        DeleteCollectionDialog(
+            collection = collection,
+            viewModel = viewModel,
+            tagPrefix = "collection_screen",
+            onDismiss = { collectionPendingDeletion = null },
+            onConfirm = {
+                coroutineScope.launch {
+                    if (viewModel.deleteCollection(environment, collection)) {
+                        viewModel.refresh(environment)
+                        collectionPendingDeletion = null
+                        userMessages.showShortMessage(ContentStrings.collectionDeleted)
                     }
                 }
             },
-            confirmButton = {
-                AppTextButton(
-                    text = if (isDeleting) ContentStrings.deleting else ContentStrings.delete,
-                    onClick = {
-                        coroutineScope.launch {
-                            if (viewModel.deleteCollection(environment, collection)) {
-                                viewModel.refresh(environment)
-                                collectionPendingDeletion = null
-                                userMessages.showShortMessage(ContentStrings.collectionDeleted)
-                            }
-                        }
-                    },
-                    modifier = Modifier.testTag("collection_screen_delete_confirm_${collection.id}"),
-                    enabled = !isDeleting,
-                )
-            },
-            dismissButton = {
-                AppTextButton(
-                    text = ContentStrings.cancel,
-                    onClick = {
-                        collectionPendingDeletion = null
-                    },
-                    enabled = !isDeleting,
-                )
-            },
         )
     }
+}
+
+@Composable
+internal fun DeleteCollectionDialog(
+    collection: ZhihuCollection,
+    viewModel: CollectionsViewModel,
+    tagPrefix: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val isDeleting = viewModel.deletingCollectionId != null
+    AppAlertDialog(
+        modifier = Modifier.testTag("${tagPrefix}_delete_dialog_${collection.id}"),
+        onDismissRequest = { if (!isDeleting) onDismiss() },
+        title = { Text(ContentStrings.deleteCollection) },
+        text = {
+            Column {
+                Text(ContentStrings.deleteCollectionConfirm(collection.title))
+                viewModel.deleteCollectionError?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            AppTextButton(
+                text = if (isDeleting) ContentStrings.deleting else ContentStrings.delete,
+                onClick = onConfirm,
+                modifier = Modifier.testTag("${tagPrefix}_delete_confirm_${collection.id}"),
+                enabled = !isDeleting,
+            )
+        },
+        dismissButton = {
+            AppTextButton(
+                text = ContentStrings.cancel,
+                onClick = onDismiss,
+                enabled = !isDeleting,
+            )
+        },
+    )
 }
 
 private const val COLLECTION_SCREEN_TITLE_TAG = "collection_screen_title"

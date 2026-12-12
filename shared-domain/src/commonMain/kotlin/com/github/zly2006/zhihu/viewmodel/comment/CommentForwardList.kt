@@ -235,7 +235,6 @@ class CommentForwardList private constructor(
     var tab by mutableStateOf<ForwardTab?>(null)
         private set
     private var tabFailure by mutableStateOf<(() -> String)?>(null)
-    val tabError: String? get() = tabFailure?.invoke()
     private val visited = mutableSetOf<Map<String, List<String>>>()
     private val ids = mutableSetOf<String>()
 

@@ -16,13 +16,13 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
+use dotenv::dotenv;
 use std::env;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
-use std::process::{exit, Command};
+use std::process::{Command, exit};
 use zip::write::SimpleFileOptions;
-use zip::{ZipArchive, ZipWriter, CompressionMethod};
-use dotenv::dotenv;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 struct Config {
     input_apk: String,
@@ -184,7 +184,9 @@ fn print_usage() {
     println!();
     println!("选项:");
     println!("  -i, --input <文件>        输入APK文件路径");
-    println!("  -o, --output <文件>       输出APK文件路径 (可选，默认为输入文件名_recompressed.apk)");
+    println!(
+        "  -o, --output <文件>       输出APK文件路径 (可选，默认为输入文件名_recompressed.apk)"
+    );
     println!("  -k, --keystore <文件>     keystore文件路径 (必需)");
     println!("  --ks-pass <密码>          keystore密码 (必需)");
     println!("  --alias <别名>            key别名 (必需)");
@@ -201,7 +203,9 @@ fn print_usage() {
     println!();
     println!("示例:");
     println!("  # 使用命令行参数");
-    println!("  apk-recompress -i test.apk -k debug.keystore --ks-pass android --alias androiddebugkey --key-pass android");
+    println!(
+        "  apk-recompress -i test.apk -k debug.keystore --ks-pass android --alias androiddebugkey --key-pass android"
+    );
     println!();
     println!("  # 使用.env文件配置");
     println!("  echo 'KEYSTORE_PATH=/path/to/release.jks' > .env");
@@ -249,11 +253,12 @@ fn recompress_apk(input_path: &str, output_path: &str) -> Result<(), Box<dyn std
         let file_name = file.name()?.into_owned();
 
         // 跳过META-INF中的签名相关文件
-        if file_name.starts_with("META-INF/") &&
-            (file_name.ends_with(".SF") ||
-                file_name.ends_with(".RSA") ||
-                file_name.ends_with(".DSA") ||
-                file_name.ends_with(".MF")) {
+        if file_name.starts_with("META-INF/")
+            && (file_name.ends_with(".SF")
+                || file_name.ends_with(".RSA")
+                || file_name.ends_with(".DSA")
+                || file_name.ends_with(".MF"))
+        {
             println!("跳过签名文件: {}", file_name);
             continue;
         }
@@ -265,8 +270,7 @@ fn recompress_apk(input_path: &str, output_path: &str) -> Result<(), Box<dyn std
         // 根据文件类型选择压缩策略
         let options: SimpleFileOptions = if should_store_uncompressed(&file_name) {
             // 某些文件需要保持未压缩状态
-            SimpleFileOptions::default()
-                .compression_method(CompressionMethod::Stored)
+            SimpleFileOptions::default().compression_method(CompressionMethod::Stored)
         } else {
             // 其他文件使用最高压缩等级
             SimpleFileOptions::default()
@@ -311,10 +315,8 @@ fn should_store_uncompressed(file_name: &str) -> bool {
 
     // 某些音频/视频文件已经压缩过了
     let already_compressed_extensions = [
-        ".jpg", ".jpeg", ".png", ".gif", ".webp",
-        ".mp3", ".mp4", ".avi", ".mkv", ".webm",
-        ".ogg", ".wav", ".m4a",
-        ".zip", ".jar", ".apk",
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp3", ".mp4", ".avi", ".mkv", ".webm", ".ogg",
+        ".wav", ".m4a", ".zip", ".jar", ".apk",
     ];
 
     for ext in &already_compressed_extensions {
@@ -344,11 +346,11 @@ fn sign_apk_with_apksigner(config: &Config) -> Result<(), Box<dyn std::error::Er
         .arg("--ks")
         .arg(&config.keystore_path)
         .arg("--ks-pass")
-        .arg(&format!("pass:{}", config.keystore_password))
+        .arg(format!("pass:{}", config.keystore_password))
         .arg("--ks-key-alias")
         .arg(&config.key_alias)
         .arg("--key-pass")
-        .arg(&format!("pass:{}", config.key_password))
+        .arg(format!("pass:{}", config.key_password))
         .arg("--v1-signing-enabled")
         .arg("true")
         .arg("--v2-signing-enabled")
@@ -377,7 +379,10 @@ fn sign_apk_with_apksigner(config: &Config) -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
-fn verify_apk_signature(apk_path: &str, apksigner_path: &str) -> Result<(), Box<dyn std::error::Error>> {
+fn verify_apk_signature(
+    apk_path: &str,
+    apksigner_path: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     println!("正在验证APK签名...");
 
     let output = Command::new(apksigner_path)

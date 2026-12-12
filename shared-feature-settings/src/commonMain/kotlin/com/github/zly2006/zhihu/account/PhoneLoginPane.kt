@@ -89,10 +89,7 @@ expect fun decodePhoneLoginCaptchaImage(content: String): ImageBitmap?
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PhoneLoginPane(
-    onLoginSuccess: (String) -> Unit,
-    state: PhoneLoginState = rememberPhoneLoginState(),
-) {
+internal fun PhoneLoginPane(state: PhoneLoginState) {
     val accountStore = rememberZhihuAccountStore()
     val accountClient = accountStore.client
     val uriHandler = LocalUriHandler.current
@@ -212,7 +209,7 @@ fun PhoneLoginPane(
         AppButton(
             onClick = {
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                    if (state.canSignIn) state.signIn(accountStore, accountClient)?.let(onLoginSuccess)
+                    if (state.canSignIn) state.signIn(accountStore, accountClient)
                 }
             },
             enabled = state.canSignIn,

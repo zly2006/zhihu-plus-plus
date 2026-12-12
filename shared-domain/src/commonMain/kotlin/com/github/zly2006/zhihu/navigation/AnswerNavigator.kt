@@ -111,7 +111,7 @@ abstract class AnswerNavigator(
         }
     }
 
-    protected suspend fun fetchCached(article: Article): CachedAnswerContent? {
+    private suspend fun fetchCached(article: Article): CachedAnswerContent? {
         ensureOwnerActive()
         val detail = environment.getOrFetchContentDetail(article)
         ensureOwnerActive()
@@ -146,12 +146,28 @@ abstract class AnswerNavigator(
     var currentAnswerIndex by mutableIntStateOf(-1)
         private set
 
-    /**
-     * 来源提供的上一个回答预览（history 为空时的 fallback）。
-     * 子类可覆盖，用于从来源（如收藏夹）向前导航。
-     */
-    open val previousAnswerPreview: CachedAnswerContent?
-        get() = null
+    protected val queueMutex = Mutex()
+
+    protected abstract fun previousCandidate(): Article?
+
+    protected abstract fun consumePrevious()
+
+    /** 前序队列是来源数据，不是访问历史。只有完整回答确实可用时才能消费队首。 */
+    protected open val previousAnswerPreview: CachedAnswerContent?
+        get() {
+            val article = previousCandidate() ?: return null
+            return CachedAnswerContent(
+                article = article,
+                title = article.title,
+                authorName = article.authorName,
+                authorBio = article.authorBio,
+                authorAvatarUrl = article.avatarSrc.orEmpty(),
+                content = "",
+                voteUpCount = 0,
+                commentCount = 0,
+                sourceLabel = sourceName,
+            )
+        }
 
     val previousAnswer: CachedAnswerContent?
         get() = if (currentAnswerIndex > 0) {
@@ -224,19 +240,32 @@ abstract class AnswerNavigator(
      */
     abstract suspend fun prefetchNext(currentArticleId: Long)
 
-    /**
-     * 在后台预取上一个回答的内容，填充 [previousAnswerContent]，供预览卡片显示完整信息。
-     * 默认不预取（问题导航器无上一个来源）。
-     */
-    open suspend fun prefetchPrevious(currentArticleId: Long) = Unit
+    suspend fun prefetchPrevious() = queueMutex.withLock {
+        ensureOwnerActive()
+        if (previousAnswerContent != null) return@withLock
+        val candidate = previousCandidate() ?: return@withLock
+        previousAnswerContent = loadCandidate(candidate)
+    }
 
-    /**
-     * 从来源加载上一个回答（非历史），在 [currentAnswerIndex] == 0（即 [goToPrevious] 返回 null）时由
-     * navigateToPrevious 调用。
-     * 加载成功后将内容插入 history 开头（index 0），返回内容以供 pendingInitialContent。
-     * 默认实现返回 null（问题导航器无此能力）。
-     */
-    open suspend fun loadPrevious(): CachedAnswerContent? = null
+    suspend fun loadPrevious(): CachedAnswerContent? = queueMutex.withLock {
+        ensureOwnerActive()
+        val candidate = previousCandidate() ?: return@withLock null
+        val cached = previousAnswerContent ?: loadCandidate(candidate)
+        ensureOwnerActive()
+        if (cached == null) return@withLock null
+        previousAnswerContent = null
+        consumePrevious()
+        insertPrevious(cached)
+    }
+
+    protected suspend fun loadCandidate(article: Article): CachedAnswerContent? = try {
+        fetchCached(article)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        AppLog.w("AnswerNavigator", "加载相邻回答失败", error)
+        null
+    }
 
     protected fun forwardHistoryArticles(): List<Article> = if (currentAnswerIndex in answerHistory.indices) {
         answerHistory
@@ -314,12 +343,11 @@ class QuestionAnswerNavigator(
     private var initialNextAnswersProcessed = false
     private var nextSourceExhausted = initialNextUrl == "" && !hasInitialNextAnswers
     private val fetchedUrls = mutableSetOf<String>()
-    private val destinationsMutex = Mutex()
 
     override suspend fun remainingAnswersSnapshot(
         currentArticleId: Long,
         limit: Int,
-    ): List<Article> = destinationsMutex.withLock {
+    ): List<Article> = queueMutex.withLock {
         ensureOwnerActive()
         if (limit <= 0) return@withLock emptyList()
         ensureDestinationsLocked(currentArticleId, (limit - forwardHistoryArticles().size).coerceAtLeast(0))
@@ -328,21 +356,11 @@ class QuestionAnswerNavigator(
             .take(limit)
     }
 
-    override val previousAnswerPreview: CachedAnswerContent?
-        get() {
-            val article = previousQueue.firstOrNull() ?: return null
-            return CachedAnswerContent(
-                article = article,
-                title = article.title,
-                authorName = article.authorName,
-                authorBio = article.authorBio,
-                authorAvatarUrl = article.avatarSrc ?: "",
-                content = "",
-                voteUpCount = 0,
-                commentCount = 0,
-                sourceLabel = sourceName,
-            )
-        }
+    override fun previousCandidate(): Article? = previousQueue.firstOrNull()
+
+    override fun consumePrevious() {
+        previousQueue.removeFirst()
+    }
 
     private suspend fun ensureDestinationsLocked(
         currentArticleId: Long,
@@ -442,25 +460,7 @@ class QuestionAnswerNavigator(
         }
     }
 
-    override suspend fun loadPrevious(): CachedAnswerContent? = destinationsMutex.withLock {
-        ensureOwnerActive()
-        val article = previousQueue.firstOrNull() ?: return@withLock null
-        val cached = try {
-            previousAnswerContent ?: fetchCached(article)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("QuestionAnswerNavigator", "Failed to load previous answer content", e)
-            null
-        }
-        ensureOwnerActive()
-        if (cached == null) return@withLock null
-        previousAnswerContent = null
-        previousQueue.removeFirstOrNull()
-        insertPrevious(cached)
-    }
-
-    override suspend fun loadNext(): Article? = destinationsMutex.withLock {
+    override suspend fun loadNext(): Article? = queueMutex.withLock {
         ensureOwnerActive()
         val prefetched = nextAnswerContent
         if (prefetched != null) {
@@ -473,32 +473,13 @@ class QuestionAnswerNavigator(
         destinations.removeFirstOrNull()
     }
 
-    override suspend fun prefetchPrevious(currentArticleId: Long) = destinationsMutex.withLock {
-        ensureOwnerActive()
-        if (previousAnswerContent != null) return@withLock
-        val article = previousQueue.firstOrNull() ?: return@withLock
-        try {
-            previousAnswerContent = fetchCached(article)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("QuestionAnswerNavigator", "Failed to pre-load previous answer content", e)
-        }
-    }
-
-    override suspend fun prefetchNext(currentArticleId: Long) = destinationsMutex.withLock {
+    override suspend fun prefetchNext(currentArticleId: Long) = queueMutex.withLock {
         ensureOwnerActive()
         if (nextAnswerContent != null) return@withLock
         ensureDestinationsLocked(currentArticleId, 1)
         val nextDest = destinations.firstOrNull() ?: return@withLock
         if (nextDest.type != ArticleType.Answer) return@withLock
-        try {
-            nextAnswerContent = fetchCached(nextDest)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("QuestionAnswerNavigator", "Failed to pre-load next answer content", e)
-        }
+        nextAnswerContent = loadCandidate(nextDest)
     }
 }
 
@@ -537,7 +518,6 @@ class CollectionAnswerNavigator(
 
     private var nextPageUrl: String = initialNextUrl
     private var prefetchedArticle: Article? = null
-    private val queueMutex = Mutex()
 
     override suspend fun remainingAnswersSnapshot(
         currentArticleId: Long,
@@ -553,21 +533,11 @@ class CollectionAnswerNavigator(
         }.distinctBy(Article::id).take(limit)
     }
 
-    override val previousAnswerPreview: CachedAnswerContent?
-        get() {
-            val article = previousQueue.firstOrNull() ?: return null
-            return CachedAnswerContent(
-                article = article,
-                title = article.title,
-                authorName = article.authorName,
-                authorBio = article.authorBio,
-                authorAvatarUrl = article.avatarSrc ?: "",
-                content = "",
-                voteUpCount = 0,
-                commentCount = 0,
-                sourceLabel = sourceName,
-            )
-        }
+    override fun previousCandidate(): Article? = previousQueue.firstOrNull()
+
+    override fun consumePrevious() {
+        previousQueue.removeFirst()
+    }
 
     private suspend fun ensureQueueLocked(minimumCount: Int) {
         val fetchedUrls = mutableSetOf<String>()
@@ -601,37 +571,6 @@ class CollectionAnswerNavigator(
         }
     }
 
-    override suspend fun loadPrevious(): CachedAnswerContent? = queueMutex.withLock {
-        ensureOwnerActive()
-        val article = previousQueue.firstOrNull() ?: return@withLock null
-        val cached = try {
-            previousAnswerContent ?: fetchCached(article)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("CollectionAnswerNavigator", "Failed to load previous answer content", e)
-            null
-        }
-        ensureOwnerActive()
-        if (cached == null) return@withLock null
-        previousAnswerContent = null
-        previousQueue.removeFirstOrNull()
-        insertPrevious(cached)
-    }
-
-    override suspend fun prefetchPrevious(currentArticleId: Long) = queueMutex.withLock {
-        ensureOwnerActive()
-        if (previousAnswerContent != null) return@withLock
-        val article = previousQueue.firstOrNull() ?: return@withLock
-        try {
-            previousAnswerContent = fetchCached(article)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("CollectionAnswerNavigator", "Failed to pre-load previous answer content", e)
-        }
-    }
-
     override suspend fun prefetchNext(currentArticleId: Long) = queueMutex.withLock {
         ensureOwnerActive()
         if (nextAnswerContent != null) return@withLock
@@ -641,13 +580,7 @@ class CollectionAnswerNavigator(
         if (prefetchedArticle == null) {
             prefetchedArticle = queue.removeFirstOrNull()
         }
-        try {
-            nextAnswerContent = fetchCached(article)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("CollectionAnswerNavigator", "Failed to pre-load next answer content", e)
-        }
+        nextAnswerContent = loadCandidate(article)
     }
 
     override suspend fun loadNext(): Article? = queueMutex.withLock {
@@ -699,12 +632,11 @@ class PaginationInfoNavigator(
 
     // 用于 prevQueue 去重
     private val enqueuedPrevIds = mutableSetOf<Long>().also { it.addAll(initialPaginationInfo.prevAnswerIds) }
-    private val nextQueueMutex = Mutex()
 
     override suspend fun remainingAnswersSnapshot(
         currentArticleId: Long,
         limit: Int,
-    ): List<Article> = nextQueueMutex.withLock {
+    ): List<Article> = queueMutex.withLock {
         ensureOwnerActive()
         if (limit <= 0) return@withLock emptyList()
         ensureNextQueueLocked((limit - forwardHistoryArticles().size).coerceAtLeast(0))
@@ -714,12 +646,11 @@ class PaginationInfoNavigator(
         }.distinctBy(Article::id).take(limit)
     }
 
-    // 仅有 id，无标题和作者信息；完整数据需 loadPrevious() 后从 answerHistory 取
+    // 分页提示只有 ID，不把路由占位符当作真实标题或作者显示。
     override val previousAnswerPreview: CachedAnswerContent?
-        get() {
-            val id = prevQueue.firstOrNull() ?: return null
-            return CachedAnswerContent(
-                article = Article(id = id, type = ArticleType.Answer),
+        get() = previousCandidate()?.let { article ->
+            CachedAnswerContent(
+                article = article,
                 title = DomainStrings.loading,
                 authorName = "",
                 authorBio = "",
@@ -730,6 +661,14 @@ class PaginationInfoNavigator(
                 sourceLabel = sourceName,
             )
         }
+
+    override fun previousCandidate(): Article? = prevQueue.firstOrNull()?.let { id ->
+        Article(id = id, type = ArticleType.Answer)
+    }
+
+    override fun consumePrevious() {
+        prevQueue.removeFirst()
+    }
 
     private suspend fun ensureNextQueueLocked(minimumCount: Int) {
         val fetchedIds = mutableSetOf<Long>()
@@ -762,25 +701,7 @@ class PaginationInfoNavigator(
         }
     }
 
-    override suspend fun loadPrevious(): CachedAnswerContent? = nextQueueMutex.withLock {
-        ensureOwnerActive()
-        val id = prevQueue.firstOrNull() ?: return@withLock null
-        val cached = try {
-            previousAnswerContent ?: fetchCached(Article(id = id, type = ArticleType.Answer))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("PaginationInfoNavigator", "Failed to load previous answer content", e)
-            null
-        }
-        ensureOwnerActive()
-        if (cached == null) return@withLock null
-        previousAnswerContent = null
-        prevQueue.removeFirstOrNull()
-        insertPrevious(cached)
-    }
-
-    override suspend fun loadNext(): Article? = nextQueueMutex.withLock {
+    override suspend fun loadNext(): Article? = queueMutex.withLock {
         ensureOwnerActive()
         val prefetched = nextAnswerContent
         if (prefetched != null) {
@@ -802,30 +723,11 @@ class PaginationInfoNavigator(
     }
 
     // currentArticleId 未使用：队列来自 API，无需过滤当前回答
-    override suspend fun prefetchNext(currentArticleId: Long) = nextQueueMutex.withLock {
+    override suspend fun prefetchNext(currentArticleId: Long) = queueMutex.withLock {
         ensureOwnerActive()
         if (nextAnswerContent != null) return@withLock
         ensureNextQueueLocked(1)
         val id = nextQueue.firstOrNull() ?: return@withLock
-        try {
-            nextAnswerContent = fetchCached(Article(id = id, type = ArticleType.Answer))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("PaginationInfoNavigator", "Failed to pre-load next answer content", e)
-        }
-    }
-
-    override suspend fun prefetchPrevious(currentArticleId: Long) = nextQueueMutex.withLock {
-        ensureOwnerActive()
-        if (previousAnswerContent != null) return@withLock
-        val id = prevQueue.firstOrNull() ?: return@withLock
-        try {
-            previousAnswerContent = fetchCached(Article(id = id, type = ArticleType.Answer))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w("PaginationInfoNavigator", "Failed to pre-load previous answer content", e)
-        }
+        nextAnswerContent = loadCandidate(Article(id = id, type = ArticleType.Answer))
     }
 }

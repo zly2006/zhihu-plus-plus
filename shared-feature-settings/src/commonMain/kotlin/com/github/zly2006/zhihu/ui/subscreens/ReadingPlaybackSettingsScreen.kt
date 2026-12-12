@@ -48,16 +48,19 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import com.github.zly2006.zhihu.i18n.ReadingStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.reading.READING_PREFERENCES_KEY
 import com.github.zly2006.zhihu.reading.ReadingCommentOrder
+import com.github.zly2006.zhihu.reading.ReadingPlaybackStatus
 import com.github.zly2006.zhihu.reading.ReadingPreferences
 import com.github.zly2006.zhihu.reading.ReadingPublishedTimeMode
 import com.github.zly2006.zhihu.reading.ReadingRelativeTimePrecision
 import com.github.zly2006.zhihu.reading.ReadingTemplateField
 import com.github.zly2006.zhihu.reading.buildReadingTemplatePreview
 import com.github.zly2006.zhihu.reading.loadReadingPreferences
+import com.github.zly2006.zhihu.reading.rememberReadingPlayerController
 import com.github.zly2006.zhihu.reading.saveReadingPreferences
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.components.AppDimens
@@ -91,6 +94,7 @@ const val READING_SETTINGS_TRANSITION_TEXT_TAG = "readingSettings.transitionText
 const val READING_SETTINGS_TEMPLATE_PREVIEW_TAG = "readingSettings.templatePreview"
 
 /** 偏好统一存于 [READING_PREFERENCES_KEY] 的 JSON；这些行键仅供深链定位，不是存储键。 */
+const val READING_PLAYBACK_ENGINE_KEY = "readingEngine"
 const val READING_PLAYBACK_TEMPLATE_PREVIEW_KEY = "readingTemplatePreview"
 const val READING_PLAYBACK_FIELD_ORDER_KEY = "readingFieldOrder"
 const val READING_PLAYBACK_PUBLISHED_TIME_MODE_KEY = "readingPublishedTimeMode"
@@ -228,7 +232,14 @@ fun ReadingPlaybackSettingsScreen(setting: String = "") {
         /** 列表行不接收 settingKey，故深链定位到组。 */
         SettingItemGroup(
             title = SettingsStrings.readingContent,
-            footer = { Text(SettingsStrings.readingContentFooter) },
+            header = {
+                Text(
+                    text = SettingsStrings.readingContentOrderHint,
+                    modifier = Modifier.padding(horizontal = AppDimens.SettingRowHorizontalPadding).padding(bottom = AppDimens.Space8),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             settingKey = READING_PLAYBACK_FIELD_ORDER_KEY,
         ) {
             AppSortableCheckList(
@@ -403,6 +414,40 @@ fun ReadingPlaybackSettingsScreen(setting: String = "") {
                         labelText = SettingsStrings.transitionText,
                     )
                 },
+            )
+        }
+        ReadingEngineInfo()
+    }
+}
+
+/** 只观察播放器已经发布的状态，打开设置不启动语音服务。 */
+@Composable
+private fun ReadingEngineInfo() {
+    val state = rememberReadingPlayerController()?.state?.value ?: return
+    val status = when (state.status) {
+        ReadingPlaybackStatus.Idle -> SettingsStrings.readingIdle
+        ReadingPlaybackStatus.Initializing -> SettingsStrings.readingInitializing
+        ReadingPlaybackStatus.Loading -> SettingsStrings.readingLoading
+        ReadingPlaybackStatus.Playing -> ReadingStrings.readingNow
+        ReadingPlaybackStatus.Paused -> ReadingStrings.paused
+        ReadingPlaybackStatus.Error -> state.errorMessage ?: SettingsStrings.readingFailed
+    }
+    SettingItemGroup(title = SettingsStrings.readingEngine, settingKey = READING_PLAYBACK_ENGINE_KEY) {
+        SettingItem(
+            title = { Text(state.engineLabel.ifBlank { SettingsStrings.readingEngineOnDemand }) },
+            description = {
+                val progress = state.currentChunkIndex.takeIf { state.hasSession && it in 0 until state.totalChunks }
+                Text(if (progress == null) status else SettingsStrings.readingChunkProgress(status, progress + 1, state.totalChunks))
+            },
+        )
+        if (state.availableEngineLabels.isNotEmpty()) {
+            var expanded by remember { mutableStateOf(false) }
+            SettingItem(
+                title = { Text(SettingsStrings.availableReadingEngines) },
+                description = {
+                    Text(if (expanded) state.availableEngineLabels.joinToString("\n") else SettingsStrings.readingEngineDescription)
+                },
+                onClick = { expanded = !expanded },
             )
         }
     }

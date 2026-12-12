@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import com.github.zly2006.zhihu.navigation.Login
@@ -59,7 +58,7 @@ class ZhihuMainTabsState internal constructor(
     initialRequest: TopLevelDestination? = null,
 ) {
     internal val pages by derivedStateOf {
-        mainTabPagesFor(preferences.selectedBottomBarItemKeys.mapNotNull { key -> MAIN_BOTTOM_BAR_ITEMS.firstOrNull { it.first.name == key } })
+        mainTabPagesFor(preferences.selectedBottomBarItemKeys)
     }
 
     var currentDestination by mutableStateOf(initialDestination)
@@ -245,7 +244,7 @@ private fun List<MainTabPage>.startPageIndex(preferred: TopLevelDestination): In
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun rememberZhihuMainTabsState(preferences: ZhihuMainPreferenceState = rememberZhihuMainPreferenceState()): ZhihuMainTabsState {
-    val pages = mainTabPagesFor(preferences.selectedBottomBarItemKeys.mapNotNull { key -> MAIN_BOTTOM_BAR_ITEMS.firstOrNull { it.first.name == key } })
+    val pages = mainTabPagesFor(preferences.selectedBottomBarItemKeys)
     val startPage = pages.startPageIndex(preferences.startDestination)
     val pager = rememberPagerState(initialPage = startPage, pageCount = { pages.size })
     val scope = rememberCoroutineScope()
@@ -257,7 +256,6 @@ fun rememberZhihuMainTabsState(preferences: ZhihuMainPreferenceState = rememberZ
 /** 一次重组里的呈现和动作；所有可变状态只保存在 [state]。 */
 internal class ZhihuMainTabs(
     val state: ZhihuMainTabsState,
-    val barItems: List<Triple<TopLevelDestination, String, ImageVector>>,
     val onTabClick: (destination: TopLevelDestination, selected: Boolean) -> Unit,
 ) {
     val pages: List<MainTabPage> get() = state.pages
@@ -275,11 +273,9 @@ internal fun rememberZhihuMainTabs(
     animatePageScroll: Boolean,
     onTabClicked: () -> Unit,
 ): ZhihuMainTabs {
-    val preferences = state.preferences
     val pages = state.pages
     val isMainTabsPaneVisible = layout.isMainTabsPaneVisible
     val pendingNavigation = state.pendingNavigation
-    val barItems = preferences.selectedBottomBarItemKeys.mapNotNull { key -> MAIN_BOTTOM_BAR_ITEMS.firstOrNull { it.first.name == key } }
 
     LaunchedEffect(state) { state.start() }
     LaunchedEffect(navHost) {
@@ -304,7 +300,6 @@ internal fun rememberZhihuMainTabs(
 
     return ZhihuMainTabs(
         state = state,
-        barItems = barItems,
         onTabClick = { destination, selected ->
             onTabClicked()
             state.selectOrReselect(destination, selected) { state.select(it, animatePageScroll) }

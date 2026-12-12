@@ -79,27 +79,28 @@ internal fun GithubRelease.assetFor(platform: String, architecture: String, nati
 
 internal const val MAX_UPDATE_DOWNLOAD_BYTES = 2L * 1024 * 1024 * 1024
 
-internal fun GithubAsset.isOfficialDownload(): Boolean = runCatching {
-    val url = Url(browserDownloadUrl)
+private fun String.isReleasePathSegment(): Boolean = isNotBlank() && this != "." && this != ".." && '/' !in this && '\\' !in this
+
+/** 发布页允许定位片段，制品只接受同一仓库且名称完全匹配的下载路径。 */
+private fun isReleaseUrl(value: String, assetName: String? = null): Boolean = runCatching {
+    val url = Url(value)
     val segments = url.encodedPath.split('/').map { it.decodeURLPart() }
     url.protocol.name == "https" &&
         url.host == "github.com" &&
         url.port == 443 &&
         url.user == null &&
         url.password == null &&
-        url.fragment.isEmpty() &&
-        segments.size == 7 &&
-        segments.take(5) == listOf("", "zly2006", "zhihu-plus-plus", "releases", "download") &&
-        segments[5].isNotBlank() &&
-        segments[5] !in listOf(".", "..") &&
-        '/' !in segments[5] &&
-        '\\' !in segments[5] &&
-        segments[6] == name &&
-        name.isNotBlank() &&
-        '/' !in name &&
-        '\\' !in name &&
-        name !in listOf(".", "..")
+        segments.size == (if (assetName == null) 6 else 7) &&
+        segments.take(4) == listOf("", "zly2006", "zhihu-plus-plus", "releases") &&
+        segments[5].isReleasePathSegment() &&
+        if (assetName == null) {
+            segments[4] == "tag"
+        } else {
+            url.fragment.isEmpty() && segments[4] == "download" && segments[6] == assetName && assetName.isReleasePathSegment()
+        }
 }.getOrDefault(false)
+
+internal fun GithubAsset.isOfficialDownload(): Boolean = isReleaseUrl(browserDownloadUrl, name)
 
 internal fun GithubAsset.hasValidDownloadMetadata(): Boolean =
     isOfficialDownload() &&
@@ -111,23 +112,8 @@ internal fun GithubAsset.verifySha256(actualSha256: String) {
     digest?.let { check(it == "sha256:$actualSha256") { SettingsStrings.updateFileInvalid } }
 }
 
-internal fun GithubRelease.officialReleasePageUrl(): String = htmlUrl?.takeIf { value ->
-    runCatching {
-        val url = Url(value)
-        val segments = url.encodedPath.split('/').map { it.decodeURLPart() }
-        url.protocol.name == "https" &&
-            url.host == "github.com" &&
-            url.port == 443 &&
-            url.user == null &&
-            url.password == null &&
-            segments.size == 6 &&
-            segments.take(5) == listOf("", "zly2006", "zhihu-plus-plus", "releases", "tag") &&
-            segments[5].isNotBlank() &&
-            segments[5] !in listOf(".", "..") &&
-            '/' !in segments[5] &&
-            '\\' !in segments[5]
-    }.getOrDefault(false)
-} ?: "https://github.com/zly2006/zhihu-plus-plus/releases"
+internal fun GithubRelease.officialReleasePageUrl(): String = htmlUrl?.takeIf { isReleaseUrl(it) }
+    ?: "https://github.com/zly2006/zhihu-plus-plus/releases"
 
 fun extractGithubReleaseNotes(body: String): String = body
     .replace("\r\n", "\n")

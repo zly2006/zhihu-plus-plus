@@ -169,9 +169,9 @@ object ModelManager {
                     }
 
                     val expectedSize = fileSizes[file.url] ?: 0L
-                    if (expectedSize > 0 && tempFile.length() != expectedSize) {
+                    val actualSize = tempFile.length()
+                    if (expectedSize > 0 && actualSize != expectedSize) {
                         tempFile.delete()
-                        val actualSize = tempFile.length()
                         throw NlpDisplayFailure(
                             "Downloaded file size mismatch for ${file.localFileName}: expected=$expectedSize, actual=$actualSize",
                         ) {
@@ -185,7 +185,7 @@ object ModelManager {
                         httpResponse.etag()?.let { etag ->
                             putString(storedMetadataKey(modelId, file.localFileName, "etag"), etag)
                         }
-                        putLong(storedMetadataKey(modelId, file.localFileName, "size"), tempFile.length())
+                        putLong(storedMetadataKey(modelId, file.localFileName, "size"), actualSize)
                     }
                 }
 
@@ -215,6 +215,6 @@ object ModelManager {
                 bytesRead = fis.read(buffer)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().toHexString()
     }
 }

@@ -18,6 +18,7 @@
 package com.github.zly2006.zhihu.reading
 
 import android.app.Notification
+import android.app.Notification.MediaStyle
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -25,20 +26,19 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.IBinder
 import android.os.PowerManager
-import android.support.v4.media.MediaMetadataCompat
-import android.support.v4.media.session.MediaSessionCompat
-import android.support.v4.media.session.PlaybackStateCompat
 import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import androidx.media.app.NotificationCompat.MediaStyle
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.i18n.AppLocale
@@ -60,7 +60,7 @@ class ContentReadingService : Service() {
     private val wakeLock by lazy {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:content-reading").apply { setReferenceCounted(false) }
     }
-    private lateinit var mediaSession: MediaSessionCompat
+    private lateinit var mediaSession: MediaSession
     private var session: AccountReadingSession? = null
     private var lastStartId = 0
     private var destroyed = false
@@ -203,8 +203,8 @@ class ContentReadingService : Service() {
     }
 
     private fun createMediaSession() {
-        mediaSession = MediaSessionCompat(this, TAG).apply {
-            setCallback(object : MediaSessionCompat.Callback() {
+        mediaSession = MediaSession(this, TAG).apply {
+            setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
                     session?.player?.play()
                 }
@@ -247,33 +247,33 @@ class ContentReadingService : Service() {
     private fun updateMediaSession(state: ReadingPlayerState) {
         state.currentItem?.let { item ->
             mediaSession.setMetadata(
-                MediaMetadataCompat
+                MediaMetadata
                     .Builder()
-                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, item.displayTitle)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, item.author)
-                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, item.contentType.displayName)
-                    .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_DESCRIPTION, "${item.contentType.displayName} · ${state.currentIndex + 1} / ${state.queue.size}")
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, item.displayTitle)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, item.author)
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, item.contentType.displayName)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, "${item.contentType.displayName} · ${state.currentIndex + 1} / ${state.queue.size}")
                     .build(),
             )
             mediaSession.setSessionActivity(contentPendingIntent(item))
         }
-        val actions = PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
-            PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_STOP or
-            (if (state.canPlayPrevious) PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS else 0L) or
-            (if (state.canPlayNext) PlaybackStateCompat.ACTION_SKIP_TO_NEXT else 0L)
+        val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+            (if (state.canPlayPrevious) PlaybackState.ACTION_SKIP_TO_PREVIOUS else 0L) or
+            (if (state.canPlayNext) PlaybackState.ACTION_SKIP_TO_NEXT else 0L)
         val status = when (state.status) {
-            ReadingPlaybackStatus.Playing -> PlaybackStateCompat.STATE_PLAYING
-            ReadingPlaybackStatus.Loading, ReadingPlaybackStatus.Initializing -> PlaybackStateCompat.STATE_BUFFERING
-            ReadingPlaybackStatus.Paused -> PlaybackStateCompat.STATE_PAUSED
-            ReadingPlaybackStatus.Error -> PlaybackStateCompat.STATE_ERROR
-            ReadingPlaybackStatus.Idle -> PlaybackStateCompat.STATE_STOPPED
+            ReadingPlaybackStatus.Playing -> PlaybackState.STATE_PLAYING
+            ReadingPlaybackStatus.Loading, ReadingPlaybackStatus.Initializing -> PlaybackState.STATE_BUFFERING
+            ReadingPlaybackStatus.Paused -> PlaybackState.STATE_PAUSED
+            ReadingPlaybackStatus.Error -> PlaybackState.STATE_ERROR
+            ReadingPlaybackStatus.Idle -> PlaybackState.STATE_STOPPED
         }
         mediaSession.setPlaybackState(
-            PlaybackStateCompat
+            PlaybackState
                 .Builder()
                 .setActions(actions)
-                .setState(status, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, if (state.status == ReadingPlaybackStatus.Playing) state.playbackSpeed else 0f)
-                .apply { state.errorMessage?.let { setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, it) } }
+                .setState(status, PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (state.status == ReadingPlaybackStatus.Playing) state.playbackSpeed else 0f)
+                .apply { state.errorMessage?.let { setErrorMessage(it) } }
                 .build(),
         )
     }
@@ -292,7 +292,7 @@ class ContentReadingService : Service() {
             add(notificationAction(android.R.drawable.ic_menu_close_clear_cancel, ReadingStrings.stop, ACTION_STOP))
         }
         val compactIndices = actions.indices.take(minOf(3, actions.lastIndex)).toIntArray()
-        return NotificationCompat
+        return Notification
             .Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(item?.displayTitle ?: ReadingStrings.continuousReading)
@@ -307,20 +307,20 @@ class ContentReadingService : Service() {
                 },
             ).setContentIntent(item?.let(::contentPendingIntent))
             .setDeleteIntent(commandPendingIntent(ACTION_STOP, 40))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .also { builder -> actions.forEach(builder::addAction) }
             .setStyle(
                 MediaStyle()
                     .setMediaSession(mediaSession.sessionToken)
-                    .setShowActionsInCompactView(*compactIndices)
-                    .setShowCancelButton(true)
-                    .setCancelButtonIntent(commandPendingIntent(ACTION_STOP, 41)),
+                    .setShowActionsInCompactView(*compactIndices),
             ).build()
     }
 
-    private fun notificationAction(icon: Int, title: String, action: String) = NotificationCompat.Action(icon, title, commandPendingIntent(action, action.hashCode()))
+    private fun notificationAction(icon: Int, title: String, action: String): Notification.Action = Notification.Action
+        .Builder(Icon.createWithResource(this, icon), title, commandPendingIntent(action, action.hashCode()))
+        .build()
 
     private fun commandPendingIntent(action: String, requestCode: Int): PendingIntent = PendingIntent.getService(
         this,

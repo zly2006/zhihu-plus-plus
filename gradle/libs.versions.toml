@@ -10,15 +10,15 @@ material3 = "1.13.0"
 composeBom = "2026.12.00"
 materialIconsExtended = "1.7.3"
 ksp = "2.3.15"
-ktlint = "14.2.0"
+ktlint = "15.0.1"
 aboutlibraries = "15.3.0"
 miuix = "0.9.5-rc06"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerializationJson = "1.13.0"
 kotlinxDatetime = "0.8.0"
 kotlinxIo = "0.9.3"
-kotlinxBrowser = "0.5.0"
-atomicfu = "0.28.0"
+kotlinxBrowser = "0.6.1"
+atomicfu = "0.33.0"
 ktor = "3.6.2"
 huarangmeng-latex = "1.8.1"
 huarangmeng-markdown = "1.8.1"
@@ -30,23 +30,20 @@ navigationevent = "1.2.0"
 uiBackhandler = "1.13.0"
 sqliteBundled = "2.7.1"
 ksoup = "0.2.6"
-materialkolor = "6.0.0"
+materialkolor = "6.1.0"
 room = "3.0.3"
 zxingEmbedded = "4.3.0"
 zxingCore = "3.5.4"
 telephoto = "0.19.0"
-jsoup = "1.22.2"
-webkit = "1.16.0"
+webkit = "1.18.0"
 activityCompose = "1.13.0"
 androidxCore = "1.19.1"
 workManager = "2.12.0"
 splashScreen = "1.2.0"
-appcompat = "1.7.1"
-media = "1.7.1"
+appcompat = "1.8.0"
 onnxruntime = "1.32.0"
-onnxRuntimeJvm = "1.23.2"
 onnxRuntimeWeb = "1.31.1"
-nobleHashes = "2.4.0"
+nobleHashes = "2.5.0"
 androidxTestJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
 hanlp = "portable-1.8.6"
@@ -56,13 +53,13 @@ javacv = "1.5.14"
 javacpp = "1.5.14"
 ffmpeg = "8.1.2-1.5.14"
 ffmpegWasm = "0.12.10"
-html2canvasPro = "2.6.5"
+html2canvasPro = "2.6.6"
 katex = "0.19.1"
 ws = "8.23.2"
-fflate = "0.8.3"
+fflate = "0.8.4"
 qrcodeGenerator = "2.0.4"
 jsqr = "1.4.0"
-openhtmltopdf = "1.2.2"
+openhtmltopdf = "1.2.5"
 jclOverSlf4j = "2.0.20"
 
 [libraries]
@@ -132,15 +129,13 @@ room-compiler = { group = "androidx.room3", name = "room3-compiler", version.ref
 zxing-android-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxingEmbedded" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 telephoto-zoomable-image-coil3 = { group = "me.saket.telephoto", name = "zoomable-image-coil3", version.ref = "telephoto" }
-jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "workManager" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
-androidx-media = { group = "androidx.media", name = "media", version.ref = "media" }
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
-onnxruntime-jvm = { group = "com.microsoft.onnxruntime", name = "onnxruntime", version.ref = "onnxRuntimeJvm" }
+onnxruntime-jvm = { group = "com.microsoft.onnxruntime", name = "onnxruntime", version.ref = "onnxruntime" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 hanlp = { group = "com.hankcs", name = "hanlp", version.ref = "hanlp" }

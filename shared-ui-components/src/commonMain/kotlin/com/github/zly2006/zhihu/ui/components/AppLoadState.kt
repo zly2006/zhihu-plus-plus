@@ -99,12 +99,16 @@ fun <T> AppLoadStateContent(
             title = failedTitle,
             description = state.message,
             modifier = modifier.testTag(APP_LOAD_STATE_FAILED_TAG),
-            action = {
-                AppTextButton(
-                    text = WidgetsStrings.retry,
-                    onClick = onRetry,
-                    contentColor = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.onSurface else Color.Unspecified,
-                )
+            action = if (state.retryable) {
+                {
+                    AppTextButton(
+                        text = WidgetsStrings.retry,
+                        onClick = onRetry,
+                        contentColor = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.onSurface else Color.Unspecified,
+                    )
+                }
+            } else {
+                null
             },
         )
 

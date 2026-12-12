@@ -443,7 +443,7 @@ class TopicViewModel(
     }
 
     fun retry(environment: PaginationEnvironment) {
-        if (failedRefresh) {
+        if (failedRefresh || isEnd) {
             refresh(environment)
         } else {
             errorMessage = null

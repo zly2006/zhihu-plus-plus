@@ -24,7 +24,6 @@
     <string name="more_options">More options</string>
     <string name="search_content">Search in content</string>
     <string name="search_content_empty_hint">Nothing to find yet. Enter a search term.</string>
-    <string name="view_question">View question</string>
     <string name="webview_deprecated">WebView rendering is deprecated</string>
     <string name="webview_limitations">This mode does not support locating and highlighting search results, liking selected passages, sentence comments, or e-reader page turning. Regular comments, read aloud, sharing, and double-tap actions still work. Turn off WebView in Reading &amp; typography to use all features.</string>
     <string name="go_to_settings">Open settings</string>
@@ -43,7 +42,6 @@
     <string name="stop_reading">Stop reading</string>
     <string name="upvoted">Upvoted</string>
     <string name="not_upvoted">Not upvoted</string>
-    <string name="upvote_read_only">Upvote (read-only on the web)</string>
     <string name="upvote">Upvote</string>
     <string name="comments">Comments</string>
     <string name="saved">Saved</string>
@@ -51,7 +49,6 @@
     <string name="manage_collections">Manage collections</string>
     <string name="downvoted">Downvoted</string>
     <string name="not_downvoted">Not downvoted</string>
-    <string name="downvote_read_only">Downvote (read-only on the web)</string>
     <string name="downvote">Downvote</string>
     <string name="previous_match">Previous match</string>
     <string name="next_match">Next match</string>
@@ -63,7 +60,6 @@
     <string name="double_tap_help">Choose the default action when you double-tap an answer. Your choice is saved immediately and can be changed later in Settings.</string>
     <string name="double_tap_none">Do nothing</string>
     <string name="double_tap_upvote">Upvote</string>
-    <string name="double_tap_upvote_read_only">Upvote (read-only on the web)</string>
     <string name="double_tap_comments">Open comments</string>
     <string name="double_tap_immersive">Toggle immersive mode</string>
     <string name="collections">Collections</string>
@@ -93,7 +89,6 @@
     <string name="followed_topics">Followed topics</string>
     <string name="followed_questions">Followed questions</string>
     <string name="followed_collections">Followed collections</string>
-    <string name="web_voting_read_only">The web version can show vote counts but cannot cast votes.</string>
     <string name="next_answer">Next answer</string>
     <string name="summarize_content">Summarize this content</string>
     <string name="generating_summary">Generating summary…</string>
@@ -120,7 +115,6 @@
     <string name="export_article">Export article</string>
     <string name="export_pdf">Export as PDF</string>
     <string name="export_pdf_help">Export text as a PDF. Pagination and saving options depend on the platform.</string>
-    <string name="not_supported_yet">Not supported yet</string>
     <string name="export_html">Export as HTML</string>
     <string name="export_offline_images_help">Images are saved with the file for offline viewing</string>
     <string name="export_image">Export as image</string>
@@ -218,14 +212,11 @@
     <string name="rich_editor_closed">The rich-text editor is closed</string>
     <string name="editor_closed">The editor is closed</string>
     <string name="loading_rich_editor">Loading rich-text editor</string>
-    <string name="rich_editor_not_supported">Rich-text editing is not supported on this platform. Use Markdown mode.</string>
-    <string name="jvm_rich_editor_not_supported">The JVM editor does not support rich-text editing. Use Markdown mode.</string>
     <string name="pin_poll">Post poll</string>
     <string name="submitting_dots">Submitting…</string>
     <string name="selected">Selected</string>
     <string name="pin_load_failed">Could not load post</string>
     <string name="like_failed_retry">Could not update your like. Try again.</string>
-    <string name="voters_load_failed">Could not load voters</string>
     <string name="vote_failed">Could not vote</string>
     <string name="pause_reading">Pause reading</string>
     <string name="resume_reading">Resume reading</string>
@@ -281,7 +272,6 @@
     <string name="collapse_description">Hide description</string>
     <string name="expand_description">Show description</string>
     <string name="existing_answer_login_required">Sign in to check for an existing answer</string>
-    <string name="existing_answer_check_failed">Could not check for an existing answer. Try loading the draft again.</string>
     <string name="existing_answer_state_missing">The existing answer status is missing. Try loading the draft again.</string>
     <string name="preview_failed">Could not generate preview</string>
     <string name="content_empty">Content is empty</string>
@@ -290,6 +280,12 @@
     <string name="publish_result_missing">Published, but data.result is missing from the response</string>
     <string name="publish_id_missing">Published, but publish.id could not be parsed</string>
     <string name="draft_saved">Draft saved</string>
+    <string name="local_draft_read_only">The local draft could not be read and has been preserved. New edits will not be saved on this device.</string>
+    <string name="answer_draft_conflict">The local and cloud drafts differ. Auto-sync is paused. You are editing the local version.</string>
+    <string name="replace_cloud_draft">Replace the cloud draft?</string>
+    <string name="replace_cloud_draft_description">The current content will replace the cloud draft. Cancel to keep editing locally.</string>
+    <string name="replace_and_publish">Replace and publish</string>
+    <string name="replace_and_save">Replace and save</string>
     <string name="published">Published</string>
     <string name="draft_saved_confirmation">Draft saved</string>
     <string name="cloud_save_failed_local_kept">Could not save to the cloud. Your content is still saved on this device.</string>
@@ -298,7 +294,6 @@
     <string name="image_inserted">Image inserted</string>
     <string name="unsupported_image_format">Unrecognized image format. Upload canceled.</string>
     <string name="insert_image_failed">Could not insert image</string>
-    <string name="cloud_draft_load_failed_retry">Could not load the cloud draft. Try again.</string>
     <string name="cloud_draft_restored">Cloud draft restored</string>
     <string name="cloud_draft_loaded">Cloud draft loaded</string>
     <string name="existing_answer_load_failed_retry">Could not load the existing answer. Try again.</string>
@@ -351,10 +346,8 @@
     <string name="question_published">Question published</string>
     <string name="question_publish_failed">Could not publish question</string>
     <string name="ask_question">Ask a question</string>
-    <string name="publish_question">Publish question</string>
     <string name="publishing_ellipsis">Publishing…</string>
-    <string name="question_title_hint">Question title (at least 5 characters)</string>
-    <string name="question_title">Question title</string>
+    <string name="question_title_hint">Question title (5+ characters)</string>
     <string name="optional_details">Additional details (optional)</string>
     <string name="question_details_hint">Background, constraints, and what you have tried…</string>
     <string name="question_detail_empty">The question details response is empty</string>
@@ -462,8 +455,6 @@
         <item quantity="other">%1$d votes</item>
     </plurals>
     <string name="person_pin">%1$s's post</string>
-    <string name="like_action_count">Like · %1$s</string>
-    <string name="comments_action_count">Comments · %1$s</string>
     <string name="open_log_error">Could not open question history: %1$s</string>
     <string name="follow_error">Could not update follow status: %1$s</string>
     <string name="question_author">Asked by %1$s</string>

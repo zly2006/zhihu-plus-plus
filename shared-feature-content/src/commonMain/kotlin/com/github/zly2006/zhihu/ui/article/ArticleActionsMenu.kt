@@ -56,7 +56,6 @@ import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.reading.ReadingContentType
 import com.github.zly2006.zhihu.reading.ReadingPlaybackStatus
 import com.github.zly2006.zhihu.reading.ReadingQueueItem
-import com.github.zly2006.zhihu.reading.ReadingQueueSourceRegistry
 import com.github.zly2006.zhihu.reading.ReadingStartRequest
 import com.github.zly2006.zhihu.reading.hasReadableFields
 import com.github.zly2006.zhihu.reading.loadReadingPlaybackSpeed
@@ -78,9 +77,7 @@ import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
 import com.github.zly2006.zhihu.ui.rememberArticleBrowserOpener
 import com.github.zly2006.zhihu.ui.reportUrl
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
-import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -191,8 +188,9 @@ fun ArticleActionsMenu(
             voteUpCount = viewModel.voteUpCount,
             commentCount = viewModel.commentCount,
         )
-        val readingPreferences = loadReadingPreferences(readingSettings)
-        val readingPlaybackSpeed = loadReadingPlaybackSpeed(readingSettings)
+        val (readingPreferences, readingPlaybackSpeed) = readingSettings.readBatch {
+            loadReadingPreferences(this) to loadReadingPlaybackSpeed(this)
+        }
         val hasReadingSession = readingState?.hasSession == true
         val navigator = LocalNavigator.current
         val accounts by rememberZhihuAccountStore().accountsState.collectAsState()
@@ -206,6 +204,7 @@ fun ArticleActionsMenu(
         }
         if (
             article.type == ArticleType.Answer &&
+            viewModel.hasLoaded &&
             viewModel.questionId > 0 &&
             accounts.session.login &&
             viewModel.authorId.isNotBlank() &&
@@ -239,59 +238,14 @@ fun ArticleActionsMenu(
                         readingPlayer.stop()
                     } else {
                         coroutineScope.launch {
-                            val useQuestionAnswerOrder = article.type == ArticleType.Answer &&
-                                article.readingQueueSourceId?.startsWith("home:") == true
-                            val originQueue = ReadingQueueSourceRegistry.queueStartingAt(
-                                current = readingItem,
-                                sourceId = article.readingQueueSourceId.takeUnless { useQuestionAnswerOrder },
-                                limit = readingPreferences.queueLimit,
-                                openedAnswerIdsProvider = environment::openedAnswerIds,
+                            val queue = articleReadingQueue(
+                                article,
+                                readingItem,
+                                viewModel,
+                                readingPreferences.queueLimit,
+                                answerQueueFallbackProvider,
+                                environment::openedAnswerIds,
                             )
-                            val queue = if (
-                                article.type == ArticleType.Answer &&
-                                (useQuestionAnswerOrder || originQueue.size < readingPreferences.queueLimit) &&
-                                readingPreferences.queueLimit > 1
-                            ) {
-                                val fallbackAfterCurrent = try {
-                                    val fallbackArticles = answerQueueFallbackProvider
-                                        ?.invoke(readingPreferences.queueLimit - 1)
-                                        ?: viewModel.answerNextIds.map { answerId ->
-                                            Article(
-                                                type = ArticleType.Answer,
-                                                id = answerId,
-                                                title = viewModel.title,
-                                            )
-                                        }
-                                    fallbackArticles.map { fallback ->
-                                        ReadingQueueItem(
-                                            contentType = ReadingContentType.Answer,
-                                            id = fallback.id,
-                                            title = fallback.title
-                                                .takeUnless { it == "loading..." }
-                                                .orEmpty()
-                                                .ifBlank { viewModel.title },
-                                            author = fallback.authorName
-                                                .takeUnless { it == "loading..." }
-                                                .orEmpty(),
-                                            questionId = viewModel.questionId.takeIf { it > 0 },
-                                        )
-                                    }
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (error: Exception) {
-                                    AppLog.w("ArticleActionsMenu", "Failed to load the remaining reading queue", error)
-                                    emptyList()
-                                }
-                                ReadingQueueSourceRegistry.queueStartingAt(
-                                    current = readingItem,
-                                    sourceId = article.readingQueueSourceId.takeUnless { useQuestionAnswerOrder },
-                                    limit = readingPreferences.queueLimit,
-                                    fallbackAfterCurrent = fallbackAfterCurrent,
-                                    openedAnswerIdsProvider = environment::openedAnswerIds,
-                                )
-                            } else {
-                                originQueue
-                            }
                             readingPlayer.start(
                                 ReadingStartRequest(
                                     queue = queue,

@@ -40,6 +40,10 @@ internal class ContinuousReadingPlayer(
     private val onStopped: () -> Unit = {},
 ) : ReadingPlayerController,
     ReadingSpeechListener {
+    private enum class EngineState { New, Initializing, Ready, Failed, Closed }
+
+    private enum class PlaybackIntent { Play, Pause, ResumeAfterInterruption }
+
     private val mutableState = mutableStateOf(ReadingPlayerState())
     override val state: State<ReadingPlayerState> get() = mutableState
     private var queue = emptyList<ReadingQueueItem>()
@@ -56,16 +60,15 @@ internal class ContinuousReadingPlayer(
     private var generation = 0L
     private var sequence = 0L
     private var activeUtterance: String? = null
-    private var playWhenReady = false
-    private var resumeAfterInterruption = false
+    private var engineState = EngineState.New
+    private var intent = PlaybackIntent.Pause
+    private val closed get() = engineState == EngineState.Closed
+    private val ready get() = engineState == EngineState.Ready
+    private val playWhenReady get() = intent == PlaybackIntent.Play
     private var retainedUtterance = false
-    private var ready = false
-    private var initializing = false
-    private var initializationFailed = false
     private var languageTag: String? = null
     private var engineRecoveryAttempts = 0
     private var synthesisRecoveryAttempts = 0
-    private var closed = false
 
     init {
         engine.listener = this
@@ -74,8 +77,7 @@ internal class ContinuousReadingPlayer(
     override fun start(request: ReadingStartRequest) {
         if (closed || !resolver.owner.isCurrent || request.queue.isEmpty()) return
         invalidateSpeech()
-        playWhenReady = true
-        resumeAfterInterruption = false
+        intent = PlaybackIntent.Play
         engineRecoveryAttempts = 0
         synthesisRecoveryAttempts = 0
         preferences = request.preferences.normalized()
@@ -92,7 +94,7 @@ internal class ContinuousReadingPlayer(
         publish()
         if (ready) {
             loadCurrent(false)
-        } else if (initializationFailed || !initializing) {
+        } else if (engineState != EngineState.Initializing) {
             restartEngine()
         }
     }
@@ -107,17 +109,16 @@ internal class ContinuousReadingPlayer(
 
     fun play() {
         if (closed || !resolver.owner.isCurrent || index !in queue.indices || (playWhenReady && state.value.isActivelyPlaying)) return
-        if (initializationFailed) {
+        if (engineState == EngineState.Failed) {
             engineRecoveryAttempts = 0
             synthesisRecoveryAttempts = 0
         }
-        playWhenReady = true
-        resumeAfterInterruption = false
+        intent = PlaybackIntent.Play
         errorMessage = null
         if (!ready) {
             status = ReadingPlaybackStatus.Initializing
             publish()
-            if (!initializing || initializationFailed) restartEngine()
+            if (engineState != EngineState.Initializing) restartEngine()
             return
         }
         engine.keepAwake(true)
@@ -146,8 +147,7 @@ internal class ContinuousReadingPlayer(
     fun pause(releaseAudio: Boolean = true, resumeAutomatically: Boolean = false) {
         if (closed || queue.isEmpty()) return
         generation++
-        playWhenReady = false
-        resumeAfterInterruption = resumeAutomatically
+        intent = if (resumeAutomatically) PlaybackIntent.ResumeAfterInterruption else PlaybackIntent.Pause
         loading?.cancel()
         retainedUtterance = activeUtterance != null && (retainedUtterance || engine.pause())
         if (!retainedUtterance) {
@@ -175,8 +175,7 @@ internal class ContinuousReadingPlayer(
         chunks = emptyList()
         chunkIndex = 0
         includeTransition = false
-        playWhenReady = true
-        resumeAfterInterruption = false
+        intent = PlaybackIntent.Play
         engineRecoveryAttempts = 0
         synthesisRecoveryAttempts = 0
         errorMessage = null
@@ -185,7 +184,7 @@ internal class ContinuousReadingPlayer(
         } else {
             status = ReadingPlaybackStatus.Initializing
             publish()
-            if (!initializing || initializationFailed) restartEngine()
+            if (engineState != EngineState.Initializing) restartEngine()
         }
     }
 
@@ -255,7 +254,7 @@ internal class ContinuousReadingPlayer(
 
     private fun acquireAudio(): Boolean {
         if (engine.acquireAudio()) return true
-        playWhenReady = false
+        intent = PlaybackIntent.Pause
         status = ReadingPlaybackStatus.Paused
         errorMessage = ReadingStrings.audioFocusUnavailable
         engine.keepAwake(false)
@@ -316,8 +315,7 @@ internal class ContinuousReadingPlayer(
     override fun stop() {
         if (closed) return
         invalidateSpeech()
-        playWhenReady = false
-        resumeAfterInterruption = false
+        intent = PlaybackIntent.Pause
         engineRecoveryAttempts = 0
         synthesisRecoveryAttempts = 0
         engine.releaseAudio()
@@ -337,7 +335,7 @@ internal class ContinuousReadingPlayer(
     fun close() {
         if (closed) return
         stop()
-        closed = true
+        engineState = EngineState.Closed
         engine.listener = null
         engine.close()
     }
@@ -345,18 +343,14 @@ internal class ContinuousReadingPlayer(
     private fun restartEngine() {
         activeUtterance = null
         retainedUtterance = false
-        ready = false
-        initializing = true
-        initializationFailed = false
+        engineState = EngineState.Initializing
         languageTag = AppLocale.languageTag
         engine.initialize(checkNotNull(languageTag), speed)
     }
 
     override fun onReady() {
         if (closed || !resolver.owner.isCurrent) return
-        ready = true
-        initializing = false
-        initializationFailed = false
+        engineState = EngineState.Ready
         errorMessage = null
         when {
             queue.isEmpty() -> {
@@ -380,10 +374,8 @@ internal class ContinuousReadingPlayer(
 
     override fun onInitializationFailed(message: String) {
         if (closed) return
-        ready = false
-        initializing = false
-        initializationFailed = true
-        playWhenReady = false
+        engineState = EngineState.Failed
+        if (playWhenReady) intent = PlaybackIntent.Pause
         status = if (queue.isEmpty()) ReadingPlaybackStatus.Idle else ReadingPlaybackStatus.Error
         errorMessage = message.takeIf { queue.isNotEmpty() }
         engine.releaseAudio()
@@ -421,7 +413,7 @@ internal class ContinuousReadingPlayer(
         if (!playWhenReady) {
             // 异步 pause 失败也必须停止发声；保留分块，等待用户决定重试。
             engine.stop()
-            resumeAfterInterruption = false
+            intent = PlaybackIntent.Pause
             onInitializationFailed(failure.message)
             return
         }
@@ -454,7 +446,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun onInterrupted(resumeAutomatically: Boolean) {
-        val shouldResume = resumeAutomatically && (playWhenReady || resumeAfterInterruption)
+        val shouldResume = resumeAutomatically && intent != PlaybackIntent.Pause
         if (!resumeAutomatically) {
             // 系统对象失效或路由变化后不能继续旧 utterance，保留分块供用户重新开始。
             activeUtterance = null
@@ -465,8 +457,8 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun onInterruptionEnded() {
-        if (resumeAfterInterruption && !closed) {
-            resumeAfterInterruption = false
+        if (intent == PlaybackIntent.ResumeAfterInterruption && !closed) {
+            intent = PlaybackIntent.Pause
             play()
         }
     }

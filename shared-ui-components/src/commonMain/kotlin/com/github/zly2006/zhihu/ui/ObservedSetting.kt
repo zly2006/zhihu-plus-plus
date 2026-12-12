@@ -22,7 +22,25 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.github.zly2006.zhihu.platform.SettingsReader
 import com.github.zly2006.zhihu.platform.SettingsStore
+
+/** 一组共同使用的偏好只订阅一次；组件只持有读出的业务值，不保留底层设置表。 */
+@Composable
+fun <T> rememberObservedSettings(
+    settings: SettingsStore,
+    keys: Set<String>,
+    read: SettingsReader.() -> T,
+): MutableState<T> {
+    val state = remember(settings, keys) { mutableStateOf(settings.readBatch(read)) }
+    DisposableEffect(settings, keys, state) {
+        val subscription = settings.observeKeyChanges { key ->
+            if (key in keys) state.value = settings.readBatch(read)
+        }
+        onDispose(subscription::close)
+    }
+    return state
+}
 
 @Composable
 fun <T> rememberObservedSetting(

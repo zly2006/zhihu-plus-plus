@@ -50,27 +50,32 @@ internal class IndexedFilterDatabase(
     private val db = IndexedDatabase(name, views, eventTable, keywords, users, authors, topics, blockedContent, blockedFeeds, progress, version = 2)
 
     private val viewDao = object : ContentFilterDao {
-        override suspend fun getViewRecord(id: String) = db.read(views) { get(views, id) }
-
-        override suspend fun insertOrUpdateViewRecord(record: ContentViewRecord) {
-            db.write(views) { replace(views, record) }
-        }
-
-        override suspend fun incrementViewCount(id: String, currentTime: Long) = db.write(views) {
-            change(views, id) { it.copy(viewCount = it.viewCount + 1, lastViewTime = currentTime) }
+        override suspend fun recordView(record: ContentViewRecord) = db.write(views) {
+            change(views, record.id, ifMissing = record) {
+                it.copy(viewCount = it.viewCount + 1, lastViewTime = record.lastViewTime)
+            }
         }
 
         override suspend fun markAsInteracted(id: String, currentTime: Long) = db.write(views) {
             change(views, id) { it.copy(hasInteraction = true, lastInteractionTime = currentTime) }
         }
 
-        override suspend fun getFilteredContent(maxCount: Int) = db.read(views) { rows(views).filter { it.viewCount > maxCount } }
+        private fun ContentViewRecord.overexposed(maxCount: Int) = viewCount > maxCount && !hasInteraction
 
-        override suspend fun getViewedContentIdsByIds(ids: List<String>) = db.read(views) { ids.distinct().sortedWith(sqliteTextOrder).filter { has(views, it) } }
+        override suspend fun getFilteredContentIds(ids: List<String>, maxCount: Int) = db.read(views) {
+            ids.distinct().filter { get(views, it)?.overexposed(maxCount) == true }
+        }
+
+        override suspend fun loadFilterStats(maxCount: Int) = db.read(views) {
+            val records = rows(views)
+            ContentFilterStats(records.size, records.count { it.overexposed(maxCount) })
+        }
+
+        override suspend fun deleteViewsBefore(cutoffTime: Long) = db.write(views) {
+            deleteWhere(views) { it.firstViewTime < cutoffTime }
+        }
 
         override suspend fun clearAllRecords() = db.write(views) { clear(views) }
-
-        override suspend fun getRecordCount() = db.read(views) { count(views) }
     }
 
     private val eventDao = object : ContentOpenEventDao {

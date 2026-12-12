@@ -19,6 +19,9 @@ package com.github.zly2006.zhihu.viewmodel
 
 import com.github.zly2006.zhihu.data.ZhihuJson
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -64,17 +67,21 @@ internal fun <T : Any> decodeJsonListItem(itemSerializer: KSerializer<T>, item: 
     return ZhihuJson.decodeJson(itemSerializer, item)
 }
 
-internal fun <T : Any> decodeJsonListItems(
+/** 只在后台做逐项转换。预览、请求代次校验和分页提交仍由调用方处理。 */
+internal suspend fun <T : Any> decodeJsonListItems(
     rawData: JsonArray,
     decodeItem: (JsonElement) -> T?,
     onDecodeFailure: (JsonElement, Exception) -> Unit,
-): List<T> = rawData.mapNotNull { item ->
-    try {
-        decodeItem(item)
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        onDecodeFailure(item, error)
-        null
+): List<T> = withContext(Dispatchers.Default) {
+    rawData.mapNotNull { item ->
+        ensureActive()
+        try {
+            decodeItem(item)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            onDecodeFailure(item, error)
+            null
+        }
     }
 }

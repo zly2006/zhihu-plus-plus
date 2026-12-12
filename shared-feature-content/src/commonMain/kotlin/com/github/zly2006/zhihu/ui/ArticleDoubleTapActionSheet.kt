@@ -41,7 +41,6 @@ import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ArticleDoubleTapActionSheet(
-    votingEnabled: Boolean,
     onDismissRequest: () -> Unit,
     onSelect: (AnswerDoubleTapAction) -> Unit,
 ) {
@@ -72,8 +71,7 @@ internal fun ArticleDoubleTapActionSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             AppButton(
-                text = if (votingEnabled) ContentStrings.doubleTapUpvote else ContentStrings.doubleTapUpvoteReadOnly,
-                enabled = votingEnabled,
+                text = ContentStrings.doubleTapUpvote,
                 onClick = { onSelect(AnswerDoubleTapAction.VoteUp) },
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -28,6 +28,7 @@
     <string name="scan_result">扫描结果</string>
     <string name="scan_contents">扫描到的内容：</string>
     <string name="video_title">视频播放</string>
+    <string name="video_failed">视频播放失败，请重试。</string>
     <string name="video_pause">暂停</string>
     <string name="video_play">播放</string>
     <string name="video_screenshot">截图</string>

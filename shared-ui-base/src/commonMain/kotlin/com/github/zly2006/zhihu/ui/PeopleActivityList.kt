@@ -105,7 +105,8 @@ fun PeopleActivityList(
     LaunchedEffect(model, active) {
         if (active && model.allData.isEmpty() && !model.isEnd && model.errorMessage == null) model.loadMore(environment)
     }
-    if (active) RegisterReadingQueueSource(model.readingQueueSourceId, model.allData.map { it.item })
+    val activities = model.allData
+    if (active) RegisterReadingQueueSource(model.readingQueueSourceId, activities, PeopleActivity::item)
 
     var commentKey by rememberSaveable(model.person.userTokenOrId) { mutableStateOf<String?>(null) }
     var showComments by rememberSaveable(model.person.userTokenOrId) { mutableStateOf(false) }
@@ -129,7 +130,7 @@ fun PeopleActivityList(
         scrollState = listState,
     ) { listPadding ->
         PaginatedList(
-            items = model.allData,
+            items = activities,
             listState = listState,
             contentPadding = listPadding,
             onLoadMore = { if (active) model.loadMore(environment) },

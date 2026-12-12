@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,17 +40,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.rememberTextMeasurer
 import com.github.zly2006.zhihu.account.BrowserBusinessRequestRejected
-import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.editor.ArticleEditorDraft
 import com.github.zly2006.zhihu.editor.ZhihuArticleDraftApi
 import com.github.zly2006.zhihu.editor.ZhihuImageUploadSource
 import com.github.zly2006.zhihu.editor.compileMdToZhihuHtml
-import com.github.zly2006.zhihu.editor.isImagePickerSupported
 import com.github.zly2006.zhihu.editor.rememberImagePickerLauncher
 import com.github.zly2006.zhihu.editor.uploadZhihuImage
-import com.github.zly2006.zhihu.editor.zhihuHtmlToEditorMarkdown
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
@@ -65,9 +62,7 @@ import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.RichEditorState
 import com.github.zly2006.zhihu.ui.components.WriteContentPreviewSheet
-import com.github.zly2006.zhihu.ui.components.isRichEditorSupported
 import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
-import com.github.zly2006.zhihu.ui.components.replaceSelection
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
@@ -79,8 +74,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 
 const val WRITE_ARTICLE_BACK_BUTTON_TAG = "write_article_back_button"
 const val WRITE_ARTICLE_TITLE_TAG = "write_article_title"
@@ -89,16 +82,6 @@ const val WRITE_ARTICLE_PREVIEW_TAG = "write_article_preview"
 const val WRITE_ARTICLE_IMAGE_TAG = "write_article_image"
 const val WRITE_ARTICLE_SAVE_TAG = "write_article_save"
 const val WRITE_ARTICLE_PUBLISH_TAG = "write_article_publish"
-
-@Serializable
-private data class LocalArticleDraft(
-    val title: String = "",
-    val markdown: String = "",
-    val articleId: Long? = null,
-    val html: String = "",
-    val richMode: Boolean = true,
-    val browserCreateUncertain: Boolean = false,
-)
 
 @OptIn(FlowPreview::class)
 @Composable
@@ -113,27 +96,17 @@ fun WriteArticleScreen(destination: WriteArticle) {
     val settings = rememberSettingsStore()
     val clipboard = rememberPlainTextClipboard()
     val draftKey = "creation.article.${account.session.profile?.id.orEmpty()}.draft"
-    val initialDraft = remember(draftKey) {
-        runCatching {
-            ZhihuJson.json.decodeFromString<LocalArticleDraft>(settings.getString(draftKey, ""))
-        }.getOrDefault(LocalArticleDraft())
+    val localDraft = remember(settings, draftKey) {
+        LocalEditorDraft(settings, draftKey, LocalArticleDraft.serializer(), LocalArticleDraft())
     }
+    val initialDraft = localDraft.initial
     val title = key(draftKey) { rememberTextFieldState(initialDraft.title) }
-    val content = remember(draftKey) {
-        TextFieldState(
-            initialText = if (!isRichEditorSupported && initialDraft.richMode && initialDraft.html.isNotBlank()) {
-                zhihuHtmlToEditorMarkdown(initialDraft.html)
-            } else {
-                initialDraft.markdown
-            },
-            initialSelection = TextRange.Zero,
-        )
-    }
+    val content = remember(draftKey) { TextFieldState(initialDraft.markdown, TextRange.Zero) }
     var articleId by remember(draftKey) { mutableStateOf(initialDraft.articleId) }
     var browserCreateUncertain by remember(draftKey) { mutableStateOf(initialDraft.browserCreateUncertain) }
     var confirmNewDraft by remember(draftKey) { mutableStateOf(false) }
     var richMode by remember(draftKey) {
-        mutableStateOf(isRichEditorSupported && initialDraft.richMode && (initialDraft.html.isNotBlank() || initialDraft.markdown.isBlank()))
+        mutableStateOf(initialDraft.richMode && (initialDraft.html.isNotBlank() || initialDraft.markdown.isBlank()))
     }
     val richEditor = remember(draftKey) { RichEditorState(initialDraft.html) }
     var isEditorConverting by remember(accountClient) { mutableStateOf(false) }
@@ -143,21 +116,17 @@ fun WriteArticleScreen(destination: WriteArticle) {
     var isSubmitting by remember(accountClient) { mutableStateOf(false) }
     var isUploadingImage by remember(accountClient) { mutableStateOf(false) }
     var errorMessage by remember(accountClient) { mutableStateOf<(() -> String)?>(null) }
-    var saveStatus by remember(accountClient) { mutableStateOf<() -> String>({ ContentStrings.draftSavedLocally }) }
+    var saveStatus by remember(draftKey, accountClient) { mutableStateOf<(() -> String)?>(null) }
     var lastSaved by remember(draftKey) { mutableStateOf<Pair<String, String>?>(null) }
     var showPreview by remember(accountClient) { mutableStateOf(false) }
     var previewMarkdown by remember(accountClient) { mutableStateOf("") }
     var previewHtml by remember(accountClient) { mutableStateOf<String?>(null) }
     val previewSheetState = rememberAppBottomSheetState(skipPartiallyExpanded = true)
     val saveMutex = remember(accountClient) { Mutex() }
-    var draftPublished by remember(draftKey) { mutableStateOf(false) }
 
-    fun persistDraft() {
-        if (draftPublished) return
-        val draft = LocalArticleDraft(title.text.toString(), content.text.toString(), articleId, richEditor.html, richMode, browserCreateUncertain)
-        if (draft == initialDraft && settings.getStringOrNull(draftKey) == null) return
-        settings.putString(draftKey, ZhihuJson.json.encodeToString(draft))
-    }
+    fun currentDraft() = LocalArticleDraft(title.text.toString(), content.text.toString(), articleId, richEditor.html, richMode, browserCreateUncertain)
+
+    fun persistDraft() = localDraft.save(currentDraft())
 
     /** 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。 */
     DisposableEffect(draftKey, accountClient) {
@@ -191,9 +160,9 @@ fun WriteArticleScreen(destination: WriteArticle) {
             saveStatus = { if (publish) ContentStrings.publishing else ContentStrings.savingDraft }
             try {
                 val html = if (richMode) richEditor.snapshotHtml() else compileMdToZhihuHtml(snapshot.second)
-                val hasBody = writeArticleScreenHasBody(html)
+                val hasBody = hasEditorBody(html)
                 if (!hasBody && (publish || snapshot.first.isBlank())) {
-                    saveStatus = { ContentStrings.draftSavedLocally }
+                    saveStatus = null
                     if (publish) userMessages.showShortMessage(ContentStrings.articleEmpty)
                     return@withLock
                 }
@@ -225,8 +194,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                         val published = articleDraftApi.publish(snapshot.first, html, saved.id)
                         currentCoroutineContext().ensureActive()
                         if (account.client !== accountClient) return@withAuthenticatedClient
-                        draftPublished = true
-                        settings.remove(draftKey)
+                        localDraft.published()
                         userMessages.showShortMessage(ContentStrings.articlePublished)
                         navigator.onNavigateBack()
                         navigator.onNavigate(Article(title = snapshot.first, type = ArticleType.Article, id = published.id))
@@ -245,7 +213,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                 saveStatus = if (browserCreateUncertain) {
                     { ContentStrings.articleCreateUncertain }
                 } else {
-                    { ContentStrings.cloudSaveFailedLocalKept }
+                    { if (localDraft.unreadable) ContentStrings.draftSaveFailed else ContentStrings.cloudSaveFailedLocalKept }
                 }
                 if (!silent || publish) {
                     errorMessage = {
@@ -268,38 +236,33 @@ fun WriteArticleScreen(destination: WriteArticle) {
     }
 
     LaunchedEffect(draftKey, accountClient) {
-        snapshotFlow { LocalArticleDraft(title.text.toString(), content.text.toString(), articleId, richEditor.html, richMode, browserCreateUncertain) }
-            .collect { if (account.client === accountClient) persistDraft() }
+        snapshotFlow { currentDraft() }
+            .collect { if (account.client === accountClient) localDraft.save(it) }
     }
 
-    val picker = if (isImagePickerSupported) {
-        rememberImagePickerLauncher { picked ->
-            if (account.client !== accountClient || isSubmitting || isSaving || isUploadingImage) return@rememberImagePickerLauncher
-            isUploadingImage = true
-            coroutineScope.launch {
-                try {
-                    val image = uploadZhihuImage(environment, picked.bytes, picked.mimeType, picked.fileName, ZhihuImageUploadSource.Article)
-                    currentCoroutineContext().ensureActive()
-                    if (account.client !== accountClient) return@launch
-                    val snippet = writeArticleScreenImageSnippet(image)
-                    if (richMode) {
-                        richEditor.insertImage(image.url, image.rawWidth, image.rawHeight)
-                    } else {
-                        content.edit { replaceSelection(snippet, cursorOffsetInInsert = snippet.length) }
-                    }
-                    persistDraft()
-                } catch (error: kotlin.coroutines.cancellation.CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    if (account.client !== accountClient) return@launch
-                    errorMessage = { buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, error) }
-                } finally {
-                    isUploadingImage = false
+    val picker = rememberImagePickerLauncher { picked ->
+        if (account.client !== accountClient || isSubmitting || isSaving || isUploadingImage) return@rememberImagePickerLauncher
+        isUploadingImage = true
+        coroutineScope.launch {
+            try {
+                val image = uploadZhihuImage(environment, picked.bytes, picked.mimeType, picked.fileName, ZhihuImageUploadSource.Article)
+                currentCoroutineContext().ensureActive()
+                if (account.client !== accountClient) return@launch
+                if (richMode) {
+                    richEditor.insertImage(image.url, image.rawWidth, image.rawHeight)
+                } else {
+                    content.insertUploadedImage(image)
                 }
+                persistDraft()
+            } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (account.client !== accountClient) return@launch
+                errorMessage = { buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, error) }
+            } finally {
+                isUploadingImage = false
             }
         }
-    } else {
-        null
     }
 
     if (confirmNewDraft) {
@@ -315,7 +278,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                     browserCreateUncertain = false
                     confirmNewDraft = false
                     persistDraft()
-                    saveStatus = { ContentStrings.draftSavedLocally }
+                    saveStatus = null
                 }
             },
         )
@@ -323,17 +286,22 @@ fun WriteArticleScreen(destination: WriteArticle) {
     AppScaffold(
         sampleContent = !richMode,
         topBar = {
-            val textMeasurer = rememberTextMeasurer()
-            WriteArticleScreenTopBar(
-                textMeasurer = textMeasurer,
-                isSubmitting = isSubmitting,
-                publishEnabled = !isSubmitting && !isSaving && !isUploadingImage && editorAvailable && title.text.isNotBlank() && hasContent,
+            CreationTopBar(
+                title = ContentStrings.writeArticle,
+                actionLabel = ContentStrings.publishing,
+                backTag = WRITE_ARTICLE_BACK_BUTTON_TAG,
                 onBack = {
                     persistDraft()
                     navigator.onNavigateBack()
                 },
-                onPublish = { coroutineScope.launch { submit(publish = true) } },
-            )
+            ) {
+                AppButton(
+                    text = if (isSubmitting) ContentStrings.publishing else ContentStrings.publish,
+                    enabled = !isSubmitting && !isSaving && !isUploadingImage && editorAvailable && title.text.isNotBlank() && hasContent,
+                    onClick = { coroutineScope.launch { submit(publish = true) } },
+                    modifier = Modifier.testTag(WRITE_ARTICLE_PUBLISH_TAG),
+                )
+            }
         },
     ) { innerPadding ->
         Column(
@@ -353,6 +321,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                     onClick = { if (!isSaving && !isSubmitting) confirmNewDraft = true },
                 )
             }
+            if (localDraft.unreadable) Text(ContentStrings.localDraftReadOnly)
             WriteArticleScreenEditor(
                 title = title,
                 richMode = richMode,
@@ -361,7 +330,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                 isUploadingImage = isUploadingImage,
                 editorAvailable = editorAvailable,
                 hasContent = hasContent,
-                saveStatus = saveStatus(),
+                saveStatus = saveStatus?.invoke() ?: if (localDraft.saved) ContentStrings.draftSavedLocally else "",
                 content = content,
                 richEditor = richEditor,
                 isEditorConverting = isEditorConverting,
@@ -371,17 +340,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                         coroutineScope.launch {
                             isEditorConverting = true
                             try {
-                                if (nextRich) {
-                                    richEditor.loadHtml(compileMdToZhihuHtml(content.text.toString()))
-                                } else {
-                                    val markdown = zhihuHtmlToEditorMarkdown(richEditor.snapshotHtml())
-                                    if (account.client !== accountClient) return@launch
-                                    content.edit {
-                                        replace(0, length, markdown)
-                                        selection = TextRange.Zero
-                                    }
-                                }
-                                if (account.client !== accountClient) return@launch
+                                if (!convertEditorContent(content, richEditor, nextRich) { account.client === accountClient }) return@launch
                                 richMode = nextRich
                                 persistDraft()
                             } catch (error: kotlin.coroutines.cancellation.CancellationException) {
@@ -411,7 +370,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                         }
                     }
                 },
-                onImage = { picker?.launch() },
+                onImage = { picker.launch() },
                 onSave = { coroutineScope.launch { submit(publish = false) } },
             )
         }

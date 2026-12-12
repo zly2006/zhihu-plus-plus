@@ -27,6 +27,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
@@ -60,7 +61,8 @@ private class AndroidWebPageBrowser(
 
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
-    override fun Content(modifier: Modifier) {
+    override fun Content(modifier: Modifier, openContentLink: (String) -> Boolean) {
+        val onLink = rememberUpdatedState(openContentLink)
         AndroidView(
             modifier = modifier,
             factory = { context ->
@@ -79,7 +81,10 @@ private class AndroidWebPageBrowser(
                     }
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            if (!request.isForMainFrame || isWebPageUrl(request.url.toString())) return false
+                            if (!request.isForMainFrame) return false
+                            val link = request.url.toString()
+                            if (request.hasGesture() && onLink.value(link)) return true
+                            if (isWebPageUrl(link)) return false
                             errorMessage = WidgetsStrings::notHttpAddress
                             return true
                         }

@@ -62,7 +62,7 @@ abstract class StoredPageEnvironment(
     override val historyRecordingEnabled: Boolean
         get() = settings.getBoolean(HISTORY_RECORDING_ENABLED_KEY, true)
 
-    override fun feedDisplaySettings(): FeedDisplaySettings = FeedDisplaySettings(settings)
+    override fun feedDisplaySettings(): FeedDisplaySettings = settings.readBatch { FeedDisplaySettings(this) }
 
     override val reverseBlockEnabled: Boolean
         get() = settings.getBoolean("reverseBlock", false)

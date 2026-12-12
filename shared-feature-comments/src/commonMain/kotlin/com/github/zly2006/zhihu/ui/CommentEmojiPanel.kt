@@ -174,7 +174,7 @@ internal fun FavoritesStickerPanel(
     collected: List<CommentSticker>,
     recommended: List<CommentSticker>,
     isUploading: Boolean,
-    onUpload: (() -> Unit)?,
+    onUpload: () -> Unit,
     onCollectedClick: (CommentSticker) -> Unit,
     onCollectedLongClick: (CommentSticker) -> Unit,
     onRecommendedClick: (CommentSticker) -> Unit,
@@ -198,10 +198,8 @@ internal fun FavoritesStickerPanel(
                 modifier = Modifier.padding(vertical = 4.dp),
             )
         }
-        if (onUpload != null) {
-            item(key = "sticker_upload") {
-                StickerUploadTile(isUploading = isUploading, onUpload = onUpload)
-            }
+        item(key = "sticker_upload") {
+            StickerUploadTile(isUploading = isUploading, onUpload = onUpload)
         }
         items(collected, key = { "collected_${it.id}" }) { sticker ->
             StickerCell(

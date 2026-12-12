@@ -58,7 +58,6 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.MarkdownShortcut
 import com.github.zly2006.zhihu.ui.components.MarkdownShortcutToolbar
 import com.github.zly2006.zhihu.ui.components.applyMarkdownShortcut
-import com.github.zly2006.zhihu.ui.platform.isSoftwareKeyboardVisible
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 
 @Composable
@@ -214,22 +213,20 @@ internal fun ColumnScope.WritePinMarkdownEditor(
                 topics.selectedMarkdown(state)?.let { copy("pin-markdown", it) }
             })
         }
-        if (!isSoftwareKeyboardVisible()) {
-            MarkdownShortcutToolbar(
-                onApplyShortcut = { shortcut ->
-                    if (shortcut == MarkdownShortcut.Topic) {
-                        onAddTopic()
-                    } else {
-                        state.edit {
-                            selection = topics.selection(asCharSequence(), selection)
-                            applyMarkdownShortcut(shortcut)
-                        }
+        MarkdownShortcutToolbar(
+            onApplyShortcut = { shortcut ->
+                if (shortcut == MarkdownShortcut.Topic) {
+                    onAddTopic()
+                } else {
+                    state.edit {
+                        selection = topics.selection(asCharSequence(), selection)
+                        applyMarkdownShortcut(shortcut)
                     }
-                },
-                shortcuts = listOf(MarkdownShortcut.Topic) + MarkdownShortcut.entries.filterNot { it == MarkdownShortcut.Topic },
-                enabled = !isSubmitting,
-            )
-        }
+                }
+            },
+            shortcuts = listOf(MarkdownShortcut.Topic) + MarkdownShortcut.entries.filterNot { it == MarkdownShortcut.Topic },
+            enabled = !isSubmitting,
+        )
     }
     if (typedTopicStart != null && !isSubmitting) {
         AppTextButton(

@@ -424,7 +424,7 @@ tasks.named<Sync>("wasmJsBrowserDistribution") {
         fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")
             DigestInputStream(file.inputStream(), digest).use { it.copyTo(OutputStream.nullOutputStream()) }
-            return digest.digest().joinToString("") { "%02x".format(it) }
+            return digest.digest().toHexString()
         }
         val assets =
             payload.map { (file, path) ->

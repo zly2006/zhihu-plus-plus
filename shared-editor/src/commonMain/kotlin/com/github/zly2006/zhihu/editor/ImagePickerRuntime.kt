@@ -29,7 +29,5 @@ fun interface ImagePickerLauncher {
     fun launch()
 }
 
-expect val isImagePickerSupported: Boolean
-
 @Composable
 expect fun rememberImagePickerLauncher(onPicked: (PickedImage) -> Unit): ImagePickerLauncher

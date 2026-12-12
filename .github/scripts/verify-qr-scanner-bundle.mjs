@@ -22,11 +22,12 @@ function verify(glue, bundle) {
 }
 
 if (process.argv[2] === '--self-check') {
-    const preserved = `const url = new URL('${marker}', base); import(/* webpackIgnore: true */ url.href).then(module => module.createQrScanner(labels, done));`;
+    const preserved = `const url = new URL("${marker}", base); import(/* webpackIgnore: true */
+        url.href).then(module => module.createQrScanner(labels, done));`;
     const broken = `const url = new URL('${marker}', base); __webpack_require__("./kotlin lazy recursive referencedExports: createQrScanner")(url.href).then(module => module.createQrScanner(labels, done));`;
     verify(preserved, preserved);
     verify(preserved, preserved.replaceAll('\n', '\\n').replaceAll('"', '\\"'));
-    assert.throws(() => verify(preserved.replace('/* webpackIgnore: true */ ', ''), preserved));
+    assert.throws(() => verify(preserved.replace('/* webpackIgnore: true */', ''), preserved));
     assert.throws(() => verify(preserved, broken));
     assert.throws(() => verify('', preserved));
     console.log('PASS QR import retention checker accepts native imports and rejects context lookup artifacts');

@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -40,12 +38,8 @@ import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
 import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
 import com.github.zly2006.zhihu.updater.UpdateManager
-import com.github.zly2006.zhihu.updater.UpdateManager.UpdateState
 import com.github.zly2006.zhihu.updater.UpdateStep
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import java.io.File
 
 actual val isWebViewCustomFontSupported: Boolean = true
@@ -111,16 +105,7 @@ actual fun WebViewCustomFontSettings(
 }
 
 @Composable
-actual fun rememberSystemUpdateState(): StateFlow<SystemUpdateState> {
-    val scope = rememberCoroutineScope()
-    return remember(scope) {
-        UpdateManager.updateState.map { it.toSystemUpdateState() }.stateIn(
-            scope,
-            SharingStarted.Eagerly,
-            UpdateManager.updateState.value.toSystemUpdateState(),
-        )
-    }
-}
+actual fun rememberSystemUpdateState(): StateFlow<SystemUpdateState> = UpdateManager.state
 
 @Composable
 actual fun rememberSystemUpdateChecker(auto: Boolean): suspend () -> Unit {
@@ -151,34 +136,14 @@ actual fun rememberDownloadedSystemUpdateInstaller(): suspend () -> Unit {
     return { UpdateManager.installUpdate(context) }
 }
 
-actual fun resetSystemUpdateState() = UpdateManager.resetState()
+actual fun resetSystemUpdateState() = UpdateManager.download.reset()
 
 @Composable
-actual fun rememberSystemUpdateCanceller(): () -> Unit = UpdateManager::cancelDownload
+actual fun rememberSystemUpdateCanceller(): () -> Unit = UpdateManager.download::cancel
 
 @Composable
 actual fun rememberWebAppCacheAction(): suspend (WebAppCacheAction) -> Unit = { error("Web cache is unavailable on Android") }
 
-actual fun setSystemUpdateError(message: String, step: UpdateStep) = UpdateManager.reportFailure(message, step)
+actual fun setSystemUpdateError(message: String, step: UpdateStep) = UpdateManager.download.reportFailure(message, step)
 
 actual val isApkUpdateInstallSupported: Boolean = true
-
-private fun UpdateState.toSystemUpdateState(): SystemUpdateState = when (this) {
-    UpdateState.NoUpdate -> SystemUpdateState.NoUpdate
-    UpdateState.Checking -> SystemUpdateState.Checking
-    UpdateState.Latest -> SystemUpdateState.Latest
-    is UpdateState.UpdateAvailable -> toSystemUpdate()
-    is UpdateState.Downloading -> SystemUpdateState.Downloading(update.toSystemUpdate())
-    is UpdateState.Downloaded -> SystemUpdateState.Downloaded(update.toSystemUpdate())
-    is UpdateState.Error -> SystemUpdateState.Error({ message }, step, update?.toSystemUpdate())
-}
-
-private fun UpdateState.UpdateAvailable.toSystemUpdate() = SystemUpdateState.UpdateAvailable(
-    version = version.toString(),
-    isNightly = isNightly,
-    releaseNotes = releaseNotes,
-    downloadUrl = downloadUrl,
-    cnDownloadUrl = cnDownloadUrl,
-    opensExternally = opensExternally,
-    asset = asset,
-)

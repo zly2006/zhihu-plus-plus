@@ -22,12 +22,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -306,10 +308,10 @@ internal fun CommentScreenOptionsRow(
             .padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space4),
-            verticalAlignment = Alignment.CenterVertically,
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             if (syncToPin != null) {
                 var showRange by remember { mutableStateOf(false) }
@@ -354,16 +356,23 @@ internal fun CommentScreenOptionsRow(
                 }
             }
             senderMenu()
-            recentEmojis.take(6).forEach { placeholder ->
-                CommentComposerAction(onClick = { onEmojiClick(placeholder) }) {
-                    Text(
-                        text = buildAnnotatedString {
-                            val key = commentEmojiInlineKey(placeholder)
-                            if (key != null) appendInlineContent(key, placeholder) else append(placeholder)
-                        },
-                        inlineContent = emojiInlineContent,
-                        fontSize = 22.sp,
-                    )
+            if (recentEmojis.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.weight(1f).widthIn(min = AppDimens.TouchTarget).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.Space4),
+                ) {
+                    recentEmojis.take(6).forEach { placeholder ->
+                        CommentComposerAction(onClick = { onEmojiClick(placeholder) }) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    val key = commentEmojiInlineKey(placeholder)
+                                    if (key != null) appendInlineContent(key, placeholder) else append(placeholder)
+                                },
+                                inlineContent = emojiInlineContent,
+                                fontSize = 22.sp,
+                            )
+                        }
+                    }
                 }
             }
         }

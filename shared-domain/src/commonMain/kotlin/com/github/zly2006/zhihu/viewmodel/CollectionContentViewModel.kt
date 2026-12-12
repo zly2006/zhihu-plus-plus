@@ -200,7 +200,6 @@ class CollectionContentViewModel(
                 successCount = 0,
                 skippedCount = 0,
                 failedCount = 0,
-                isIndeterminate = true,
             )
             try {
                 val result = withExportAccount(exportEnvironment, expectedHttpClient = environment.httpClient()) {
@@ -214,7 +213,6 @@ class CollectionContentViewModel(
                             successCount = 0,
                             skippedCount = 0,
                             failedCount = 0,
-                            isCompleted = true,
                         )
                         return@withExportAccount null
                     }
@@ -254,7 +252,6 @@ class CollectionContentViewModel(
                     skippedCount = result.skippedCount,
                     failedCount = result.failedCount,
                     currentTitle = "",
-                    isCompleted = true,
                     zipFilePath = result.zipFilePath,
                     delivery = result.delivery,
                 )
@@ -271,7 +268,6 @@ class CollectionContentViewModel(
                     skippedCount = exportDialogState?.skippedCount ?: 0,
                     failedCount = exportDialogState?.failedCount ?: 0,
                     currentTitle = exportDialogState?.currentTitle.orEmpty(),
-                    isCompleted = true,
                     failure = e,
                 )
                 exportEnvironment.handleCollectionExportFailure(e)
@@ -333,12 +329,13 @@ data class CollectionHtmlExportDialogState(
     val skippedCount: Int,
     val failedCount: Int,
     val currentTitle: String = "",
-    val isIndeterminate: Boolean = false,
-    val isCompleted: Boolean = false,
     private val failure: Exception? = null,
     val zipFilePath: String? = null,
     val delivery: ArticleExportResult? = null,
 ) {
+    val isIndeterminate: Boolean get() = phase == CollectionExportPhase.Loading
+    val isCompleted: Boolean get() = phase != CollectionExportPhase.Loading && phase != CollectionExportPhase.Exporting
+
     val phaseText: String
         get() = when (phase) {
             CollectionExportPhase.Loading -> DomainStrings.exportLoading

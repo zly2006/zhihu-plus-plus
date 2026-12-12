@@ -19,13 +19,11 @@ package com.github.zly2006.zhihu.ui
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.Feed
 import com.github.zly2006.zhihu.data.FeedDisplayItem
 import com.github.zly2006.zhihu.data.target
 import com.github.zly2006.zhihu.i18n.FeedStrings
-import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
 import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockRequest
@@ -34,18 +32,18 @@ import com.github.zly2006.zhihu.ui.components.feedKeywordExtractionAvailable
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.feed.BaseFeedViewModel
 
-/** 主页信息流卡片「更多」菜单里的屏蔽项：按关键词、屏蔽用户、屏蔽提问者、屏蔽话题。 */
+/** 主页额外提供关键词屏蔽，其他卡片只展示实际支持的操作。 */
 @Composable
-internal fun HomeFeedCardMenuItems(
+internal fun FeedBlockMenuItems(
     item: FeedDisplayItem,
     viewModel: BaseFeedViewModel,
     paginationEnvironment: PaginationEnvironment,
     userMessages: UserMessageSink,
     dismissMenu: () -> Unit,
-    onBlockByKeywords: (title: String, excerpt: String?) -> Unit,
+    onBlockByKeywords: ((title: String, excerpt: String?) -> Unit)? = null,
     onAuthorBlockRequest: (FeedAuthorBlockRequest) -> Unit,
 ) {
-    if (feedKeywordExtractionAvailable) {
+    if (onBlockByKeywords != null && feedKeywordExtractionAvailable) {
         AppDropdownMenuItem(
             text = { Text(FeedStrings.blockByKeyword) },
             onClick = {

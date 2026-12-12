@@ -61,7 +61,6 @@ import com.github.zly2006.zhihu.ui.components.HistoryScaffold
 import com.github.zly2006.zhihu.ui.components.HistorySelectAction
 import com.github.zly2006.zhihu.ui.components.HistorySelectableRow
 import com.github.zly2006.zhihu.ui.components.HistorySelectionBar
-import com.github.zly2006.zhihu.ui.components.HistoryTypeBadge
 import com.github.zly2006.zhihu.ui.components.HistoryTypeFilterRow
 import com.github.zly2006.zhihu.ui.components.PaginatedList
 import com.github.zly2006.zhihu.ui.components.emptyRefreshViewport
@@ -202,7 +201,6 @@ internal fun LocalHistoryContent() {
                             FeedCard(
                                 item,
                                 readingQueueSourceId = "history:local".takeUnless { selectionMode },
-                                titleTrailingContent = { HistoryTypeBadge(item.historyType, item.titleBadges) },
                                 previewActionLabel = (if (selected) AccountStrings.historyDeselectItem else AccountStrings.historySelectItem).takeIf { selectionMode },
                                 previewActionEnabled = !deleting,
                                 onClick = if (selectionMode) {

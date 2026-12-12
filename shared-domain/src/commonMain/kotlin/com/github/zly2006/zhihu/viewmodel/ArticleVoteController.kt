@@ -18,9 +18,7 @@
 package com.github.zly2006.zhihu.viewmodel
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.VoteUpState
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.i18n.DomainStrings
@@ -34,7 +32,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -50,24 +47,16 @@ internal class ArticleVoteController(
     private val article: Article,
     private val userMessages: UserMessageSink,
     private val scope: () -> CoroutineScope,
-    private val voters: MutableList<DataHolder.Author>,
+    private val voters: VotersPageState,
     voteUpStateState: KMutableProperty0<VoteUpState>,
     voteUpCountState: KMutableProperty0<Int>,
     votersTotalState: KMutableProperty0<Int>,
-    votersNextUrlState: KMutableProperty0<String?>,
-    votersLoadingState: KMutableProperty0<Boolean>,
-    votersErrorState: KMutableProperty0<(() -> String)?>,
     votersSocialTextState: KMutableProperty0<String>,
 ) {
     private var voteUpState by voteUpStateState
     private var voteUpCount by voteUpCountState
     private var votersTotal by votersTotalState
-    private var votersNextUrl by votersNextUrlState
-    private var votersLoading by votersLoadingState
-    private var votersError by votersErrorState
     private var votersSocialText by votersSocialTextState
-    var lastVotersRequestWasFirst by mutableStateOf(true)
-        private set
 
     fun toggleVoteUp(environment: ZhihuApiEnvironment, newState: VoteUpState) {
         scope().launch {
@@ -103,30 +92,8 @@ internal class ArticleVoteController(
     }
 
     fun loadMoreVoters(environment: ZhihuApiEnvironment, reset: Boolean) {
-        if (article.type != ArticleType.Answer || votersLoading) return
-        scope().launch(start = CoroutineStart.UNDISPATCHED) {
-            lastVotersRequestWasFirst = reset || votersNextUrl == null
-            votersLoading = true
-            votersError = null
-            try {
-                val page = loadVotersPage(
-                    environment = environment,
-                    initialUrl = "https://www.zhihu.com/api/v4/answers/${article.id}/upvoters?limit=10&offset=0",
-                    nextUrl = votersNextUrl,
-                    reset = reset,
-                )
-                voters.replaceOrAppendUniqueVoters(page.data, reset)
-                votersTotal = page.paging.totals.takeIf { it > 0 } ?: voteUpCount
-                votersNextUrl = page.nextUrlOrNull()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.e("ArticleViewModel", "Failed to load answer voters", e)
-                votersError = { e.message ?: DomainStrings.votersFailed }
-            } finally {
-                votersLoading = false
-            }
-        }
+        if (article.type != ArticleType.Answer) return
+        voters.load(environment, scope(), reset) { total -> votersTotal = total.takeIf { it > 0 } ?: voteUpCount }
     }
 
     fun loadAnswerRelationshipEndorsement(environment: ZhihuApiEnvironment) {

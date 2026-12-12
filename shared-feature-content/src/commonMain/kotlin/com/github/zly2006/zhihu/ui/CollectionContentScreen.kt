@@ -77,6 +77,7 @@ import com.github.zly2006.zhihu.ui.platform.PlatformBackHandler
 import com.github.zly2006.zhihu.util.formatFullDateTime
 import com.github.zly2006.zhihu.viewmodel.CollectionContentViewModel
 import com.github.zly2006.zhihu.viewmodel.CollectionHtmlExportDialogState
+import com.github.zly2006.zhihu.viewmodel.CollectionItem
 import com.github.zly2006.zhihu.viewmodel.PageEnvironment
 
 const val COLLECTION_CONTENT_TITLE_TAG = "collection_content_title"
@@ -191,6 +192,17 @@ fun CollectionContentScreen(
     }
 }
 
+/** 收藏分页同时提交原始项和卡片。随机浏览会重排卡片，重复项沿用首个匹配。 */
+internal fun collectionItemsInDisplayOrder(
+    display: List<FeedDisplayItem>,
+    source: List<FeedDisplayItem>,
+    items: List<CollectionItem>,
+): List<CollectionItem> {
+    val byItem = HashMap<FeedDisplayItem, CollectionItem>(source.size)
+    for (index in source.indices.reversed()) byItem[source[index]] = items[index]
+    return display.mapNotNull(byItem::get)
+}
+
 @Composable
 internal fun CollectionContentBody(
     viewModel: CollectionContentViewModel,
@@ -211,10 +223,8 @@ internal fun CollectionContentBody(
         items = displayItems,
     )
 
-    val visibleCollectionItems = displayItems.mapNotNull { displayItem ->
-        val sourceIndex = viewModel.displayItems.indexOf(displayItem)
-        viewModel.allData.getOrNull(sourceIndex)
-    }
+    val sourceItems = viewModel.displayItems
+    val collectionItems = viewModel.allData
 
     PaginatedList(
         items = displayItems,
@@ -268,6 +278,7 @@ internal fun CollectionContentBody(
         ) { _, destination ->
             if (destination is Article && destination.type == ArticleType.Answer) {
                 val index = displayItems.indexOf(item)
+                val visibleCollectionItems = collectionItemsInDisplayOrder(displayItems, sourceItems, collectionItems)
                 val nextItems = if (index >= 0) visibleCollectionItems.drop(index + 1) else emptyList()
                 val previousItems = if (index > 0) visibleCollectionItems.take(index).reversed() else emptyList()
                 sharedData.pendingNavigator = CollectionAnswerNavigator(

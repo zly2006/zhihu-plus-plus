@@ -41,6 +41,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Forward
 import top.yukonga.miuix.kmp.icon.symbol.Help
 import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Image
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Link
@@ -60,6 +61,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.icon.symbol.Recent
 import top.yukonga.miuix.kmp.icon.symbol.Redo
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Remove2
 import top.yukonga.miuix.kmp.icon.symbol.Reply
 import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
 import top.yukonga.miuix.kmp.icon.symbol.Scan
@@ -69,6 +71,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
 import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.Undo
@@ -88,6 +91,9 @@ internal actual fun miuixAppIconVector(image: ImageVector): ImageVector {
         else -> return image
     }
     val symbol = when (image.name.substringAfterLast('.')) {
+        "Home" -> MiuixIcons.Symbol.HomeScreen
+        "Sort" -> MiuixIcons.Symbol.Sort1
+        "Remove" -> MiuixIcons.Symbol.Remove2
         "Newspaper", "Summarize" -> MiuixIcons.Symbol.Notes
         "History" -> MiuixIcons.Symbol.Recent
         "Bookmarks", "Folder" -> MiuixIcons.Symbol.Folder

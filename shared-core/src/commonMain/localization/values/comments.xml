@@ -4,7 +4,6 @@
     <string name="replies">Replies</string>
     <string name="forwards">Reposts</string>
     <string name="normal_comments">Comments</string>
-    <string name="web_comments_read_only">Comments are read-only on the web</string>
     <string name="segment_reply_location_missing">This passage has no verified location. Open it from the article to reply.</string>
     <string name="remove_attachments_before_switching">Remove the attachments first, or send with the current account</string>
     <string name="write_reply">Write a reply</string>
@@ -21,11 +20,9 @@
         <item quantity="one">View %1$d comment</item>
         <item quantity="other">View all %1$d comments</item>
     </plurals>
-    <string name="retry_forwards">Retry loading reposts</string>
     <string name="sort_top">Top</string>
     <string name="sort_newest">Newest</string>
     <string name="sort">Sort</string>
-    <string name="view_child_comments">View replies</string>
     <string name="delete_comment">Delete comment</string>
     <string name="delete_comment_confirmation">Delete this comment? This cannot be undone.</string>
     <string name="delete">Delete</string>
@@ -40,7 +37,6 @@
         <item quantity="other">View %1$d replies</item>
     </plurals>
     <string name="sentence_comments">Passage comments</string>
-    <string name="post_comment">Post a comment</string>
     <string name="stop_recording_first">Stop recording first</string>
     <string name="close_editor">Close editor</string>
     <string name="switch_to_keyboard">Switch to keyboard</string>
@@ -86,8 +82,6 @@
     <string name="recording_seconds">Recording %1$d s</string>
     <string name="reply_to_author">Replying to %1$s</string>
     <string name="recording_unavailable">Recording is not supported on this platform</string>
-    <string name="image_picker_unavailable">Choosing images is not supported on this platform</string>
-    <string name="recording_and_images_unavailable">Recording and choosing images are not supported on this platform</string>
     <string name="avatar">Avatar</string>
     <string name="open_profile">Open profile</string>
     <string name="reply">Reply</string>
@@ -148,7 +142,6 @@
     <string name="microphone_input_unsupported">No supported microphone input</string>
     <string name="microphone_input_disconnected">Microphone input disconnected</string>
     <string name="recording_interrupted">Recording was interrupted. Record the message again when the microphone is available.</string>
-    <string name="recording_finishing">Preparing the recording…</string>
     <string name="microphone_permission_required">Microphone permission is required to record voice comments</string>
     <string name="voice_upload_failed">Voice upload failed: %1$s</string>
     <string name="voice_playback_failed">Could not play the voice message</string>

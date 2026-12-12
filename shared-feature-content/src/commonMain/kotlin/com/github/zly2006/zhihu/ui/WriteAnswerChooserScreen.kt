@@ -20,7 +20,6 @@ package com.github.zly2006.zhihu.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,9 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,9 +60,7 @@ import com.github.zly2006.zhihu.navigation.WriteAnswer
 import com.github.zly2006.zhihu.navigation.WriteAnswerChooser
 import com.github.zly2006.zhihu.navigation.resolveContent
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
-import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppButton
-import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppEmptyState
 import com.github.zly2006.zhihu.ui.components.AppPullToRefreshBox
@@ -76,7 +71,6 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.FeedItemSurface
 import com.github.zly2006.zhihu.ui.components.PaginatedList
 import com.github.zly2006.zhihu.ui.components.emptyRefreshViewport
-import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
@@ -163,9 +157,9 @@ internal fun decodeWriteAnswerChoices(
                 )
             } else {
                 val questionJson = item["question"] as? JsonObject ?: return@mapNotNull null
-                val question = runCatching { ZhihuJson.decodeJson<Feed.QuestionTarget>(questionJson) }.getOrNull()
+                val question = runCatching { ZhihuJson.decodeJson<Feed.Target>(questionJson) }.getOrNull() as? Feed.QuestionTarget
                     ?: return@mapNotNull null
-                if (question.id <= 0 || question.type != "question" || question.title.isBlank()) return@mapNotNull null
+                if (question.id <= 0 || question.title.isBlank()) return@mapNotNull null
                 WriteAnswerChoice(
                     questionId = question.id,
                     title = question.title,
@@ -283,47 +277,26 @@ fun WriteAnswerChooserScreen(args: WriteAnswerChooser) {
     AppScaffold(
         modifier = Modifier.fillMaxSize().testTag(WRITE_ANSWER_CHOOSER_TAG),
         topBar = {
-            val textMeasurer = rememberTextMeasurer()
-            val titleStyle = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.title3 else MaterialTheme.typography.titleLarge
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val requiredWidth = with(LocalDensity.current) {
-                    (
-                        textMeasurer.measure(ContentStrings.answerQuestions, style = titleStyle, softWrap = false).size.width +
-                            textMeasurer.measure(ContentStrings.searchQuestions, style = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.main else MaterialTheme.typography.labelLarge, softWrap = false).size.width
-                    ).toDp()
-                } + AppDimens.TouchTarget + AppDimens.PageHorizontalPadding * 2 + AppDimens.Space24 * 2
-                val separateAction = maxWidth < requiredWidth
-                Column {
-                    AppCompactTopBar(
-                        title = ContentStrings.answerQuestions,
-                        onBack = navigator.onNavigateBack,
-                        backTag = WRITE_ANSWER_CHOOSER_BACK_TAG,
-                        actions = {
-                            if (!separateAction) {
-                                AppTextButton(
-                                    text = ContentStrings.searchQuestions,
-                                    onClick = { navigator.onNavigate(Search()) },
-                                    modifier = Modifier.testTag(WRITE_ANSWER_CHOOSER_SEARCH_TAG),
-                                )
-                            }
-                        },
-                    )
-                    if (separateAction) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = AppDimens.PageHorizontalPadding), horizontalArrangement = Arrangement.End) {
-                            AppTextButton(
-                                text = ContentStrings.searchQuestions,
-                                onClick = { navigator.onNavigate(Search()) },
-                                modifier = Modifier.testTag(WRITE_ANSWER_CHOOSER_SEARCH_TAG),
-                            )
-                        }
-                    }
-                    AppTabRow(
-                        titles = tabs.map { it.title },
-                        selectedIndex = selectedIndex,
-                        onSelect = { selectedIndex = it },
-                        testTags = tabs.map { it.tag },
+            Column {
+                CreationTopBar(
+                    title = ContentStrings.answerQuestions,
+                    actionLabel = ContentStrings.searchQuestions,
+                    onBack = navigator.onNavigateBack,
+                    backTag = WRITE_ANSWER_CHOOSER_BACK_TAG,
+                    actionPadding = AppDimens.ElevationNone,
+                ) {
+                    AppTextButton(
+                        text = ContentStrings.searchQuestions,
+                        onClick = { navigator.onNavigate(Search()) },
+                        modifier = Modifier.testTag(WRITE_ANSWER_CHOOSER_SEARCH_TAG),
                     )
                 }
+                AppTabRow(
+                    titles = tabs.map { it.title },
+                    selectedIndex = selectedIndex,
+                    onSelect = { selectedIndex = it },
+                    testTags = tabs.map { it.tag },
+                )
             }
         },
     ) { padding ->

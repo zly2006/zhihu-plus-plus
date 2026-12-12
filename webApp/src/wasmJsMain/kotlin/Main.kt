@@ -30,6 +30,8 @@ import org.jetbrains.compose.resources.LocalResourceReader
 import org.jetbrains.compose.resources.MissingResourceException
 import org.jetbrains.compose.resources.ResourceReader
 import org.jetbrains.compose.resources.configureWebResources
+import org.khronos.webgl.Int8Array
+import org.khronos.webgl.toByteArray
 import org.w3c.dom.events.Event
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -72,7 +74,7 @@ private class WebAppResourceReader(
                 if (bytes == null) {
                     continuation.resumeWithException(MissingResourceException(path))
                 } else {
-                    continuation.resume(ByteArray(bytes.length) { webResourceByte(bytes, it).toByte() })
+                    continuation.resume(bytes.toByteArray())
                 }
             }
         }
@@ -84,10 +86,6 @@ private class WebAppResourceReader(
     }
 }
 
-private external interface WebResourceBytes : JsAny {
-    val length: Int
-}
-
 private external interface WebResourceRequest : JsAny {
     fun abort()
 }
@@ -95,13 +93,10 @@ private external interface WebResourceRequest : JsAny {
 private external interface WebResourceReader : JsAny {
     fun uri(path: String): String
 
-    fun read(path: String, start: Int, end: Int, partial: Boolean, done: (WebResourceBytes?) -> Unit): WebResourceRequest
+    fun read(path: String, start: Int, end: Int, partial: Boolean, done: (Int8Array?) -> Unit): WebResourceRequest
 
     fun closeAndJoin(done: () -> Unit)
 }
-
-@JsFun("(bytes, index) => bytes[index]")
-private external fun webResourceByte(bytes: WebResourceBytes, index: Int): Int
 
 @JsFun(
     """(resourceBase) => {
@@ -125,7 +120,7 @@ private external fun webResourceByte(bytes: WebResourceBytes, index: Int): Int
                         const response = await fetch(uri(path), {signal: controller.signal, credentials: 'same-origin', cache: debug ? 'no-store' : 'default'});
                         if (!response.ok) throw new Error('Resource unavailable');
                         const blob = await response.blob();
-                        const bytes = new Uint8Array(await (partial ? blob.slice(start, end) : blob).arrayBuffer());
+                        const bytes = new Int8Array(await (partial ? blob.slice(start, end) : blob).arrayBuffer());
                         if (controller.signal.aborted || !allowed()) throw new Error('App disabled');
                         done(bytes);
                     } catch { done(null); }

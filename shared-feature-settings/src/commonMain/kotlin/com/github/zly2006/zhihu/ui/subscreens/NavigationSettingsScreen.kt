@@ -49,6 +49,9 @@ import com.github.zly2006.zhihu.platform.platformBottomBarItemLimit
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.ui.COMMENT_STYLE_COMPACT
+import com.github.zly2006.zhihu.ui.COMMENT_STYLE_DEFAULT
+import com.github.zly2006.zhihu.ui.COMMENT_STYLE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.LocalSharedMainNavigationBarAvailable
 import com.github.zly2006.zhihu.ui.components.AppBottomSheet
 import com.github.zly2006.zhihu.ui.components.AppButton
@@ -82,6 +85,7 @@ val NAVIGATION_SETTINGS_KEYS: Set<String> = setOf(
     "enable_predictive_back",
     PAGE_TRANSITION_PREFERENCE_KEY,
     BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY,
+    COMMENT_STYLE_PREFERENCE_KEY,
     "shareAction",
     "showSearchHotSearch",
     "showSearchHistory",
@@ -318,6 +322,16 @@ fun NavigationSettingsScreen(
                     predictiveBackEnabled = index > 0
                 },
                 settingKey = PAGE_TRANSITION_PREFERENCE_KEY,
+            )
+
+            var commentStyle by rememberSetting(settings, COMMENT_STYLE_PREFERENCE_KEY, COMMENT_STYLE_DEFAULT)
+            SettingItemWithSwitch(
+                title = { Text(SettingsStrings.compactCommentInput) },
+                description = { Text(SettingsStrings.compactCommentInputDescription) },
+                checked = commentStyle == COMMENT_STYLE_COMPACT,
+                onCheckedChange = { commentStyle = if (it) COMMENT_STYLE_COMPACT else COMMENT_STYLE_DEFAULT },
+                settingKey = COMMENT_STYLE_PREFERENCE_KEY,
+                modifier = Modifier.testTag("appearanceSettings.commentStyle"),
             )
 
             var shareActionMode by rememberSetting(settings, "shareActionMode", "ask")

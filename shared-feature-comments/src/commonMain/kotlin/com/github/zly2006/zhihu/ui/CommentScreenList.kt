@@ -101,6 +101,7 @@ internal fun CommentScreenList(
     /** 根评论列表里进入子评论；子评论列表中仅在可回复时提供动作。 */
     onCommentClick: ((CommentItem, CommentItem) -> Unit)?,
     onQuickReply: ((CommentItem, CommentItem) -> Unit)?,
+    onRefresh: () -> Unit = { viewModel.refresh(paginationEnvironment) },
     modifier: Modifier = Modifier,
 ) {
     val background = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.surface else MaterialTheme.colorScheme.background
@@ -110,7 +111,7 @@ internal fun CommentScreenList(
         registerKeyboardRefresh = false,
         isRefreshing = viewModel.isRefreshing,
         refreshEnabled = !viewModel.isLoading,
-        onRefresh = { viewModel.refresh(paginationEnvironment) },
+        onRefresh = onRefresh,
         modifier = modifier.background(background),
         scrollState = activeListState.takeUnless { emptyRoot },
     ) { contentPadding ->

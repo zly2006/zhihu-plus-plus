@@ -27,20 +27,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.window.PopupProperties
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.nlp.KeywordAnalyzerCore
-import com.github.zly2006.zhihu.nlp.KeywordWithWeight
-import com.github.zly2006.zhihu.nlp.OfflineKeywordEngine
-import com.github.zly2006.zhihu.nlp.offlineKeywordEngine
-import com.github.zly2006.zhihu.nlp.offlineKeywordWeightExtractor
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import kotlinx.browser.window
 import org.w3c.dom.events.Event
-
-internal actual val hrmSelectionToolbarPopupProperties = PopupProperties(focusable = true)
 
 @Composable
 actual fun platformPrefersRefreshButton(): Boolean = browserPrefersRefreshButton(
@@ -87,17 +79,6 @@ internal actual fun MacosModalBottomSheetDialog(
 /** 跨域页面不能提供可靠的内嵌地址和历史；由共享网页页提供新标签入口。 */
 @Composable
 internal actual fun rememberWebPageBrowser(initialUrl: String): WebPageBrowser? = null
-
-actual val feedKeywordExtractionAvailable: Boolean
-    get() = offlineKeywordEngine != OfflineKeywordEngine.UNAVAILABLE
-
-actual suspend fun extractFeedKeywords(title: String, excerpt: String?): List<KeywordWithWeight> =
-    KeywordAnalyzerCore.extractFromFeedWithWeight(
-        title = title,
-        excerpt = excerpt,
-        topN = 10,
-        extractor = offlineKeywordWeightExtractor,
-    )
 
 @Composable
 actual fun rememberShareActionExecutor(): ShareActionExecutor {

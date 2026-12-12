@@ -45,6 +45,7 @@ import com.github.zly2006.zhihu.data.AIGC_MARKING_ENABLED_PREFERENCE_KEY
 import com.github.zly2006.zhihu.i18n.APP_LANGUAGE_KEY
 import com.github.zly2006.zhihu.i18n.AppLanguage
 import com.github.zly2006.zhihu.i18n.AppLocale
+import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.i18n.SettingsSearchStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
 import com.github.zly2006.zhihu.markdown.SELECTED_MATH_FONT_KEY
@@ -76,6 +77,7 @@ import com.github.zly2006.zhihu.theme.ThemeStyle
 import com.github.zly2006.zhihu.ui.ANSWER_DOUBLE_TAP_ACTION_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.ARTICLE_USE_WEBVIEW_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.AUTO_REFRESH_HOME_ON_STARTUP_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.COMMENT_STYLE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.LocalSharedMainNavigationBarAvailable
 import com.github.zly2006.zhihu.ui.components.ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.AppDimens
@@ -300,6 +302,7 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
             searchAliases(SettingsSearchStrings::appearanceBottomBar),
         ),
     )
+    add(SettingsSearchEntry("appearance.commentStyle", SettingsStrings.compactCommentInput, SettingsSearchSection.Navigation, SettingsStrings.compactCommentInputDescription, Account.NavigationSettings(setting = COMMENT_STYLE_PREFERENCE_KEY)))
     add(SettingsSearchEntry("appearance.shareAction", SettingsStrings.shareAction, SettingsSearchSection.Navigation, SettingsStrings.searchShareActionDescription, Account.NavigationSettings(setting = "shareAction"), searchAliases(SettingsSearchStrings::appearanceShareAction)))
     add(SettingsSearchEntry("appearance.showSearchHotSearch", SettingsStrings.showHotSearches, SettingsSearchSection.Navigation, SettingsStrings.searchHotSearchesDescription, Account.NavigationSettings(setting = "showSearchHotSearch"), searchAliases(SettingsSearchStrings::appearanceShowSearchHotSearch)))
     add(SettingsSearchEntry("appearance.showSearchHistory", SettingsStrings.recordSearchHistory, SettingsSearchSection.Navigation, SettingsStrings.searchHistoryDescription, Account.NavigationSettings(setting = "showSearchHistory"), searchAliases(SettingsSearchStrings::appearanceShowSearchHistory)))
@@ -321,6 +324,7 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
         ),
     )
     if (isReadingPlayerSupported) {
+        add(SettingsSearchEntry("playback.engine", SettingsStrings.readingEngine, SettingsSearchSection.Playback, SettingsStrings.readingEngineDescription, Account.ReadingPlaybackSettings(setting = READING_PLAYBACK_ENGINE_KEY), listOf("TTS")))
         add(SettingsSearchEntry("playback.preview", SettingsStrings.readingTemplate, SettingsSearchSection.Playback, SettingsStrings.searchReadingPreviewDescription, Account.ReadingPlaybackSettings(setting = READING_PLAYBACK_TEMPLATE_PREVIEW_KEY), searchAliases(SettingsSearchStrings::playbackPreview)))
         add(SettingsSearchEntry("playback.fields", SettingsStrings.readingContent, SettingsSearchSection.Playback, SettingsStrings.searchReadingFieldsDescription, Account.ReadingPlaybackSettings(setting = READING_PLAYBACK_FIELD_ORDER_KEY), searchAliases(SettingsSearchStrings::playbackFields)))
         add(SettingsSearchEntry("playback.publishedTimeMode", SettingsStrings.timeFormat, SettingsSearchSection.Playback, SettingsStrings.searchTimeFormatDescription, Account.ReadingPlaybackSettings(setting = READING_PLAYBACK_PUBLISHED_TIME_MODE_KEY), searchAliases(SettingsSearchStrings::playbackPublishedTimeMode), requiresPublishedAt))
@@ -430,6 +434,7 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
     ).forEach { (key, title) ->
         add(SettingsSearchEntry("recommend.threshold.$key", title, SettingsSearchSection.Filtering, SettingsStrings.searchQualityThresholdDescription, Account.RecommendSettings(setting = key), searchAliases(SettingsSearchStrings::recommendThresholdQuality), requiresQualityFilter))
     }
+    add(SettingsSearchEntry("recommend.clearExpiredExposure", SettingsStrings.clearExpiredExposure, SettingsSearchSection.Filtering, SettingsStrings.clearExpiredExposureDescription, Account.RecommendSettings(setting = "clearExpiredExposure")))
     add(SettingsSearchEntry("recommend.clearExposureRecords", SettingsStrings.clearExposureRecords, SettingsSearchSection.Filtering, SettingsStrings.searchClearExposureDescription, Account.RecommendSettings(setting = "clearExposureRecords"), searchAliases(SettingsSearchStrings::recommendClearExposureRecords)))
     add(
         SettingsSearchEntry(
@@ -470,6 +475,16 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
             description = SettingsStrings.searchCheckConnectionDescription,
             destination = Account.WebDavSync,
             keywords = searchAliases(SettingsSearchStrings::aboutWebdavCheckConnection),
+        ),
+    )
+    add(
+        SettingsSearchEntry(
+            id = "about.communityCredits",
+            title = ReaderStrings.communityCredits,
+            section = SettingsSearchSection.About,
+            description = ReaderStrings.communityCreditsDescription,
+            destination = Account.CommunityCredits,
+            keywords = searchAliases(SettingsSearchStrings::aboutCommunityCredits),
         ),
     )
     add(

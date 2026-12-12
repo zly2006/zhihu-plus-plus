@@ -28,7 +28,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.account.ZhihuLoginRequiredException
-import com.github.zly2006.zhihu.data.AigcVoteNamedVoter
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.HttpFailureKind
 import com.github.zly2006.zhihu.data.HttpFailureRecord
@@ -76,8 +75,8 @@ class ArticleViewModel(
 ) : ViewModel() {
     var permissionRequestCount by mutableIntStateOf(0)
     var title by mutableStateOf(article.title.takeUnless { it == "loading..." }.orEmpty())
-    var authorId by mutableStateOf("")
-    var authorUrlToken by mutableStateOf("")
+    var authorId by mutableStateOf(article.authorId)
+    var authorUrlToken by mutableStateOf(article.authorUrlToken)
     var authorName by mutableStateOf(article.authorName.takeUnless { it == "loading..." }.orEmpty())
     var authorBio by mutableStateOf(article.authorBio.takeUnless { it == "loading..." }.orEmpty())
     var authorAvatarSrc by mutableStateOf(article.avatarSrc.orEmpty())
@@ -89,6 +88,8 @@ class ArticleViewModel(
     val canFollowAuthor: Boolean
         get() = hasLoaded && httpClient != null && authorUrlToken.isNotBlank() && !authorIsSelf
 
+    var previewHtml = article.previewHtml.also { article.previewHtml = null }
+        private set
     var content by mutableStateOf("")
     var sourceContent by mutableStateOf<String?>(null)
         private set
@@ -148,17 +149,10 @@ class ArticleViewModel(
     var voteUpState by mutableStateOf(VoteUpState.Neutral)
     var votersTotal by mutableIntStateOf(0)
         private set
-    var votersNextUrl by mutableStateOf<String?>(null)
-        private set
-    var votersLoading by mutableStateOf(false)
-        private set
-    val lastVotersRequestWasFirst get() = voteController.lastVotersRequestWasFirst
-    private var votersErrorText by mutableStateOf<(() -> String)?>(null)
-    val votersError: String? get() = votersErrorText?.invoke()
+    val voters = VotersPageState("https://www.zhihu.com/api/v4/answers/${article.id}/upvoters?limit=10&offset=0")
     var votersSocialText by mutableStateOf("")
         private set
-    val voters = mutableStateListOf<DataHolder.Author>()
-    var questionId by mutableLongStateOf(0L)
+    var questionId by mutableLongStateOf(article.questionId)
     var answerNextIds by mutableStateOf<List<Long>>(emptyList())
         private set
     var collections = mutableStateListOf<ZhihuCollection>()
@@ -172,46 +166,6 @@ class ArticleViewModel(
         set(value) {
             endorsements = value.map { text -> DataHolder.AnswerEndorsementDisplay(text = text) }
         }
-    var aiSummaryText by mutableStateOf("")
-        private set
-    private var aiSummaryErrorText by mutableStateOf<(() -> String)?>(null)
-    val aiSummaryError: String? get() = aiSummaryErrorText?.invoke()
-    var aiSummaryLoading by mutableStateOf(false)
-        private set
-    var aigcVoteAvailable by mutableStateOf(false)
-        private set
-    var aigcVoteLoading by mutableStateOf(false)
-        private set
-    private var aigcVoteErrorText by mutableStateOf<(() -> String)?>(null)
-    val aigcVoteError: String? get() = aigcVoteErrorText?.invoke()
-    var aigcVoteCredit by mutableIntStateOf(0)
-        private set
-    var aigcVoteProgress by mutableIntStateOf(0)
-        private set
-    var aigcVoteCap by mutableIntStateOf(5)
-        private set
-    var aigcCreditBypassAvailable by mutableStateOf(false)
-        private set
-    var aigcVoterName by mutableStateOf("")
-        private set
-    var aigcNamedVoters by mutableStateOf<List<AigcVoteNamedVoter>>(emptyList())
-        private set
-
-    /** 自家后端支持人数：在 Zhihu++ 服务中把该内容标记为 AIGC 的有效用户数。 */
-    var aigcEffectiveFlagCount by mutableIntStateOf(0)
-        private set
-    var aigcCurrentVersionFlagCount by mutableIntStateOf(0)
-        private set
-
-    /** 外部来源支持人数：仅来自 zhihuai.sx349.xyz 的支持票投票人数。 */
-    var zhihuaiAigcSupportVoterCount by mutableIntStateOf(0)
-        private set
-
-    /** 展示用 AIGC 支持总人数：自家后端支持人数 + zhihuai 外部支持人数。 */
-    val aigcSupportVoterCount: Int
-        get() = aigcEffectiveFlagCount + zhihuaiAigcSupportVoterCount
-    var aigcFlagged by mutableStateOf(false)
-        private set
     private var exportSourceContent: DataHolder.Content? = null
 
     private val exportController = ArticleExportController(
@@ -226,18 +180,14 @@ class ArticleViewModel(
         authorBioValue = { authorBio },
     )
 
-    // Keep the public Compose delegates and their private setters on this facade.
-    private val aiSummaryController = ArticleAiSummaryController(
+    val summary = ArticleAiSummaryController(
         article = article,
         httpClient = httpClient,
         scope = { viewModelScope },
         readTitle = { title },
-        aiSummaryTextState = ::aiSummaryText,
-        aiSummaryErrorState = ::aiSummaryErrorText,
-        aiSummaryLoadingState = ::aiSummaryLoading,
     )
 
-    private val aigcController = ArticleAigcController(
+    val aigc = ArticleAigcController(
         article = article,
         userMessages = userMessages,
         scope = { viewModelScope },
@@ -248,19 +198,6 @@ class ArticleViewModel(
         authorIdValue = { authorId },
         authorUrlTokenValue = { authorUrlToken },
         authorNameValue = { authorName },
-        aigcVoteAvailableState = ::aigcVoteAvailable,
-        aigcVoteLoadingState = ::aigcVoteLoading,
-        aigcVoteErrorState = ::aigcVoteErrorText,
-        aigcVoteCreditState = ::aigcVoteCredit,
-        aigcVoteProgressState = ::aigcVoteProgress,
-        aigcVoteCapState = ::aigcVoteCap,
-        aigcCreditBypassAvailableState = ::aigcCreditBypassAvailable,
-        aigcVoterNameState = ::aigcVoterName,
-        aigcNamedVotersState = ::aigcNamedVoters,
-        aigcEffectiveFlagCountState = ::aigcEffectiveFlagCount,
-        aigcCurrentVersionFlagCountState = ::aigcCurrentVersionFlagCount,
-        zhihuaiAigcSupportVoterCountState = ::zhihuaiAigcSupportVoterCount,
-        aigcFlaggedState = ::aigcFlagged,
     )
 
     private val collectionsController = ArticleCollectionsController(
@@ -279,9 +216,6 @@ class ArticleViewModel(
         voteUpStateState = ::voteUpState,
         voteUpCountState = ::voteUpCount,
         votersTotalState = ::votersTotal,
-        votersNextUrlState = ::votersNextUrl,
-        votersLoadingState = ::votersLoading,
-        votersErrorState = ::votersErrorText,
         votersSocialTextState = ::votersSocialText,
     )
 
@@ -388,8 +322,13 @@ class ArticleViewModel(
                 attachment = raw.attachment
                 answerNextIds = raw.paginationInfo?.nextAnswerIds.orEmpty()
                 voteUpState = VoteUpState.from(raw.reaction?.relation?.vote)
-                fullContentAnchor = truncatedContentAnchor(cached.sourceContent ?: stripAppViewPrompt(raw.content))
-                canLoadFullContent = (cached.canLoadFullContent ?: (raw.paidInfo != null || raw.contentNeedTruncated)) && fullContentAnchor != null
+                val truncated = cached.canLoadFullContent ?: (raw.paidInfo != null || raw.contentNeedTruncated)
+                fullContentAnchor = if (truncated) {
+                    prepareAnswerBody(cached.sourceContent ?: raw.content, needsAnchor = true, stripPrompt = cached.sourceContent == null).anchor
+                } else {
+                    null
+                }
+                canLoadFullContent = fullContentAnchor != null
             }
             is DataHolder.Article -> {
                 topics = raw.topics.orEmpty()
@@ -411,6 +350,7 @@ class ArticleViewModel(
         ipInfo = cached.ipInfo
         endorsements = cached.endorsements
         hasLoaded = httpClient == null || cached.exportSourceContent != null || cached.content.isNotBlank()
+        if (hasLoaded) previewHtml = null
     }
 
     val isFavorited: Boolean
@@ -507,13 +447,22 @@ class ArticleViewModel(
         authorUrlToken = answer.author.urlToken
         authorIsFollowing = answer.author.isFollowing
         authorIsSelf = answer.isMine
-        val baseContent = stripAppViewPrompt(answer.content)
-        val renderedContent = preparePaidContent(answer.copy(content = baseContent))
+        val body = prepareAnswerBody(answer.content, needsAnchor = answer.paidInfo != null || answer.contentNeedTruncated)
+        val renderedContent = applySegmentInfosToHtml(
+            content = body.html,
+            segmentInfos = answer.segmentInfos,
+            sourceUrl = "https://www.zhihu.com/question/${answer.question.id}/answer/${answer.id}",
+            contentId = answer.id.toString(),
+            contentType = "answer",
+        )
         Snapshot.withMutableSnapshot {
-            sourceContent = baseContent
+            fullContentAnchor = body.anchor
+            canLoadFullContent = body.anchor != null
+            sourceContent = body.html
             content = renderedContent
             segmentCommentSnapshot = commentSnapshot
             segmentInfos = answer.segmentInfos
+            previewHtml = null
             hasLoaded = true
         }
         attachment = answer.attachment
@@ -562,7 +511,7 @@ class ArticleViewModel(
                 if (navigator.currentAnswerIndex >= navigator.answerHistory.size - 1) {
                     navigator.prefetchNext(article.id)
                 }
-                navigator.prefetchPrevious(article.id)
+                navigator.prefetchPrevious()
             }
             answerNavigationAttached = true
         }
@@ -613,6 +562,7 @@ class ArticleViewModel(
             content = renderedContent
             segmentCommentSnapshot = commentSnapshot
             segmentInfos = article.segmentInfos
+            previewHtml = null
             hasLoaded = true
         }
         voteUpCount = article.voteupCount
@@ -648,21 +598,6 @@ class ArticleViewModel(
             )
             environment.recordContentOpenEvent(this@ArticleViewModel.article)
         }
-    }
-
-    internal fun fullContentAfterAnchor(html: String, anchor: String): String? = paidContentAfterAnchor(html, anchor)
-
-    internal fun preparePaidContent(content: DataHolder.Answer): String {
-        val baseContent = stripAppViewPrompt(content.content)
-        fullContentAnchor = truncatedContentAnchor(baseContent)
-        canLoadFullContent = (content.paidInfo != null || content.contentNeedTruncated) && fullContentAnchor != null
-        return applySegmentInfosToHtml(
-            content = baseContent,
-            segmentInfos = content.segmentInfos,
-            sourceUrl = "https://www.zhihu.com/question/${content.question.id}/answer/${content.id}",
-            contentId = content.id.toString(),
-            contentType = "answer",
-        )
     }
 
     internal fun appendPaidContent(extraHtml: String) {
@@ -703,7 +638,7 @@ class ArticleViewModel(
                 if (failure.kind == HttpFailureKind.LOGIN_REQUIRED) {
                     throw ZhihuLoginRequiredException()
                 }
-                val extraHtml = fullContentAfterAnchor(html, anchor)
+                val extraHtml = paidContentAfterAnchor(html, anchor)
                 currentCoroutineContext().ensureActive()
                 if (!account.isCurrent || environment.accountClient !== account || environment.httpClient() !== owner) throw CancellationException("加载期间账户已切换")
                 if (extraHtml == null) {
@@ -726,14 +661,6 @@ class ArticleViewModel(
         collectionsController.toggleFavorite(collectionId, remove, environment)
     }
 
-    fun requestAiSummary(environment: ZhihuApiEnvironment) {
-        aiSummaryController.requestAiSummary(environment)
-    }
-
-    fun cancelAiSummary() {
-        aiSummaryController.cancelAiSummary()
-    }
-
     fun loadCollections(environment: ZhihuApiEnvironment) {
         collectionsController.loadCollections(environment)
     }
@@ -753,27 +680,6 @@ class ArticleViewModel(
 
     fun toggleVoteUp(environment: ZhihuApiEnvironment, newState: VoteUpState) {
         voteController.toggleVoteUp(environment, newState)
-    }
-
-    fun updateAigcReadProgress(
-        currentScroll: Int,
-        maxScroll: Int,
-    ) {
-        aigcController.updateAigcReadProgress(currentScroll, maxScroll)
-    }
-
-    fun isAigcFlagEvidenceReady(): Boolean = aigcController.isAigcFlagEvidenceReady()
-
-    fun loadAigcFlagStatus(environment: AigcVoteEnvironment) {
-        aigcController.loadAigcFlagStatus(environment)
-    }
-
-    fun syncAigcReadEventIfEligible(environment: AigcVoteEnvironment) {
-        aigcController.syncAigcReadEventIfEligible(environment)
-    }
-
-    fun submitAigcFlag(environment: AigcVoteEnvironment) {
-        aigcController.submitAigcFlag(environment)
     }
 
     fun loadMoreVoters(environment: ZhihuApiEnvironment, reset: Boolean = false) {

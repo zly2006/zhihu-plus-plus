@@ -143,12 +143,7 @@ abstract class PaginationViewModel<T : Any>(
 
             val jsonArray = json["data"] as? JsonArray
                 ?: throw PageFormatException { DomainStrings.missingList }
-            val paging = (json["paging"] as? JsonObject)?.let { value ->
-                val terminal = (value["is_end"] ?: value["isEnd"])?.jsonPrimitive?.booleanOrNull == true
-                decodeJson<ZhihuPaging>(
-                    if (terminal && "next" !in value) JsonObject(value + ("next" to JsonPrimitive(""))) else value,
-                )
-            }
+            val paging = (json["paging"] as? JsonObject)?.decodePaging()
             val data = decode(jsonArray)
             currentCoroutineContext().ensureActive()
             if (generation != pagingGeneration || !owner.isCurrent || environment.accountClient !== owner) return
@@ -210,3 +205,8 @@ abstract class PaginationViewModel<T : Any>(
         }
     }
 }
+
+/** 只有明确到达末页才允许缺少下一页地址。 */
+internal fun JsonObject.decodePaging(
+    terminal: Boolean = (this["is_end"] ?: this["isEnd"])?.jsonPrimitive?.booleanOrNull == true,
+): ZhihuPaging = decodeJson(if (terminal && "next" !in this) JsonObject(this + ("next" to JsonPrimitive(""))) else this)

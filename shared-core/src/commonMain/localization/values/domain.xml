@@ -50,6 +50,8 @@
     <string name="blocked_paid_content">Paid Zhihu Select content</string>
     <string name="blocked_question_author">Blocked question author: %1$s</string>
     <string name="blocked_read_unfollowed">Already read; you do not follow the author</string>
+    <string name="blocked_repeated_exposure">Shown repeatedly without interaction</string>
+    <string name="blocked_low_quality_feed">Low-quality recommendation</string>
     <string name="blocked_school">Zhihu Academy content</string>
     <string name="blocked_semantic">Semantic filter: %1$s</string>
     <string name="blocked_topic">Blocked topic: %1$s</string>
@@ -75,7 +77,6 @@ Time for a break.</string>
     <string name="browser_direct_http_failed">The browser could not complete the request. Check the server’s CORS configuration, HTTPS/TLS certificate, and network connection; the browser did not expose a more specific cause.</string>
     <string name="web_html_download_requested">Download requested: %1$s. Check your browser’s downloads.</string>
     <string name="web_html_download_with_linked_images">Download requested: %1$s. %2$d images still need an internet connection. Check your browser’s downloads.</string>
-    <string name="web_export_resource_failed">The browser could not read an export resource.</string>
     <string name="cannot_create_download_directory">Could not create the downloads folder.</string>
     <string name="cannot_create_download_file">Could not create the download file.</string>
     <string name="cannot_open_download_file">Could not open the download file.</string>
@@ -86,11 +87,8 @@ Time for a break.</string>
     <string name="collection_item_saved">Saved to collection.</string>
     <string name="collection_missing_info">The collection information is missing.</string>
     <string name="collection_title">Collection</string>
-    <string name="collection_zip_unsupported">Collection HTML ZIP export is not supported on %1$s.</string>
     <string name="comment_author_mismatch">The returned comment author does not match the selected identity.</string>
     <string name="comment_delete_denied">This account cannot delete this comment.</string>
-    <string name="comment_send_error">Could not send comment: %1$s</string>
-    <string name="comment_send_status">Could not send comment: %1$s</string>
     <string name="comment_sent_author_mismatch">Comment sent, but the author does not match the selected identity. Refresh the list; do not resend.</string>
     <string name="comment_sent_restore_failed">Comment sent. Reconnect and try restoring the original account. Do not resend the comment.</string>
     <string name="comments_closed">Comments are closed.</string>
@@ -134,7 +132,6 @@ Time for a break.</string>
     <string name="export_no_articles">No answers or articles could be exported. Skipped: %1$d. Failed: %2$d.</string>
     <string name="export_progress">Exporting %1$d of %2$d</string>
     <string name="export_published_date">Published: %1$s</string>
-    <string name="export_save_unsupported">Saving article images is not supported on %1$s.</string>
     <string name="export_top_comments">Top comments</string>
     <string name="export_top_comments_count">Top comments (first %1$d)</string>
     <string name="export_totals">Exported: %1$d. Skipped: %2$d. Failed: %3$d.</string>
@@ -164,11 +161,9 @@ Time for a break.</string>
     <string name="history_selection_changed">History has changed. Select the items again.</string>
     <string name="history_update_failed">Could not update history. Please try again.</string>
     <string name="pdf_export_failed">Could not export PDF: %1$s</string>
-    <string name="pdf_export_completed">PDF export completed.</string>
     <string name="pdf_saved_to">PDF saved to %1$s</string>
     <string name="pdf_font_missing_glyph">The export font cannot represent %1$s. No PDF was saved.</string>
     <string name="pdf_font_unavailable">The PDF font resources are missing or could not be loaded. Reinstall the full desktop app.</string>
-    <string name="pdf_export_continuous_page">This PDF uses one continuous page. Text remains selectable.</string>
     <string name="pdf_print_opened">Printing has been opened. Choose Save as PDF where available; the app cannot confirm that a file was saved.</string>
     <string name="pdf_print_completed">The system print job completed. The selected print service determines its output.</string>
     <string name="html_export_failed">Could not export HTML: %1$s</string>
@@ -189,7 +184,6 @@ Time for a break.</string>
     <string name="image_comments_saved">Image with comments saved to your photos.</string>
     <string name="image_encode_failed">Failed to encode image.</string>
     <string name="image_export_failed">Could not export image: %1$s</string>
-    <string name="image_link_copied">Image link copied.</string>
     <string name="image_permission">Requesting storage permission to export images.</string>
     <string name="image_save_failed">Could not save the image: %1$s</string>
     <string name="image_saved">Image saved to your photos.</string>
@@ -200,11 +194,8 @@ Time for a break.</string>
     <string name="invalid_json_http">Invalid response (HTTP %1$d): could not read JSON.</string>
     <string name="invalid_link">Invalid link.</string>
     <string name="invalid_response">Could not read the response. Please try again.</string>
-    <string name="invalid_save_link">Cannot save this image: the link is invalid.</string>
-    <string name="invalid_share_link">Cannot share this image: the link is invalid.</string>
     <string name="invalid_web_address">Invalid web address.</string>
     <string name="item_detail_error">Could not load details for “%1$s”.</string>
-    <string name="jpeg_writer_missing">No JPEG encoder is available.</string>
     <string name="load_comment_accounts">Load comment accounts</string>
     <string name="load_failed">Could not load: %1$s</string>
     <string name="loading">Loading…</string>
@@ -218,7 +209,6 @@ Time for a break.</string>
     <string name="media_write_failed">Failed to open MediaStore output stream.</string>
     <string name="message_missing_page">Could not load the remaining messages. Please try again.</string>
     <string name="message_send_failed">Could not send message.</string>
-    <string name="message_send_status">Could not send message (%1$d).</string>
     <string name="message_unconfirmed">The server did not confirm that the message was sent.</string>
     <string name="missing_export_asset">Export resource not found: %1$s</string>
     <string name="missing_list">The response did not contain a list. Please try again.</string>
@@ -321,8 +311,4 @@ Time for a break.</string>
     <string name="vote_failed">Could not upvote: %1$s</string>
     <string name="voters_empty_response">No voter information was returned.</string>
     <string name="voters_failed">Could not load the list of voters.</string>
-    <string name="web_only_http">Only HTTP and HTTPS links can be opened.</string>
-    <string name="web_save_image_hint">Save the original image from the new tab.</string>
-    <string name="web_share_fallback_copied">Sharing was unavailable. The image link was copied instead.</string>
-    <string name="web_share_fallback_denied">The browser could neither share the image nor copy its link.</string>
 </resources>

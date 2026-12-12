@@ -249,7 +249,7 @@ private fun ArticleVotersSocialCredit(
         val votersTextModifier = if (article.type == ArticleType.Answer && viewModel.httpClient != null) {
             Modifier.contentClickable {
                 onShowVoters()
-                if (viewModel.voters.isEmpty()) {
+                if (viewModel.voters.items.isEmpty()) {
                     viewModel.loadMoreVoters(environment, reset = true)
                 }
             }
@@ -265,12 +265,12 @@ private fun ArticleVotersSocialCredit(
             overflow = TextOverflow.Ellipsis,
         )
     }
-    if (viewModel.aigcSupportVoterCount > 0) {
+    if (viewModel.aigc.supportVoterCount > 0) {
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = when (article.type) {
-                ArticleType.Answer -> ContentStrings.answerAiVotes(viewModel.aigcSupportVoterCount, formatCompactCount(viewModel.aigcSupportVoterCount))
-                ArticleType.Article -> ContentStrings.articleAiVotes(viewModel.aigcSupportVoterCount, formatCompactCount(viewModel.aigcSupportVoterCount))
+                ArticleType.Answer -> ContentStrings.answerAiVotes(viewModel.aigc.supportVoterCount, formatCompactCount(viewModel.aigc.supportVoterCount))
+                ArticleType.Article -> ContentStrings.articleAiVotes(viewModel.aigc.supportVoterCount, formatCompactCount(viewModel.aigc.supportVoterCount))
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,

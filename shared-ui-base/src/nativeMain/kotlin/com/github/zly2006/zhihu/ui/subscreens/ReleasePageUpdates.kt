@@ -46,16 +46,11 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -71,8 +66,7 @@ import platform.Foundation.NSUUID
 import kotlin.native.Platform
 
 private val releasePageUpdateState = MutableStateFlow<SystemUpdateState>(SystemUpdateState.NoUpdate)
-private val nativeUpdateScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-private var nativeDownloadJob: Job? = null
+private val nativeDownload = SystemUpdateDownload(releasePageUpdateState, Dispatchers.Main)
 private var nativeDownloadedFile: String? = null
 
 @Composable
@@ -115,24 +109,9 @@ actual fun rememberSystemUpdateVersionSkipper(): (String) -> Unit {
 actual fun rememberSystemUpdateDownloader(): suspend () -> Unit {
     val openWebUrl = rememberWebViewUrlOpener()
     val engine = rememberZhihuAccountStore().engine
-    return download@{
-        val before = releasePageUpdateState.value
-        if (before !is SystemUpdateState.UpdateAvailable && before !is SystemUpdateState.Error) return@download
-        val update = before.pendingUpdate ?: return@download
-        if (update.opensExternally) {
-            try {
-                openWebUrl(update.downloadUrl)
-                releasePageUpdateState.compareAndSet(before, update)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                releasePageUpdateState.compareAndSet(before, SystemUpdateState.Error({ describeUpdateFailure(error) }, UpdateStep.Download, update))
-            }
-            return@download
-        }
-        val asset = update.asset ?: return@download
-        val downloading = SystemUpdateState.Downloading(update)
-        if (!releasePageUpdateState.compareAndSet(before, downloading)) return@download
-        nativeDownloadJob = nativeUpdateScope.launch(start = CoroutineStart.UNDISPATCHED) {
+    return {
+        nativeDownload.start(openWebUrl::invoke) { update ->
+            val asset = checkNotNull(update.asset) { SettingsStrings.updateFileInvalid }
             var partial: String? = null
             try {
                 val output = withContext(Dispatchers.Default) {
@@ -150,12 +129,7 @@ actual fun rememberSystemUpdateDownloader(): suspend () -> Unit {
                     "$directory/${asset.name}".also { SystemFileSystem.atomicMove(Path(temporary), Path(it)) }
                 }
                 nativeDownloadedFile = output
-                releasePageUpdateState.compareAndSet(downloading, SystemUpdateState.Downloaded(update, output))
-            } catch (error: CancellationException) {
-                releasePageUpdateState.compareAndSet(downloading, update)
-                throw error
-            } catch (error: Exception) {
-                releasePageUpdateState.compareAndSet(downloading, SystemUpdateState.Error({ describeUpdateFailure(error) }, UpdateStep.Download, update))
+                output
             } finally {
                 partial?.let { NSFileManager.defaultManager.removeItemAtPath(it, null) }
             }
@@ -168,7 +142,7 @@ actual fun rememberDownloadedSystemUpdateInstaller(): suspend () -> Unit {
     val delivery = LocalNativeFileDelivery.current
     return save@{
         val before = releasePageUpdateState.value
-        if (before !is SystemUpdateState.Downloaded && !(before is SystemUpdateState.Error && before.step == UpdateStep.Install)) return@save
+        if (before !is SystemUpdateState.Downloaded && !(before is SystemUpdateState.Error && before.retryStep == UpdateStep.Install)) return@save
         val update = before.pendingUpdate ?: return@save
         val file = nativeDownloadedFile?.takeIf { SystemFileSystem.exists(Path(it)) }
         if (file == null) {
@@ -206,24 +180,14 @@ private suspend fun nativeUpdateSha256(path: String): String = memScoped {
 }
 
 @Composable
-actual fun rememberSystemUpdateCanceller(): () -> Unit = { nativeDownloadJob?.cancel() }
+actual fun rememberSystemUpdateCanceller(): () -> Unit = nativeDownload::cancel
 
 @Composable
 actual fun rememberWebAppCacheAction(): suspend (WebAppCacheAction) -> Unit = { error("Web cache is unavailable on $platformName") }
 
-actual fun resetSystemUpdateState() {
-    val before = releasePageUpdateState.value
-    if (before !is SystemUpdateState.Downloading && before != SystemUpdateState.Checking) {
-        releasePageUpdateState.compareAndSet(before, SystemUpdateState.NoUpdate)
-    }
-}
+actual fun resetSystemUpdateState() = nativeDownload.reset()
 
-actual fun setSystemUpdateError(message: String, step: UpdateStep) {
-    val before = releasePageUpdateState.value
-    if (before !is SystemUpdateState.Downloading) {
-        releasePageUpdateState.compareAndSet(before, SystemUpdateState.Error(message, step, before.pendingUpdate))
-    }
-}
+actual fun setSystemUpdateError(message: String, step: UpdateStep) = nativeDownload.reportFailure(message, step)
 
 actual val isApkUpdateInstallSupported: Boolean = false
 actual val isWebViewCustomFontSupported: Boolean = false

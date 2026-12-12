@@ -28,6 +28,12 @@ enum class RecommendationMode(
     MIXED("mixed"),
     ;
 
+    companion object {
+        /** 访客只使用网页推荐，保留原选择供恢复登录推荐时使用。 */
+        fun resolve(key: String, useAccount: Boolean): RecommendationMode =
+            if (useAccount) entries.firstOrNull { it.key == key } ?: MIXED else WEB
+    }
+
     val displayName: String
         get() = when (this) {
             WEB -> CoreStrings.recommendWeb

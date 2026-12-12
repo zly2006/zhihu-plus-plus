@@ -19,7 +19,6 @@ package com.github.zly2006.zhihu.filter
 
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.viewmodel.LoadState
-import com.github.zly2006.zhihu.viewmodel.filter.ContentFilterDao
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -27,27 +26,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-
-data class ContentFilterStats(
-    val totalRecords: Int,
-    val filteredCount: Int,
-    val filterRate: Float,
-)
-
-suspend fun ContentFilterDao.loadFilterStats(): ContentFilterStats {
-    val totalRecords = getRecordCount()
-    val filteredCount = getFilteredContent().size
-    return ContentFilterStats(
-        totalRecords = totalRecords,
-        filteredCount = filteredCount,
-        filterRate = if (totalRecords > 0) filteredCount.toFloat() / totalRecords else 0f,
-    )
-}
-
-suspend fun ContentFilterDao.clearAllData(): ContentFilterStats {
-    clearAllRecords()
-    return loadFilterStats()
-}
 
 fun <T> Flow<List<T>>.asListLoadState(): Flow<LoadState<List<T>>> =
     map<List<T>, LoadState<List<T>>> {

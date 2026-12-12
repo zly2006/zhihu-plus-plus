@@ -297,14 +297,13 @@ if (desktopHostOs.startsWith("Windows", ignoreCase = true) || desktopHostOs.star
     val nativeFileName = if (windows) "ZhihuFileShare.dll" else "libZhihuFileShare.dylib"
     val cmake = providers.environmentVariable("CMAKE_COMMAND").orElse("cmake")
     // 切换 JDK 后用 --fresh 清除 FindJNI 缓存，避免继续链接旧 JDK 的头文件和 AWT。
-    val jdkHome = desktopJdkHome
     val configureDesktopFileShare =
         tasks.register<Exec>("configureDesktopFileShare") {
             inputs.file(nativeSource.file("CMakeLists.txt"))
-            inputs.property("jdkHome", jdkHome)
+            inputs.property("jdkHome", desktopJdkHome)
             inputs.property("platform", desktopNativePlatform)
             outputs.file(nativeBuild.map { it.file("CMakeCache.txt") })
-            environment("JAVA_HOME", jdkHome.get())
+            environment("JAVA_HOME", desktopJdkHome.get())
             commandLine(
                 cmake.get(),
                 "--fresh",
@@ -333,7 +332,7 @@ if (desktopHostOs.startsWith("Windows", ignoreCase = true) || desktopHostOs.star
             inputs.dir(nativeSource)
             inputs.file(nativeBuild.map { it.file("CMakeCache.txt") })
             outputs.file(nativeOutput.map { it.file(nativeFileName) })
-            environment("JAVA_HOME", jdkHome.get())
+            environment("JAVA_HOME", desktopJdkHome.get())
             commandLine(cmake.get(), "--build", nativeBuild.get().asFile.absolutePath, "--config", "Release", "--target", "ZhihuFileShare")
             doLast { outputs.files.forEach { file -> check(file.isFile) { "Missing file-share library: $file" } } }
         }
@@ -371,10 +370,10 @@ if (desktopHostOs.startsWith("Windows", ignoreCase = true) || desktopHostOs.star
     val configureDesktopNotifications =
         tasks.register<Exec>("configureDesktopNotifications") {
             inputs.file(notificationsSource.file("CMakeLists.txt"))
-            inputs.property("jdkHome", jdkHome)
+            inputs.property("jdkHome", desktopJdkHome)
             inputs.property("platform", desktopNativePlatform)
             outputs.file(notificationsBuild.map { it.file("CMakeCache.txt") })
-            environment("JAVA_HOME", jdkHome.get())
+            environment("JAVA_HOME", desktopJdkHome.get())
             commandLine(
                 cmake.get(),
                 "--fresh",
@@ -403,7 +402,7 @@ if (desktopHostOs.startsWith("Windows", ignoreCase = true) || desktopHostOs.star
             inputs.dir(notificationsSource)
             inputs.file(notificationsBuild.map { it.file("CMakeCache.txt") })
             outputs.files(notificationsFileNames.map { name -> notificationsOutput.map { it.file(name) } })
-            environment("JAVA_HOME", jdkHome.get())
+            environment("JAVA_HOME", desktopJdkHome.get())
             commandLine(
                 cmake.get(),
                 "--build",

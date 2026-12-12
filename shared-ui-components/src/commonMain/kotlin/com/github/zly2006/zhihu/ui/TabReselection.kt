@@ -17,19 +17,14 @@
 
 package com.github.zly2006.zhihu.ui
 
-import com.fleeksoft.ksoup.Ksoup
-import com.github.zly2006.zhihu.editor.UploadedZhihuImage
+import androidx.compose.foundation.lazy.LazyListState
 
-internal fun writeArticleScreenHasBody(html: String): Boolean {
-    val documentBody = Ksoup.parseBodyFragment(html).body()
-    return documentBody.text().isNotBlank() || documentBody.select("img,video,iframe").isNotEmpty()
-}
-
-internal fun writeArticleScreenImageSnippet(image: UploadedZhihuImage): String {
-    val imageMetadata = buildString {
-        append("zhimg:w=${image.rawWidth};h=${image.rawHeight}")
-        image.watermark?.let { append(";wm=${if (it) 1 else 0}") }
-        if (image.watermark == true) image.watermarkUrl?.let { append(";wmsrc=$it") }
+/** 双击直接刷新；单击在顶部刷新，否则滚回顶部。触发次数由各页面按自己的活跃期消费。 */
+suspend fun LazyListState.handleTabReselect(triggerDelta: Int, refresh: () -> Unit) {
+    if (triggerDelta <= 0) return
+    if (triggerDelta >= 2 || (firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0)) {
+        refresh()
+    } else {
+        animateScrollToItem(0)
     }
-    return "![](${image.url} \"$imageMetadata\")"
 }

@@ -51,9 +51,7 @@ import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Topic
-import com.github.zly2006.zhihu.platform.PlainTextClipboard
 import com.github.zly2006.zhihu.platform.SettingsStore
-import com.github.zly2006.zhihu.platform.UserMessageSink
 
 /** 分享只分发动作；窗口、拖拽、返回、inset 和页面覆盖隐藏由共享弹层负责。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,21 +134,6 @@ interface ShareActionExecutor {
 
 @Composable
 expect fun rememberShareActionExecutor(): ShareActionExecutor
-
-internal fun clipboardShareActionExecutor(
-    copyPlainText: PlainTextClipboard,
-    userMessages: UserMessageSink,
-): ShareActionExecutor = object : ShareActionExecutor {
-    override fun invoke(action: ShareAction, content: NavDestination, shareText: String) {
-        if (action == ShareAction.CopyLink) {
-            copyPlainText(WidgetsStrings.link, shareText)
-            userMessages.showMessage(WidgetsStrings.linkCopied)
-        } else {
-            copyPlainText(WidgetsStrings.share, shareText)
-            userMessages.showMessage(WidgetsStrings.shareTextCopied)
-        }
-    }
-}
 
 @Composable
 fun ShareDialog(

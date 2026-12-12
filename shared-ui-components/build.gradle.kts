@@ -50,9 +50,17 @@ kotlin {
                     implementation(libs.miuix.ui)
                 }
             }
+        val nonAndroidMain = create("nonAndroidMain") { dependsOn(commonMain.get()) }
         androidMain { configureAndroidVariant(miuixThemeMain) }
-        wasmJsMain { dependsOn(miuixThemeMain) }
-        jvmMain.get().dependsOn(miuixThemeMain)
+        wasmJsMain {
+            dependsOn(miuixThemeMain)
+            dependsOn(nonAndroidMain)
+        }
+        jvmMain {
+            dependsOn(miuixThemeMain)
+            dependsOn(nonAndroidMain)
+        }
+        findByName("nativeMain")?.dependsOn(nonAndroidMain)
         findByName("macosMain")?.dependsOn(miuixThemeMain)
         findByName("iosMain")?.configureIosVariant(miuixThemeMain)
         commonMain.dependencies {

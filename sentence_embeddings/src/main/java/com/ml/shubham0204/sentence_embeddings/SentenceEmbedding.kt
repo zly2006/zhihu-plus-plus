@@ -37,7 +37,6 @@ class SentenceEmbedding {
     private lateinit var ortEnvironment: OrtEnvironment
     private lateinit var ortSession: OrtSession
     private var useTokenTypeIds: Boolean = false
-    private var outputTensorName: String = ""
     private var normalizeEmbedding: Boolean = false
     private var closed = false
 
@@ -48,7 +47,6 @@ class SentenceEmbedding {
         modelFilepath: String,
         tokenizerBytes: ByteArray,
         useTokenTypeIds: Boolean,
-        outputTensorName: String,
         useFP16: Boolean = false,
         useXNNPack: Boolean = false,
         normalizeEmbeddings: Boolean,
@@ -63,7 +61,6 @@ class SentenceEmbedding {
                 ortSession = ortEnvironment.createSession(modelFilepath, options)
             }
             this@SentenceEmbedding.useTokenTypeIds = useTokenTypeIds
-            this@SentenceEmbedding.outputTensorName = outputTensorName
             this@SentenceEmbedding.normalizeEmbedding = normalizeEmbeddings
             Log.d(SentenceEmbedding::class.simpleName, "Input Names: ${ortSession.inputNames}")
             Log.d(SentenceEmbedding::class.simpleName, "Output Names: ${ortSession.outputNames}")

@@ -103,8 +103,6 @@ actual val isJvm: Boolean = true
 
 actual val isNative: Boolean = false
 
-actual val isAigcVoteSupported: Boolean = true
-
 actual val isBlocklistNlpSupported: Boolean = true
 
 actual val isArticleHtmlExportSupported: Boolean = true

@@ -36,16 +36,40 @@ async fn browser_preflight_only_allows_known_origins_and_json_without_credential
         ("https://zly2006.github.io", "DELETE", "content-type", false),
         ("https://zly2006.github.io", "POST", "authorization", false),
     ] {
-        let response = app.clone().oneshot(
-            Request::builder().method(Method::OPTIONS).uri("/v1/read-events:batch")
-                .header("origin", origin)
-                .header("access-control-request-method", method)
-                .header("access-control-request-headers", headers)
-                .body(Body::empty()).unwrap(),
-        ).await.unwrap();
-        assert_eq!(response.status(), if allowed { StatusCode::NO_CONTENT } else { StatusCode::FORBIDDEN });
-        assert_eq!(response.headers().get("access-control-allow-origin").map(|value| value.to_str().unwrap()), allowed.then_some(origin));
-        assert!(!response.headers().contains_key("access-control-allow-credentials"));
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::OPTIONS)
+                    .uri("/v1/read-events:batch")
+                    .header("origin", origin)
+                    .header("access-control-request-method", method)
+                    .header("access-control-request-headers", headers)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response.status(),
+            if allowed {
+                StatusCode::NO_CONTENT
+            } else {
+                StatusCode::FORBIDDEN
+            }
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get("access-control-allow-origin")
+                .map(|value| value.to_str().unwrap()),
+            allowed.then_some(origin)
+        );
+        assert!(
+            !response
+                .headers()
+                .contains_key("access-control-allow-credentials")
+        );
     }
 }
 

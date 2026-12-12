@@ -68,8 +68,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.io.encoding.Base64
 
-actual val isRichEditorSupported: Boolean = true
-
 /** 平台只承载隔离的本地文档；编辑、工具栏和快照协议由同一份 Quill 页面实现。 */
 internal abstract class RichEditorBrowser : AutoCloseable {
     abstract suspend fun execute(command: String): String

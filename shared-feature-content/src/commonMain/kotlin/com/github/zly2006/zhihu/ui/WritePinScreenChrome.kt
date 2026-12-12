@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.github.zly2006.zhihu.editor.isImagePickerSupported
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppBottomSheetState
@@ -132,20 +131,18 @@ private fun WritePinBottomBar(
             ) {
                 AppIcon(Icons.Filled.Visibility, contentDescription = ContentStrings.preview)
             }
-            if (isImagePickerSupported) {
-                AppIconButton(
-                    onClick = onAddImage,
-                    enabled = !isSubmitting && !isUploadingImage,
-                    modifier = Modifier
-                        .size(AppDimens.TouchTarget)
-                        .testTag(WRITE_PIN_FAB_IMAGE_TAG)
-                        .semantics { contentDescription = ContentStrings.insertImage },
-                ) {
-                    if (isUploadingImage) {
-                        AppSpinner(modifier = Modifier, size = AppDimens.IconSizeCompact)
-                    } else {
-                        AppIcon(Icons.Filled.Image, contentDescription = ContentStrings.insertImage)
-                    }
+            AppIconButton(
+                onClick = onAddImage,
+                enabled = !isSubmitting && !isUploadingImage,
+                modifier = Modifier
+                    .size(AppDimens.TouchTarget)
+                    .testTag(WRITE_PIN_FAB_IMAGE_TAG)
+                    .semantics { contentDescription = ContentStrings.insertImage },
+            ) {
+                if (isUploadingImage) {
+                    AppSpinner(modifier = Modifier, size = AppDimens.IconSizeCompact)
+                } else {
+                    AppIcon(Icons.Filled.Image, contentDescription = ContentStrings.insertImage)
                 }
             }
             AppTextButton(

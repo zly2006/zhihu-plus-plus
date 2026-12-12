@@ -46,7 +46,7 @@ class LocalHomeFeedViewModel(
     settings: SettingsStore,
     database: ContentFilterDatabase,
     private val contentDao: () -> LocalContentDao,
-) : HomeFeedStateViewModel(settings, database) {
+) : HomeFeedStateViewModel(settings, database, useAccountForFeed = true) {
     private lateinit var recommendationEngine: LocalRecommendationEngine
     private val recommendationResults = mutableMapOf<String, CrawlingResult>()
 
@@ -62,7 +62,7 @@ class LocalHomeFeedViewModel(
         try {
             val dao = contentDao()
             if (!::recommendationEngine.isInitialized) {
-                recommendationEngine = LocalRecommendationEngine(dao, CrawlingExecutor(dao, accountStore), viewModelScope)
+                recommendationEngine = LocalRecommendationEngine(dao, CrawlingExecutor(dao, accountStore, settings), viewModelScope)
             }
             val recommendations = recommendationEngine.generateRecommendations(20)
             currentCoroutineContext().ensureActive()

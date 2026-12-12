@@ -506,6 +506,13 @@
         <item>连接</item>
         <item>坚果云</item>
     </string-array>
+    <string-array name="about_community_credits">
+        <item>贡献者</item>
+        <item>测试者</item>
+        <item>社区榜单</item>
+        <item>PR</item>
+        <item>Issue</item>
+    </string-array>
     <string-array name="about_licenses">
         <item>许可证</item>
     </string-array>

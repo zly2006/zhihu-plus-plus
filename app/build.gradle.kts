@@ -62,12 +62,10 @@ android {
     productFlavors {
         create("full") {
             dimension = "version"
-            buildConfigField("boolean", "IS_LITE", "false")
         }
         create("lite") {
             dimension = "version"
             isDefault = true
-            buildConfigField("boolean", "IS_LITE", "true")
             applicationIdSuffix = ".lite"
         }
     }
@@ -114,7 +112,6 @@ android {
                 "unknown"
             }
         debug {
-            buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
             manifestPlaceholders["zhihuBuildType"] = "debug"
             manifestPlaceholders["zhihuGitHash"] = gitHash
         }
@@ -122,7 +119,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
             manifestPlaceholders["zhihuBuildType"] = "release"
             manifestPlaceholders["zhihuGitHash"] = gitHash
             if (signingKey != null) {
@@ -143,7 +139,6 @@ android {
     }
     buildFeatures {
         viewBinding = false
-        buildConfig = true
         compose = true
     }
 

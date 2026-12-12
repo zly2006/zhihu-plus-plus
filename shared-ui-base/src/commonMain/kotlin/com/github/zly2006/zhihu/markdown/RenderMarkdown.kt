@@ -48,7 +48,6 @@ import com.github.zly2006.zhihu.navigation.SegmentCommentHolder
 import com.github.zly2006.zhihu.platform.rememberImageGalleryOpener
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
-import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.comments.CommentPanel
 import com.github.zly2006.zhihu.ui.comments.CommentPanelTarget
 import com.github.zly2006.zhihu.ui.components.AppDialog
@@ -69,10 +68,7 @@ import com.github.zly2006.zhihu.ui.components.threadKey
 import com.github.zly2006.zhihu.ui.components.toSegmentCommentHolder
 import com.github.zly2006.zhihu.ui.components.toSegmentHighlightSpan
 import com.github.zly2006.zhihu.ui.components.toggleSegmentLike
-import com.github.zly2006.zhihu.ui.rememberObservedSetting
-import com.github.zly2006.zhihu.ui.subscreens.PREF_BLOCK_SPACING
-import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
-import com.github.zly2006.zhihu.ui.subscreens.PREF_LINE_HEIGHT
+import com.github.zly2006.zhihu.ui.subscreens.rememberReadingTextPreferences
 import com.github.zly2006.zhihu.util.SegmentHighlightSpan
 import com.github.zly2006.zhihu.viewmodel.comment.SegmentCommentEvents
 import com.hrm.markdown.parser.ast.Document
@@ -165,11 +161,8 @@ private fun RenderMarkdownDocument(
     val previewImageUrls = remember(document) { document.previewImageUrls() }
     val uriHandler = LocalUriHandler.current
     val openImageGallery = rememberImageGalleryOpener()
-    val settings = rememberSettingsStore()
     val accountStore = rememberZhihuAccountStore()
-    val fontSize by rememberObservedSetting(settings, PREF_FONT_SIZE) { getInt(PREF_FONT_SIZE, 100) }
-    val lineHeight by rememberObservedSetting(settings, PREF_LINE_HEIGHT) { getInt(PREF_LINE_HEIGHT, 160) }
-    val blockSpacing by rememberObservedSetting(settings, PREF_BLOCK_SPACING) { getInt(PREF_BLOCK_SPACING, 100) }
+    val (fontSize, lineHeight, blockSpacing) = rememberReadingTextPreferences(includeBlockSpacing = true)
     val currentOnContentReadyChange by rememberUpdatedState(onContentReadyChange)
 
     /** 内容替换后即使尺寸相同，也要重新确认这一版正文已布局。 */

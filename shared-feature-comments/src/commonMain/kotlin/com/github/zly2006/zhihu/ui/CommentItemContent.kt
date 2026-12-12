@@ -61,10 +61,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.nodes.Element
 import com.github.zly2006.zhihu.i18n.CommentsStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Person
-import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppIcon
@@ -73,8 +73,7 @@ import com.github.zly2006.zhihu.ui.components.RecordedVoiceComment
 import com.github.zly2006.zhihu.ui.components.VoiceCommentPlayer
 import com.github.zly2006.zhihu.ui.components.contentClickable
 import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
-import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
-import com.github.zly2006.zhihu.ui.subscreens.PREF_LINE_HEIGHT
+import com.github.zly2006.zhihu.ui.subscreens.rememberReadingTextPreferences
 import com.github.zly2006.zhihu.util.twoDigitString
 import com.github.zly2006.zhihu.viewmodel.CommentItem
 import kotlinx.datetime.LocalDateTime
@@ -142,21 +141,7 @@ internal fun CommentItem(
             quotedSentence = quotedSentence,
             onNavigate = navigator.onNavigate,
         )
-        val document = remember(commentData.content) { Ksoup.parseBodyFragment(commentData.content) }
-        val commentImages = remember(commentData.content) {
-            document.select("a.comment_img, a.comment_gif").mapNotNull { element ->
-                val url = element.attr("href").takeIf(String::isNotBlank) ?: return@mapNotNull null
-                CommentImageItem(
-                    url = url,
-                    width = element.attr("data-width").toIntOrNull() ?: 0,
-                    height = element.attr("data-height").toIntOrNull() ?: 0,
-                )
-            }
-        }
-        val commentStickers = remember(commentData.content) {
-            document.select("a.comment_sticker").mapNotNull { it.attr("href").takeIf(String::isNotBlank) }
-        }
-        val emojisUsed = remember { mutableSetOf<String>() }
+        val (body, commentImages, commentStickers) = remember(commentData.content) { parseCommentBody(commentData.content) }
         val uriHandler by rememberUpdatedState(LocalUriHandler.current)
         val linkSkin = LocalAppSkinTokens.current
         val linkBackground = LocalFeedItemSurfaceColor.current
@@ -164,22 +149,18 @@ internal fun CommentItem(
         val backgroundLuminance = linkBackground.luminance()
         val linkContrast = (maxOf(accentLuminance, backgroundLuminance) + 0.05f) / (minOf(accentLuminance, backgroundLuminance) + 0.05f)
         val linkColor = if (linkContrast >= 4.5f) linkSkin.primary else linkSkin.onSurface
-        val string = remember(commentData.content, linkColor) {
-            emojisUsed.clear()
-            buildAnnotatedString {
-                val stripped = document.body().clone()
-                stripped.select("a.comment_img").forEach { it.remove() }
-                stripped.select("a.comment_gif").forEach { it.remove() }
-                stripped.select("a.comment_sticker").forEach { it.remove() }
+        val (string, emojisUsed) = remember(body, linkColor) {
+            val emojis = mutableSetOf<String>()
+            val text = buildAnnotatedString {
                 dfsSimple(
-                    node = stripped,
+                    node = body,
                     onOpenLink = { uriHandler.openUri(it) },
                     linkColor = linkColor,
-                    componentUsed = emojisUsed,
+                    componentUsed = emojis,
                 )
             }
+            text to emojis
         }
-
         val inlineContent = rememberCommentEmojiInlineContent(emojisUsed)
 
         Column {
@@ -279,11 +260,37 @@ internal fun CommentRowLayout(
     }
 }
 
+internal data class CommentBody(
+    val text: Element,
+    val images: List<CommentImageItem>,
+    val stickers: List<String>,
+)
+
+/** 只处理刚解析的私有 DOM，媒体链接从文字中移除，普通链接仍交给富文本。 */
+internal fun parseCommentBody(html: String): CommentBody {
+    val body = Ksoup.parseBodyFragment(html).body()
+    val images = mutableListOf<CommentImageItem>()
+    val stickers = mutableListOf<String>()
+    for (link in body.select("a.comment_img, a.comment_gif, a.comment_sticker")) {
+        val url = link.attr("href")
+        if (url.isNotBlank()) {
+            if (link.hasClass("comment_img") || link.hasClass("comment_gif")) {
+                images += CommentImageItem(
+                    url = url,
+                    width = link.attr("data-width").toIntOrNull() ?: 0,
+                    height = link.attr("data-height").toIntOrNull() ?: 0,
+                )
+            }
+            if (link.hasClass("comment_sticker")) stickers += url
+        }
+        link.remove()
+    }
+    return CommentBody(body, images, stickers)
+}
+
 @Composable
 internal fun commentBodyTextStyle(): TextStyle {
-    val settings = rememberSettingsStore()
-    val fontSizePercent by rememberObservedSetting(settings, PREF_FONT_SIZE) { getInt(PREF_FONT_SIZE, 100) }
-    val lineHeightPercent by rememberObservedSetting(settings, PREF_LINE_HEIGHT) { getInt(PREF_LINE_HEIGHT, 160) }
+    val (fontSizePercent, lineHeightPercent) = rememberReadingTextPreferences()
     val size = 16.sp * fontSizePercent / 100
     return LocalTextStyle.current.copy(fontSize = size, lineHeight = size * lineHeightPercent / 100)
 }

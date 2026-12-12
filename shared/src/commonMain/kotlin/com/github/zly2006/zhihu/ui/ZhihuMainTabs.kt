@@ -48,62 +48,37 @@ import com.github.zly2006.zhihu.ui.components.NoOpPagerNestedScrollConnection
 import com.github.zly2006.zhihu.ui.components.RefreshShortcutScope
 import com.github.zly2006.zhihu.ui.state.rememberAccountUiState
 
-internal sealed class MainTabPage(
+/** 栏目、浏览器路径和外观共用同一个入口；文案在展示时按当前语言求值。 */
+internal enum class MainTabPage(
     val bottomDestination: TopLevelDestination,
     val key: String,
+    val label: () -> String,
+    val icon: ImageVector,
 ) {
-    data object HomePage : MainTabPage(Home, "home")
-
-    data object FollowPage : MainTabPage(Follow, "follow")
-
-    data object HotListPage : MainTabPage(HotList, "hotlist")
-
-    data object DailyPage : MainTabPage(Daily, "daily")
-
-    data object HistoryPage : MainTabPage(OnlineHistory, "history")
-
-    data object MyCollectionsPage : MainTabPage(MyCollections, "my_collections")
-
-    data object AccountPage : MainTabPage(Account, "account")
+    HomePage(Home, "home", AppStrings::home, Icons.Filled.Home),
+    FollowPage(Follow, "follow", AppStrings::following, Icons.Filled.Group),
+    HotListPage(HotList, "hotlist", AppStrings::trending, Icons.Filled.Whatshot),
+    DailyPage(Daily, "daily", AppStrings::daily, Icons.Filled.Newspaper),
+    HistoryPage(OnlineHistory, "history", AppStrings::history, Icons.Filled.History),
+    MyCollectionsPage(MyCollections, "my_collections", AppStrings::collections, Icons.Filled.Bookmarks),
+    AccountPage(Account, "account", AppStrings::account, Icons.Filled.ManageAccounts),
 }
 
-/** 底栏与侧边栏可选的全部入口；显示哪些、按什么顺序由设置决定。 */
-internal val MAIN_BOTTOM_BAR_ITEMS: List<Triple<TopLevelDestination, String, ImageVector>>
-    get() = listOf(
-        Triple(Home, AppStrings.home, Icons.Filled.Home),
-        Triple(Follow, AppStrings.following, Icons.Filled.Group),
-        Triple(HotList, AppStrings.trending, Icons.Filled.Whatshot),
-        Triple(Daily, AppStrings.daily, Icons.Filled.Newspaper),
-        Triple(OnlineHistory, AppStrings.history, Icons.Filled.History),
-        Triple(MyCollections, AppStrings.collections, Icons.Filled.Bookmarks),
-        Triple(Account, AppStrings.account, Icons.Filled.ManageAccounts),
-    )
-
-/** 一个分页都没有时回退到主页。 */
-internal fun mainTabPagesFor(items: List<Triple<TopLevelDestination, String, ImageVector>>): List<MainTabPage> = items
-    .mapNotNull { item ->
-        when (item.first) {
-            Home -> MainTabPage.HomePage
-            Follow -> MainTabPage.FollowPage
-            HotList -> MainTabPage.HotListPage
-            Daily -> MainTabPage.DailyPage
-            OnlineHistory -> MainTabPage.HistoryPage
-            MyCollections -> MainTabPage.MyCollectionsPage
-            Account -> MainTabPage.AccountPage
-            else -> null
-        }
-    }.ifEmpty { listOf(MainTabPage.HomePage) }
+internal fun mainTabPagesFor(keys: List<String>): List<MainTabPage> = keys
+    .mapNotNull { key -> MainTabPage.entries.firstOrNull { it.bottomDestination.name == key } }
+    .ifEmpty { listOf(MainTabPage.HomePage) }
 
 /** 底栏与侧边栏共用的导航项；[onClick] 的第二个参数表示点击时该项是否已选中。 */
 internal fun mainTabBarItems(
-    items: List<Triple<TopLevelDestination, String, ImageVector>>,
+    items: List<MainTabPage>,
     current: TopLevelDestination?,
     onClick: (destination: TopLevelDestination, selected: Boolean) -> Unit,
-): List<BottomBarItem> = items.map { (destination, label, icon) ->
+): List<BottomBarItem> = items.map { page ->
+    val destination = page.bottomDestination
     val selected = current?.let { it::class == destination::class } == true
     BottomBarItem(
-        label = label,
-        icon = icon,
+        label = page.label(),
+        icon = page.icon,
         testTag = "nav_tab_${destination.name.lowercase()}",
         selected = selected,
         onClick = { onClick(destination, selected) },

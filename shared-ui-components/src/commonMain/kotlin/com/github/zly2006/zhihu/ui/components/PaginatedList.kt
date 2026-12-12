@@ -49,7 +49,7 @@ import com.github.zly2006.zhihu.ui.rememberObservedSetting
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_SHOW_CONTENT_END_MARKER
 import com.github.zly2006.zhihu.ui.subscreens.PREF_SHOW_CONTENT_END_MARKER
 
-val ProgressIndicatorFooter: @Composable (LazyListState) -> Unit = { state ->
+val ProgressIndicatorFooter: @Composable (LazyListState) -> Unit = {
     Box(
         modifier = Modifier
             .fillMaxWidth()

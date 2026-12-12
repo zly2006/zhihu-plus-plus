@@ -303,7 +303,7 @@ private suspend fun sha256File(path: String): String = memScoped {
 private fun finishSha256(sha: CPointer<CC_SHA256_CTX>): String {
     val digest = ByteArray(32)
     digest.usePinned { check(CC_SHA256_Final(it.addressOf(0).reinterpret(), sha) == 1) }
-    return digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    return digest.toHexString()
 }
 
 private class AppleOfflineNlpSession(

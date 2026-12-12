@@ -24,6 +24,7 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -60,12 +61,17 @@ fun resolveVerificationUrl(requestUrl: Url, location: String?): String? {
         ?.toString()
 }
 
-fun classifyHttpFailure(record: HttpFailureRecord, location: String?, body: String?): HttpFailureRecord {
+fun classifyHttpFailure(
+    record: HttpFailureRecord,
+    location: String?,
+    body: String?,
+    parsedBody: JsonElement? = null,
+): HttpFailureRecord {
     val url = runCatching { Url(record.url) }.getOrNull() ?: return record
     if ((url.protocol != URLProtocol.HTTP && url.protocol != URLProtocol.HTTPS) || !isZhihuRequestHost(url.host)) return record
     val error = body?.let {
         runCatching {
-            val root = ZhihuJson.json.parseToJsonElement(it) as? JsonObject
+            val root = (parsedBody ?: ZhihuJson.json.parseToJsonElement(it)) as? JsonObject
             val value = root?.get("error")
             when (value) {
                 is JsonObject -> runCatching { ZhihuJson.decodeJson(FailureBody.serializer(), value) }.getOrNull()

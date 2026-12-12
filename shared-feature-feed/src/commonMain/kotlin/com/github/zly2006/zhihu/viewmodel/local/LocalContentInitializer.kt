@@ -22,6 +22,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
+/** 没有点赞过的问题时不创建空任务；普通推荐由 Trending 独立负责。 */
+internal fun questionTasks(contentIds: List<String>, limit: Int): List<CrawlingTask> = contentIds
+    .asSequence()
+    .mapNotNull(::extractQuestionIdFromContentId)
+    .distinct()
+    .take(limit)
+    .map { questionId ->
+        CrawlingTask(
+            url = zhihuQuestionFeedsUrl(questionId, limit = 20),
+            reason = CrawlingReason.UpvotedQuestion,
+            priority = 6,
+        )
+    }.toList()
+
 class LocalContentInitializer(
     private val dao: LocalContentDao,
 ) {
@@ -40,6 +54,7 @@ class LocalContentInitializer(
         val minDataPerReason = 2
 
         return CrawlingReason.entries.all { reason ->
+            if (reason == CrawlingReason.UpvotedQuestion) return@all true
             val pendingTasks = dao.getTaskCountByReasonAndStatus(reason, CrawlingStatus.NotStarted)
             val completedResults = dao.getResultCountByReason(reason)
             (pendingTasks + completedResults) >= minDataPerReason
@@ -73,30 +88,7 @@ class LocalContentInitializer(
             "like",
             Clock.System.now().toEpochMilliseconds() - 30 * 24 * 60 * 60 * 1000L,
         )
-        val questionIds = recentLikes
-            .mapNotNull { behavior -> extractQuestionIdFromContentId(behavior.contentId) }
-            .distinct()
-            .take(5)
-        questionIds.forEach { questionId ->
-            tasks.add(
-                CrawlingTask(
-                    url = zhihuQuestionFeedsUrl(questionId, limit = 20),
-                    reason = CrawlingReason.UpvotedQuestion,
-                    priority = 6,
-                ),
-            )
-        }
-        if (questionIds.isEmpty()) {
-            repeat(2) { index ->
-                tasks.add(
-                    CrawlingTask(
-                        url = zhihuTopstoryRecommendUrl(limit = 10, offset = index * 10),
-                        reason = CrawlingReason.UpvotedQuestion,
-                        priority = 6,
-                    ),
-                )
-            }
-        }
+        tasks += questionTasks(recentLikes.map { it.contentId }, limit = 5)
 
         repeat(2) { index ->
             tasks.add(
@@ -149,29 +141,7 @@ class LocalContentInitializer(
                     }
                     CrawlingReason.UpvotedQuestion -> {
                         val count = minTasksPerReason - pendingCount
-                        val upvotedQuestionTasks = mutableListOf<CrawlingTask>()
-                        dao.getMostLikedContent(count).forEach { (contentId, _) ->
-                            val questionId = extractQuestionIdFromContentId(contentId)
-                            if (questionId != null) {
-                                upvotedQuestionTasks.add(
-                                    CrawlingTask(
-                                        url = zhihuQuestionFeedsUrl(questionId, limit = 20),
-                                        reason = CrawlingReason.UpvotedQuestion,
-                                        priority = 6,
-                                    ),
-                                )
-                            }
-                        }
-                        while (upvotedQuestionTasks.size < count) {
-                            upvotedQuestionTasks.add(
-                                CrawlingTask(
-                                    url = zhihuTopstoryRecommendUrl(limit = 10, offset = upvotedQuestionTasks.size * 10),
-                                    reason = CrawlingReason.UpvotedQuestion,
-                                    priority = 6,
-                                ),
-                            )
-                        }
-                        upvotedQuestionTasks
+                        questionTasks(dao.getMostLikedContent(minTasksPerReason).map { it.contentId }, count)
                     }
                     CrawlingReason.FollowingUpvote -> (0 until (minTasksPerReason - pendingCount)).map { index ->
                         CrawlingTask(

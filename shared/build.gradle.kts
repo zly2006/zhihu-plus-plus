@@ -90,7 +90,6 @@ kotlin {
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.core.ktx)
                 implementation(libs.androidx.lifecycle.livedata.ktx)
-                implementation(libs.androidx.media)
                 implementation(libs.androidx.webkit)
                 implementation(libs.zxing.core)
                 implementation(libs.coil.gif)

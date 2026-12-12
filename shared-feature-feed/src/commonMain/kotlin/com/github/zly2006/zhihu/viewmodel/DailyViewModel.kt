@@ -31,6 +31,7 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.format
 import kotlinx.datetime.plus
 
 class DailyVisitState : ViewModel() {
@@ -80,10 +81,9 @@ class DailyViewModel(
         loadFailure = null
         try {
             val nextApiDate = LocalDate
-                .parse("${date.substring(0, 4)}-${date.substring(4, 6)}-${date.substring(6, 8)}")
+                .parse(date, LocalDate.Formats.ISO_BASIC)
                 .plus(1, DateTimeUnit.DAY)
-                .toString()
-                .replace("-", "")
+                .format(LocalDate.Formats.ISO_BASIC)
             val data: DailyStoriesResponse = httpClient.fetchDailyStoriesBefore(nextApiDate)
             sections = if (data.stories.isEmpty()) emptyList() else listOf(DailySection(data.date, data.stories))
             nextDate = data.date

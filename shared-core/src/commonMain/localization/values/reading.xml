@@ -81,7 +81,6 @@
     <string name="expand_player">Expand read-aloud player, item %1$d of %2$d</string>
     <string name="playback_speed">Playback speed</string>
     <string name="speed_description">Current speed: %1$s times normal</string>
-    <string name="current_speed">Current speed</string>
     <string name="reading_settings">Read-aloud settings</string>
     <string name="paused">Paused</string>
     <string name="reading_now">Reading aloud</string>
@@ -101,5 +100,4 @@
     <string name="continuous_reading">Continuous reading</string>
     <string name="channel_reading">Read aloud</string>
     <string name="channel_description">Playback controls for continuous reading</string>
-    <string name="unsupported_platform">Read-aloud playback isn’t available on %1$s.</string>
 </resources>

@@ -36,7 +36,6 @@
     <string name="move_down">下移%1$s</string>
     <string name="startup_screen">启动页</string>
     <string name="app_name">知乎++</string>
-    <string name="startup_tagline">让阅读回归内容</string>
     <string name="page_up">上翻页</string>
     <string name="page_down">下翻页</string>
     <string name="block_by_keyword">按关键词屏蔽</string>
@@ -148,10 +147,7 @@
     <string name="image_preview">图片预览</string>
     <string name="image_loading">正在加载图片…</string>
     <string name="image_load_failed">图片加载失败</string>
-    <string name="image_load_error">图片加载失败：%1$s</string>
     <string name="invalid_image_url">无法打开图片地址</string>
-    <string name="keyword_extraction_unsupported">%1$s 暂不支持关键词提取</string>
-    <string name="web_keyword_extraction_unsupported">网页版不支持本地关键词提取</string>
     <string name="topic_count_compact_low">%1$s 万</string>
     <string name="topic_count_compact_middle">%1$s 亿</string>
     <string name="topic_count_compact_high">%1$s 万亿</string>

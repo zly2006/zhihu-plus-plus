@@ -67,12 +67,16 @@ private const val WEBDAV_URL_KEY = "webdav_url"
 private const val WEBDAV_USERNAME_KEY = "webdav_username"
 private const val WEBDAV_PASSWORD_KEY = "webdav_password"
 
-/** 连接凭据、本机字体引用和旧历史同步进度不参与设置备份，恢复时也不覆盖。 */
+/** 连接凭据、本机字体引用、旧渲染器选项和历史同步进度不参与设置备份，恢复时也不覆盖。 */
 private fun isLocalOnlySettingKey(key: String) =
     key.startsWith("webdav") ||
         key == "githubToken" ||
         key == CUSTOM_MATH_FONTS_KEY ||
         key == SELECTED_MATH_FONT_KEY ||
+        key == "tiqian_markdown" ||
+        key == "tiqian_math_font" ||
+        key == "duo3_tiqian_markdown" ||
+        key == "duo3_tiqian_math_font" ||
         key == "lastRemoteHistorySync" ||
         key == "remoteHistoryReadTime"
 
@@ -274,7 +278,7 @@ class WebDavSyncViewModel(
         }
         if (backup != null) {
             val entries = backup.entries.filterKeys { !isLocalOnlySettingKey(it) }
-            settings.restore(entries)
+            settings.putAll(entries)
             backup.notifications?.let { notifications ->
                 notificationSettings.setAutoMarkAsReadEnabled(notifications.autoMarkAsRead)
                 notificationSettings.setUnreadBadgeEnabled(notifications.unreadBadge)

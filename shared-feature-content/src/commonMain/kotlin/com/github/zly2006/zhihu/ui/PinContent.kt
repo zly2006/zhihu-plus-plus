@@ -47,6 +47,7 @@ import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.officialBadge
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.markdown.MarkdownSearchState
+import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Topic
@@ -222,7 +223,15 @@ internal fun PinContent(
                     relatedTitle = relatedPreview?.displayTitle,
                     relatedPreview = relatedPreview?.preview,
                     isRelatedLoading = isRelatedLoading,
-                    onClick = { resolveNavigationUrl(linkCard.url)?.let(navigator.onNavigate) },
+                    onClick = {
+                        val target = resolveLinkCardDestination(linkCard) ?: resolveNavigationUrl(linkCard.url)
+                        val preview = relatedPreview
+                        if (target is Article && preview != null) {
+                            navigator.onNavigate(target.copy(title = preview.title, excerpt = preview.preview))
+                        } else {
+                            target?.let(navigator.onNavigate)
+                        }
+                    },
                 )
             }
         }

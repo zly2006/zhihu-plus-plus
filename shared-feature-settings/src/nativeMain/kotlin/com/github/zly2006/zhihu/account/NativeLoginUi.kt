@@ -89,8 +89,6 @@ import kotlin.io.encoding.Base64
 @Composable
 internal actual fun LoginMethodReady(method: LoginMethod): Boolean = true
 
-actual val isLoginRiskControlSupported: Boolean = true
-
 actual val phoneLoginDeviceInfo: ZhihuPhoneLoginDeviceInfo
     get() = ZhihuPhoneLoginDeviceInfo(
         timezoneOffsetSeconds = 0,
@@ -115,14 +113,13 @@ actual fun decodePhoneLoginCaptchaImage(content: String) = runCatching {
 }.getOrNull()
 
 @Composable
-actual fun QrLoginPane(onLoginSuccess: (String) -> Unit) = AccountQrLoginPane(onLoginSuccess)
+actual fun QrLoginPane() = AccountQrLoginPane()
 
 @Composable
-actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
+actual fun WebLoginPane() {
     val store = rememberZhihuAccountStore()
     val owner = store.client
     val scope = rememberCoroutineScope()
-    val onSuccess by rememberUpdatedState(onLoginSuccess)
     var verifying by remember(owner) { mutableStateOf(false) }
     var failure by remember(owner) { mutableStateOf(false) }
     var lastCandidate by remember(owner) { mutableStateOf<Map<String, String>?>(null) }
@@ -143,7 +140,6 @@ actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
                     try {
                         if (store.login(owner, cookies.toMutableMap())) {
                             store.reportLoginSuccess(store.client, store.session.username)
-                            onSuccess(store.session.username)
                         } else {
                             failure = true
                         }

@@ -81,7 +81,6 @@ object SentenceEmbeddingManager {
                     modelFilepath = modelFile.absolutePath,
                     tokenizerBytes = tokenizerFile.readBytes(),
                     useTokenTypeIds = true,
-                    outputTensorName = "last_hidden_state",
                     normalizeEmbeddings = true,
                 )
                 embedding = model

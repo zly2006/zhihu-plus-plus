@@ -60,13 +60,13 @@ import com.github.zly2006.zhihu.data.Feed
 import com.github.zly2006.zhihu.data.FeedDisplayItem
 import com.github.zly2006.zhihu.data.navDestination
 import com.github.zly2006.zhihu.data.plainSearchText
+import com.github.zly2006.zhihu.data.prepareNavigation
 import com.github.zly2006.zhihu.data.target
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.navigation.withReadingQueueSource
 import com.github.zly2006.zhihu.platform.UserMessageDuration
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
@@ -99,7 +99,6 @@ fun FeedCard(
     titleTrailingContent: (@Composable () -> Unit)? = null,
     cardBody: (@Composable (showImages: Boolean, moreMenu: @Composable () -> Unit) -> Unit)? = null,
     prominentMetadata: (@Composable () -> Unit)? = null,
-    showMoreMenu: Boolean = true,
     /** 卡片点击执行原地操作（例如批量选择）时，用实际命令代替「查看内容」。 */
     previewActionLabel: String? = null,
     previewActionEnabled: Boolean = true,
@@ -148,7 +147,7 @@ fun FeedCard(
         .orEmpty()
     val isSelected = item.navDestination != null && item.navDestination == selectedDestination
     val performClick: (FeedDisplayItem) -> Unit = { clickedItem ->
-        val destination = clickedItem.navDestination?.withReadingQueueSource(readingQueueSourceId)
+        val destination = clickedItem.prepareNavigation(readingQueueSourceId)
         if (onClick != null) {
             onClick(clickedItem, destination)
         } else {
@@ -163,7 +162,7 @@ fun FeedCard(
         }
     }
     val moreMenu: @Composable () -> Unit = {
-        if (showMoreMenu) FeedCardMenuBox(item, showMenu, { showMenu = it }, menuItems)
+        FeedCardMenuBox(item, showMenu, { showMenu = it }, menuItems)
     }
     val cardContent: @Composable () -> Unit = {
         if (cardBody != null && !item.isFiltered) {

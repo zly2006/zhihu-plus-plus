@@ -80,6 +80,8 @@ import com.github.zly2006.zhihu.ui.components.appGlassRenderingSupported
 import com.github.zly2006.zhihu.ui.rememberSetting
 import kotlin.math.roundToInt
 
+private enum class ColorPickerTarget { Accent, Background, Browser }
+
 const val APPEARANCE_SETTINGS_BACK_BUTTON_TAG = "appearance_settings_back_button"
 
 const val PREF_VOLUME_KEY_PAGE_TURN = "volumeKeyPageTurn"
@@ -143,9 +145,7 @@ fun AppearanceSettingsScreen(
     }
     var moreColorsExpanded by rememberSaveable { mutableStateOf(requestedKey in MORE_COLOR_OPTION_KEYS) }
 
-    var showColorPicker by remember { mutableStateOf(false) }
-    var showBackgroundColorPicker by remember { mutableStateOf(false) }
-    var showBrowserColorPicker by remember { mutableStateOf(false) }
+    var colorPicker by remember { mutableStateOf<ColorPickerTarget?>(null) }
     var browserColorArgb by rememberSetting(settings, BROWSER_TOOLBAR_COLOR_PREFERENCE_KEY, DEFAULT_BROWSER_TOOLBAR_COLOR)
 
     DisposableEffect(Unit) {
@@ -161,19 +161,19 @@ fun AppearanceSettingsScreen(
         highlightedKey = highlightedKey,
         scrollTag = APPEARANCE_SETTINGS_SCROLL_TAG,
         overlays = {
-            if (showColorPicker) {
+            if (colorPicker == ColorPickerTarget.Accent) {
                 ColorPickerDialog(
                     title = SettingsStrings.themeColorPicker,
                     initialColor = LocalAppTheme.current.customColor,
-                    onDismiss = { showColorPicker = false },
+                    onDismiss = { colorPicker = null },
                     onColorSelected = { color ->
                         settings.putInt("customThemeColor", color.toArgb())
                         userMessages.showShortMessage(SettingsStrings.themeColorSaved)
-                        showColorPicker = false
+                        colorPicker = null
                     },
                 )
             }
-            if (showBackgroundColorPicker) {
+            if (colorPicker == ColorPickerTarget.Background) {
                 val isDark = LocalAppTheme.current.isDarkTheme
                 ColorPickerDialog(
                     title = SettingsStrings.backgroundColorPicker,
@@ -183,15 +183,15 @@ fun AppearanceSettingsScreen(
                         MaterialTheme.colorScheme.surfaceContainer,
                         if (isDark) Color.Black else null,
                     ),
-                    onDismiss = { showBackgroundColorPicker = false },
+                    onDismiss = { colorPicker = null },
                     onColorSelected = { color ->
                         settings.putInt(if (isDark) "backgroundColorDark" else "backgroundColorLight", color.toArgb())
                         userMessages.showShortMessage(SettingsStrings.backgroundColorSaved)
-                        showBackgroundColorPicker = false
+                        colorPicker = null
                     },
                 )
             }
-            if (showBrowserColorPicker) {
+            if (colorPicker == ColorPickerTarget.Browser) {
                 ColorPickerDialog(
                     title = SettingsStrings.browserColorPicker,
                     initialColor = Color(browserColorArgb),
@@ -203,11 +203,11 @@ fun AppearanceSettingsScreen(
                         Color(0xFFFF9800),
                         Color(0xFF9C27B0),
                     ),
-                    onDismiss = { showBrowserColorPicker = false },
+                    onDismiss = { colorPicker = null },
                     onColorSelected = { color ->
                         browserColorArgb = color.toArgb()
                         userMessages.showShortMessage(SettingsStrings.browserColorSaved)
-                        showBrowserColorPicker = false
+                        colorPicker = null
                     },
                 )
             }
@@ -321,7 +321,7 @@ fun AppearanceSettingsScreen(
                 SettingItem(
                     title = { Text(SettingsStrings.customThemeColor) },
                     description = { Text(SettingsStrings.customThemeColorDescription) },
-                    onClick = { showColorPicker = true },
+                    onClick = { colorPicker = ColorPickerTarget.Accent },
                     endAction = { ColorSwatch(LocalAppTheme.current.customColor, MaterialTheme.colorScheme.outline) },
                     settingKey = APPEARANCE_SETTINGS_CUSTOM_COLOR_KEY,
                 )
@@ -398,7 +398,7 @@ fun AppearanceSettingsScreen(
                     SettingItem(
                         title = { Text(SettingsStrings.customBackgroundColor) },
                         description = { Text(if (LocalAppTheme.current.isDarkTheme) SettingsStrings.darkBackgroundColor else SettingsStrings.lightBackgroundColor) },
-                        onClick = { showBackgroundColorPicker = true },
+                        onClick = { colorPicker = ColorPickerTarget.Background },
                         endAction = { ColorSwatch(LocalAppTheme.current.backgroundColor, MaterialTheme.colorScheme.outlineVariant) },
                         settingKey = APPEARANCE_SETTINGS_BACKGROUND_COLOR_KEY,
                     )
@@ -407,7 +407,7 @@ fun AppearanceSettingsScreen(
                     SettingItem(
                         title = { Text(SettingsStrings.openBrowserThemeColor) },
                         description = { Text(SettingsStrings.browserToolbarColorDescription) },
-                        onClick = { showBrowserColorPicker = true },
+                        onClick = { colorPicker = ColorPickerTarget.Browser },
                         endAction = { ColorSwatch(Color(browserColorArgb), MaterialTheme.colorScheme.outlineVariant) },
                         settingKey = APPEARANCE_SETTINGS_BROWSER_COLOR_KEY,
                     )

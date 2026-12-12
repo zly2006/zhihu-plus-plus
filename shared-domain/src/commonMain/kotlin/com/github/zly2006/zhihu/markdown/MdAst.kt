@@ -43,7 +43,6 @@ import com.hrm.markdown.parser.ast.Heading
 import com.hrm.markdown.parser.ast.Highlight
 import com.hrm.markdown.parser.ast.Image
 import com.hrm.markdown.parser.ast.InlineCode
-import com.hrm.markdown.parser.ast.InlineMath
 import com.hrm.markdown.parser.ast.KeyboardInput
 import com.hrm.markdown.parser.ast.Link
 import com.hrm.markdown.parser.ast.ListBlock
@@ -66,13 +65,10 @@ import com.hrm.markdown.parser.block.postprocessors.DiagramProcessor
 import com.hrm.markdown.parser.block.postprocessors.PostProcessor
 import com.hrm.markdown.parser.flavour.CommonMarkFlavour
 import com.hrm.markdown.parser.flavour.ExtendedFlavour
-import io.ktor.http.URLDecodeException
 import io.ktor.http.Url
 import io.ktor.util.PlatformUtils
 import com.fleeksoft.ksoup.nodes.Node as HtmlNode
 import com.hrm.markdown.parser.ast.Node as MarkdownNode
-
-private const val ZHIHU_EQUATION_URL_PREFIX = "https://www.zhihu.com/equation?tex="
 
 /** 每次转换独占目标文档及其脚注表，递归转换不依赖进程级解析状态。 */
 private class HtmlConversionContext(
@@ -80,14 +76,14 @@ private class HtmlConversionContext(
     val noNativeBlock: Boolean,
 )
 
-/** 在解析器的树修改阶段展开 HTML，AST 由同一解析器发布。 */
+/** 输入是整篇 HTML，不是 Markdown。让 HRM 在空文档上运行后处理器并正式发布 AST。 */
 fun htmlToMdAst(
     html: String,
     noNativeBlock: Boolean = false,
 ): Document {
     val processor = ZhihuHtmlPostProcessor(html, noNativeBlock)
     val parser = MarkdownParser(MarkdownParserConfig(flavour = CommonMarkFlavour.with(processor)))
-    return parser.parse(html)
+    return parser.parse("")
 }
 
 private class ZhihuHtmlPostProcessor(
@@ -106,7 +102,6 @@ private class ZhihuHtmlPostProcessor(
             if (first != null) first.text(first.getWholeText().toSegmentSourceText())
         }
         val expanded = context.convertNodesToBlocks(source.body().childNodes())
-        document.clearChildren()
         expanded.forEach(document::appendChild)
         var selectionBlock = 0
 
@@ -574,133 +569,6 @@ private fun HtmlNode.supportsSegmentHighlightFormat(): Boolean = when (this) {
     else -> false
 }
 
-private fun extractEquationTex(imgElement: Element): String? {
-    val url = extractImageUrl { attribute ->
-        // 先筛公式地址，普通图片的 data-original-token 不能遮住它。
-        imgElement.attr(attribute).takeIf { it.startsWith(ZHIHU_EQUATION_URL_PREFIX) }.orEmpty()
-    } ?: return null
-    return try {
-        Url(url).parameters["tex"]?.takeIf { it.isNotBlank() }
-    } catch (_: URLDecodeException) {
-        // 损坏的公式地址继续走普通图片路径，不中断正文转换。
-        null
-    }
-}
-
-/** 超长公式超出原图 URL 与行内阅读预算，须作为可滚动的块级公式。 */
-private const val OVERLONG_FORMULA_SOURCE_LIMIT = 4096
-
-private fun Element.extractEquationNode(): MarkdownNode? = extractEquationTex(this)?.let { formula ->
-    if (
-        formula.length > OVERLONG_FORMULA_SOURCE_LIMIT ||
-        attr("eeimg") == "2" ||
-        formula.zhihuEquationSemantics().isDisplay
-    ) {
-        MathBlock(formula)
-    } else {
-        InlineMath(formula)
-    }
-}
-
-internal data class ZhihuEquationSemantics(
-    val isDisplay: Boolean,
-    val hasEquationTag: Boolean,
-)
-
-/** 知乎 MathJax 将顶层行分隔、tag 命令和 align 环境视为块级公式；矩阵内部换行仍为行内，原 TeX 不改写。 */
-internal fun String.zhihuEquationSemantics(): ZhihuEquationSemantics {
-    var index = 0
-    var groupDepth = 0
-    var isDisplay = false
-    var hasEquationTag = false
-    val environments = mutableListOf<String>()
-
-    fun skipIgnorable(start: Int): Int {
-        var cursor = start
-        while (cursor < length) {
-            when {
-                this[cursor].isWhitespace() -> cursor++
-                this[cursor] == '%' -> {
-                    cursor++
-                    while (cursor < length && this[cursor] != '\n' && this[cursor] != '\r') cursor++
-                }
-                else -> return cursor
-            }
-        }
-        return cursor
-    }
-
-    fun readEnvironmentName(start: Int): Pair<String, Int>? {
-        var cursor = skipIgnorable(start)
-        if (cursor >= length || this[cursor] != '{') return null
-        val nameStart = ++cursor
-        while (cursor < length && this[cursor] != '}') {
-            if (this[cursor] == '{') return null
-            cursor++
-        }
-        if (cursor >= length || cursor == nameStart) return null
-        return substring(nameStart, cursor) to cursor + 1
-    }
-
-    while (index < length) {
-        when (this[index]) {
-            '%' -> index = skipIgnorable(index)
-            '{' -> {
-                groupDepth++
-                index++
-            }
-            '}' -> {
-                if (groupDepth > 0) groupDepth--
-                index++
-            }
-            '\\' -> {
-                if (index + 1 < length && this[index + 1] == '\\') {
-                    val afterSeparator = index + 2
-                    if (groupDepth == 0 && environments.isEmpty()) {
-                        isDisplay = true
-                    }
-                    index = afterSeparator
-                    continue
-                }
-
-                var commandEnd = index + 1
-                if (commandEnd < length && this[commandEnd].isLetter()) {
-                    while (commandEnd < length && this[commandEnd].isLetter()) commandEnd++
-                } else if (commandEnd < length) {
-                    commandEnd++
-                }
-                val command = substring(index + 1, commandEnd)
-                if (command == "tag") {
-                    isDisplay = true
-                    hasEquationTag = true
-                }
-                if (command == "begin" || command == "end") {
-                    readEnvironmentName(commandEnd)?.let { (environment, afterEnvironment) ->
-                        if (
-                            command == "begin" &&
-                            groupDepth == 0 &&
-                            environments.isEmpty() &&
-                            (environment == "align" || environment == "align*")
-                        ) {
-                            isDisplay = true
-                        }
-                        if (command == "begin") {
-                            environments.add(environment)
-                        } else if (environments.lastOrNull() == environment) {
-                            environments.removeAt(environments.lastIndex)
-                        }
-                        index = afterEnvironment
-                        continue
-                    }
-                }
-                index = commandEnd
-            }
-            else -> index++
-        }
-    }
-    return ZhihuEquationSemantics(isDisplay, hasEquationTag)
-}
-
 private fun HtmlConversionContext.extractInlineNode(
     node: HtmlNode,
     segmentHighlightsEnabled: Boolean = true,
@@ -875,213 +743,3 @@ private fun ContainerNode.appendChildren(children: List<MarkdownNode>) {
 }
 
 private val SEGMENT_HIGHLIGHT_FORMAT_TAGS = setOf("b", "strong", "i", "em", "br")
-
-fun zhihuHtmlToMarkdown(html: String): String = htmlToMdAst(html).toMarkdown().trim()
-
-fun Document.toMarkdown(): String {
-    val out = StringBuilder()
-    for (child in children) {
-        child.appendMarkdownBlock(out, orderedIndex = null)
-    }
-    return out.toString().trimEnd()
-}
-
-private fun MarkdownNode.appendMarkdownBlock(
-    out: StringBuilder,
-    orderedIndex: Int?,
-) {
-    when (this) {
-        is Heading -> {
-            val level = level.coerceIn(1, 6)
-            out.append("#".repeat(level)).append(" ")
-            appendMarkdownInline(out)
-            out.append("\n\n")
-        }
-
-        is Paragraph -> {
-            appendMarkdownInline(out)
-            out.append("\n\n")
-        }
-
-        is BlockQuote -> {
-            val content = buildString {
-                for (child in children) {
-                    child.appendMarkdownBlock(this, orderedIndex = null)
-                }
-            }.trimEnd()
-            val lines = content.lines()
-            for (line in lines) {
-                if (line.isBlank()) {
-                    out.append(">\n")
-                } else {
-                    out.append("> ").append(line).append("\n")
-                }
-            }
-            out.append("\n")
-        }
-
-        is FencedCodeBlock -> {
-            val lang = language.takeIf { it.isNotBlank() }
-            out.append("```")
-            if (lang != null) out.append(lang)
-            out.append("\n")
-            out.append(literal.trimEnd())
-            out.append("\n```\n\n")
-        }
-
-        is ListBlock -> {
-            for ((i, item) in children.filterIsInstance<ListItem>().withIndex()) {
-                val prefix =
-                    if (ordered) {
-                        "${startNumber + i}. "
-                    } else {
-                        "- "
-                    }
-                val itemContent = buildString {
-                    item.appendMarkdownListItem(this)
-                }.trimEnd()
-                val lines = itemContent.lines()
-                if (lines.isEmpty() || lines.all { it.isBlank() }) {
-                    out.append(prefix.trimEnd()).append("\n")
-                    continue
-                }
-                out.append(prefix).append(lines.first()).append("\n")
-                for (line in lines.drop(1)) {
-                    if (line.isBlank()) {
-                        out.append("\n")
-                    } else {
-                        out.append("  ").append(line).append("\n")
-                    }
-                }
-            }
-            out.append("\n")
-        }
-
-        is ThematicBreak -> out.append("---\n\n")
-
-        is MathBlock -> {
-            val tex = literal.trim()
-            out.append("$$").append(tex).append("$$\n\n")
-        }
-
-        is Figure -> {
-            val alt = caption.takeIf { it.isNotBlank() }.orEmpty()
-            out
-                .append("![")
-                .append(alt)
-                .append("](")
-                .append(imageUrl)
-                .append(")\n\n")
-        }
-
-        is Table -> {
-            appendMarkdownTable(out)
-            out.append("\n")
-        }
-
-        is FootnoteDefinition -> {
-            out.append("[^").append(index).append("]: ")
-            val content =
-                buildString {
-                    this@appendMarkdownBlock.appendMarkdownInline(this)
-                }.trim()
-            out.append(content).append("\n\n")
-        }
-
-        else -> {
-            if (this is ContainerNode) {
-                for (child in children) {
-                    child.appendMarkdownBlock(out, orderedIndex = orderedIndex)
-                }
-            }
-        }
-    }
-}
-
-private fun ListItem.appendMarkdownListItem(out: StringBuilder) {
-    val childBlocks = children
-    val child = childBlocks.singleOrNull()
-    if (child is Paragraph) {
-        child.appendMarkdownInline(out)
-        return
-    }
-    for (child in childBlocks) {
-        child.appendMarkdownBlock(out, orderedIndex = null)
-    }
-}
-
-private fun MarkdownNode.appendMarkdownInline(out: StringBuilder) {
-    when (this) {
-        is Text -> out.append(literal)
-        is StrongEmphasis -> out.append("**").also { children.forEach { it.appendMarkdownInline(out) } }.append("**")
-        is Emphasis -> out.append("*").also { children.forEach { it.appendMarkdownInline(out) } }.append("*")
-        is Strikethrough -> out.append("~~").also { children.forEach { it.appendMarkdownInline(out) } }.append("~~")
-        is Highlight -> children.forEach { it.appendMarkdownInline(out) }
-        is Subscript -> out.append("<sub>").also { children.forEach { it.appendMarkdownInline(out) } }.append("</sub>")
-        is Superscript -> out.append("<sup>").also { children.forEach { it.appendMarkdownInline(out) } }.append("</sup>")
-        is InlineCode -> out.append("`").append(literal).append("`")
-        is KeyboardInput -> out.append("<kbd>").append(literal).append("</kbd>")
-        is HardLineBreak -> out.append("\n")
-        is InlineMath -> out.append("$").append(literal.trim()).append("$")
-        is FootnoteReference -> out.append("[^").append(index).append("]")
-        is Link -> {
-            val text = buildString { children.forEach { it.appendMarkdownInline(this) } }.ifBlank { destination }
-            out
-                .append("[")
-                .append(text)
-                .append("](")
-                .append(destination)
-                .append(")")
-        }
-
-        is Image -> {
-            val alt = children.filterIsInstance<Text>().joinToString(separator = "") { it.literal }.ifBlank { "" }
-            out
-                .append("![")
-                .append(alt)
-                .append("](")
-                .append(destination)
-                .append(")")
-        }
-
-        else -> if (this is ContainerNode) children.forEach { it.appendMarkdownInline(out) }
-    }
-}
-
-private fun Table.appendMarkdownTable(out: StringBuilder) {
-    val head = children.filterIsInstance<TableHead>().singleOrNull()
-    val body = children.filterIsInstance<TableBody>().singleOrNull()
-    val allRows =
-        buildList {
-            head?.children?.filterIsInstance<TableRow>()?.let(::addAll)
-            body?.children?.filterIsInstance<TableRow>()?.let(::addAll)
-            if (head == null && body == null) addAll(children.filterIsInstance<TableRow>())
-        }
-    if (allRows.isEmpty()) return
-    val headerRow = allRows.first()
-    val headerCells = headerRow.children.filterIsInstance<TableCell>()
-    if (headerCells.isEmpty()) return
-    out.append("| ")
-    headerCells.forEach { cell ->
-        out.append(cell.inlineTextForTable()).append(" | ")
-    }
-    out.append("\n| ")
-    headerCells.forEach { _ ->
-        out.append("--- | ")
-    }
-    out.append("\n")
-    for (row in allRows.drop(1)) {
-        val cells = row.children.filterIsInstance<TableCell>()
-        if (cells.isEmpty()) continue
-        out.append("| ")
-        cells.forEach { cell ->
-            out.append(cell.inlineTextForTable()).append(" | ")
-        }
-        out.append("\n")
-    }
-}
-
-private fun TableCell.inlineTextForTable(): String =
-    buildString { this@inlineTextForTable.appendMarkdownInline(this) }
-        .replace(Regex("[\n\r]+"), " ")
-        .trim()

@@ -46,7 +46,7 @@ fun AppContextMenuPopup(
 ) {
     if (settingSkinIsMiuix()) {
         if (!LocalAppOverlayVisibility.current()) return
-        MiuixPrimitives.contextMenu(popupPositionProvider, onDismissRequest, properties, content)
+        MiuixMenus.contextMenu(popupPositionProvider, onDismissRequest, properties, content)
     } else {
         Popup(
             popupPositionProvider = popupPositionProvider,

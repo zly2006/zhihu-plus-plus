@@ -32,18 +32,15 @@ fun interface KeywordSemanticMatcher {
 
 class BlockedKeywordService(
     private val recordDao: BlockedContentRecordDao,
-    private val semanticMatcher: KeywordSemanticMatcher?,
+    private val semanticMatcher: KeywordSemanticMatcher,
 ) {
-    suspend fun checkNLPBlockingWithWeight(
+    suspend fun matchPhrases(
         content: FilterableContent,
-        keywords: List<BlockedKeyword>,
-        threshold: Double = 0.8,
-    ): Pair<Boolean, List<MatchedKeywordInfo>> {
-        val keywordsByScope = keywords
-            .filter { it.getKeywordTypeEnum() == KeywordType.NLP_SEMANTIC }
-            .groupBy { it.getKeywordScopeEnum() }
+        phrasesByScope: Map<KeywordScope, List<String>>,
+        threshold: Double,
+    ): List<MatchedKeywordInfo> {
         val matchedInfos = mutableListOf<MatchedKeywordInfo>()
-        for ((scope, keywords) in keywordsByScope) {
+        for ((scope, phrases) in phrasesByScope) {
             /** ALL 的匹配文本保留标题和摘要原文，仅将正文转为纯文本。 */
             if (scope == KeywordScope.ALL && content.title.isBlank()) continue
             val texts = content.keywordTexts(scope).mapIndexed { index, text ->
@@ -58,11 +55,11 @@ class BlockedKeywordService(
                     }
                 }
             }
-            semanticMatcher
-                ?.checkBlockedPhrases(weightedText, keywords.map { it.keyword }, threshold)
-                ?.forEach { (phrase, similarity) -> matchedInfos.add(MatchedKeywordInfo(phrase, similarity)) }
+            semanticMatcher.checkBlockedPhrases(weightedText, phrases, threshold).forEach { (phrase, similarity) ->
+                matchedInfos.add(MatchedKeywordInfo(phrase, similarity))
+            }
         }
-        return Pair(matchedInfos.isNotEmpty(), matchedInfos)
+        return matchedInfos
     }
 
     suspend fun recordBlockedContent(

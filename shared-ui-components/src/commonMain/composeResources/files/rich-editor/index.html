@@ -232,9 +232,9 @@ quill.on('selection-change', range => {
 document.getElementById('undo').onclick = () => { quill.history.undo(); publish(); };
 document.getElementById('redo').onclick = () => { quill.history.redo(); publish(); };
 window.editorLoad = function(html) {
+  // 初次载入不把编辑器规范化的 HTML 当成用户修改回写草稿。
   quill.setContents(quill.clipboard.convert({ html: html || '<p><br></p>' }), 'silent');
   quill.history.clear();
-  publish();
   editorPrivateImages();
 };
 window.editorImage = function(url, width, height) {

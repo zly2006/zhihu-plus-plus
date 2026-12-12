@@ -104,7 +104,6 @@ kotlin {
                 implementation(libs.androidx.core.ktx)
                 implementation(libs.androidx.lifecycle.livedata.ktx)
                 implementation(libs.jetbrains.lifecycle.common)
-                implementation(libs.androidx.media)
                 implementation(libs.androidx.webkit)
                 implementation(libs.zxing.core)
                 implementation(libs.ktor.client.android)

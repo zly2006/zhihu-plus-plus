@@ -112,8 +112,6 @@ internal sealed interface RichEditorCommand {
     ) : RichEditorCommand
 }
 
-expect val isRichEditorSupported: Boolean
-
 @Composable
 expect fun WriteContentRichEditor(
     state: RichEditorState,

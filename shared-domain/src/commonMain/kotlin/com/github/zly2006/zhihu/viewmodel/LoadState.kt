@@ -22,9 +22,10 @@ sealed interface LoadState<out T> {
     data object Loading : LoadState<Nothing>
 
     class Failed(
+        val retryable: Boolean = true,
         private val text: () -> String,
     ) : LoadState<Nothing> {
-        constructor(message: String) : this({ message })
+        constructor(message: String) : this(text = { message })
 
         val message: String get() = text()
     }

@@ -17,15 +17,15 @@
 
 //! AIGC 投票后端服务。
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use axum::extract::{Path as AxumPath, Request, State};
-use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -35,6 +35,10 @@ use sha2::{Digest, Sha256};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgPool, Postgres, Row, Transaction};
 
+use tokio::sync::OnceCell;
+
+mod external_aigc;
+
 const CREDIT_CAP: i64 = 5;
 const INITIAL_CREDIT: i64 = 1;
 const READS_PER_CREDIT: i64 = 20;
@@ -42,13 +46,6 @@ const MIN_READ_DURATION_MS: i64 = 15_000;
 const MIN_READ_SCROLL_RATIO: f64 = 0.25;
 const MIN_FLAG_DURATION_MS: i64 = 15_000;
 const MIN_FLAG_SCROLL_DEPTH: f64 = 0.25;
-const EXTERNAL_AIGC_SOURCE: &str = "zhihuai";
-const EXTERNAL_AIGC_BASE_URL: &str = "https://zhihuai.sx349.xyz";
-const EXTERNAL_AIGC_RESPONSE_WAIT_MILLIS: u64 = 500;
-const EXTERNAL_AIGC_BACKGROUND_TIMEOUT_MILLIS: u64 = 5_000;
-const EXTERNAL_AIGC_LEADERBOARD_REFRESH_INTERVAL_SECONDS: i64 = 300;
-static EXTERNAL_AIGC_LEADERBOARD_REFRESH_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
-static EXTERNAL_AIGC_LEADERBOARD_LAST_REFRESH_ATTEMPT_AT: AtomicI64 = AtomicI64::new(0);
 
 #[derive(Clone)]
 pub struct AppState {
@@ -85,7 +82,7 @@ impl AppState {
 pub fn parse_credit_bypass_voters(value: &str) -> HashSet<String> {
     value
         .split(',')
-        .filter_map(|item| normalize_identity_token(item))
+        .filter_map(normalize_identity_token)
         .collect()
 }
 
@@ -280,18 +277,30 @@ pub fn app(state: AppState) -> Router {
 async fn browser_cors(request: Request, next: Next) -> Response {
     let origin = request.headers().get(header::ORIGIN).cloned();
     let allowed = origin.as_ref().is_some_and(|value| {
-        matches!(value.to_str(), Ok("https://zly2006.github.io" | "http://127.0.0.1:8080"))
+        matches!(
+            value.to_str(),
+            Ok("https://zly2006.github.io" | "http://127.0.0.1:8080")
+        )
     });
     let preflight = request.method() == Method::OPTIONS
-        && request.headers().contains_key(header::ACCESS_CONTROL_REQUEST_METHOD);
+        && request
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_REQUEST_METHOD);
     if preflight {
-        let method_allowed = request.headers().get(header::ACCESS_CONTROL_REQUEST_METHOD)
+        let method_allowed = request
+            .headers()
+            .get(header::ACCESS_CONTROL_REQUEST_METHOD)
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| matches!(value, "GET" | "POST"));
-        let headers_allowed = request.headers().get(header::ACCESS_CONTROL_REQUEST_HEADERS)
-            .map(|value| value.to_str().is_ok_and(|text| text.split(',').all(|name| {
-                name.trim().eq_ignore_ascii_case("content-type")
-            })))
+        let headers_allowed = request
+            .headers()
+            .get(header::ACCESS_CONTROL_REQUEST_HEADERS)
+            .map(|value| {
+                value.to_str().is_ok_and(|text| {
+                    text.split(',')
+                        .all(|name| name.trim().eq_ignore_ascii_case("content-type"))
+                })
+            })
             .unwrap_or(true);
         if !allowed || !method_allowed || !headers_allowed {
             return StatusCode::FORBIDDEN.into_response();
@@ -302,13 +311,21 @@ async fn browser_cors(request: Request, next: Next) -> Response {
     } else {
         next.run(request).await
     };
-    response.headers_mut().append(header::VARY, HeaderValue::from_static("Origin"));
+    response
+        .headers_mut()
+        .append(header::VARY, HeaderValue::from_static("Origin"));
     if allowed {
         let headers = response.headers_mut();
         headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin.unwrap());
         if preflight {
-            headers.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST"));
-            headers.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("Content-Type"));
+            headers.insert(
+                header::ACCESS_CONTROL_ALLOW_METHODS,
+                HeaderValue::from_static("GET, POST"),
+            );
+            headers.insert(
+                header::ACCESS_CONTROL_ALLOW_HEADERS,
+                HeaderValue::from_static("Content-Type"),
+            );
         }
     }
     response
@@ -515,7 +532,7 @@ impl MemoryData {
                 flag_voter_from_identity(&record.voter, record.created_at, record.credit_bypassed)
             })
             .collect::<Vec<_>>();
-        voters.sort_by(|left, right| right.created_at.cmp(&left.created_at));
+        voters.sort_by_key(|voter| Reverse(voter.created_at));
         voters.truncate(10);
         voters
     }
@@ -712,6 +729,7 @@ impl VoteStore for MemoryVoteStore {
 
 struct PostgresVoteStore {
     pool: PgPool,
+    external_client: OnceCell<reqwest::Client>,
     credit_bypass_voters: HashSet<String>,
 }
 
@@ -727,6 +745,7 @@ impl PostgresVoteStore {
         initialize_postgres_schema(&pool).await?;
         Ok(Self {
             pool,
+            external_client: OnceCell::new(),
             credit_bypass_voters: normalize_identity_tokens(credit_bypass_voters),
         })
     }
@@ -757,15 +776,17 @@ impl VoteStore for PostgresVoteStore {
             }
             let content_hash = sha256_hex(&event.content_html);
 
-            upsert_content_snapshot_fields_tx(
+            upsert_content_snapshot_tx(
                 &mut tx,
-                &event.content_type,
-                &event.content_id,
-                &content_hash,
-                event.content_updated_at,
-                &event.title,
-                &event.author_hash,
-                &event.content_html,
+                ContentSnapshot {
+                    content_type: &event.content_type,
+                    content_id: &event.content_id,
+                    content_hash: &content_hash,
+                    content_updated_at: event.content_updated_at,
+                    title: &event.title,
+                    author_hash: &event.author_hash,
+                    content_html: &event.content_html,
+                },
             )
             .await?;
 
@@ -830,8 +851,19 @@ impl VoteStore for PostgresVoteStore {
 
         let already_flagged =
             has_existing_flag_tx(&mut tx, &request.voter.id, &content_type, &content_id).await?;
-        upsert_content_snapshot_tx(&mut tx, &content_type, &content_id, &content_hash, &request)
-            .await?;
+        upsert_content_snapshot_tx(
+            &mut tx,
+            ContentSnapshot {
+                content_type: &content_type,
+                content_id: &content_id,
+                content_hash: &content_hash,
+                content_updated_at: request.content_updated_at,
+                title: &request.title,
+                author_hash: &request.author_hash,
+                content_html: &request.content_html,
+            },
+        )
+        .await?;
 
         if !already_flagged {
             if !credit_bypass_available {
@@ -904,8 +936,7 @@ impl VoteStore for PostgresVoteStore {
         )
         .await?;
         tx.commit().await?;
-        response.external_source =
-            refresh_and_load_external_aigc_stats(&self.pool, &content_type, &content_id).await;
+        response.external_source = self.external_aigc_stats(&content_type, &content_id).await;
 
         Ok(response)
     }
@@ -948,8 +979,7 @@ impl VoteStore for PostgresVoteStore {
         let count = flag_count_tx(&mut tx, &content_type, &content_id).await?;
         let voters = flag_voters_tx(&mut tx, &content_type, &content_id).await?;
         tx.commit().await?;
-        let external_source =
-            refresh_and_load_external_aigc_stats(&self.pool, &content_type, &content_id).await;
+        let external_source = self.external_aigc_stats(&content_type, &content_id).await;
 
         Ok(AigcFlagStatusResponse {
             my_flagged,
@@ -1125,35 +1155,20 @@ async fn apply_credit_progress_tx(
     Ok(())
 }
 
-async fn upsert_content_snapshot_tx(
-    tx: &mut Transaction<'_, Postgres>,
-    content_type: &str,
-    content_id: &str,
-    content_hash: &str,
-    request: &AigcFlagRequest,
-) -> Result<(), ServiceError> {
-    upsert_content_snapshot_fields_tx(
-        tx,
-        content_type,
-        content_id,
-        content_hash,
-        request.content_updated_at,
-        &request.title,
-        &request.author_hash,
-        &request.content_html,
-    )
-    .await
+/// 阅读和标记提交相同的内容快照，直接借用请求字段，不复制正文。
+struct ContentSnapshot<'a> {
+    content_type: &'a str,
+    content_id: &'a str,
+    content_hash: &'a str,
+    content_updated_at: i64,
+    title: &'a str,
+    author_hash: &'a str,
+    content_html: &'a str,
 }
 
-async fn upsert_content_snapshot_fields_tx(
+async fn upsert_content_snapshot_tx(
     tx: &mut Transaction<'_, Postgres>,
-    content_type: &str,
-    content_id: &str,
-    content_hash: &str,
-    content_updated_at: i64,
-    title: &str,
-    author_hash: &str,
-    content_html: &str,
+    snapshot: ContentSnapshot<'_>,
 ) -> Result<(), ServiceError> {
     sqlx::query(
         r#"
@@ -1177,13 +1192,13 @@ async fn upsert_content_snapshot_fields_tx(
             content_html = EXCLUDED.content_html
         "#,
     )
-    .bind(content_type)
-    .bind(content_id)
-    .bind(content_hash)
-    .bind(content_updated_at)
-    .bind(title)
-    .bind(author_hash)
-    .bind(content_html)
+    .bind(snapshot.content_type)
+    .bind(snapshot.content_id)
+    .bind(snapshot.content_hash)
+    .bind(snapshot.content_updated_at)
+    .bind(snapshot.title)
+    .bind(snapshot.author_hash)
+    .bind(snapshot.content_html)
     .bind(now_epoch_seconds())
     .execute(&mut **tx)
     .await?;
@@ -1297,315 +1312,6 @@ async fn flag_voters_tx(
             })
         })
         .collect()
-}
-
-/// 从 zhihuai.sx349.xyz 解析到的单条内容投票统计。
-#[derive(Debug, Clone, Deserialize, Serialize)]
-struct ExternalAigcContentStats {
-    #[serde(default)]
-    content_type: String,
-    #[serde(default)]
-    content_id: String,
-    #[serde(default)]
-    total_votes: i64,
-    #[serde(default)]
-    voter_count: i64,
-    #[serde(default)]
-    total_downvotes: i64,
-    #[serde(default)]
-    downvoter_count: i64,
-}
-
-/// 从 zhihuai.sx349.xyz 榜单文件解析到的内容列表。
-#[derive(Debug, Deserialize)]
-struct ExternalAigcLeaderboard {
-    #[serde(default)]
-    content: Vec<ExternalAigcContentStats>,
-}
-
-/// 每次查询都启动当前内容外部源刷新；最多等 500ms，超时则读缓存并让后台继续更新。
-async fn refresh_and_load_external_aigc_stats(
-    pool: &PgPool,
-    content_type: &str,
-    content_id: &str,
-) -> Option<ExternalAigcSource> {
-    match refresh_external_aigc_stats(pool, content_type, content_id).await {
-        Ok(Some(source)) => Some(source),
-        _ => cached_external_aigc_stats(pool, content_type, content_id)
-            .await
-            .ok()
-            .flatten(),
-    }
-}
-
-/// 刷新当前内容的 zhihuai 统计，同时异步缓存 24 小时榜和历史总榜数据。
-async fn refresh_external_aigc_stats(
-    pool: &PgPool,
-    content_type: &str,
-    content_id: &str,
-) -> Result<Option<ExternalAigcSource>, ServiceError> {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_millis(
-            EXTERNAL_AIGC_BACKGROUND_TIMEOUT_MILLIS,
-        ))
-        .build()
-        .map_err(|error| ServiceError::internal(error.to_string()))?;
-    let refreshed_at = now_epoch_seconds();
-
-    let mut current_refresh = spawn_external_aigc_content_cache_refresh(
-        pool.clone(),
-        client.clone(),
-        content_type.to_string(),
-        content_id.to_string(),
-        refreshed_at,
-    );
-    spawn_external_aigc_leaderboard_cache_refresh(pool.clone(), client, refreshed_at);
-
-    match tokio::time::timeout(
-        Duration::from_millis(EXTERNAL_AIGC_RESPONSE_WAIT_MILLIS),
-        &mut current_refresh,
-    )
-    .await
-    {
-        Ok(Ok(result)) => result,
-        _ => Ok(None),
-    }
-}
-
-/// 后台刷新当前内容的 zhihuai 统计；调用方可以只短暂等待，超时后任务仍继续写缓存。
-fn spawn_external_aigc_content_cache_refresh(
-    pool: PgPool,
-    client: reqwest::Client,
-    content_type: String,
-    content_id: String,
-    refreshed_at: i64,
-) -> tokio::task::JoinHandle<Result<Option<ExternalAigcSource>, ServiceError>> {
-    tokio::spawn(async move {
-        refresh_external_aigc_content_cache(
-            &pool,
-            &client,
-            &content_type,
-            &content_id,
-            refreshed_at,
-        )
-        .await
-    })
-}
-
-/// 请求 zhihuai 当前内容统计并写入本地缓存；外部源失败时由调用方回退读取旧缓存。
-async fn refresh_external_aigc_content_cache(
-    pool: &PgPool,
-    client: &reqwest::Client,
-    content_type: &str,
-    content_id: &str,
-    refreshed_at: i64,
-) -> Result<Option<ExternalAigcSource>, ServiceError> {
-    if let Ok(stats) = fetch_external_aigc_content_stats(client, content_type, content_id).await {
-        let source = stats.to_source_with_identity(content_type, content_id, refreshed_at);
-        upsert_external_aigc_cache(pool, &source, &stats).await?;
-        return Ok(Some(source));
-    }
-    Ok(None)
-}
-
-/// 后台刷新 zhihuai 24 小时榜和历史总榜缓存；失败不影响当前内容投票状态返回。
-fn spawn_external_aigc_leaderboard_cache_refresh(
-    pool: PgPool,
-    client: reqwest::Client,
-    refreshed_at: i64,
-) {
-    let last_attempt = EXTERNAL_AIGC_LEADERBOARD_LAST_REFRESH_ATTEMPT_AT.load(Ordering::Relaxed);
-    if refreshed_at - last_attempt < EXTERNAL_AIGC_LEADERBOARD_REFRESH_INTERVAL_SECONDS {
-        return;
-    }
-    if EXTERNAL_AIGC_LEADERBOARD_REFRESH_IN_FLIGHT
-        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
-        .is_err()
-    {
-        return;
-    }
-    EXTERNAL_AIGC_LEADERBOARD_LAST_REFRESH_ATTEMPT_AT.store(refreshed_at, Ordering::Relaxed);
-    tokio::spawn(async move {
-        let _ = refresh_external_aigc_leaderboard_cache(&pool, &client, refreshed_at).await;
-        EXTERNAL_AIGC_LEADERBOARD_REFRESH_IN_FLIGHT.store(false, Ordering::Release);
-    });
-}
-
-/// 将 zhihuai 榜单批量写入缓存表；调用方负责决定是否阻塞当前请求。
-async fn refresh_external_aigc_leaderboard_cache(
-    pool: &PgPool,
-    client: &reqwest::Client,
-    refreshed_at: i64,
-) -> Result<(), ServiceError> {
-    for path in ["/data/rolling24h.json", "/data/alltime.json"] {
-        if let Ok(leaderboard) = fetch_external_aigc_leaderboard(&client, path).await {
-            for stats in leaderboard.content {
-                if stats.content_type.is_blank() || stats.content_id.is_blank() {
-                    continue;
-                }
-                let source = stats.to_source(refreshed_at);
-                upsert_external_aigc_cache(pool, &source, &stats).await?;
-            }
-        }
-    }
-
-    Ok(())
-}
-
-/// 调用 zhihuai resolve 接口，获取当前内容的外部投票统计。
-async fn fetch_external_aigc_content_stats(
-    client: &reqwest::Client,
-    content_type: &str,
-    content_id: &str,
-) -> Result<ExternalAigcContentStats, ServiceError> {
-    let response = client
-        .get(format!("{EXTERNAL_AIGC_BASE_URL}/api/v1/resolve"))
-        .query(&[("content_type", content_type), ("content_id", content_id)])
-        .send()
-        .await
-        .map_err(|error| ServiceError::internal(error.to_string()))?;
-    if !response.status().is_success() {
-        return Err(ServiceError::internal(format!(
-            "external AIGC source returned {}",
-            response.status()
-        )));
-    }
-    response
-        .json()
-        .await
-        .map_err(|error| ServiceError::internal(error.to_string()))
-}
-
-/// 读取 zhihuai 的榜单 JSON，用于把榜单内容批量写入本地缓存。
-async fn fetch_external_aigc_leaderboard(
-    client: &reqwest::Client,
-    path: &str,
-) -> Result<ExternalAigcLeaderboard, ServiceError> {
-    let response = client
-        .get(format!("{EXTERNAL_AIGC_BASE_URL}{path}"))
-        .send()
-        .await
-        .map_err(|error| ServiceError::internal(error.to_string()))?;
-    if !response.status().is_success() {
-        return Err(ServiceError::internal(format!(
-            "external AIGC leaderboard returned {}",
-            response.status()
-        )));
-    }
-    response
-        .json()
-        .await
-        .map_err(|error| ServiceError::internal(error.to_string()))
-}
-
-/// 将 zhihuai 当前内容或榜单统计写入本地缓存表。
-async fn upsert_external_aigc_cache(
-    pool: &PgPool,
-    source: &ExternalAigcSource,
-    raw: &ExternalAigcContentStats,
-) -> Result<(), ServiceError> {
-    sqlx::query(
-        r#"
-        INSERT INTO external_aigc_content_cache (
-            source,
-            content_type,
-            content_id,
-            total_votes,
-            voter_count,
-            total_downvotes,
-            downvoter_count,
-            refreshed_at,
-            raw_json
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
-        ON CONFLICT(source, content_type, content_id) DO UPDATE SET
-            total_votes = EXCLUDED.total_votes,
-            voter_count = EXCLUDED.voter_count,
-            total_downvotes = EXCLUDED.total_downvotes,
-            downvoter_count = EXCLUDED.downvoter_count,
-            refreshed_at = EXCLUDED.refreshed_at,
-            raw_json = EXCLUDED.raw_json
-        "#,
-    )
-    .bind(&source.source)
-    .bind(&source.content_type)
-    .bind(&source.content_id)
-    .bind(source.total_votes)
-    .bind(source.voter_count)
-    .bind(source.total_downvotes)
-    .bind(source.downvoter_count)
-    .bind(source.refreshed_at)
-    .bind(serde_json::to_string(raw).map_err(|error| ServiceError::internal(error.to_string()))?)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-/// 外部源刷新失败时，从本地缓存读取最近一次 zhihuai 统计。
-async fn cached_external_aigc_stats(
-    pool: &PgPool,
-    content_type: &str,
-    content_id: &str,
-) -> Result<Option<ExternalAigcSource>, ServiceError> {
-    let row = sqlx::query(
-        r#"
-        SELECT
-            source,
-            content_type,
-            content_id,
-            total_votes,
-            voter_count,
-            total_downvotes,
-            downvoter_count,
-            refreshed_at
-        FROM external_aigc_content_cache
-        WHERE source = $1 AND content_type = $2 AND content_id = $3
-        "#,
-    )
-    .bind(EXTERNAL_AIGC_SOURCE)
-    .bind(content_type)
-    .bind(content_id)
-    .fetch_optional(pool)
-    .await?;
-
-    row.map(|row| {
-        Ok(ExternalAigcSource {
-            source: row.try_get("source")?,
-            content_type: row.try_get("content_type")?,
-            content_id: row.try_get("content_id")?,
-            total_votes: row.try_get("total_votes")?,
-            voter_count: row.try_get("voter_count")?,
-            total_downvotes: row.try_get("total_downvotes")?,
-            downvoter_count: row.try_get("downvoter_count")?,
-            refreshed_at: row.try_get("refreshed_at")?,
-        })
-    })
-    .transpose()
-}
-
-impl ExternalAigcContentStats {
-    /// 将榜单中的 zhihuai 统计转换成服务端响应使用的外部源结构。
-    fn to_source(&self, refreshed_at: i64) -> ExternalAigcSource {
-        self.to_source_with_identity(&self.content_type, &self.content_id, refreshed_at)
-    }
-
-    /// 将 zhihuai 统计转换成服务端响应结构；resolve 接口会从路径参数补齐内容标识。
-    fn to_source_with_identity(
-        &self,
-        content_type: &str,
-        content_id: &str,
-        refreshed_at: i64,
-    ) -> ExternalAigcSource {
-        ExternalAigcSource {
-            source: EXTERNAL_AIGC_SOURCE.to_string(),
-            content_type: content_type.to_string(),
-            content_id: content_id.to_string(),
-            total_votes: self.total_votes,
-            voter_count: self.voter_count,
-            total_downvotes: self.total_downvotes,
-            downvoter_count: self.downvoter_count,
-            refreshed_at,
-        }
-    }
 }
 
 fn apply_credit_progress_to_account(account: &mut ClientAccount, accepted_events: i64) {

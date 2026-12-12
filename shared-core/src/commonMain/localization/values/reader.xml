@@ -9,8 +9,8 @@
     <string name="github_project">GitHub project</string>
     <string name="community_credits">Contributors &amp; testers</string>
     <string name="community_credits_description">Recognizing the people who open PRs and report issues</string>
-    <string name="community_credits_pr">Patch Workshop · PR</string>
-    <string name="community_credits_issues">Bug Squad · Issue</string>
+    <string name="community_credits_pr">PRs</string>
+    <string name="community_credits_issues">Issues</string>
     <string name="community_credits_date">Snapshot generated %1$s (UTC)</string>
     <string name="community_credits_scope">Counts public PRs and issues opened in this project's GitHub repository, regardless of status. Comments, reviews, and bots do not count.</string>
     <string name="community_credits_rank">Rank %1$d</string>
@@ -120,23 +120,15 @@
     <string name="segment_unlike_failed">Could not unlike: %1$s</string>
     <string name="download_image">Download image</string>
     <string name="open_highlight">Open highlighted passage: %1$s</string>
-    <string name="sentence_embeddings_summary">Computes sentence embeddings.</string>
-    <string name="tokenizer_summary">Hugging Face tokenizer.</string>
-    <string name="rust_jni_summary">Rust JNI bindings.</string>
-    <string name="rust_bytes_summary">Byte buffers for Rust.</string>
-    <string name="rust_serde_summary">Serialization framework for Rust.</string>
-    <string name="rust_json_summary">JSON serialization for Rust.</string>
     <string name="license_load_failed">Could not load licenses</string>
     <string name="no_licenses">No license entries</string>
     <string name="no_licenses_description">The license manifest in this build contains no third-party components.</string>
-    <string name="full_variant_components">Full-edition components</string>
     <string name="open_project_homepage">Open project homepage</string>
     <string name="close">Close</string>
     <string name="sent_to_computer">Sent to your computer. Use the latest browser extension (v%1$s) to open it. If nothing happens, check that your computer browser is signed in to the same Zhihu account as your phone.</string>
     <string name="send_to_computer_failed">Could not send to your computer. Check your sign-in and network connection, then retry.</string>
     <string name="view_blocklist">View blocklist rules</string>
     <string name="exported_to">Exported to %1$s</string>
-    <string name="web_qr_unavailable">QR-code sign-in is not supported on the web</string>
     <string name="blocklist_download_requested">Requested browser download of zhihupp_blocklist.json</string>
     <string name="font_selected">Font selected. Reopen the article to apply it.</string>
     <string name="choose">Choose</string>
@@ -148,12 +140,10 @@
     <string name="unknown_error">Unknown error</string>
     <string name="github_access_limited">GitHub access is limited (HTTP %1$d). Enter a GitHub token below and retry.</string>
     <string name="server_http_error">The server returned HTTP %1$d %2$s</string>
-    <string name="download_url_missing">The download URL is empty</string>
     <string name="apk_save_failed">Could not save the installation package</string>
     <string name="apk_missing">The installation package was removed. Download it again.</string>
     <string name="release_download_missing">No APK or Quark Drive download link was found in this release</string>
     <string name="version_metadata_missing">The generated version information zhihu-version.txt is missing</string>
-    <string name="apk_install_unavailable">Installing APK updates is not supported on %1$s</string>
     <string name="license_manifest_missing">The generated license manifest aboutlibraries.json is missing</string>
     <string name="license_manifest_invalid">The license manifest format is invalid</string>
     <string name="license_manifest_parse_failed">Could not parse the license manifest</string>
@@ -161,6 +151,4 @@
     <string name="license_http_error">%1$s (HTTP %2$d)</string>
     <string name="selected_file_unreadable">Could not read the selected file</string>
     <string name="font_file_save_failed">Could not save the selected font file</string>
-    <string name="export_encode_failed">Could not encode the export</string>
-    <string name="export_write_failed">Could not write the export file</string>
 </resources>

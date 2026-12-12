@@ -85,6 +85,8 @@ import com.github.zly2006.zhihu.viewmodel.feed.OnlineHistoryViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private enum class HistoryPanel { Actions, Clear, Delete, Disable }
+
 const val ONLINE_HISTORY_OVERFLOW_TAG = "online_history_overflow"
 const val ONLINE_HISTORY_BACK_TAG = "online_history_back"
 const val ONLINE_HISTORY_GUEST_TAG = "online_history_guest"
@@ -121,10 +123,7 @@ fun OnlineHistoryScreen(
                 restore = { it.toSet() },
             ),
         ) { mutableStateOf(emptySet()) }
-        var showActions by remember(account.login, account.id, accountClient) { mutableStateOf(false) }
-        var showClear by remember(account.login, account.id, accountClient) { mutableStateOf(false) }
-        var showDelete by remember(account.login, account.id, accountClient) { mutableStateOf(false) }
-        var showDisable by remember(account.login, account.id, accountClient) { mutableStateOf(false) }
+        var panel by remember(account.login, account.id, accountClient) { mutableStateOf<HistoryPanel?>(null) }
         var deleting by remember(account.login, account.id, accountClient) { mutableStateOf(false) }
         var clearing by remember(account.login, account.id, accountClient) { mutableStateOf(false) }
         val busy = deleting || clearing || model.isChangingRecording
@@ -138,20 +137,13 @@ fun OnlineHistoryScreen(
                 model.recordingEnabled &&
                 !selectionMode &&
                 !busy &&
-                !showActions &&
-                !showClear &&
-                !showDelete &&
-                !showDisable,
+                panel == null,
         )
 
         if (isActive && account.login && model.recordingEnabled) {
             RegisterReadingQueueSource(sourceId = "history:online", items = model.displayItems)
         }
         LaunchedEffect(account.login, account.id, accountClient) {
-            showActions = false
-            showClear = false
-            showDelete = false
-            showDisable = false
             if (account.login) {
                 model.loadFor(environment, account.id)
                 try {
@@ -173,18 +165,10 @@ fun OnlineHistoryScreen(
             selectionMode = false
             selectedKeys = emptySet()
         }
-        PlatformBackHandler(enabled = isActive && selectionMode && !showActions && !showClear && !showDelete && !showDisable && !busy, onBack = exitSelection)
+        PlatformBackHandler(enabled = isActive && selectionMode && panel == null && !busy, onBack = exitSelection)
         LaunchedEffect(scrollToTopTrigger, isActive) {
-            val action = topLevelReselectAction(
-                triggerDelta = scrollToTopTrigger - cachedScrollToTopTrigger,
-                isAtTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0,
-            )
             if (isActive && account.login && model.recordingEnabled && !selectionMode && !busy) {
-                when (action) {
-                    TopLevelReselectAction.Refresh -> model.refresh(environment)
-                    TopLevelReselectAction.ScrollToTop -> listState.animateScrollToItem(0)
-                    null -> {}
-                }
+                listState.handleTabReselect(scrollToTopTrigger - cachedScrollToTopTrigger) { model.refresh(environment) }
             }
             cachedScrollToTopTrigger = scrollToTopTrigger
         }
@@ -202,34 +186,33 @@ fun OnlineHistoryScreen(
                         selectedKeys = emptySet()
                     }, enabled = !busy && model.recordingEnabled)
                     AppMoreMenu(
-                        expanded = isActive && showActions,
-                        onExpand = { showActions = true },
-                        onDismissRequest = { showActions = false },
+                        expanded = isActive && panel == HistoryPanel.Actions,
+                        onExpand = { panel = HistoryPanel.Actions },
+                        onDismissRequest = { if (panel == HistoryPanel.Actions) panel = null },
                         contentDescription = AccountStrings.moreOptions,
                         modifier = Modifier.testTag(ONLINE_HISTORY_OVERFLOW_TAG),
                         menuModifier = Modifier.testTag("online_history_more_menu"),
                         enabled = !busy,
                     ) {
                         AppDropdownMenuItem(text = AccountStrings.historyViewLocalRecords, onClick = {
-                            showActions = false
+                            panel = null
                             openLocalHistory()
                         })
                         AppDropdownMenuItem(text = AccountStrings.historyBulkDelete, enabled = !busy && model.recordingEnabled, onClick = {
-                            showActions = false
+                            panel = null
                             selectedKeys = emptySet()
                             selectionMode = true
                         })
                         AppDropdownMenuItem(text = AccountStrings.historyClear, enabled = model.recordingEnabled, onClick = {
-                            showActions = false
-                            showClear = true
+                            panel = HistoryPanel.Clear
                         })
                         AppDropdownMenuItem(
                             modifier = Modifier.testTag(HISTORY_RECORDING_TOGGLE_TAG),
                             text = if (model.recordingEnabled) AccountStrings.historyDisable else AccountStrings.historyEnable,
                             onClick = {
-                                showActions = false
+                                panel = null
                                 if (model.recordingEnabled) {
-                                    showDisable = true
+                                    panel = HistoryPanel.Disable
                                 } else {
                                     scope.launch {
                                         try {
@@ -254,7 +237,7 @@ fun OnlineHistoryScreen(
                             visibleKeys.size,
                             allSelected,
                             onSelectAll = { selectedKeys = if (allSelected) selectedKeys - visibleKeys else selectedKeys + visibleKeys },
-                            onDelete = { showDelete = true },
+                            onDelete = { panel = HistoryPanel.Delete },
                             enabled = !busy,
                         )
                     }
@@ -363,7 +346,7 @@ fun OnlineHistoryScreen(
                 }
             }
         }
-        if (isActive && showDisable) {
+        if (isActive && panel == HistoryPanel.Disable) {
             AppDialog(
                 title = AccountStrings.historyConfirmDisable,
                 summary = AccountStrings.historyDisableSummary,
@@ -371,10 +354,10 @@ fun OnlineHistoryScreen(
                 dismissText = AccountStrings.cancel,
                 destructive = true,
                 confirmEnabled = !busy,
-                onDismissRequest = { showDisable = false },
-                onDismiss = { showDisable = false },
+                onDismissRequest = { panel = null },
+                onDismiss = { panel = null },
                 onConfirm = {
-                    showDisable = false
+                    panel = null
                     scope.launch {
                         try {
                             if (model.setRecordingEnabled(environment, false)) {
@@ -390,7 +373,7 @@ fun OnlineHistoryScreen(
                 },
             )
         }
-        if (isActive && showClear) {
+        if (isActive && panel == HistoryPanel.Clear) {
             AppDialog(
                 title = AccountStrings.historyConfirmClearTitle,
                 summary = AccountStrings.historyClearSummary,
@@ -398,10 +381,10 @@ fun OnlineHistoryScreen(
                 dismissText = AccountStrings.notNow,
                 destructive = true,
                 confirmEnabled = !busy,
-                onDismissRequest = { showClear = false },
-                onDismiss = { showClear = false },
+                onDismissRequest = { panel = null },
+                onDismiss = { panel = null },
                 onConfirm = {
-                    showClear = false
+                    panel = null
                     scope.launch {
                         clearing = true
                         try {
@@ -417,7 +400,7 @@ fun OnlineHistoryScreen(
                 },
             )
         }
-        if (isActive && showDelete) {
+        if (isActive && panel == HistoryPanel.Delete) {
             AppDialog(
                 title = AccountStrings.historyDeleteSelectedTitle(selectedKeys.size),
                 summary = AccountStrings.historyDeleteSelectedSummary,
@@ -425,10 +408,10 @@ fun OnlineHistoryScreen(
                 dismissText = AccountStrings.cancel,
                 destructive = true,
                 confirmEnabled = !busy && selectedKeys.isNotEmpty(),
-                onDismissRequest = { showDelete = false },
-                onDismiss = { showDelete = false },
+                onDismissRequest = { panel = null },
+                onDismiss = { panel = null },
                 onConfirm = {
-                    showDelete = false
+                    panel = null
                     val keys = selectedKeys
                     scope.launch {
                         deleting = true

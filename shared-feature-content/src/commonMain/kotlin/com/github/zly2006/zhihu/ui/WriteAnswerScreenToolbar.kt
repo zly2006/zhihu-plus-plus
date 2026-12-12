@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.github.zly2006.zhihu.editor.isImagePickerSupported
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppDimens
@@ -50,7 +49,6 @@ import com.github.zly2006.zhihu.ui.components.AppTopBar
 @Composable
 internal fun WriteAnswerTopBar(
     isDetecting: Boolean,
-    isLoadingExistingAnswer: Boolean,
     existingAnswerId: Long?,
     isSubmitting: Boolean,
     publishEnabled: Boolean,
@@ -63,7 +61,7 @@ internal fun WriteAnswerTopBar(
             Text(
                 text =
                     when {
-                        isDetecting || isLoadingExistingAnswer -> ContentStrings.checkingExistingAnswer
+                        isDetecting -> ContentStrings.checkingExistingAnswer
                         existingAnswerId != null -> ContentStrings.editAnswer
                         else -> ContentStrings.writeAnswer
                     },
@@ -119,26 +117,24 @@ internal fun ColumnScope.WriteAnswerActionToolbar(
         ) {
             AppIcon(Icons.Filled.Visibility, contentDescription = ContentStrings.preview)
         }
-        if (isImagePickerSupported) {
-            AppIconButton(
-                onClick = onInsertImage,
-                enabled = !isSubmitting && !isUploadingImage && editorAvailable,
-                modifier = Modifier
-                    .size(AppDimens.TouchTarget)
-                    .testTag(WRITE_ANSWER_FAB_IMAGE_TAG)
-                    .semantics { contentDescription = ContentStrings.insertImage },
-            ) {
-                if (isUploadingImage) {
-                    AppSpinner(modifier = Modifier, size = AppDimens.IconSizeCompact)
-                } else {
-                    AppIcon(Icons.Filled.Image, contentDescription = ContentStrings.insertImage)
-                }
+        AppIconButton(
+            onClick = onInsertImage,
+            enabled = !isSubmitting && !isUploadingImage && editorAvailable,
+            modifier = Modifier
+                .size(AppDimens.TouchTarget)
+                .testTag(WRITE_ANSWER_FAB_IMAGE_TAG)
+                .semantics { contentDescription = ContentStrings.insertImage },
+        ) {
+            if (isUploadingImage) {
+                AppSpinner(modifier = Modifier, size = AppDimens.IconSizeCompact)
+            } else {
+                AppIcon(Icons.Filled.Image, contentDescription = ContentStrings.insertImage)
             }
         }
         AppTextButton(
             text = ContentStrings.draft,
             onClick = onSaveDraft,
-            enabled = initialContentLoaded && !isSubmitting && !isUploadingImage && editorAvailable,
+            enabled = initialContentLoaded && hasContent && !isSubmitting && !isUploadingImage && editorAvailable,
             modifier = Modifier
                 .widthIn(min = AppDimens.TouchTarget)
                 .testTag(WRITE_ANSWER_FAB_SAVE_TAG)

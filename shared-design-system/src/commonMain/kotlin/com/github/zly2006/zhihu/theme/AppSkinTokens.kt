@@ -84,7 +84,7 @@ data class AppSkinTokens(
 }
 
 /** 自定义容器色仍须保证 WCAG AA 文字对比度。 */
-internal fun readableContainerContentColor(container: Color, preferred: Color): Color {
+fun readableContainerContentColor(container: Color, preferred: Color): Color {
     val background = container.copy(alpha = 1f)
     val backgroundLuminance = background.luminance()
     val foregroundLuminance = preferred.compositeOver(background).luminance()

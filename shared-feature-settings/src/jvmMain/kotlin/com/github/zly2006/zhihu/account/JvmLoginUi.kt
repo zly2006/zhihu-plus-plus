@@ -43,16 +43,8 @@ import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-actual val supportedLoginMethods: List<LoginMethod> = listOf(
-    LoginMethod.Phone,
-    LoginMethod.Qr,
-    LoginMethod.Web,
-)
-
 @Composable
 internal actual fun LoginMethodReady(method: LoginMethod): Boolean = true
-
-actual val isLoginRiskControlSupported: Boolean = true
 
 actual val phoneLoginDeviceInfo: ZhihuPhoneLoginDeviceInfo
     get() {
@@ -81,14 +73,13 @@ actual fun decodePhoneLoginCaptchaImage(content: String) = runCatching {
 }.getOrNull()
 
 @Composable
-actual fun QrLoginPane(onLoginSuccess: (String) -> Unit) = AccountQrLoginPane(onLoginSuccess)
+actual fun QrLoginPane() = AccountQrLoginPane()
 
 @Composable
-actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
+actual fun WebLoginPane() {
     val store = rememberZhihuAccountStore()
     val owner = store.client
     val currentOwner = rememberUpdatedState(owner)
-    val loginSuccess = rememberUpdatedState(onLoginSuccess)
     key(owner) {
         val scope = rememberCoroutineScope()
         val initialCookies = remember { store.session.cookies + store.accountsState.value.guestCookies }
@@ -114,7 +105,6 @@ actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
                             try {
                                 if (store.login(owner, cookies.toMutableMap())) {
                                     store.reportLoginSuccess(store.client, store.session.username)
-                                    loginSuccess.value(store.session.username)
                                 }
                             } finally {
                                 isVerifying = false

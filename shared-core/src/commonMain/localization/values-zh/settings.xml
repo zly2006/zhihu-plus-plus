@@ -94,7 +94,7 @@
     <string name="expand">展开</string>
     <string name="content_deduplication">内容去重</string>
     <string name="smart_content_filter">启用智能内容过滤</string>
-    <string name="smart_content_filter_description">自动过滤首页展示超过2次但用户未点击的内容，减少重复推荐</string>
+    <string name="smart_content_filter_description">减少重复推荐，过滤已打开或展示超过 2 次仍未互动的内容。</string>
     <string name="filter_followed_users">过滤已关注用户内容</string>
     <string name="filter_followed_users_description">是否对已关注用户的内容也应用过滤规则。关闭此选项可确保关注用户的内容始终显示</string>
     <string name="requires_smart_filter">需先启用智能内容过滤</string>
@@ -119,7 +119,10 @@
     <string name="reverse_blocking">反向屏蔽</string>
     <string name="reverse_blocking_description">开启后，首页将只保留广告和付费内容，屏蔽其余所有内容（即“吃💩模式”）</string>
     <string name="maintenance">维护</string>
-    <string name="clear_exposure_records">清除曝光记录</string>
+    <string name="clear_expired_exposure">清理过期曝光记录</string>
+    <string name="clear_expired_exposure_description">仅清理首次展示已超过 7 天的记录。启动时也会自动清理，不影响阅读历史。</string>
+    <string name="expired_exposure_cleared">已清理过期曝光记录</string>
+    <string name="clear_exposure_records">清除全部曝光记录</string>
     <string name="clear_failed_detail">清除失败：%1$s</string>
     <string name="clear_exposure_description">重置智能过滤记下的展示次数，之前被过滤的重复内容可能重新出现</string>
     <string name="clear">清除</string>
@@ -128,7 +131,7 @@
     <string name="exposure_records_cleared">已清除曝光记录</string>
     <string name="cancel">取消</string>
     <string name="smart_filter_off">智能过滤已关闭</string>
-    <string name="smart_filter_off_description">开启“内容去重”里的智能内容过滤后，这里会统计被过滤的重复内容</string>
+    <string name="smart_filter_off_description">开启智能内容过滤后，可在这里查看重复展示统计。</string>
     <string name="filter_stats_failed">过滤统计加载失败</string>
     <string name="retry">重试</string>
     <string name="filter_statistics">过滤统计</string>
@@ -150,7 +153,7 @@
     <string name="webview_spacing_unavailable">%1$s% · 当前 WebView 正文不支持段间距设置，关闭 WebView 后可用。</string>
     <string name="math_font">公式字体</string>
     <string name="retry_math_font_download">重新下载公式字体</string>
-    <string name="math_font_pending">待实现，等待上游数学字体支持合并发布后接入。当前使用默认公式字体，已导入文件和选择记录保留。</string>
+    <string name="math_font_pending">当前使用默认公式字体，暂不支持更换。已导入的字体和选择记录会保留。</string>
     <string name="restore_typography_basic">仅恢复字号、行高和段间距。</string>
     <string name="typography_restored">已恢复默认排版</string>
     <string name="answer_page">回答页</string>
@@ -203,12 +206,14 @@
     <string name="startup_page">应用启动默认页面</string>
     <string name="startup_page_description">仅可选择已在底部导航栏中显示的页面。</string>
     <string name="startup_page_changed">已设置启动页：%1$s，重启后生效</string>
-    <string name="bottom_bar_tap_to_top">点击底部导航栏回到顶部/刷新</string>
-    <string name="bottom_bar_tap_to_top_description">点击底部导航栏当前页面按钮回到顶部，已在顶部时则刷新页面。双击可直接刷新。</string>
+    <string name="bottom_bar_tap_to_top">底栏回顶与刷新</string>
+    <string name="bottom_bar_tap_to_top_description">轻点当前页签回到顶部，已在顶部时刷新。双击直接刷新。</string>
     <string name="auto_hide_bottom_bar">滚动时自动隐藏底部导航栏</string>
     <string name="auto_hide_bottom_bar_description">上划时隐藏底部导航栏，下划时重新显示。</string>
     <string name="landscape_list_detail">横屏双栏布局</string>
-    <string name="back_and_sharing">返回与分享</string>
+    <string name="back_and_sharing">返回、评论与分享</string>
+    <string name="compact_comment_input">简洁评论输入</string>
+    <string name="compact_comment_input_description">隐藏账号选择和附加工具，不同步到想法。关闭后恢复原来的同步偏好。</string>
     <string name="no_animation">无动画</string>
     <string name="slide_transition">侧滑</string>
     <string name="page_transition">页面转场</string>
@@ -225,9 +230,8 @@
     <string name="recommendations_feed">推荐与信息流</string>
     <string name="recommendation_source">推荐来源</string>
     <string name="recommendation_algorithm">推荐算法</string>
-    <string name="browser_recommendations">Web 端推荐；浏览器不支持安卓推荐或后台抓取</string>
     <string name="recommendation_login">推荐内容时登录</string>
-    <string name="recommendation_login_description">获取推荐内容时携带登录凭证</string>
+    <string name="recommendation_login_description">关闭后只看访客网页推荐，不使用当前账号。重新开启后恢复所选推荐算法。</string>
     <string name="home_feed">首页信息流</string>
     <string name="show_feed_thumbnails">显示 Feed 卡片缩略图</string>
     <string name="auto_refresh_home">启动时自动刷新首页</string>
@@ -295,7 +299,6 @@
     <string name="not_logged_in">未登录</string>
     <string name="finish_verification_first">请先完成安全验证，再进行账号维护</string>
     <string name="logged_in_as">已登录 · @%1$s</string>
-    <string name="browser_login_prompt">请在登录页验证你的知乎账号</string>
     <string name="login_for_maintenance">登录或导入 Cookie 后可使用全部维护操作</string>
     <string name="browser_login_privacy">账号与登录凭据保存在当前站点的本地存储中。退出会删除当前账号，“删除应用”会清除全部已保存账号。同源脚本可能访问这些数据。</string>
     <string name="cookie_security_warning">Cookie 属于账号凭据，请勿向他人提供。</string>
@@ -304,10 +307,8 @@
     <string name="verifying_login">正在验证…</string>
     <string name="verify_login_failed">验证登录失败</string>
     <string name="login_valid">登录有效</string>
-    <string name="browser_login_unverified">未验证登录，请检查官网登录状态和标签页授权</string>
     <string name="login_invalid">登录无效，请重新登录或导入 Cookie</string>
     <string name="refresh_token">刷新 Token</string>
-    <string name="browser_no_mobile_token">浏览器不使用移动端 Token</string>
     <string name="refresh_token_description">重新签发当前账号的登录凭据</string>
     <string name="refresh_token_requires_login">登录或导入 Cookie 后才能刷新</string>
     <string name="refreshing_token">正在刷新…</string>
@@ -315,8 +316,6 @@
     <string name="refresh_succeeded">刷新成功</string>
     <string name="refresh_credentials_missing">缺少移动端刷新凭据时请重新登录；刚刚尝试过刷新时请稍后重试</string>
     <string name="import_cookie">导入 Cookie</string>
-    <string name="browser_manage_session">浏览器登录</string>
-    <string name="browser_session_cookie_description">打开登录页，使用扫码或已登录的知乎账号</string>
     <string name="import_cookie_description">使用自己的 Cookie 登录，导入前会先验证</string>
     <string name="verifying_cookie">正在验证 Cookie…</string>
     <string name="network_diagnostics">网络请求诊断</string>
@@ -334,7 +333,6 @@
     <string name="web_edition">网页版</string>
     <string name="web_update_channel">仅检查当前网站发布的版本，不使用 GitHub Token 或 Nightly 通道。</string>
     <string name="web_unpublished">开发版 / 未发布构建</string>
-    <string name="web_unpublished_description">当前页面没有生产构建标识，仅已发布的网站支持检查更新。</string>
     <string name="web_update_ready">版本 %1$s 的核心文件已下载并通过校验，尚未运行；可选资源按需加载。</string>
     <string name="web_reload_update">应用已下载更新</string>
     <string name="web_reload_confirmation">刷新页面以更新？</string>
@@ -445,7 +443,6 @@
     <string name="checking">检查中...</string>
     <string name="download_in_progress">下载中...</string>
     <string name="install_update">安装更新</string>
-    <string name="apk_install_unsupported">暂不支持安装 APK 更新</string>
     <string name="current_version">当前版本 %1$s</string>
     <string name="skip_version">跳过此版本</string>
     <string name="china_download_mirror">使用国内网盘加速下载</string>
@@ -546,12 +543,21 @@
     <string name="original_content_unavailable">%1$s\n原内容已不可用</string>
     <string name="delete_blocked_record">删除这条屏蔽记录</string>
     <string name="reading_playback">朗读与播放</string>
+    <string name="reading_engine">朗读引擎</string>
+    <string name="reading_engine_description">查看当前朗读状态、可用引擎和声音</string>
+    <string name="available_reading_engines">可用引擎与声音</string>
+    <string name="reading_engine_on_demand">首次朗读时加载</string>
+    <string name="reading_idle">未在朗读</string>
+    <string name="reading_initializing">正在准备朗读引擎</string>
+    <string name="reading_loading">正在加载朗读内容</string>
+    <string name="reading_failed">朗读失败</string>
+    <string name="reading_chunk_progress">%1$s · 第 %2$d 段，共 %3$d 段</string>
     <string name="read_aloud_preview">朗读预览</string>
     <string name="read_aloud_changes_note">更改在下次朗读时生效，不影响当前队列。</string>
     <string name="reading_template">当前朗读模板</string>
-    <string name="reading_template_description">大括号表示朗读时替换的动态内容，不包含条目过渡文本。</string>
-    <string name="reading_content">朗读内容</string>
-    <string name="reading_content_footer">用箭头调整朗读顺序；内容缺少标题、时间等字段时会自动跳过。</string>
+    <string name="reading_template_description">朗读时会把括号里的内容换成实际文字。这里不显示条目间的过渡语。</string>
+    <string name="reading_content">朗读内容与顺序</string>
+    <string name="reading_content_order_hint">用箭头调整朗读顺序。缺少标题、时间等内容时会自动跳过。</string>
     <string name="keep_readable_field">评论条数为 0，至少保留一项其他内容</string>
     <string name="publication_time">发布时间</string>
     <string name="publication_time_disabled">在“朗读内容”里勾选“发布时间”后，这些选项才会生效。</string>
@@ -632,7 +638,7 @@
     <string name="search_recommendation_description">选择 Web、Android、本地或混合推荐。</string>
     <string name="search_recommendation_login_description">获取推荐内容时是否带登录凭证。</string>
     <string name="search_quality_filter_description">选择不屏蔽、显示屏蔽规则或直接隐藏低质量内容。</string>
-    <string name="search_smart_filter_description">过滤重复出现但未点击内容。</string>
+    <string name="search_smart_filter_description">过滤已打开或多次展示仍未互动的内容。</string>
     <string name="search_followed_users_description">控制是否过滤已关注用户的内容。</string>
     <string name="search_keyword_blocking_description">按关键词过滤内容。</string>
     <string name="search_user_blocking_description">按用户过滤内容。</string>
@@ -658,8 +664,6 @@
     <string name="search_unread_badge_description">控制首页和账号入口的未读角标。</string>
     <string name="reset_read_records">重置已读记录</string>
     <string name="search_reset_read_records_description">清除首页公告与作者想法推送的已读记录，执行前需要确认。</string>
-    <string name="android_system_notifications_summary">仅本机当前登录账号，默认关闭；联网时至少每 15 分钟检查，并非实时推送。</string>
-    <string name="system_notifications_unsupported">此平台暂不支持系统通知，请在应用内通知页查看消息。</string>
     <string name="system_notifications">系统消息通知</string>
     <string name="system_notification_section">通知设置 / 系统消息通知</string>
     <string name="show_in_app_notifications">应用内显示</string>
@@ -697,10 +701,10 @@
         <item quantity="other">清除 %1$d 条曝光记录？</item>
     </plurals>
     <plurals name="filtered_duplicate_count">
-        <item quantity="other">已过滤 %1$d 条重复内容</item>
+        <item quantity="other">%1$d 条内容达到重复展示阈值</item>
     </plurals>
     <plurals name="exposure_statistics">
-        <item quantity="other">共记录 %1$d 条曝光，过滤率 %2$d%</item>
+        <item quantity="other">共记录 %1$d 条内容，达到阈值的占 %2$d%</item>
     </plurals>
     <plurals name="clear_blocked_count">
         <item quantity="other">清空 %1$d 条屏蔽记录？</item>

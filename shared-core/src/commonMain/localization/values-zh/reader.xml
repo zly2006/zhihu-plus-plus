@@ -9,8 +9,8 @@
     <string name="github_project">GitHub 项目地址</string>
     <string name="community_credits">贡献者与测试者</string>
     <string name="community_credits_description">感谢提交 PR 和报告问题的社区成员</string>
-    <string name="community_credits_pr">补丁工坊 · PR</string>
-    <string name="community_credits_issues">捉虫小队 · Issue</string>
+    <string name="community_credits_pr">代码贡献</string>
+    <string name="community_credits_issues">问题反馈</string>
     <string name="community_credits_date">快照生成于 %1$s（UTC）</string>
     <string name="community_credits_scope">统计在本项目 GitHub 仓库公开发起的 PR 与 Issue，不限状态，不计评论、评审或机器人记录。</string>
     <string name="community_credits_rank">第 %1$d 名</string>
@@ -120,23 +120,15 @@
     <string name="segment_unlike_failed">取消喜欢失败：%1$s</string>
     <string name="download_image">下载图片</string>
     <string name="open_highlight">打开划线片段：%1$s</string>
-    <string name="sentence_embeddings_summary">用于执行句子嵌入。</string>
-    <string name="tokenizer_summary">huggingface tokenizer</string>
-    <string name="rust_jni_summary">Rust JNI 绑定。</string>
-    <string name="rust_bytes_summary">Rust bytes 缓冲区库。</string>
-    <string name="rust_serde_summary">Rust 序列化框架。</string>
-    <string name="rust_json_summary">Rust JSON 序列化实现。</string>
     <string name="license_load_failed">许可证清单加载失败</string>
     <string name="no_licenses">没有许可证条目</string>
     <string name="no_licenses_description">这个构建的许可证清单里没有第三方组件。</string>
-    <string name="full_variant_components">Full 版本特有组件</string>
     <string name="open_project_homepage">打开项目主页</string>
     <string name="close">关闭</string>
     <string name="sent_to_computer">已发送到电脑。请使用最新版浏览器扩展（v%1$s）打开；如果长时间没反应，请检查电脑浏览器是否登录了与手机相同的知乎账号。</string>
     <string name="send_to_computer_failed">未能发送到电脑，请检查登录状态和网络后重试</string>
     <string name="view_blocklist">查看屏蔽规则</string>
     <string name="exported_to">已导出到 %1$s</string>
-    <string name="web_qr_unavailable">网页版不支持扫码登录</string>
     <string name="blocklist_download_requested">已请求浏览器下载 zhihupp_blocklist.json</string>
     <string name="font_selected">字体已设置，重新打开文章后生效</string>
     <string name="choose">选择</string>
@@ -148,12 +140,10 @@
     <string name="unknown_error">未知错误</string>
     <string name="github_access_limited">GitHub 访问受限（HTTP %1$d），可在下方填写 GitHub Token 后重试</string>
     <string name="server_http_error">服务器返回 HTTP %1$d %2$s</string>
-    <string name="download_url_missing">下载链接为空</string>
     <string name="apk_save_failed">无法保存安装包</string>
     <string name="apk_missing">安装包已被清理，请重新下载</string>
     <string name="release_download_missing">发布中未找到 APK 或夸克网盘下载链接</string>
     <string name="version_metadata_missing">没有找到构建时生成的版本信息 zhihu-version.txt</string>
-    <string name="apk_install_unavailable">%1$s 暂不支持 APK 更新安装</string>
     <string name="license_manifest_missing">没有找到构建时生成的许可证清单 aboutlibraries.json</string>
     <string name="license_manifest_invalid">许可证清单格式不正确</string>
     <string name="license_manifest_parse_failed">许可证清单解析失败</string>
@@ -161,6 +151,4 @@
     <string name="license_http_error">%1$s（HTTP %2$d）</string>
     <string name="selected_file_unreadable">无法读取所选文件</string>
     <string name="font_file_save_failed">无法保存所选字体文件</string>
-    <string name="export_encode_failed">无法编码导出内容</string>
-    <string name="export_write_failed">无法写入导出文件</string>
 </resources>

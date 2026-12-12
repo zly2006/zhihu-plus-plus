@@ -24,7 +24,6 @@
     <string name="more_options">更多选项</string>
     <string name="search_content">搜索正文</string>
     <string name="search_content_empty_hint">暂无搜索内容，请输入</string>
-    <string name="view_question">查看问题</string>
     <string name="webview_deprecated">WebView 渲染已弃用</string>
     <string name="webview_limitations">当前模式不支持正文查找定位与高亮、正文内划线喜欢与句子评论交互，以及电纸书翻页。普通评论、朗读、分享和双击仍可使用。请在“阅读与排版”关闭 WebView 后使用完整功能。</string>
     <string name="go_to_settings">去设置</string>
@@ -43,7 +42,6 @@
     <string name="stop_reading">停止朗读</string>
     <string name="upvoted">已赞同</string>
     <string name="not_upvoted">未赞同</string>
-    <string name="upvote_read_only">赞同（网页版只读）</string>
     <string name="upvote">赞同</string>
     <string name="comments">评论</string>
     <string name="saved">已收藏</string>
@@ -51,7 +49,6 @@
     <string name="manage_collections">管理收藏</string>
     <string name="downvoted">已反对</string>
     <string name="not_downvoted">未反对</string>
-    <string name="downvote_read_only">反对（网页版只读）</string>
     <string name="downvote">反对</string>
     <string name="previous_match">上一处</string>
     <string name="next_match">下一处</string>
@@ -63,7 +60,6 @@
     <string name="double_tap_help">选择以后双击回答时默认执行的动作。选择后会立即保存到设置，你也可以稍后在设置中修改。</string>
     <string name="double_tap_none">设为无操作</string>
     <string name="double_tap_upvote">设为点赞</string>
-    <string name="double_tap_upvote_read_only">设为点赞（网页版只读）</string>
     <string name="double_tap_comments">设为打开评论区</string>
     <string name="double_tap_immersive">设为开关沉浸式</string>
     <string name="collections">收藏夹</string>
@@ -93,7 +89,6 @@
     <string name="followed_topics">关注的话题</string>
     <string name="followed_questions">关注的问题</string>
     <string name="followed_collections">关注的收藏夹</string>
-    <string name="web_voting_read_only">网页版只支持查看票数，不能投票</string>
     <string name="next_answer">下一个回答</string>
     <string name="summarize_content">总结本文</string>
     <string name="generating_summary">正在生成总结...</string>
@@ -120,7 +115,6 @@
     <string name="export_article">导出文章</string>
     <string name="export_pdf">导出为 PDF</string>
     <string name="export_pdf_help">导出可选取文字的 PDF；分页和保存方式由平台决定。</string>
-    <string name="not_supported_yet">暂不支持</string>
     <string name="export_html">导出为 HTML</string>
     <string name="export_offline_images_help">图片随文件保存，可离线查看</string>
     <string name="export_image">导出为图片</string>
@@ -218,14 +212,11 @@
     <string name="rich_editor_closed">图文编辑器已关闭</string>
     <string name="editor_closed">编辑器已关闭</string>
     <string name="loading_rich_editor">正在加载图文编辑器</string>
-    <string name="rich_editor_not_supported">当前平台不支持图文富文本编辑，请使用 Markdown 模式</string>
-    <string name="jvm_rich_editor_not_supported">当前 JVM 编辑器不支持图文富文本编辑，请使用 Markdown 模式</string>
     <string name="pin_poll">想法投票</string>
     <string name="submitting_dots">提交中...</string>
     <string name="selected">已选</string>
     <string name="pin_load_failed">想法加载失败</string>
     <string name="like_failed_retry">点赞操作失败，请重试</string>
-    <string name="voters_load_failed">加载赞同者失败</string>
     <string name="vote_failed">投票失败</string>
     <string name="pause_reading">暂停朗读</string>
     <string name="resume_reading">继续朗读</string>
@@ -281,7 +272,6 @@
     <string name="collapse_description">收起简介</string>
     <string name="expand_description">展开简介</string>
     <string name="existing_answer_login_required">尚未登录，无法确认已有回答</string>
-    <string name="existing_answer_check_failed">无法确认已有回答，请重试加载草稿</string>
     <string name="existing_answer_state_missing">已有回答状态缺失，请重试加载草稿</string>
     <string name="preview_failed">生成预览失败</string>
     <string name="content_empty">内容为空</string>
@@ -290,6 +280,12 @@
     <string name="publish_result_missing">发布成功但返回缺少 data.result</string>
     <string name="publish_id_missing">发布成功但无法解析 publish.id</string>
     <string name="draft_saved">草稿已保存</string>
+    <string name="local_draft_read_only">本机草稿无法读取，原稿已保留。本次编辑不会保存在本机。</string>
+    <string name="answer_draft_conflict">本机与云端草稿不同，已暂停自动同步。当前显示本机内容。</string>
+    <string name="replace_cloud_draft">覆盖云端草稿？</string>
+    <string name="replace_cloud_draft_description">当前内容将替换云端草稿。取消后可以继续在本机编辑。</string>
+    <string name="replace_and_publish">覆盖并发布</string>
+    <string name="replace_and_save">覆盖并保存</string>
     <string name="published">发布成功</string>
     <string name="draft_saved_confirmation">已保存草稿</string>
     <string name="cloud_save_failed_local_kept">云端保存失败，内容仍保存在本机</string>
@@ -298,7 +294,6 @@
     <string name="image_inserted">图片已插入</string>
     <string name="unsupported_image_format">无法识别图片格式，已取消上传</string>
     <string name="insert_image_failed">插入图片失败</string>
-    <string name="cloud_draft_load_failed_retry">云端草稿未加载成功，请重试</string>
     <string name="cloud_draft_restored">已恢复云端草稿</string>
     <string name="cloud_draft_loaded">云端草稿已加载</string>
     <string name="existing_answer_load_failed_retry">已有回答未加载成功，请重试</string>
@@ -351,10 +346,8 @@
     <string name="question_published">问题已发布</string>
     <string name="question_publish_failed">发布问题失败</string>
     <string name="ask_question">提出问题</string>
-    <string name="publish_question">发布问题</string>
     <string name="publishing_ellipsis">发布中…</string>
     <string name="question_title_hint">问题标题（至少 5 个字）</string>
-    <string name="question_title">问题标题</string>
     <string name="optional_details">补充说明（可选）</string>
     <string name="question_details_hint">背景、条件与你的尝试……</string>
     <string name="question_detail_empty">问题详情为空</string>
@@ -446,8 +439,6 @@
         <item quantity="other">%1$d 票</item>
     </plurals>
     <string name="person_pin">%1$s的想法</string>
-    <string name="like_action_count">点赞 · %1$s</string>
-    <string name="comments_action_count">评论 · %1$s</string>
     <string name="open_log_error">打开日志失败: %1$s</string>
     <string name="follow_error">关注操作失败：%1$s</string>
     <string name="question_author">提问者 · %1$s</string>

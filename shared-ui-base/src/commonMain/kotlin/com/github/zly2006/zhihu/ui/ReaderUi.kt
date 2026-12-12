@@ -119,7 +119,9 @@ fun articleActionText(
 ): String =
     when (article.type) {
         ArticleType.Answer -> {
-            "https://www.zhihu.com/question/$questionId/answer/${article.id}\n${ReaderStrings.answerAttribution(title, authorName)}"
+            val parentId = questionId.takeIf { it > 0 } ?: article.questionId
+            val link = if (parentId > 0) "https://www.zhihu.com/question/$parentId/answer/${article.id}" else articleWebUrl(article)
+            "$link\n${ReaderStrings.answerAttribution(title, authorName)}"
         }
         ArticleType.Article -> {
             "https://zhuanlan.zhihu.com/p/${article.id}\n${ReaderStrings.articleAttribution(title, authorName)}"

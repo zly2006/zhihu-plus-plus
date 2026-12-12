@@ -42,7 +42,10 @@ internal class MacosWindowPlacement {
 
     fun restore(window: NSWindow) {
         val placement = saved ?: return
-        val workAreas = NSScreen.screens.filterIsInstance<NSScreen>().map { it.visibleFrame.toBounds() }.filter { it.isValid }
+        val workAreas = NSScreen.screens
+            .filterIsInstance<NSScreen>()
+            .map { it.visibleFrame.toBounds() }
+            .filter { it.isValid }
         val bounds = placement.bounds.fitToScreens(workAreas) ?: return
         normalBounds = bounds
         window.setFrame(CGRectMake(bounds.x, bounds.y, bounds.width, bounds.height), display = false)
@@ -69,9 +72,12 @@ internal class MacosWindowPlacement {
     }
 
     fun capture(window: NSWindow) {
-        if (inFullScreen || window.miniaturized ||
+        if (inFullScreen ||
+            window.miniaturized ||
             (window.styleMask and NSWindowStyleMaskFullScreen) != 0uL
-        ) return
+        ) {
+            return
+        }
         val zoomed = window.zoomed
         val bounds = if (zoomed) normalBounds ?: return else window.frame.toBounds()
         if (!bounds.isValid) return
@@ -83,7 +89,12 @@ internal class MacosWindowPlacement {
     }
 }
 
-private data class MacosWindowBounds(val x: Double, val y: Double, val width: Double, val height: Double) {
+private data class MacosWindowBounds(
+    val x: Double,
+    val y: Double,
+    val width: Double,
+    val height: Double,
+) {
     val isValid: Boolean
         get() = x.isFinite() && y.isFinite() && width.isFinite() && height.isFinite() && width > 0.0 && height > 0.0
 
@@ -98,10 +109,16 @@ private data class MacosWindowBounds(val x: Double, val y: Double, val width: Do
         val fittedWidth = minOf(width, screen.width)
         val fittedHeight = minOf(height, screen.height)
         return MacosWindowBounds(
-            x = if (intersecting == null) screen.x + (screen.width - fittedWidth) / 2
-            else x.coerceIn(screen.x, screen.x + (screen.width - fittedWidth)),
-            y = if (intersecting == null) screen.y + (screen.height - fittedHeight) / 2
-            else y.coerceIn(screen.y, screen.y + (screen.height - fittedHeight)),
+            x = if (intersecting == null) {
+                screen.x + (screen.width - fittedWidth) / 2
+            } else {
+                x.coerceIn(screen.x, screen.x + (screen.width - fittedWidth))
+            },
+            y = if (intersecting == null) {
+                screen.y + (screen.height - fittedHeight) / 2
+            } else {
+                y.coerceIn(screen.y, screen.y + (screen.height - fittedHeight))
+            },
             width = fittedWidth,
             height = fittedHeight,
         )
@@ -112,7 +129,10 @@ private fun CValue<CGRect>.toBounds(): MacosWindowBounds = useContents {
     MacosWindowBounds(origin.x, origin.y, size.width, size.height)
 }
 
-private data class SavedMacosWindowPlacement(val bounds: MacosWindowBounds, val zoomed: Boolean)
+private data class SavedMacosWindowPlacement(
+    val bounds: MacosWindowBounds,
+    val zoomed: Boolean,
+)
 
 private fun decodePlacement(value: String?): SavedMacosWindowPlacement? {
     val fields = value?.split(',') ?: return null

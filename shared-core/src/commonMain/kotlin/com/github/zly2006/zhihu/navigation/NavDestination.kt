@@ -21,6 +21,7 @@ import io.ktor.http.Url
 import io.ktor.util.PlatformUtils
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 sealed interface NavDestination
@@ -265,6 +266,10 @@ data class Article(
     val authorUrlToken: String = "",
     val questionId: Long = 0L,
 ) : NavDestination {
+    /** 只在点击时交给当前阅读实例，正文不进历史、存档和路由副本。 */
+    @Transient
+    var previewHtml: String? = null
+
     override fun hashCode(): Int = id.hashCode()
 
     override fun equals(other: Any?): Boolean = other is Article && other.id == id && other.type == type

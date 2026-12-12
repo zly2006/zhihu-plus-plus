@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -46,7 +45,6 @@ import com.github.zly2006.zhihu.editor.UnknownImageFormatException
 import com.github.zly2006.zhihu.editor.ZhihuAnswerDraftApi
 import com.github.zly2006.zhihu.editor.ZhihuImageUploadSource
 import com.github.zly2006.zhihu.editor.compileMdToZhihuHtml
-import com.github.zly2006.zhihu.editor.isImagePickerSupported
 import com.github.zly2006.zhihu.editor.rememberImagePickerLauncher
 import com.github.zly2006.zhihu.editor.uploadZhihuImage
 import com.github.zly2006.zhihu.editor.zhihuHtmlToEditorMarkdown
@@ -59,13 +57,11 @@ import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.ui.components.AppDialog
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppScaffold
-import com.github.zly2006.zhihu.ui.components.RichEditorState
 import com.github.zly2006.zhihu.ui.components.WriteContentPreviewSheet
-import com.github.zly2006.zhihu.ui.components.isRichEditorSupported
 import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
-import com.github.zly2006.zhihu.ui.components.replaceSelection
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
@@ -87,6 +83,8 @@ const val WRITE_ANSWER_FAB_PREVIEW_TAG = "WriteAnswerFabPreview"
 const val WRITE_ANSWER_FAB_IMAGE_TAG = "WriteAnswerFabImage"
 const val WRITE_ANSWER_FAB_SAVE_TAG = "WriteAnswerFabSave"
 
+private enum class AnswerSubmission { AutoSave, Save, Publish }
+
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
 fun WriteAnswerScreen(
@@ -105,38 +103,19 @@ fun WriteAnswerScreen(
     val accountClient = account.client
     val answerDraftApi = remember(accountClient) { ZhihuAnswerDraftApi(accountClient) }
     val draftKey = "creation.answer.${account.session.profile?.id.orEmpty()}.${destination.questionId}"
-    val content = remember(draftKey) {
-        val savedHtml = settings.getString("$draftKey.html", "")
-        TextFieldState(
-            initialText = if (!isRichEditorSupported && savedHtml.isNotBlank() && settings.getBoolean("$draftKey.rich", true)) {
-                zhihuHtmlToEditorMarkdown(savedHtml)
-            } else {
-                settings.getString(draftKey, "")
-            },
-            initialSelection = TextRange.Zero,
-        )
-    }
-    var tocEnabled by remember(draftKey) { mutableStateOf(settings.getBoolean("$draftKey.toc", false)) }
-    var richMode by remember(draftKey) {
-        mutableStateOf(
-            isRichEditorSupported &&
-                settings.getBoolean("$draftKey.rich", true) &&
-                (settings.getString("$draftKey.html", "").isNotBlank() || content.text.toString().isBlank()),
-        )
-    }
-    val richEditor = remember(draftKey) { RichEditorState(settings.getString("$draftKey.html", "")) }
+    val editor = remember(draftKey) { settings.readBatch { AnswerEditorState(this, draftKey) } }
+    val content = editor.content
+    val richEditor = editor.richEditor
     var isEditorConverting by remember(accountClient) { mutableStateOf(false) }
-    val hasContent by remember(draftKey) { derivedStateOf { if (richMode) richEditor.hasContent else content.text.toString().isNotBlank() } }
-    val editorAvailable by remember(draftKey) { derivedStateOf { !isEditorConverting && (!richMode || richEditor.isReady) } }
-    var initialContentLoaded by remember(draftKey, accountClient) { mutableStateOf(false) }
+    val hasContent by remember(draftKey) { derivedStateOf { if (editor.richMode) richEditor.hasContent else content.text.toString().isNotBlank() } }
+    val editorAvailable by remember(draftKey) { derivedStateOf { !isEditorConverting && (!editor.richMode || richEditor.isReady) } }
+    var draftSync by remember(draftKey, accountClient) { mutableStateOf<AnswerDraftSync>(AnswerDraftSync.Loading) }
+    var pendingOverwrite by remember(draftKey, accountClient) { mutableStateOf<AnswerSubmission?>(null) }
     var draftLoadAttempt by remember(draftKey, accountClient) { mutableStateOf(0) }
-    var lastAutoSavedText by remember(draftKey, accountClient) { mutableStateOf<Pair<String, Boolean>?>(null) }
-    var remoteSettings by remember(draftKey, accountClient) { mutableStateOf<kotlinx.serialization.json.JsonObject?>(null) }
+    var remoteSettings by remember(draftKey, accountClient) { mutableStateOf<JsonObject?>(null) }
     var draftSaveStatus by remember(draftKey, accountClient) { mutableStateOf<() -> String>({ "" }) }
     var isSubmitting by remember(accountClient) { mutableStateOf(false) }
     var existingAnswerId by remember(accountClient) { mutableStateOf<Long?>(null) }
-    var isDetecting by remember(accountClient) { mutableStateOf(false) }
-    var isLoadingExistingAnswer by remember(accountClient) { mutableStateOf(false) }
     var isUploadingImage by remember(accountClient) { mutableStateOf(false) }
     var errorDialogMessage by remember(accountClient) { mutableStateOf<String?>(null) }
     var showSettingsSheet by remember(accountClient) { mutableStateOf(false) }
@@ -152,10 +131,7 @@ fun WriteAnswerScreen(
     fun persistDraft() {
         if (draftPublished) return
         if (content.text.isEmpty() && !richEditor.hasContent && settings.getStringOrNull(draftKey) == null) return
-        settings.putString(draftKey, content.text.toString())
-        settings.putBoolean("$draftKey.toc", tocEnabled)
-        settings.putBoolean("$draftKey.rich", richMode)
-        if (richMode) settings.putString("$draftKey.html", richEditor.html)
+        settings.saveAnswerDraft(draftKey, content.text.toString(), richEditor.html, editor.richMode, editor.tocEnabled)
     }
 
     /** 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。 */
@@ -176,7 +152,7 @@ fun WriteAnswerScreen(
 
     fun showPreview() {
         if (isSubmitting || !hasContent) return
-        if (richMode) {
+        if (editor.richMode) {
             coroutineScope.launch {
                 try {
                     val html = richEditor.snapshotHtml()
@@ -221,40 +197,45 @@ fun WriteAnswerScreen(
         }
     }
 
-    fun submitAnswer(publish: Boolean, silent: Boolean = false) {
-        if (publish && !hasContent) {
-            userMessages.showShortMessage(ContentStrings.contentEmpty)
+    fun submitAnswer(action: AnswerSubmission, overwriteConfirmed: Boolean = false) {
+        if (account.client !== accountClient || draftPublished || isSubmitting || isUploadingImage || !editorAvailable || !draftSync.canSubmit) return
+        val publish = action == AnswerSubmission.Publish
+        val silent = action == AnswerSubmission.AutoSave
+        if (!hasContent) {
+            if (!silent) userMessages.showShortMessage(ContentStrings.contentEmpty)
             return
         }
-        if (account.client !== accountClient || isSubmitting || isUploadingImage || !editorAvailable || !initialContentLoaded) return
+        val snapshot = editor.draft()
+        if (silent && !draftSync.shouldAutoSave(snapshot)) return
+        if (draftSync == AnswerDraftSync.Conflict && !overwriteConfirmed) {
+            pendingOverwrite = action
+            return
+        }
         persistDraft()
-        val snapshot = (if (richMode) richEditor.html else content.text.toString()) to tocEnabled
         isSubmitting = true
         coroutineScope.launch {
             runCatching {
-                val html = if (richMode) richEditor.snapshotHtml() else compileMdToZhihuHtml(markdown = snapshot.first)
+                val html = if (editor.richMode) richEditor.snapshotHtml() else compileMdToZhihuHtml(markdown = snapshot.body)
                 currentCoroutineContext().ensureActive()
                 if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
+                require(html.isNotBlank() && (!editor.richMode || hasEditorBody(html))) { ContentStrings.contentEmpty }
                 val answerId = ensureAnswerId()
-                answerDraftApi.save(destination.questionId, answerId, html, snapshot.second, remoteSettings)
+                answerDraftApi.save(destination.questionId, answerId, html, snapshot.tocEnabled, remoteSettings)
                 currentCoroutineContext().ensureActive()
                 if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
                 if (publish) {
-                    answerDraftApi.publish(destination.questionId, answerId, html, snapshot.second)
+                    answerDraftApi.publish(destination.questionId, answerId, html, snapshot.tocEnabled)
                 } else {
                     null
                 }
             }.onSuccess { answerId ->
                 currentCoroutineContext().ensureActive()
                 if (account.client !== accountClient) return@onSuccess
-                lastAutoSavedText = snapshot
+                draftSync = AnswerDraftSync.Ready(snapshot)
                 draftSaveStatus = { ContentStrings.draftSaved }
                 if (publish) {
                     draftPublished = true
-                    settings.remove(draftKey)
-                    settings.remove("$draftKey.toc")
-                    settings.remove("$draftKey.html")
-                    settings.remove("$draftKey.rich")
+                    settings.clearAnswerDraft(draftKey)
                     userMessages.showShortMessage(ContentStrings.published)
                     navigator.onNavigateBack()
                     navigator.onNavigate(Article(type = ArticleType.Answer, id = answerId ?: return@onSuccess))
@@ -276,62 +257,48 @@ fun WriteAnswerScreen(
         }
     }
 
-    val launchImagePicker = if (isImagePickerSupported) {
-        rememberImagePickerLauncher { picked ->
-            if (account.client !== accountClient || isSubmitting || isUploadingImage) return@rememberImagePickerLauncher
-            isUploadingImage = true
-            coroutineScope.launch {
-                runCatching {
-                    uploadZhihuImage(
-                        environment,
-                        picked.bytes,
-                        picked.mimeType,
-                        picked.fileName,
-                        ZhihuImageUploadSource.Answer,
-                    )
-                }.onSuccess { uploaded ->
-                    currentCoroutineContext().ensureActive()
-                    if (account.client !== accountClient) return@onSuccess
-                    val title = buildString {
-                        append("zhimg:w=").append(uploaded.rawWidth)
-                        append(";h=").append(uploaded.rawHeight)
-                        uploaded.watermark?.let { append(";wm=").append(if (it) 1 else 0) }
-                        if (uploaded.watermark == true) {
-                            uploaded.watermarkUrl?.let { append(";wmsrc=").append(it) }
-                        }
-                    }
+    val launchImagePicker = rememberImagePickerLauncher { picked ->
+        if (account.client !== accountClient || isSubmitting || isUploadingImage) return@rememberImagePickerLauncher
+        isUploadingImage = true
+        coroutineScope.launch {
+            runCatching {
+                uploadZhihuImage(
+                    environment,
+                    picked.bytes,
+                    picked.mimeType,
+                    picked.fileName,
+                    ZhihuImageUploadSource.Answer,
+                )
+            }.onSuccess { uploaded ->
+                currentCoroutineContext().ensureActive()
+                if (account.client !== accountClient) return@onSuccess
+                if (editor.richMode) {
+                    richEditor.insertImage(uploaded.url, uploaded.rawWidth, uploaded.rawHeight)
+                } else {
                     val alt = picked.fileName
                         ?.substringBeforeLast('.')
-                        ?.takeIf { it.isNotBlank() }
+                        ?.takeIf(String::isNotBlank)
                         .orEmpty()
-                    val snippet = "![$alt](${uploaded.url} \"$title\")"
-                    if (richMode) {
-                        richEditor.insertImage(uploaded.url, uploaded.rawWidth, uploaded.rawHeight)
-                    } else {
-                        content.edit { replaceSelection(snippet, cursorOffsetInInsert = snippet.length) }
-                    }
-                    persistDraft()
-                    userMessages.showShortMessage(ContentStrings.imageInserted)
-                }.onFailure { e ->
-                    if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                    if (account.client !== accountClient) return@onFailure
-                    if (e is UnknownImageFormatException) {
-                        userMessages.showShortMessage(e.message ?: ContentStrings.unsupportedImageFormat)
-                    } else {
-                        errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, e)
-                    }
+                    content.insertUploadedImage(uploaded, alt)
                 }
-                isUploadingImage = false
+                persistDraft()
+                userMessages.showShortMessage(ContentStrings.imageInserted)
+            }.onFailure { e ->
+                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
+                if (account.client !== accountClient) return@onFailure
+                if (e is UnknownImageFormatException) {
+                    userMessages.showShortMessage(e.message ?: ContentStrings.unsupportedImageFormat)
+                } else {
+                    errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, e)
+                }
             }
+            isUploadingImage = false
         }
-    } else {
-        null
     }
 
     AccountLaunchedEffect(draftKey, accountClient, draftLoadAttempt) {
         if (account.client !== accountClient) return@AccountLaunchedEffect
-        initialContentLoaded = false
-        isDetecting = true
+        draftSync = AnswerDraftSync.Loading
         try {
             existingAnswerId = ensureAnswerId()
             val draft = answerDraftApi.load(destination.questionId)
@@ -340,16 +307,18 @@ fun WriteAnswerScreen(
             val remoteHtml = draft["editable_content"]?.jsonPrimitive?.contentOrNull
                 ?: draft["content"]?.jsonPrimitive?.contentOrNull
             remoteSettings = draft["settings"] as? JsonObject
-            lastAutoSavedText = (if (richMode) remoteHtml.orEmpty() else zhihuHtmlToEditorMarkdown(remoteHtml.orEmpty())) to
-                (remoteSettings?.get("table_of_contents_enabled")?.jsonPrimitive?.booleanOrNull ?: false)
+            val remote = AnswerDraft(
+                body = if (editor.richMode) remoteHtml.orEmpty() else zhihuHtmlToEditorMarkdown(remoteHtml.orEmpty()),
+                tocEnabled = remoteSettings?.get("table_of_contents_enabled")?.jsonPrimitive?.booleanOrNull ?: false,
+            )
             if (!hasContent) {
-                tocEnabled = remoteSettings?.get("table_of_contents_enabled")?.jsonPrimitive?.booleanOrNull ?: false
+                editor.tocEnabled = remote.tocEnabled
                 if (!remoteHtml.isNullOrBlank()) {
-                    if (richMode) {
+                    if (editor.richMode) {
                         richEditor.loadHtml(remoteHtml)
                     } else {
                         content.edit {
-                            replace(0, length, zhihuHtmlToEditorMarkdown(remoteHtml))
+                            replace(0, length, remote.body)
                             selection = TextRange.Zero
                         }
                     }
@@ -360,14 +329,13 @@ fun WriteAnswerScreen(
             }
             if (!hasContent) {
                 existingAnswerId?.let { answerId ->
-                    isLoadingExistingAnswer = true
                     val answer = environment.fetchContentDetail(Article(type = ArticleType.Answer, id = answerId)) as? DataHolder.Answer
                         ?: error(ContentStrings.existingAnswerLoadFailedRetry)
                     currentCoroutineContext().ensureActive()
                     if (account.client !== accountClient) return@AccountLaunchedEffect
                     if (!hasContent) {
-                        tocEnabled = answer.settings?.tableOfContents?.enabled ?: false
-                        if (richMode) {
+                        editor.tocEnabled = answer.settings?.tableOfContents?.enabled ?: false
+                        if (editor.richMode) {
                             richEditor.loadHtml(answer.editableContent ?: answer.content)
                         } else {
                             content.edit {
@@ -378,48 +346,44 @@ fun WriteAnswerScreen(
                     }
                 }
             }
-            initialContentLoaded = true
+            draftSync = AnswerDraftSync.loaded(editor.draft(), remote)
+            if (draftSync == AnswerDraftSync.Conflict) draftSaveStatus = { ContentStrings.answerDraftConflict }
         } catch (error: kotlin.coroutines.cancellation.CancellationException) {
             throw error
         } catch (error: Exception) {
             if (account.client !== accountClient) return@AccountLaunchedEffect
+            draftSync = AnswerDraftSync.Unavailable
             draftSaveStatus = { ContentStrings.cloudDraftUnavailableLocalEditable }
-        } finally {
-            isLoadingExistingAnswer = false
-            isDetecting = false
         }
     }
 
     LaunchedEffect(draftKey, accountClient) {
-        snapshotFlow { Triple(if (richMode) richEditor.html else content.text.toString(), tocEnabled, initialContentLoaded && editorAvailable && !isUploadingImage) }
-            .debounce(8_000)
-            .collect { (text, toc, loaded) ->
-                val saved = lastAutoSavedText
-                if (!loaded || text to toc == saved || (!hasContent && saved?.first?.isBlank() == true && toc == saved.second)) return@collect
-                submitAnswer(publish = false, silent = true)
-            }
+        snapshotFlow {
+            if (draftSync is AnswerDraftSync.Ready && editorAvailable && !isUploadingImage && hasContent) editor.draft() else null
+        }.debounce(8_000).collect { draft ->
+            if (draft != null && draft == editor.draft()) submitAnswer(AnswerSubmission.AutoSave)
+        }
     }
 
     LaunchedEffect(draftKey, accountClient) {
-        snapshotFlow { Triple(content.text.toString(), richEditor.html, richMode to tocEnabled) }
+        snapshotFlow { Triple(content.text.toString(), richEditor.html, editor.richMode to editor.tocEnabled) }
             .collect { if (account.client === accountClient) persistDraft() }
     }
 
     AppScaffold(
-        sampleContent = !richMode,
+        sampleContent = !editor.richMode,
         topBar = {
             WriteAnswerTopBar(
-                isDetecting = isDetecting,
-                isLoadingExistingAnswer = isLoadingExistingAnswer,
+                isDetecting = draftSync == AnswerDraftSync.Loading,
                 existingAnswerId = existingAnswerId,
                 isSubmitting = isSubmitting,
-                publishEnabled = initialContentLoaded && !isSubmitting && !isUploadingImage && editorAvailable && hasContent,
+                publishEnabled = draftSync.canSubmit && !isSubmitting && !isUploadingImage && editorAvailable && hasContent,
                 onBack = {
                     persistDraft()
                     navigator.onNavigateBack()
                 },
                 onShowSettings = { showSettingsSheet = true },
-                onPublish = { submitAnswer(publish = true) },
+                onPublish = { submitAnswer(AnswerSubmission.Publish) },
             )
         },
     ) { innerPadding ->
@@ -437,48 +401,35 @@ fun WriteAnswerScreen(
             destination.questionTitle.takeIf(String::isNotBlank)?.let { questionTitle ->
                 WriteAnswerQuestionSection(questionTitle = questionTitle)
             }
-            if (isRichEditorSupported) {
-                WriteAnswerModeSelector(
-                    richMode = richMode,
-                    onModeChange = { index ->
-                        val nextRich = index == 0
-                        if (nextRich != richMode && !isEditorConverting) {
-                            coroutineScope.launch {
-                                isEditorConverting = true
-                                try {
-                                    if (nextRich) {
-                                        richEditor.loadHtml(compileMdToZhihuHtml(content.text.toString()))
-                                    } else {
-                                        val markdown = zhihuHtmlToEditorMarkdown(richEditor.snapshotHtml())
-                                        if (account.client !== accountClient) return@launch
-                                        content.edit {
-                                            replace(0, length, markdown)
-                                            selection = TextRange.Zero
-                                        }
-                                    }
-                                    if (account.client !== accountClient) return@launch
-                                    richMode = nextRich
-                                    settings.putBoolean("$draftKey.rich", richMode)
-                                    persistDraft()
-                                } catch (error: kotlin.coroutines.cancellation.CancellationException) {
-                                    throw error
-                                } catch (error: Exception) {
-                                    if (account.client !== accountClient) return@launch
-                                    errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.editorModeSwitchFailed, error)
-                                } finally {
-                                    isEditorConverting = false
-                                }
+            WriteAnswerModeSelector(
+                richMode = editor.richMode,
+                onModeChange = { index ->
+                    val nextRich = index == 0
+                    if (nextRich != editor.richMode && !isEditorConverting) {
+                        coroutineScope.launch {
+                            isEditorConverting = true
+                            try {
+                                if (!convertEditorContent(content, richEditor, nextRich) { account.client === accountClient }) return@launch
+                                editor.richMode = nextRich
+                                persistDraft()
+                            } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                if (account.client !== accountClient) return@launch
+                                errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.editorModeSwitchFailed, error)
+                            } finally {
+                                isEditorConverting = false
                             }
                         }
-                    },
-                    enabled = !isSubmitting && !isUploadingImage && editorAvailable,
-                )
-            }
+                    }
+                },
+                enabled = !isSubmitting && !isUploadingImage && editorAvailable,
+            )
             WriteAnswerEditorSection(
                 draftSaveStatus = draftSaveStatus(),
-                initialContentLoaded = initialContentLoaded,
-                isDetecting = isDetecting,
-                richMode = richMode,
+                initialContentLoaded = draftSync.canSubmit,
+                isDetecting = draftSync == AnswerDraftSync.Loading,
+                richMode = editor.richMode,
                 richEditor = richEditor,
                 content = content,
                 isSubmitting = isSubmitting,
@@ -490,23 +441,35 @@ fun WriteAnswerScreen(
                 hasContent = hasContent,
                 editorAvailable = editorAvailable,
                 isUploadingImage = isUploadingImage,
-                initialContentLoaded = initialContentLoaded,
+                initialContentLoaded = draftSync.canSubmit,
                 onShowPreview = ::showPreview,
-                onInsertImage = { launchImagePicker?.launch() },
-                onSaveDraft = { submitAnswer(publish = false) },
+                onInsertImage = { launchImagePicker.launch() },
+                onSaveDraft = { submitAnswer(AnswerSubmission.Save) },
             )
         }
+    }
+
+    pendingOverwrite?.let { action ->
+        AppDialog(
+            title = ContentStrings.replaceCloudDraft,
+            summary = ContentStrings.replaceCloudDraftDescription,
+            confirmText = if (action == AnswerSubmission.Publish) ContentStrings.replaceAndPublish else ContentStrings.replaceAndSave,
+            dismissText = ContentStrings.cancel,
+            destructive = true,
+            onDismissRequest = { pendingOverwrite = null },
+            onConfirm = {
+                pendingOverwrite = null
+                submitAnswer(action, overwriteConfirmed = true)
+            },
+        )
     }
 
     if (showSettingsSheet) {
         WriteAnswerSettingsSheet(
             onDismissRequest = { showSettingsSheet = false },
             sheetState = settingsSheetState,
-            tocEnabled = tocEnabled,
-            onTocEnabledChange = {
-                tocEnabled = it
-                settings.putBoolean("$draftKey.toc", it)
-            },
+            tocEnabled = editor.tocEnabled,
+            onTocEnabledChange = { editor.tocEnabled = it },
         )
     }
 

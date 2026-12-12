@@ -18,8 +18,6 @@
 package com.github.zly2006.zhihu.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,23 +28,16 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
-import com.github.zly2006.zhihu.editor.isImagePickerSupported
 import com.github.zly2006.zhihu.i18n.ContentStrings
-import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
-import com.github.zly2006.zhihu.ui.components.AppButton
-import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.AppIconButton
@@ -57,56 +48,6 @@ import com.github.zly2006.zhihu.ui.components.AppTextField
 import com.github.zly2006.zhihu.ui.components.RichEditorState
 import com.github.zly2006.zhihu.ui.components.WriteContentMarkdownEditor
 import com.github.zly2006.zhihu.ui.components.WriteContentRichEditor
-import com.github.zly2006.zhihu.ui.components.isRichEditorSupported
-import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
-
-@Composable
-internal fun WriteArticleScreenTopBar(
-    textMeasurer: TextMeasurer,
-    isSubmitting: Boolean,
-    publishEnabled: Boolean,
-    onBack: () -> Unit,
-    onPublish: () -> Unit,
-) {
-    val titleStyle = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.title3 else MaterialTheme.typography.titleLarge
-    val actionStyle = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.main else MaterialTheme.typography.labelLarge
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val requiredWidth = with(LocalDensity.current) {
-            (
-                textMeasurer.measure(ContentStrings.writeArticle, style = titleStyle, softWrap = false).size.width +
-                    textMeasurer.measure(ContentStrings.publishing, style = actionStyle, softWrap = false).size.width
-            ).toDp()
-        } + AppDimens.TouchTarget + AppDimens.PageHorizontalPadding * 2 + AppDimens.Space24 * 2
-        val separateAction = maxWidth < requiredWidth
-        Column {
-            AppCompactTopBar(
-                title = ContentStrings.writeArticle,
-                onBack = onBack,
-                backTag = WRITE_ARTICLE_BACK_BUTTON_TAG,
-                actions = {
-                    if (!separateAction) {
-                        AppButton(
-                            text = if (isSubmitting) ContentStrings.publishing else ContentStrings.publish,
-                            enabled = publishEnabled,
-                            onClick = onPublish,
-                            modifier = Modifier.testTag(WRITE_ARTICLE_PUBLISH_TAG),
-                        )
-                    }
-                },
-            )
-            if (separateAction) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space4), horizontalArrangement = Arrangement.End) {
-                    AppButton(
-                        text = if (isSubmitting) ContentStrings.publishing else ContentStrings.publish,
-                        enabled = publishEnabled,
-                        onClick = onPublish,
-                        modifier = Modifier.testTag(WRITE_ARTICLE_PUBLISH_TAG),
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun ColumnScope.WriteArticleScreenEditor(
@@ -133,15 +74,13 @@ internal fun ColumnScope.WriteArticleScreenEditor(
         enabled = !isSubmitting,
         modifier = Modifier.fillMaxWidth().testTag(WRITE_ARTICLE_TITLE_TAG),
     )
-    if (isRichEditorSupported) {
-        AppSegmentedControl(
-            options = listOf(ContentStrings.richText, "Markdown"),
-            selectedIndex = if (richMode) 0 else 1,
-            onSelect = onModeSelect,
-            enabled = !isSubmitting && !isSaving && !isUploadingImage && editorAvailable,
-            modifier = Modifier.fillMaxWidth().padding(top = AppDimens.Space12),
-        )
-    }
+    AppSegmentedControl(
+        options = listOf(ContentStrings.richText, "Markdown"),
+        selectedIndex = if (richMode) 0 else 1,
+        onSelect = onModeSelect,
+        enabled = !isSubmitting && !isSaving && !isUploadingImage && editorAvailable,
+        modifier = Modifier.fillMaxWidth().padding(top = AppDimens.Space12),
+    )
     Text(
         saveStatus,
         modifier = Modifier
@@ -178,20 +117,18 @@ internal fun ColumnScope.WriteArticleScreenEditor(
         ) {
             AppIcon(Icons.Filled.Visibility, contentDescription = ContentStrings.preview)
         }
-        if (isImagePickerSupported) {
-            AppIconButton(
-                onClick = onImage,
-                enabled = !isSubmitting && !isSaving && !isUploadingImage && editorAvailable,
-                modifier = Modifier
-                    .size(AppDimens.TouchTarget)
-                    .testTag(WRITE_ARTICLE_IMAGE_TAG)
-                    .semantics { contentDescription = ContentStrings.insertImage },
-            ) {
-                if (isUploadingImage) {
-                    AppSpinner(modifier = Modifier, size = AppDimens.IconSizeCompact)
-                } else {
-                    AppIcon(Icons.Filled.Image, contentDescription = ContentStrings.insertImage)
-                }
+        AppIconButton(
+            onClick = onImage,
+            enabled = !isSubmitting && !isSaving && !isUploadingImage && editorAvailable,
+            modifier = Modifier
+                .size(AppDimens.TouchTarget)
+                .testTag(WRITE_ARTICLE_IMAGE_TAG)
+                .semantics { contentDescription = ContentStrings.insertImage },
+        ) {
+            if (isUploadingImage) {
+                AppSpinner(modifier = Modifier, size = AppDimens.IconSizeCompact)
+            } else {
+                AppIcon(Icons.Filled.Image, contentDescription = ContentStrings.insertImage)
             }
         }
         AppTextButton(

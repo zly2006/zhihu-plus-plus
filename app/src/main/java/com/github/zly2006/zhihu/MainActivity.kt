@@ -78,6 +78,8 @@ import com.github.zly2006.zhihu.runtime.platform.AndroidWindowMessageSink
 import com.github.zly2006.zhihu.runtime.platform.clearShareImageCache
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.runtime.storage.filter.getContentFilterDatabase
+import com.github.zly2006.zhihu.theme.THEME_STYLE_PREFERENCE_KEY
+import com.github.zly2006.zhihu.theme.ThemeStyle
 import com.github.zly2006.zhihu.theme.ZhihuTheme
 import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.ui.AndroidZhihuMain
@@ -100,7 +102,6 @@ import com.github.zly2006.zhihu.updater.UpdateManager
 import com.github.zly2006.zhihu.util.ContinuousUsageReminderManager
 import com.github.zly2006.zhihu.util.EmojiManager
 import com.github.zly2006.zhihu.util.PowerSaveModeCompat
-import com.github.zly2006.zhihu.util.ZHIHU_WEB_ZSE93
 import com.github.zly2006.zhihu.util.clipboardManager
 import com.github.zly2006.zhihu.util.enableEdgeToEdgeCompat
 import com.github.zly2006.zhihu.util.telemetry
@@ -126,13 +127,18 @@ open class ZhihuApplication :
 
     override fun onCreate() {
         super.onCreate()
-        applySavedAppLanguage(androidSettingsStore(this))
+        val settings = androidSettingsStore(this)
+        applySavedAppLanguage(settings)
         val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             Application.getProcessName()
         } else {
             getSystemService(ActivityManager::class.java)?.runningAppProcesses?.firstOrNull { it.pid == Process.myPid() }?.processName
         }
         if (processName != applicationInfo.processName) return
+        // 首次升级延续旧版选中的 Miuix；之后只认新设置，不覆盖手动换肤。
+        if (settings.getStringOrNull(THEME_STYLE_PREFERENCE_KEY) == null && settings.getStringOrNull("ui_style") == "miuix") {
+            settings.putString(THEME_STYLE_PREFERENCE_KEY, ThemeStyle.MIUIX.name)
+        }
         val fatalErrors = FatalErrorHandler(this)
         registerActivityLifecycleCallbacks(fatalErrors)
         Thread.setDefaultUncaughtExceptionHandler(fatalErrors)
@@ -402,8 +408,7 @@ class MainActivity : ComponentActivity() {
                 if (clip != null && clip.itemCount > 0) {
                     val text = clip.getItemAt(0).text
                     if (text != null && text.toString() != AndroidArticleNavigationHandoff.ownClipboardText) {
-                        val regex = Regex("""https?://[-a-zA-Z0-9@:%_+.~#?&/=]*""")
-                        val destination = regex.findAll(text).firstNotNullOfOrNull {
+                        val destination = clipboardUrl.findAll(text).firstNotNullOfOrNull {
                             resolveContent(it.value)
                         }
                         if (destination != null && destination != AndroidArticleNavigationHandoff.clipboardDestination) {
@@ -468,13 +473,9 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    @Suppress("unused")
     companion object {
         private const val KEY_LAST_LAUNCH_TIMESTAMP = "last_main_launch_timestamp"
-        const val IOS = "5_2.0"
-        const val ANDROID = "4_2.0"
-        const val WEB = "3_2.0"
-        const val ZSE93 = ZHIHU_WEB_ZSE93
+        private val clipboardUrl = Regex("""https?://[-a-zA-Z0-9@:%_+.~#?&/=]*""")
         const val TAG = "MainActivity"
     }
 }

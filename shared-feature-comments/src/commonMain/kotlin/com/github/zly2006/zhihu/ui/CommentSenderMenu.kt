@@ -58,6 +58,10 @@ import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
 import com.github.zly2006.zhihu.ui.components.AppIcon
 import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 @Composable
 internal fun CommentSenderMenu(store: ZhihuAccountStore, selected: CommentSender?, enabled: Boolean, onSelect: (CommentSender?) -> Unit) {
@@ -79,14 +83,21 @@ internal fun CommentSenderMenu(store: ZhihuAccountStore, selected: CommentSender
         if (!expanded) return@LaunchedEffect
         loading = true
         try {
-            for ((source, _) in sources) {
-                if (source in remote || source in failed) continue
-                try {
-                    remote[source] = store.commentIdentities.list(owner, source)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    failed[source] = true
+            coroutineScope {
+                val concurrentReads = Semaphore(3)
+                for ((source, _) in sources) {
+                    if (source in remote || source in failed) continue
+                    launch {
+                        concurrentReads.withPermit {
+                            try {
+                                remote[source] = store.commentIdentities.list(owner, source)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                failed[source] = true
+                            }
+                        }
+                    }
                 }
             }
         } finally {

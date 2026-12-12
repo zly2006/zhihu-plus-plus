@@ -23,15 +23,16 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import java.awt.Color
 import java.awt.image.BufferedImage
+import java.awt.image.DataBufferInt
 
 actual fun generateQrLoginBitmap(content: String): ImageBitmap {
     val size = 960
     val bitMatrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
     val image = BufferedImage(size, size, BufferedImage.TYPE_INT_RGB)
-    for (x in 0 until size) {
-        for (y in 0 until size) {
-            image.setRGB(x, y, if (bitMatrix.get(x, y)) Color.BLACK.rgb else Color.WHITE.rgb)
-        }
+    val pixels = (image.raster.dataBuffer as DataBufferInt).data
+    var index = 0
+    for (y in 0 until size) {
+        for (x in 0 until size) pixels[index++] = if (bitMatrix[x, y]) Color.BLACK.rgb else Color.WHITE.rgb
     }
     return image.toComposeImageBitmap()
 }

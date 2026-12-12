@@ -101,7 +101,9 @@ internal suspend fun pollSystemNotifications(
     val events = linkedMapOf<String, SystemNotificationEvent>()
     for (entry in enabledTypes.map { it.timelineEntry }.distinct()) {
         val known = checkpoint.seenByEntry[entry].orEmpty()
-        val fetched = mutableSetOf<String>()
+        // 首次开启只建立完整基线。两种喜欢共用时间线，已开启的一种仍需投递。
+        val canNotify = enabledTypes.any { it.timelineEntry == entry && it in checkpoint.baselinedTypes }
+        val added = mutableSetOf<String>()
         val visited = mutableSetOf<String>()
         var url = systemNotificationPageUrl(entry)
         while (true) {
@@ -113,8 +115,11 @@ internal suspend fun pollSystemNotifications(
             for (item in page.data) {
                 val id = item.uniqueId.ifBlank { item.id }
                 if (id.isBlank()) continue
-                if (id in known) overlaps = true
-                if (!fetched.add(id) || id in known || !item.isUnread) continue
+                if (id in known) {
+                    overlaps = true
+                    continue
+                }
+                if (!added.add(id) || !canNotify || !item.isUnread) continue
                 val event = systemNotificationEvent(entry, item) ?: continue
                 if (event.type in enabledTypes && event.type in checkpoint.baselinedTypes) {
                     events[event.key] = event
@@ -124,7 +129,11 @@ internal suspend fun pollSystemNotifications(
             check(page.paging.next.isNotBlank()) { NotificationsStrings.pageNextMissing }
             url = systemNotificationPageUrl(entry, page.paging.next)
         }
-        seen[entry] = known + fetched
+        seen[entry] = when {
+            added.isEmpty() -> known
+            known.isEmpty() -> added
+            else -> known + added
+        }
     }
     return SystemNotificationPoll(
         checkpoint = SystemNotificationCheckpoint(seen, checkpoint.baselinedTypes + enabledTypes),

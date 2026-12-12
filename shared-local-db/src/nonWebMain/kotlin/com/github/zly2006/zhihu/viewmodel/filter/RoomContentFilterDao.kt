@@ -19,32 +19,36 @@ package com.github.zly2006.zhihu.viewmodel.filter
 
 import androidx.room3.Dao
 import androidx.room3.Insert
-import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import androidx.room3.Transaction
+
+private const val OVEREXPOSED = "viewCount > :maxCount AND hasInteraction = 0"
 
 @Dao
 interface RoomContentFilterDao : ContentFilterDao {
-    @Query("SELECT * FROM ${ContentViewRecord.TABLE_NAME} WHERE id = :id")
-    override suspend fun getViewRecord(id: String): ContentViewRecord?
-
-    @Insert(entity = ViewRow::class, onConflict = OnConflictStrategy.REPLACE)
-    override suspend fun insertOrUpdateViewRecord(record: ContentViewRecord)
+    @Insert(entity = ViewRow::class)
+    suspend fun insertView(record: ContentViewRecord)
 
     @Query("UPDATE ${ContentViewRecord.TABLE_NAME} SET viewCount = viewCount + 1, lastViewTime = :currentTime WHERE id = :id")
-    override suspend fun incrementViewCount(id: String, currentTime: Long)
+    suspend fun incrementViewCount(id: String, currentTime: Long): Int
+
+    @Transaction
+    override suspend fun recordView(record: ContentViewRecord) {
+        if (incrementViewCount(record.id, record.lastViewTime) == 0) insertView(record)
+    }
 
     @Query("UPDATE ${ContentViewRecord.TABLE_NAME} SET hasInteraction = 1, lastInteractionTime = :currentTime WHERE id = :id")
     override suspend fun markAsInteracted(id: String, currentTime: Long)
 
-    @Query("SELECT * FROM ${ContentViewRecord.TABLE_NAME} WHERE viewCount > :maxCount")
-    override suspend fun getFilteredContent(maxCount: Int): List<ContentViewRecord>
+    @Query("SELECT id FROM ${ContentViewRecord.TABLE_NAME} WHERE id IN (:ids) AND $OVEREXPOSED")
+    override suspend fun getFilteredContentIds(ids: List<String>, maxCount: Int): List<String>
 
-    @Query("SELECT id FROM ${ContentViewRecord.TABLE_NAME} WHERE id IN (:ids)")
-    override suspend fun getViewedContentIdsByIds(ids: List<String>): List<String>
+    @Query("SELECT COUNT(*) AS totalRecords, COUNT(CASE WHEN $OVEREXPOSED THEN 1 END) AS filteredCount FROM ${ContentViewRecord.TABLE_NAME}")
+    override suspend fun loadFilterStats(maxCount: Int): ContentFilterStats
+
+    @Query("DELETE FROM ${ContentViewRecord.TABLE_NAME} WHERE firstViewTime < :cutoffTime")
+    override suspend fun deleteViewsBefore(cutoffTime: Long)
 
     @Query("DELETE FROM ${ContentViewRecord.TABLE_NAME}")
     override suspend fun clearAllRecords()
-
-    @Query("SELECT COUNT(*) FROM ${ContentViewRecord.TABLE_NAME}")
-    override suspend fun getRecordCount(): Int
 }

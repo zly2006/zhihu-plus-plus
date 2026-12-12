@@ -27,7 +27,6 @@ actual val platformBottomBarItemLimit: Int? = null
 actual val platformName = "Web"
 actual val isJvm = false
 actual val isNative = false
-actual val isAigcVoteSupported = true
 actual val isLiteVariant = false
 actual val isBlocklistNlpSupported = true
 actual val isArticleHtmlExportSupported = true

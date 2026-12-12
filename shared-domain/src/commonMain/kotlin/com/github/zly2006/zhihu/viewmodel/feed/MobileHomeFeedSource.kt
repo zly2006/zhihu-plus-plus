@@ -34,9 +34,9 @@ import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.util.signZhihuMobileRequest
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
+import com.github.zly2006.zhihu.viewmodel.decodeJsonListItems
 import io.ktor.client.call.body
 import io.ktor.http.decodeURLPart
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
@@ -59,14 +59,8 @@ internal object MobileHomeFeedSource : HomeFeedSource {
             }.raiseForStatus()
         val json = response.body<JsonObject>()
         val data = json["data"]?.jsonArray ?: throw DisplayFailure { DomainStrings.missingList }
-        val items = data.mapNotNull { element ->
-            try {
-                parseMobileHomeFeedDisplayItem(element.jsonObject)
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                environment.logDecodeFailure("MobileHomeFeedSource", element, error)
-                null
-            }
+        val items = decodeJsonListItems(data, { parseMobileHomeFeedDisplayItem(it.jsonObject) }) { item, error ->
+            environment.logDecodeFailure("MobileHomeFeedSource", item, error)
         }
         return HomeFeedPage(items, emptyList(), data, decodeHomeFeedPaging(json))
     }

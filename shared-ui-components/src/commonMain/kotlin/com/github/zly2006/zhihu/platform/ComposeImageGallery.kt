@@ -63,6 +63,8 @@ import com.github.zly2006.zhihu.ui.components.OpenImagePreviewContent
 import com.github.zly2006.zhihu.ui.components.rememberNavEntryOnTop
 import com.github.zly2006.zhihu.ui.platform.rememberSystemUrlOpener
 
+private enum class ImageLoad { Loading, Ready, Failed }
+
 private class GalleryRequest(
     val urls: List<String>,
     index: Int,
@@ -138,8 +140,7 @@ internal fun rememberComposeImageGalleryOpener(
                 ) { url, onDismiss, onLongClick, onPageSwipeEnabledChange ->
                     val image = remember(request, url) { request.transforms.getOrPut(url) { GalleryTransform() } }
                     var attempt by remember(url) { mutableIntStateOf(0) }
-                    var loading by remember(url, attempt) { mutableStateOf(true) }
-                    var failed by remember(url, attempt) { mutableStateOf(false) }
+                    var load by remember(url, attempt) { mutableStateOf(ImageLoad.Loading) }
 
                     fun zoomTo(value: Float, pan: Offset = Offset.Zero) = image.zoomTo(value, viewport, pan)
                     LaunchedEffect(viewport) { zoomTo(image.scale) }
@@ -165,19 +166,13 @@ internal fun rememberComposeImageGalleryOpener(
                                         translationX = image.offset.x
                                         translationY = image.offset.y
                                     },
-                                onLoading = { loading = true },
-                                onSuccess = {
-                                    loading = false
-                                    failed = false
-                                },
-                                onError = {
-                                    loading = false
-                                    failed = true
-                                },
+                                onLoading = { load = ImageLoad.Loading },
+                                onSuccess = { load = ImageLoad.Ready },
+                                onError = { load = ImageLoad.Failed },
                             )
                         }
-                        if (loading) AppSpinner(modifier = Modifier.align(Alignment.Center))
-                        if (failed) {
+                        if (load == ImageLoad.Loading) AppSpinner(modifier = Modifier.align(Alignment.Center))
+                        if (load == ImageLoad.Failed) {
                             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(AppDimens.Space12)) {
                                 Text(WidgetsStrings.imageLoadFailed, color = Color.White)
                                 AppButton(text = WidgetsStrings.retry, onClick = { attempt++ })

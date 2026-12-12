@@ -17,24 +17,12 @@
 
 package com.github.zly2006.zhihu.account
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,15 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.DialogProperties
 import com.github.zly2006.zhihu.data.ZHIHU_ME_URL
@@ -63,15 +45,12 @@ import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
-import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
 import com.github.zly2006.zhihu.ui.components.AppScaffold
-import com.github.zly2006.zhihu.ui.components.AppSpinner
 import com.github.zly2006.zhihu.ui.components.AppWindowDialog
-import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.platform.rememberSystemUrlOpener
 import com.github.zly2006.zhihu.util.ZHIHU_WEB_ZSE93
 import com.github.zly2006.zhihu.util.isZhihuLoginRiskControl
@@ -428,14 +407,16 @@ fun normalizeDeadline(expiresAt: Long?): Long {
 
 private fun currentEpochMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
+private enum class QrLoginStage { Waiting, Verifying, Finished, Accepted }
+
 /** 一次页面进入只属于一个账号客户端；换账号后退出重进，不能把旧二维码改绑新会话。 */
 @Composable
-internal fun AccountQrLoginPane(onLoginSuccess: (String) -> Unit) {
+internal fun AccountQrLoginPane(onAccepted: (() -> Unit)? = null) {
     val store = rememberZhihuAccountStore()
     val owner = remember(store) { store.client }
     val cookies = remember(owner) { (owner.load().cookies + store.accountsState.value.guestCookies).toMutableMap() }
     val client = rememberLoginHttpClient(store, owner, cookies)
-    val onSuccess by rememberUpdatedState(onLoginSuccess)
+    val accepted by rememberUpdatedState(onAccepted)
     SharedQrLoginPane(
         client = client,
         cookies = cookies,
@@ -444,7 +425,7 @@ internal fun AccountQrLoginPane(onLoginSuccess: (String) -> Unit) {
         onLoginSuccess = { candidate ->
             if (store.login(owner, candidate.toMutableMap())) {
                 store.reportLoginSuccess(store.client, store.session.username)
-                onSuccess(store.session.username)
+                accepted?.invoke()
                 true
             } else {
                 false
@@ -471,23 +452,21 @@ fun SharedQrLoginPane(
     val currentReadyMessage = rememberUpdatedState(qrReadyMessage)
     var riskControlUrl by remember(client) { mutableStateOf<String?>(null) }
     var riskControlMessage by remember(client) { mutableStateOf<(() -> String)?>(null) }
-    var isWorking by remember(client) { mutableStateOf(true) }
-    var isVerifying by remember(client) { mutableStateOf(false) }
-    var completed by remember(client) { mutableStateOf(false) }
+    var stage by remember(client) { mutableStateOf(QrLoginStage.Waiting) }
     LaunchedEffect(client, ownerIsCurrent, refreshKey) {
-        if (completed) return@LaunchedEffect
+        if (stage == QrLoginStage.Accepted) return@LaunchedEffect
         if (!ownerIsCurrent) {
             qrBitmap = null
             riskControlUrl = null
             riskControlMessage = null
             statusText = { DomainStrings.accountChangedOrVerify }
-            isWorking = false
+            stage = QrLoginStage.Finished
             return@LaunchedEffect
         }
         qrBitmap = null
         statusText = { AccountStrings.qrLoading }
         riskControlUrl = null
-        isWorking = true
+        stage = QrLoginStage.Waiting
 
         try {
             withTimeoutOrNull(QR_LOGIN_REQUEST_TIMEOUT) {
@@ -519,16 +498,15 @@ fun SharedQrLoginPane(
 
             if (success) {
                 statusText = { AccountStrings.qrVerifying }
-                isVerifying = true
+                stage = QrLoginStage.Verifying
                 val verified = onLoginSuccess(cookies)
-                completed = verified
+                stage = if (verified) QrLoginStage.Accepted else QrLoginStage.Finished
                 statusText = { if (verified) AccountStrings.loginSuccess else AccountStrings.qrVerificationFailed }
-                isWorking = false
-            } else if (!riskControlUrl.isNullOrBlank()) {
-                isWorking = false
             } else {
-                statusText = { AccountStrings.qrExpired }
-                isWorking = false
+                stage = QrLoginStage.Finished
+                if (riskControlUrl.isNullOrBlank()) {
+                    statusText = { AccountStrings.qrExpired }
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -536,15 +514,13 @@ fun SharedQrLoginPane(
             riskControlMessage = { e.message }
             riskControlUrl = e.redirectUrl
             statusText = { e.message }
-            isWorking = false
+            stage = QrLoginStage.Finished
         } catch (e: SerializationException) {
             statusText = { AccountStrings.qrInvalidLoginResponse }
-            isWorking = false
+            stage = QrLoginStage.Finished
         } catch (e: Exception) {
             statusText = { e.message ?: AccountStrings.qrFetchFailed }
-            isWorking = false
-        } finally {
-            isVerifying = false
+            stage = QrLoginStage.Finished
         }
     }
 
@@ -565,7 +541,7 @@ fun SharedQrLoginPane(
     QrLoginContent(
         bitmap = qrBitmap,
         status = statusText(),
-        loading = isWorking,
+        loading = stage == QrLoginStage.Waiting || stage == QrLoginStage.Verifying,
         error = riskControlMessage?.invoke(),
         modifier = modifier,
     ) {
@@ -573,113 +549,15 @@ fun SharedQrLoginPane(
             onClick = {
                 qrBitmap = null
                 statusText = { AccountStrings.qrRefreshing }
-                isWorking = true
+                stage = QrLoginStage.Waiting
                 riskControlUrl = null
                 riskControlMessage = null
                 refreshKey += 1
             },
             modifier = Modifier.testTag("qr_login_retry"),
-            enabled = ownerIsCurrent && !isVerifying && !completed,
+            enabled = ownerIsCurrent && stage != QrLoginStage.Verifying && stage != QrLoginStage.Accepted,
         ) {
             Text(AccountStrings.qrRefresh)
-        }
-    }
-}
-
-/** 二维码呈现复用各平台渲染器，协议与轮询统一由 SharedQrLoginPane 持有。 */
-@Composable
-internal fun QrLoginContent(
-    bitmap: ImageBitmap?,
-    status: String,
-    loading: Boolean,
-    modifier: Modifier = Modifier,
-    error: String? = null,
-    actions: @Composable () -> Unit,
-) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .heightIn(min = maxHeight)
-                .testTag("qr_login_content"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            if (bitmap != null) {
-                Surface(
-                    shape = RoundedCornerShape(AppDimens.CardCornerRadius),
-                    color = Color.White,
-                ) {
-                    Image(
-                        bitmap = bitmap,
-                        filterQuality = FilterQuality.None,
-                        contentDescription = AccountStrings.qrImageDescription,
-                        modifier = Modifier
-                            .widthIn(max = AppDimens.QrCodeSize + AppDimens.Space16 + AppDimens.Space16)
-                            .fillMaxWidth()
-                            .padding(AppDimens.Space16)
-                            .aspectRatio(1f)
-                            .testTag("qr_login_image"),
-                    )
-                }
-                Spacer(modifier = Modifier.size(AppDimens.IconSizeCompact))
-            } else if (loading) {
-                AppSpinner(
-                    modifier = Modifier.testTag("qr_login_loading"),
-                    size = AppDimens.ProgressIndicatorSize,
-                )
-                Spacer(modifier = Modifier.size(AppDimens.IconSizeCompact))
-            }
-
-            Text(
-                text = status,
-                style = if (settingSkinIsMiuix()) {
-                    LocalAppSkinTokens.current.main
-                } else {
-                    MaterialTheme.typography.bodyLarge
-                },
-                color = if (settingSkinIsMiuix()) {
-                    LocalAppSkinTokens.current.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppDimens.PageHeaderM3eHorizontalPadding)
-                    .testTag("qr_login_status")
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-
-            if (!error.isNullOrBlank()) {
-                Spacer(modifier = Modifier.size(AppDimens.Space12))
-                Text(
-                    text = error,
-                    style = if (settingSkinIsMiuix()) {
-                        LocalAppSkinTokens.current.footnote2
-                    } else {
-                        MaterialTheme.typography.bodyMedium
-                    },
-                    color = if (settingSkinIsMiuix()) {
-                        LocalAppSkinTokens.current.error
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppDimens.PageHeaderM3eHorizontalPadding),
-                )
-            }
-
-            Spacer(modifier = Modifier.size(AppDimens.Space20))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space12),
-            ) {
-                actions()
-            }
         }
     }
 }
@@ -742,8 +620,6 @@ internal fun ExternalAccountQrConfirmationPane(url: String, modifier: Modifier) 
 }
 
 expect fun generateQrLoginBitmap(content: String): ImageBitmap
-
-expect val isLoginRiskControlSupported: Boolean
 
 @Composable
 expect fun LoginRiskControlPane(

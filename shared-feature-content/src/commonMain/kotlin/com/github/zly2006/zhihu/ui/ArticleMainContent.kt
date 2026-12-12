@@ -96,6 +96,7 @@ import com.github.zly2006.zhihu.ui.components.SkeletonLayout
 import com.github.zly2006.zhihu.ui.components.appPageActionColor
 import com.github.zly2006.zhihu.ui.components.appPageTitleBarScroll
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
+import com.github.zly2006.zhihu.ui.components.parseEmphasizedHtmlText
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.components.usesFeedCards
 import com.github.zly2006.zhihu.util.smoothGradient
@@ -116,7 +117,7 @@ internal fun ArticleMainContent(
     readingPlayerOverlayPadding: Dp,
     environment: PageEnvironment,
     accountStore: ZhihuAccountStore,
-    onVote: ((VoteUpState) -> Unit)?,
+    onVote: (VoteUpState) -> Unit,
     skin: AppSkinTokens,
     displayTitle: String,
     hasBody: Boolean,
@@ -280,7 +281,24 @@ internal fun ArticleMainContent(
                             .then(if (hasBody) answerDoubleTapModifier else Modifier),
                     ) {
                         when {
-                            !hasBody -> ArticleMainLoadState(viewModel, environment, skin, hasBody, awaitingDetail)
+                            !hasBody -> {
+                                val preview = viewModel.previewHtml
+                                val excerpt = article.excerpt
+                                when {
+                                    !legacyWebViewActive && !preview.isNullOrBlank() -> RenderMarkdown(
+                                        html = preview,
+                                        modifier = Modifier.testTag("article_preview").articleMarkdownSelectionWorkaround(),
+                                        scrollState = scrollState,
+                                        enableScroll = false,
+                                    )
+                                    !excerpt.isNullOrBlank() && !viewModel.hasLoaded -> Text(
+                                        text = parseEmphasizedHtmlText(excerpt, MaterialTheme.colorScheme.primary),
+                                        style = skin.body2,
+                                        modifier = Modifier.fillMaxWidth().testTag("article_preview"),
+                                    )
+                                }
+                                ArticleMainLoadState(viewModel, environment, skin, hasBody, awaitingDetail)
+                            }
                             legacyWebViewActive -> ArticleMainWebView(
                                 article = article,
                                 viewModel = viewModel,
@@ -419,7 +437,7 @@ private fun ArticleMainTopBar(
 @Composable
 private fun ArticleMainBottomBar(
     viewModel: ArticleViewModel,
-    onVote: ((VoteUpState) -> Unit)?,
+    onVote: (VoteUpState) -> Unit,
     userMessages: UserMessageSink,
     bottomBarState: ArticleBottomBarState,
     readingPlayerOverlayPadding: Dp,
@@ -499,11 +517,11 @@ private fun ArticleMainActionsMenu(
         onRefreshRequest = { viewModel.loadArticle(environment) },
         onSummaryRequest = {
             onShowSummaryDialog()
-            viewModel.requestAiSummary(environment)
+            viewModel.summary.request(environment)
         },
         onAigcFlagRequest = {
             onShowAigcFlagSheet()
-            viewModel.loadAigcFlagStatus(environment)
+            viewModel.aigc.loadFlagStatus(environment)
         },
         onExportRequest = onShowExportDialog,
         onSetImmersiveDoubleTap = {

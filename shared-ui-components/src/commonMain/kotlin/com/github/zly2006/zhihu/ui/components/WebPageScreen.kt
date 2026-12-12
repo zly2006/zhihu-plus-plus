@@ -42,7 +42,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
+import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.isWebPageUrl
+import com.github.zly2006.zhihu.navigation.resolveContent
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.platform.PlatformBackHandler
@@ -73,14 +75,14 @@ internal abstract class WebPageBrowser(
     abstract fun reload()
 
     @Composable
-    abstract fun Content(modifier: Modifier)
+    abstract fun Content(modifier: Modifier, openContentLink: (String) -> Boolean)
 }
 
 @Composable
 internal expect fun rememberWebPageBrowser(initialUrl: String): WebPageBrowser?
 
 @Composable
-fun WebPageScreen(url: String, onClose: () -> Unit) = key(url) {
+fun WebPageScreen(url: String, onClose: () -> Unit, onOpenContent: (String, NavDestination) -> Unit) = key(url) {
     val valid = remember(url) { isWebPageUrl(url) }
     val browser = if (valid) rememberWebPageBrowser(url) else null
     val address = browser?.currentUrl ?: url.takeIf { valid }
@@ -93,7 +95,8 @@ fun WebPageScreen(url: String, onClose: () -> Unit) = key(url) {
     val clipboard = rememberPlainTextClipboard()
     val openSystemUrl = rememberSystemUrlOpener()
     val back = if (browser != null && browser.canGoBack) browser::goBack else onClose
-    PlatformBackHandler(enabled = rememberNavEntryOnTop() && browser?.canGoBack == true, onBack = back)
+    val onTop = rememberNavEntryOnTop()
+    PlatformBackHandler(enabled = onTop && browser?.canGoBack == true, onBack = back)
 
     AppScaffold(
         modifier = Modifier.testTag("web_page"),
@@ -139,7 +142,11 @@ fun WebPageScreen(url: String, onClose: () -> Unit) = key(url) {
                     if (browser != null) AppTextButton(WidgetsStrings.reload, onClick = browser::reload)
                 }
             }
-            browser?.Content(Modifier.fillMaxSize())
+            browser?.Content(Modifier.fillMaxSize()) { link ->
+                val destination = if (onTop) resolveContent(link) else null
+                if (destination != null) onOpenContent(link, destination)
+                destination != null
+            }
         }
     }
 }

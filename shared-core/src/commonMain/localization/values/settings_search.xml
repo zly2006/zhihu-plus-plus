@@ -498,6 +498,13 @@
         <item>connection</item>
         <item>Nutstore</item>
     </string-array>
+    <string-array name="about_community_credits">
+        <item>contributors</item>
+        <item>testers</item>
+        <item>community credits</item>
+        <item>pull requests</item>
+        <item>issues</item>
+    </string-array>
     <string-array name="about_licenses">
         <item>license</item>
         <item>licenses</item>

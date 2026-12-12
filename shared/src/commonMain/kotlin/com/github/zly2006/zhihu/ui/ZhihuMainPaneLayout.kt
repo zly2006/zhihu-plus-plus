@@ -216,17 +216,22 @@ internal data class ZhihuMainPaneLayout(
     private val detailCoversMain: Boolean
         get() = hasOpenSecondaryDetail && stacks.currentEntryId == stacks.detailOwnerEntryId
 
-    val showDetailStackListDetail: Boolean
-        get() = isLargeLandscape && detailCoversMain && stacks.detailListEntry != null && stacks.detailTop != Login
+    private enum class Split { None, MainStack, DetailStack, ReadingList, ListDetail }
 
-    val showMainReadingListContext: Boolean
-        get() = isLargeLandscape && hasMainReadingListContext && !showDetailStackListDetail
+    /** 分栏方案互斥；覆盖关系和返回归属仍按各栈条目独立计算。 */
+    private val split = when {
+        !isLargeLandscape -> Split.None
+        detailCoversMain && stacks.detailListEntry != null && stacks.detailTop != Login -> Split.DetailStack
+        hasMainReadingListContext -> Split.ReadingList
+        stacks.mainListEntry != null && !detailCoversMain -> Split.MainStack
+        stacks.currentDestination.isListPaneDestination() -> Split.ListDetail
+        else -> Split.None
+    }
 
-    val showMainStackListDetail: Boolean
-        get() = isLargeLandscape && stacks.mainListEntry != null && !hasMainReadingListContext && !detailCoversMain
-
-    val showListDetail: Boolean
-        get() = isLargeLandscape && stacks.currentDestination.isListPaneDestination() && !showMainStackListDetail && !showDetailStackListDetail
+    val showDetailStackListDetail: Boolean get() = split == Split.DetailStack
+    val showMainReadingListContext: Boolean get() = split == Split.ReadingList
+    val showMainStackListDetail: Boolean get() = split == Split.MainStack
+    val showListDetail: Boolean get() = split == Split.ListDetail
 
     val showDetailPane: Boolean
         get() = showDetailStackListDetail ||
@@ -241,14 +246,14 @@ internal data class ZhihuMainPaneLayout(
         get() = !showMainStackListDetail && (showListDetail || showDetailPane || hasMainReadingListContext)
 
     val hasSplitPanes: Boolean
-        get() = showListDetail || showMainStackListDetail || showMainReadingListContext || showDetailStackListDetail
+        get() = split != Split.None
 
     val hasOpenDetail: Boolean
         get() = showDetailPane && selectedContentDestination != null
 
     /** 竖屏使用主栈，避免预测返回预览到详情栏占位页。 */
     val useSecondaryContentNavigation: Boolean
-        get() = enableLandscapeListDetail && showListDetail && !showMainStackListDetail
+        get() = enableLandscapeListDetail && showListDetail
 
     val isOnReadingDetail: Boolean
         get() = hasOpenDetail || stacks.currentDestination.readingDestinationOrNull() != null

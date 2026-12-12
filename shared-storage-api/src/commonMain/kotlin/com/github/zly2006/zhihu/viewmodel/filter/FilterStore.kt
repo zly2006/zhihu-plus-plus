@@ -44,22 +44,24 @@ interface ContentFilterDatabase {
     fun blockedFeedRecordDao(): BlockedFeedRecordDao
 }
 
+data class ContentFilterStats(
+    val totalRecords: Int,
+    val filteredCount: Int,
+)
+
 interface ContentFilterDao {
-    suspend fun getViewRecord(id: String): ContentViewRecord?
-
-    suspend fun insertOrUpdateViewRecord(record: ContentViewRecord)
-
-    suspend fun incrementViewCount(id: String, currentTime: Long = currentEpochMillis())
+    /** 在同一事务内首次插入或累加，不能覆盖已经发生的交互。 */
+    suspend fun recordView(record: ContentViewRecord)
 
     suspend fun markAsInteracted(id: String, currentTime: Long = currentEpochMillis())
 
-    suspend fun getFilteredContent(maxCount: Int = ContentViewRecord.MAX_VIEW_COUNT_WITHOUT_INTERACTION): List<ContentViewRecord>
+    suspend fun getFilteredContentIds(ids: List<String>, maxCount: Int = ContentViewRecord.MAX_VIEW_COUNT_WITHOUT_INTERACTION): List<String>
 
-    suspend fun getViewedContentIdsByIds(ids: List<String>): List<String>
+    suspend fun loadFilterStats(maxCount: Int = ContentViewRecord.MAX_VIEW_COUNT_WITHOUT_INTERACTION): ContentFilterStats
+
+    suspend fun deleteViewsBefore(cutoffTime: Long)
 
     suspend fun clearAllRecords()
-
-    suspend fun getRecordCount(): Int
 }
 
 interface ContentOpenEventDao {

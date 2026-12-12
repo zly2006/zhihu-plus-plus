@@ -20,7 +20,18 @@ package com.github.zly2006.zhihu.ui
 import com.github.zly2006.zhihu.data.FeedDisplayItem
 import com.github.zly2006.zhihu.data.RecommendationMode
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.i18n.FeedStrings
+import com.github.zly2006.zhihu.platform.AppTextFile
+import com.github.zly2006.zhihu.platform.SettingsStore
+import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.util.AppLog
+import com.github.zly2006.zhihu.viewmodel.PageEnvironment
+import com.github.zly2006.zhihu.viewmodel.feed.HomeFeedStateViewModel
+import com.github.zly2006.zhihu.viewmodel.filter.ContentFilterDatabase
+import com.github.zly2006.zhihu.viewmodel.filter.readHomeFeedFilterPolicy
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -99,4 +110,62 @@ fun decodeHomeFeedStartupSnapshot(serialized: String?, filterFingerprint: String
         if (snapshot.items.any { it.isQualityFiltered && it.qualityFilterReason == null }) return@runCatching emptyList()
         snapshot.items
     }.getOrDefault(emptyList())
+}
+
+/** 账号、手动刷新或规则发生变化时，不能再提交旧快照。 */
+internal suspend fun restoreHomeFeed(
+    viewModel: HomeFeedStateViewModel,
+    paginationEnvironment: PageEnvironment,
+    settings: SettingsStore,
+    filterDatabase: ContentFilterDatabase,
+    startupCacheFile: AppTextFile,
+    autoRefreshOnStartup: Boolean,
+    isBrowserPlatform: Boolean,
+    userMessages: UserMessageSink,
+) {
+    viewModel.startupAttempted = true
+    try {
+        if (autoRefreshOnStartup) {
+            viewModel.refresh(paginationEnvironment)
+            return
+        }
+        val generation = viewModel.pageGeneration
+        val client = paginationEnvironment.httpClient()
+
+        fun superseded() = generation != viewModel.pageGeneration || paginationEnvironment.httpClient() !== client || viewModel.isLoading
+
+        val serialized = withContext(Dispatchers.Default) {
+            runCatching { startupCacheFile.read() }
+        }.getOrElse {
+            if (isBrowserPlatform) userMessages.showShortMessage(FeedStrings.cacheReadFailed)
+            null
+        }
+        if (superseded()) return
+        if (serialized.isNullOrBlank()) {
+            viewModel.refresh(paginationEnvironment)
+            return
+        }
+        val policy = readHomeFeedFilterPolicy(settings, filterDatabase)
+        val cachedItems = withContext(Dispatchers.Default) { decodeHomeFeedStartupSnapshot(serialized, policy.fingerprint) }
+        if (superseded()) return
+        if (cachedItems.isEmpty()) {
+            viewModel.refresh(paginationEnvironment)
+            return
+        }
+        viewModel.remoteHistory.awaitRecentPage()
+        val unreadCachedItems = viewModel.remoteHistory.filterRemoteReads(cachedItems)
+        val currentPolicy = readHomeFeedFilterPolicy(settings, filterDatabase)
+        if (superseded()) return
+        if (unreadCachedItems.isEmpty() || currentPolicy.fingerprint != policy.fingerprint) {
+            viewModel.refresh(paginationEnvironment)
+        } else {
+            viewModel.restoreStartupItems(unreadCachedItems, policy.fingerprint)
+        }
+    } catch (e: CancellationException) {
+        viewModel.startupAttempted = false
+        throw e
+    } catch (e: Exception) {
+        AppLog.e("HomeScreen", "Failed to validate home feed snapshot", e)
+        if (!viewModel.isLoading && viewModel.displayItems.isEmpty()) viewModel.refresh(paginationEnvironment)
+    }
 }

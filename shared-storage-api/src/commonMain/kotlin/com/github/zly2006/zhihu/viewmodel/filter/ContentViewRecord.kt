@@ -32,7 +32,7 @@ data class ContentViewRecord(
     val viewCount: Int = 0, // 展示次数
     val hasInteraction: Boolean = false, // 是否有过交互（点击、点赞等）
     val firstViewTime: Long = currentEpochMillis(), // 首次展示时间
-    val lastViewTime: Long = currentEpochMillis(), // 最后展示时间
+    val lastViewTime: Long = firstViewTime, // 最后展示时间
     val lastInteractionTime: Long? = null, // 最后交互时间
 ) {
     companion object {

@@ -42,18 +42,21 @@ private val themePreferenceKeys = setOf(
     MIUIX_STYLE_PREFERENCE_KEY,
 )
 
-fun readThemeSnapshot(settings: SettingsStore): ThemeSnapshot = ThemeSnapshot(
-    useDynamicColor = settings.getBoolean(USE_DYNAMIC_COLOR_PREFERENCE_KEY, true),
-    customColor = settings.getInt(CUSTOM_THEME_COLOR_PREFERENCE_KEY, 0xFF2196F3.toInt()),
-    backgroundColorLight = settings.getInt(BACKGROUND_COLOR_LIGHT_PREFERENCE_KEY, DEFAULT_BACKGROUND_COLOR_LIGHT),
-    backgroundColorDark = settings.getInt(BACKGROUND_COLOR_DARK_PREFERENCE_KEY, DEFAULT_BACKGROUND_COLOR_DARK),
-    themeMode = ThemeMode.entries.firstOrNull { it.name == settings.getStringOrNull(THEME_MODE_PREFERENCE_KEY) } ?: ThemeMode.SYSTEM,
-    themeStyle = ThemeStyle.fromName(settings.getStringOrNull(THEME_STYLE_PREFERENCE_KEY)),
-    paletteStyle = ThemePaletteStyle.fromName(settings.getStringOrNull(THEME_PALETTE_STYLE_PREFERENCE_KEY)),
-    colorSpec = ThemeColorSpec.fromName(settings.getStringOrNull(THEME_COLOR_SPEC_PREFERENCE_KEY)),
-    amoledTheme = settings.getBoolean(AMOLED_THEME_PREFERENCE_KEY, false),
-    miuixStyle = MiuixStyle.fromName(settings.getStringOrNull(MIUIX_STYLE_PREFERENCE_KEY)),
-)
+fun readThemeSnapshot(settings: SettingsStore): ThemeSnapshot = settings.readBatch {
+    val mode = getStringOrNull(THEME_MODE_PREFERENCE_KEY)
+    ThemeSnapshot(
+        useDynamicColor = getBoolean(USE_DYNAMIC_COLOR_PREFERENCE_KEY, true),
+        customColor = getInt(CUSTOM_THEME_COLOR_PREFERENCE_KEY, 0xFF2196F3.toInt()),
+        backgroundColorLight = getInt(BACKGROUND_COLOR_LIGHT_PREFERENCE_KEY, DEFAULT_BACKGROUND_COLOR_LIGHT),
+        backgroundColorDark = getInt(BACKGROUND_COLOR_DARK_PREFERENCE_KEY, DEFAULT_BACKGROUND_COLOR_DARK),
+        themeMode = ThemeMode.entries.firstOrNull { it.name == mode } ?: ThemeMode.SYSTEM,
+        themeStyle = ThemeStyle.fromName(getStringOrNull(THEME_STYLE_PREFERENCE_KEY)),
+        paletteStyle = ThemePaletteStyle.fromName(getStringOrNull(THEME_PALETTE_STYLE_PREFERENCE_KEY)),
+        colorSpec = ThemeColorSpec.fromName(getStringOrNull(THEME_COLOR_SPEC_PREFERENCE_KEY)),
+        amoledTheme = getBoolean(AMOLED_THEME_PREFERENCE_KEY, false),
+        miuixStyle = MiuixStyle.fromName(getStringOrNull(MIUIX_STYLE_PREFERENCE_KEY)),
+    )
+}
 
 /** 每个主题根观察自己的设置；注册后立即重读，覆盖首次组合期间的变动。 */
 @Composable

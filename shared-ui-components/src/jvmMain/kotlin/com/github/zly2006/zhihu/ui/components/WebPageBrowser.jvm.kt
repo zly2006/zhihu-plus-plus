@@ -108,7 +108,7 @@ private class DesktopWebPageBrowser(
     }
 
     @Composable
-    override fun Content(modifier: Modifier) {
+    override fun Content(modifier: Modifier, openContentLink: (String) -> Boolean) {
         val panel = remember(attempt) { runCatching { JFXPanel() } }
         val target = panel.getOrNull()
         if (target == null) {

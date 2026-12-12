@@ -28,10 +28,10 @@ actual fun generateQrLoginBitmap(content: String): ImageBitmap {
     val size = 960
     val bitMatrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
-    for (x in 0 until size) {
-        for (y in 0 until size) {
-            bitmap.setPixel(x, y, if (bitMatrix.get(x, y)) Color.BLACK else Color.WHITE)
-        }
+    val row = IntArray(size)
+    for (y in 0 until size) {
+        for (x in row.indices) row[x] = if (bitMatrix[x, y]) Color.BLACK else Color.WHITE
+        bitmap.setPixels(row, 0, size, 0, y, size, 1)
     }
     return bitmap.asImageBitmap()
 }

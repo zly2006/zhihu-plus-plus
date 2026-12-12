@@ -30,6 +30,8 @@ import com.github.zly2006.zhihu.i18n.CommentsStrings
 import com.github.zly2006.zhihu.platform.AudioActivityCoordinator
 import com.github.zly2006.zhihu.platform.AudioActivityLease
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.khronos.webgl.Int8Array
+import org.khronos.webgl.toByteArray
 import kotlin.coroutines.resume
 
 internal val recordedWebVoiceUrls = mutableSetOf<String>()
@@ -168,8 +170,7 @@ private class WebVoiceCommentRecorder : VoiceCommentRecorder {
 
     override suspend fun readBytes(recorded: RecordedVoiceComment): ByteArray? {
         if (recorded.filePath !in recordings) return null
-        val bytes = browser.read(recorded.filePath) ?: return null
-        return ByteArray(bytes.length) { bytes.at(it).toByte() }
+        return browser.read(recorded.filePath)?.toByteArray()
     }
 
     override fun delete(recorded: RecordedVoiceComment) {
@@ -178,12 +179,6 @@ private class WebVoiceCommentRecorder : VoiceCommentRecorder {
             browser.delete(recorded.filePath)
         }
     }
-}
-
-private external interface BrowserVoiceBytes : JsAny {
-    val length: Int
-
-    fun at(index: Int): Int
 }
 
 private external interface BrowserVoiceRecorder : JsAny {
@@ -197,7 +192,7 @@ private external interface BrowserVoiceRecorder : JsAny {
 
     fun dispose()
 
-    fun read(url: String): BrowserVoiceBytes?
+    fun read(url: String): Int8Array?
 
     fun delete(url: String)
 }
@@ -340,7 +335,7 @@ private external fun browserRecordingSupported(): Boolean
                 try { current.stop(); } catch (_) { fail('encoding'); }
             },
             elapsed() { return started ? performance.now() - started : 0; },
-            read(url) { const bytes = files.get(url); return bytes ? {length:bytes.length, at:index => bytes[index]} : null; },
+            read(url) { const bytes = files.get(url); return bytes ? new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null; },
             delete(url) { if (files.delete(url)) URL.revokeObjectURL(url); },
             cancel,
             dispose() {

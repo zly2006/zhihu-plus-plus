@@ -25,11 +25,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationEventHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.github.zly2006.zhihu.platform.isJvm
 
 @Composable
-actual fun isSoftwareKeyboardVisible(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+actual fun isSoftwareKeyboardVisible(): Boolean = !isJvm && WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-/** Web 的语义节点由 Compose accessibility 导出，不使用 Android 的 resource-id 映射。 */
+/** 非 Android 端使用 Compose 语义，不映射 Android 的 resource-id。 */
 actual fun Modifier.exportTestTagsForUiAutomation(): Modifier = this
 
 @Composable
@@ -41,5 +42,9 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Navigatio
 )
 
 @Composable
-actual fun PlatformPredictiveBackHandler(enabled: Boolean, onProgress: (Float) -> Unit, onCancel: () -> Unit, onBack: () -> Unit) =
-    PlatformBackHandler(enabled, onBack)
+actual fun PlatformPredictiveBackHandler(
+    enabled: Boolean,
+    onProgress: (Float) -> Unit,
+    onCancel: () -> Unit,
+    onBack: () -> Unit,
+) = PlatformBackHandler(enabled = enabled, onBack = onBack)

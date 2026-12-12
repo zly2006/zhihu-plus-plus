@@ -34,7 +34,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,15 +73,12 @@ import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.util.raiseForStatus
-import com.github.zly2006.zhihu.viewmodel.loadVotersPage
-import com.github.zly2006.zhihu.viewmodel.nextUrlOrNull
-import com.github.zly2006.zhihu.viewmodel.replaceOrAppendUniqueVoters
+import com.github.zly2006.zhihu.viewmodel.VotersPageState
 import com.github.zly2006.zhihu.viewmodel.setPinLiked
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -187,11 +183,7 @@ fun PinScreen(
             contentSearch.revealCurrent()
         }
     }
-    var votersNextUrl by remember(screenData, pin.id) { mutableStateOf<String?>(null) }
-    var votersLoading by remember(screenData, pin.id) { mutableStateOf(false) }
-    var lastVotersRequestWasFirst by remember(screenData, pin.id) { mutableStateOf(true) }
-    var votersError by remember(screenData, pin.id) { mutableStateOf<String?>(null) }
-    val voters = remember(screenData, pin.id) { mutableStateListOf<DataHolder.Author>() }
+    val voters = remember(screenData, pin.id) { VotersPageState("https://www.zhihu.com/api/v4/pins/${pin.id}/upvoters?limit=10&offset=0") }
     val pageTurnActive = pinContent != null && !showComments && !showVoters && !showShareDialog
     val pageTurnTarget = rememberPageTurnTarget(
         scrollState = scrollState,
@@ -222,34 +214,11 @@ fun PinScreen(
     }
 
     fun loadMoreVoters(reset: Boolean = false) {
-        if (votersLoading) return
-        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            lastVotersRequestWasFirst = reset || votersNextUrl == null
-            votersLoading = true
-            votersError = null
-            try {
-                val page = loadVotersPage(
-                    environment = paginationEnvironment,
-                    initialUrl = "https://www.zhihu.com/api/v4/pins/${pin.id}/upvoters?limit=10&offset=0",
-                    nextUrl = votersNextUrl,
-                    reset = reset,
-                )
-                voters.replaceOrAppendUniqueVoters(page.data, reset)
-                val total = page.paging.totals.takeIf { it > 0 } ?: likeCount
-                likeCount = total
-                votersNextUrl = page.nextUrlOrNull()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (e: Exception) {
-                votersError = e.message?.takeIf(String::isNotBlank) ?: ContentStrings.votersLoadFailed
-            } finally {
-                votersLoading = false
-            }
-        }
+        voters.load(paginationEnvironment, coroutineScope, reset) { total -> if (total > 0) likeCount = total }
     }
 
     AccountLaunchedEffect(screenData, showVoters, pin.id) {
-        if (showVoters && voters.isEmpty()) loadMoreVoters(reset = true)
+        if (showVoters && voters.items.isEmpty()) loadMoreVoters(reset = true)
     }
 
     val surface = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.surface else MaterialTheme.colorScheme.background
@@ -412,15 +381,15 @@ fun PinScreen(
                 onShareDismiss = { showShareDialog = false },
                 showVoters = showVoters,
                 likeCount = likeCount,
-                voters = voters,
-                votersLoading = votersLoading,
-                votersRefreshing = votersLoading && lastVotersRequestWasFirst && voters.isNotEmpty(),
-                votersError = votersError,
-                canLoadMoreVoters = votersNextUrl != null,
+                voters = voters.items,
+                votersLoading = voters.loading,
+                votersRefreshing = voters.refreshing,
+                votersError = voters.error,
+                canLoadMoreVoters = voters.canLoadMore,
                 onVotersDismiss = { showVoters = false },
                 onRefreshVoters = { loadMoreVoters(reset = true) },
                 onLoadMoreVoters = { loadMoreVoters() },
-                onRetryVoters = { loadMoreVoters(reset = lastVotersRequestWasFirst) },
+                onRetryVoters = { loadMoreVoters(reset = voters.firstPage) },
                 onNavigateVoter = { person ->
                     showVoters = false
                     navigator.onNavigate(person)

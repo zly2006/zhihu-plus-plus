@@ -56,36 +56,32 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.jb.compose.ui)
             implementation(libs.androidx.core.ktx)
-            implementation(libs.androidx.media)
         }
     }
 }
 
 // 系统 helper 只由匹配宿主的官方工具链构建；其它 OS 不注册伪成功任务。
 val readingHostOs = System.getProperty("os.name").lowercase()
-if (readingHostOs.startsWith("windows")) {
-    val nativeBuild = layout.buildDirectory.dir("reading-host/windows")
+if (readingHostOs.startsWith("windows") || readingHostOs.startsWith("linux")) {
+    val windows = readingHostOs.startsWith("windows")
+    val platform = if (windows) "windows" else "linux"
+    val executable = if (windows) "zhihu-reading-host.exe" else "zhihu-reading-host"
+    val cmake = providers.environmentVariable("CMAKE_COMMAND").orElse("cmake")
+    val source = layout.projectDirectory.dir("native/$platform")
+    val nativeBuild = layout.buildDirectory.dir("reading-host/$platform")
     val configureReadingHost =
         tasks.register<Exec>("configureReadingHost") {
-            inputs.dir("native/windows")
+            inputs.file(source.file("CMakeLists.txt"))
             outputs.file(nativeBuild.map { it.file("CMakeCache.txt") })
-            commandLine(
-                "cmake",
-                "-S",
-                layout.projectDirectory
-                    .dir("native/windows")
-                    .asFile.absolutePath,
-                "-B",
-                nativeBuild.get().asFile.absolutePath,
-                "-A",
-                "x64",
-            )
+            commandLine(cmake.get(), "-S", source.asFile.absolutePath, "-B", nativeBuild.get().asFile.absolutePath)
+            if (windows) args("-A", "x64") else args("-DCMAKE_BUILD_TYPE=Release")
         }
     tasks.register<Exec>("buildReadingHost") {
         dependsOn(configureReadingHost)
-        inputs.dir("native/windows")
-        outputs.file(nativeBuild.map { it.file("out/zhihu-reading-host.exe") })
-        commandLine("cmake", "--build", nativeBuild.get().asFile.absolutePath, "--config", "Release")
+        inputs.dir(source)
+        inputs.file(nativeBuild.map { it.file("CMakeCache.txt") })
+        outputs.file(nativeBuild.map { it.file("out/$executable") })
+        commandLine(cmake.get(), "--build", nativeBuild.get().asFile.absolutePath, "--config", "Release")
     }
 } else if (readingHostOs.contains("mac")) {
     val output = layout.buildDirectory.file("reading-host/macos/zhihu-reading-host")
@@ -116,28 +112,5 @@ if (readingHostOs.startsWith("windows")) {
             "-o",
             output.get().asFile.absolutePath,
         )
-    }
-} else if (readingHostOs.startsWith("linux")) {
-    val nativeBuild = layout.buildDirectory.dir("reading-host/linux")
-    val configureReadingHost =
-        tasks.register<Exec>("configureReadingHost") {
-            inputs.dir("native/linux")
-            outputs.file(nativeBuild.map { it.file("CMakeCache.txt") })
-            commandLine(
-                "cmake",
-                "-S",
-                layout.projectDirectory
-                    .dir("native/linux")
-                    .asFile.absolutePath,
-                "-B",
-                nativeBuild.get().asFile.absolutePath,
-                "-DCMAKE_BUILD_TYPE=Release",
-            )
-        }
-    tasks.register<Exec>("buildReadingHost") {
-        dependsOn(configureReadingHost)
-        inputs.dir("native/linux")
-        outputs.file(nativeBuild.map { it.file("out/zhihu-reading-host") })
-        commandLine("cmake", "--build", nativeBuild.get().asFile.absolutePath, "--config", "Release")
     }
 }

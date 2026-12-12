@@ -66,6 +66,7 @@ internal class NotificationStatePersistence(
 
     fun save(next: DeviceNotificationState) {
         check(available) { "Notification storage unavailable" }
+        if (loaded == next) return
         try {
             validateDeviceNotificationState(next)
             write(next)

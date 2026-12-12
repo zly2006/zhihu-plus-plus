@@ -30,6 +30,7 @@ import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.ZhihuPaging
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Article
+import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.resolveContent
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
@@ -220,34 +221,53 @@ class OnlineHistoryViewModel(
 
     override suspend fun prepareResponse(environment: PaginationEnvironment, data: List<Feed>, rawData: JsonArray): () -> Unit {
         if (!recordingEnabled) return {}
-        val localEntries = localHistory.read()
+        val localArticles = buildMap {
+            for (entry in localHistory.read()) if (entry is Article && entry !in this) put(entry, entry)
+        }
         val items = mutableListOf<FeedDisplayItem>()
         val pairs = mutableMapOf<String, OnlineHistoryDeletePair>()
         for (element in rawData) {
             val item = runCatching { ZhihuJson.decodeJson<OnlineHistoryItem>(element) }.getOrNull() ?: continue
-            val nav = resolveContent(item.data.action.url)
+            val entry = item.data
+            val summary = entry.content?.summary
+            val authorName = entry.content?.authorName
+            val nav = resolveContent(entry.action.url)
             val type = nav?.let(HistoryType::from)?.takeUnless { it == HistoryType.OTHER }
-                ?: HistoryType.fromContentType(item.data.extra.contentType)
-            val pair = OnlineHistoryDeletePair(item.data.extra.contentToken, item.data.extra.contentType)
-            val matchedItem = localEntries.firstOrNull { it == nav }
+                ?: HistoryType.fromContentType(entry.extra.contentType)
+            val pair = OnlineHistoryDeletePair(entry.extra.contentToken, entry.extra.contentType)
+            val destination = if (nav is Article) {
+                val known = localArticles[nav] ?: nav
+                known.copy(
+                    title = entry.header.title.ifBlank { known.title },
+                    authorName = authorName?.takeIf(String::isNotBlank) ?: known.authorName,
+                    excerpt = summary?.takeIf(String::isNotBlank) ?: known.excerpt,
+                    questionId = if (nav.type == ArticleType.Answer) {
+                        entry.extra.questionToken
+                            .toLongOrNull()
+                            ?.takeIf { it > 0 } ?: known.questionId
+                    } else {
+                        known.questionId
+                    },
+                )
+            } else {
+                nav
+            }
             val key = "online:${pair.contentType}:${pair.contentToken}"
             pairs[key] = pair
             items += FeedDisplayItem(
-                title = item.data.header.title,
-                summary = item.data.content
-                    ?.summary
-                    .orEmpty(),
-                details = item.data.matrix
+                title = entry.header.title,
+                summary = summary.orEmpty(),
+                details = entry.matrix
                     ?.firstOrNull()
                     ?.data
                     ?.text
                     ?.takeIf(String::isNotBlank) ?: HistoryType.displayName(type),
                 feed = null,
-                destination = nav,
-                avatarSrc = (matchedItem as? Article)?.avatarSrc,
-                authorName = item.data.content?.authorName,
+                destination = destination,
+                avatarSrc = (destination as? Article)?.avatarSrc,
+                authorName = authorName,
                 historyType = type,
-                titleBadges = item.data.header.badges,
+                titleBadges = entry.header.badges,
                 historyKey = key,
             )
         }

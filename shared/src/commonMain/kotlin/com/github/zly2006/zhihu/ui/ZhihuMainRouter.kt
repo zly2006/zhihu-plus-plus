@@ -63,7 +63,11 @@ internal class ZhihuMainRouter(
         val panes = currentLayout()
         val current = if (panes.hasOpenDetail) panes.selectedContentDestination else panes.stacks.currentDestination.readingDestinationOrNull()
         if (onlyIfReading && current == null) return
-        if (current == destination) return
+        if (current == destination) {
+            // 手动点当前朗读项时揭开窄屏的问题覆盖页。自动跟读和分栏不改变问题栈。
+            if (!onlyIfReading && panes.hasMainReadingListContext && !panes.isLargeLandscape) detailHost.back()
+            return
+        }
         if (destination is Question && current?.isDetailPaneDestination() == true) {
             if (panes.hasOpenDetail) navigateFromDetailPane(destination) else navigateFromMainPane(destination)
             return

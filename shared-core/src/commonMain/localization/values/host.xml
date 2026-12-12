@@ -28,6 +28,7 @@
     <string name="scan_result">Scan result</string>
     <string name="scan_contents">Scanned content:</string>
     <string name="video_title">Video player</string>
+    <string name="video_failed">Video playback failed. Please try again.</string>
     <string name="video_pause">Pause</string>
     <string name="video_play">Play</string>
     <string name="video_screenshot">Take screenshot</string>

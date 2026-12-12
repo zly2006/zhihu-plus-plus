@@ -29,8 +29,6 @@ actual val platformName: String = "macOS"
 fun isMacosQuitOnWindowCloseEnabled(): Boolean =
     nativeSettingsStore("settings.properties").getBoolean(MACOS_QUIT_ON_WINDOW_CLOSE_PREFERENCE_KEY, false)
 
-actual val isAigcVoteSupported: Boolean = true
-
 actual val isPageTurnSupported: Boolean = true
 
 actual val isAnswerSwipeSupported: Boolean = true

@@ -47,6 +47,8 @@
     <string name="blocked_paid_content">知乎盐选付费内容</string>
     <string name="blocked_question_author">屏蔽提问者：%1$s</string>
     <string name="blocked_read_unfollowed">已读过且未关注作者</string>
+    <string name="blocked_repeated_exposure">多次展示但未互动</string>
+    <string name="blocked_low_quality_feed">低质量推荐</string>
     <string name="blocked_school">知乎学堂内容</string>
     <string name="blocked_semantic">NLP语义屏蔽：%1$s</string>
     <string name="blocked_topic">屏蔽主题：%1$s</string>
@@ -72,7 +74,6 @@
     <string name="browser_direct_http_failed">浏览器无法完成请求，请检查服务器的 CORS 设置、HTTPS/TLS 证书和网络连接；浏览器未提供可区分的失败原因。</string>
     <string name="web_html_download_requested">已请求下载：%1$s，请在浏览器下载列表中确认</string>
     <string name="web_html_download_with_linked_images">已请求下载：%1$s，其中 %2$d 张图片仍需联网加载，请在浏览器下载列表中确认</string>
-    <string name="web_export_resource_failed">浏览器无法读取导出资源</string>
     <string name="cannot_create_download_directory">无法创建下载目录</string>
     <string name="cannot_create_download_file">无法创建下载文件</string>
     <string name="cannot_open_download_file">无法打开下载文件</string>
@@ -83,11 +84,8 @@
     <string name="collection_item_saved">收藏成功</string>
     <string name="collection_missing_info">收藏夹信息为空</string>
     <string name="collection_title">收藏夹</string>
-    <string name="collection_zip_unsupported">%1$s 暂不支持收藏夹 HTML 压缩包导出</string>
     <string name="comment_author_mismatch">服务端返回的评论作者与所选身份不一致</string>
     <string name="comment_delete_denied">当前账号无权删除这条评论</string>
-    <string name="comment_send_error">评论发送异常: %1$s</string>
-    <string name="comment_send_status">评论发送失败: %1$s</string>
     <string name="comment_sent_author_mismatch">评论已发送，但返回的作者与所选身份不一致，请刷新列表，不要重复发送</string>
     <string name="comment_sent_restore_failed">评论已发送，未能恢复原账号。请联网后重试，无需重发评论</string>
     <string name="comments_closed">评论区已关闭</string>
@@ -131,7 +129,6 @@
     <string name="export_no_articles">没有可导出的回答或文章，已跳过 %1$d 条，失败 %2$d 条。</string>
     <string name="export_progress">正在导出 %1$d / %2$d</string>
     <string name="export_published_date">发布日期：%1$s</string>
-    <string name="export_save_unsupported">%1$s 暂不支持文章图片保存</string>
     <string name="export_top_comments">热门评论</string>
     <string name="export_top_comments_count">热门评论 (前 %1$d 条)</string>
     <string name="export_totals">已导出 %1$d 篇，跳过 %2$d 条，失败 %3$d 条。</string>
@@ -161,11 +158,9 @@
     <string name="history_selection_changed">历史记录已改变，请重新选择</string>
     <string name="history_update_failed">浏览记录操作未成功，请重试</string>
     <string name="pdf_export_failed">PDF 导出失败：%1$s</string>
-    <string name="pdf_export_completed">PDF 导出完成</string>
     <string name="pdf_saved_to">PDF 已保存至 %1$s</string>
     <string name="pdf_font_missing_glyph">导出字体不支持字符 %1$s，未保存 PDF</string>
     <string name="pdf_font_unavailable">PDF 中文字体资源缺失或无法加载，请重新安装完整桌面版</string>
-    <string name="pdf_export_continuous_page">此 PDF 为连续单页，正文文字仍可选取</string>
     <string name="pdf_print_opened">已打开打印流程，请在支持时选择“另存为 PDF”；应用无法确认文件是否保存。</string>
     <string name="pdf_print_completed">系统打印任务已完成，输出方式由所选打印服务决定</string>
     <string name="html_export_failed">HTML 导出失败: %1$s</string>
@@ -186,7 +181,6 @@
     <string name="image_comments_saved">带评论图片已保存到相册</string>
     <string name="image_encode_failed">无法编码图片</string>
     <string name="image_export_failed">图片导出失败: %1$s</string>
-    <string name="image_link_copied">已复制图片链接</string>
     <string name="image_permission">需要存储权限才能导出图片，正在请求权限</string>
     <string name="image_save_failed">保存失败: %1$s</string>
     <string name="image_saved">图片已保存到相册</string>
@@ -197,11 +191,8 @@
     <string name="invalid_json_http">响应格式错误（HTTP %1$d）：无法解析 JSON</string>
     <string name="invalid_link">链接地址无效</string>
     <string name="invalid_response">响应格式错误，无法解析数据，请重试</string>
-    <string name="invalid_save_link">图片链接无效，无法保存</string>
-    <string name="invalid_share_link">图片链接无效，无法分享</string>
     <string name="invalid_web_address">不是有效的网页地址</string>
     <string name="item_detail_error">无法加载「%1$s」详情</string>
-    <string name="jpeg_writer_missing">无法编码 JPEG 图片</string>
     <string name="load_comment_accounts">加载评论账号</string>
     <string name="load_failed">加载失败: %1$s</string>
     <string name="loading">加载中...</string>
@@ -215,7 +206,6 @@
     <string name="media_write_failed">无法打开相册文件写入图片</string>
     <string name="message_missing_page">私信分页未补齐，请重试</string>
     <string name="message_send_failed">发送失败</string>
-    <string name="message_send_status">发送失败（%1$d）</string>
     <string name="message_unconfirmed">发送未获服务端确认</string>
     <string name="missing_export_asset">导出资源缺失：%1$s</string>
     <string name="missing_list">响应格式错误：缺少列表数据，请重试</string>
@@ -316,8 +306,4 @@
     <string name="vote_failed">点赞失败: %1$s</string>
     <string name="voters_empty_response">赞同者信息为空</string>
     <string name="voters_failed">加载赞同者失败</string>
-    <string name="web_only_http">只支持打开 HTTP 或 HTTPS 链接</string>
-    <string name="web_save_image_hint">请在新标签页中将原图另存为图片</string>
-    <string name="web_share_fallback_copied">浏览器未能分享，已复制图片链接</string>
-    <string name="web_share_fallback_denied">浏览器不能分享，也未获准复制图片链接</string>
 </resources>

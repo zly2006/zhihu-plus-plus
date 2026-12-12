@@ -25,8 +25,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
-actual val isImagePickerSupported: Boolean = true
-
 @Composable
 actual fun rememberImagePickerLauncher(onPicked: (PickedImage) -> Unit): ImagePickerLauncher {
     val context = LocalContext.current

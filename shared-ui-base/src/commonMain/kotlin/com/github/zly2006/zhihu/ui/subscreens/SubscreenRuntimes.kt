@@ -57,8 +57,6 @@ sealed interface SystemUpdateState {
 
     data object Latest : SystemUpdateState
 
-    data object Unpublished : SystemUpdateState
-
     /** Web 缓存宿主的只读快照；更新和磁盘占用不再维护两套状态。 */
     data class Web(
         val snapshot: WebAppCacheSnapshot,
@@ -91,6 +89,8 @@ sealed interface SystemUpdateState {
         private val messageProvider: () -> String,
         val step: UpdateStep = UpdateStep.Check,
         val update: UpdateAvailable? = null,
+        /** 重新检查失败时报告检查错误，仍可重试之前的下载或交付。 */
+        val retryStep: UpdateStep = step,
     ) : SystemUpdateState {
         constructor(message: String, step: UpdateStep = UpdateStep.Check, update: UpdateAvailable? = null) :
             this({ message }, step, update)
@@ -193,6 +193,35 @@ expect val isApkUpdateInstallSupported: Boolean
 
 const val RELEASES_PAGE_URL = "https://github.com/zly2006/zhihu-plus-plus/releases"
 
+internal suspend fun MutableStateFlow<SystemUpdateState>.runUpdateCheck(
+    auto: Boolean,
+    check: suspend () -> SystemUpdateState,
+) {
+    val before = value
+    if (before != SystemUpdateState.NoUpdate &&
+        before != SystemUpdateState.Latest &&
+        !(before is SystemUpdateState.Error && (!auto || before.update == null))
+    ) {
+        return
+    }
+    if (!compareAndSet(before, SystemUpdateState.Checking)) return
+    try {
+        compareAndSet(SystemUpdateState.Checking, check())
+    } catch (error: CancellationException) {
+        compareAndSet(SystemUpdateState.Checking, before)
+        throw error
+    } catch (error: Exception) {
+        val previous = before as? SystemUpdateState.Error
+        val failure = SystemUpdateState.Error(
+            messageProvider = { describeUpdateFailure(error) },
+            step = UpdateStep.Check,
+            update = previous?.update,
+            retryStep = previous?.retryStep ?: UpdateStep.Check,
+        )
+        compareAndSet(SystemUpdateState.Checking, failure)
+    }
+}
+
 internal suspend fun checkSystemReleaseUpdate(
     engine: HttpClientEngine,
     state: MutableStateFlow<SystemUpdateState>,
@@ -205,20 +234,12 @@ internal suspend fun checkSystemReleaseUpdate(
     val githubToken = settings.getStringOrNull("githubToken")?.takeIf { it.isNotBlank() }
     val now = Clock.System.now().toEpochMilliseconds()
     if (auto && now - settings.getLong("lastUpdateCheck", 0) < SYSTEM_UPDATE_AUTO_CHECK_INTERVAL_MILLIS && githubToken == null) return
-    val before = state.value
-    if (before != SystemUpdateState.NoUpdate &&
-        before != SystemUpdateState.Latest &&
-        !(before is SystemUpdateState.Error && before.update == null)
-    ) {
-        return
-    }
-    if (!state.compareAndSet(before, SystemUpdateState.Checking)) return
-    try {
+    state.runUpdateCheck(auto) {
         settings.putLong("lastUpdateCheck", now)
         val skippedVersion = if (auto) settings.getStringOrNull("skippedVersion") else null
         val checkNightly = !auto && settings.getBoolean("checkNightlyUpdates", false)
         val currentVersion = SemanticVersion.fromString(currentVersionName)
-        val result = withUpdateHttpClient(engine) { client ->
+        withUpdateHttpClient(engine) { client ->
             var release = fetchLatestZhihuRelease(client, githubToken)
             var version = release.tagName.takeIf { it.isNotBlank() }?.let(SemanticVersion::fromString)
             var isNightly = false
@@ -255,11 +276,5 @@ internal suspend fun checkSystemReleaseUpdate(
                 )
             }
         }
-        state.compareAndSet(SystemUpdateState.Checking, result)
-    } catch (error: CancellationException) {
-        state.compareAndSet(SystemUpdateState.Checking, SystemUpdateState.NoUpdate)
-        throw error
-    } catch (error: Exception) {
-        state.compareAndSet(SystemUpdateState.Checking, SystemUpdateState.Error({ describeUpdateFailure(error) }, UpdateStep.Check))
     }
 }

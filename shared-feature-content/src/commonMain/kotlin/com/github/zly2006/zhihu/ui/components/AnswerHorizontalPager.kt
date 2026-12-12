@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -162,9 +163,18 @@ fun AnswerHorizontalOverscroll(
             content()
         }
 
-        if (abs(overscrollOffset.value) > 0.5f) {
-            val previous = overscrollOffset.value > 0f
-            val readyToSwitch = overscrollOffset.isDragging && abs(overscrollOffset.value) >= triggerThresholdPx
+        val direction by remember(overscrollOffset) {
+            derivedStateOf {
+                when {
+                    overscrollOffset.value > 0.5f -> AnswerPreviewDirection.Previous
+                    overscrollOffset.value < -0.5f -> AnswerPreviewDirection.Next
+                    else -> null
+                }
+            }
+        }
+        if (direction != null) {
+            val previous = direction == AnswerPreviewDirection.Previous
+            val readyToSwitch = overscrollOffset.isDragging && overscrollOffset.atThreshold
             val directionCaption = if (previous) ContentStrings.previousAnswer else ContentStrings.nextAnswer
             val gestureCaption = if (readyToSwitch) ContentStrings.releaseToSwitchAnswer else ContentStrings.swipeFurther
             Row(

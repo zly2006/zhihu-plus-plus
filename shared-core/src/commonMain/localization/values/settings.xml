@@ -94,7 +94,7 @@
     <string name="expand">Expand</string>
     <string name="content_deduplication">Duplicate content</string>
     <string name="smart_content_filter">Enable smart content filtering</string>
-    <string name="smart_content_filter_description">Reduce repeated recommendations by filtering content shown on the home page more than twice without being opened</string>
+    <string name="smart_content_filter_description">Filter items you have opened or seen more than twice without interacting.</string>
     <string name="filter_followed_users">Filter content from followed users</string>
     <string name="filter_followed_users_description">Apply filtering to content from people you follow. Turn this off to always show their content</string>
     <string name="requires_smart_filter">Enable smart content filtering first</string>
@@ -119,7 +119,10 @@
     <string name="reverse_blocking">Reverse blocking</string>
     <string name="reverse_blocking_description">Only show ads and paid content on the home page and block everything else (the “eat 💩 mode”)</string>
     <string name="maintenance">Maintenance</string>
-    <string name="clear_exposure_records">Clear exposure records</string>
+    <string name="clear_expired_exposure">Clear expired exposure records</string>
+    <string name="clear_expired_exposure_description">Clear only items first shown more than 7 days ago. This also runs at startup and does not affect reading history.</string>
+    <string name="expired_exposure_cleared">Expired exposure records cleared</string>
+    <string name="clear_exposure_records">Clear all exposure records</string>
     <string name="clear_failed_detail">Could not clear: %1$s</string>
     <string name="clear_exposure_description">Reset view counts used by smart filtering. Previously filtered duplicates may reappear</string>
     <string name="clear">Clear</string>
@@ -128,7 +131,7 @@
     <string name="exposure_records_cleared">Exposure records cleared</string>
     <string name="cancel">Cancel</string>
     <string name="smart_filter_off">Smart filtering is off</string>
-    <string name="smart_filter_off_description">Enable smart content filtering under Duplicate content to see statistics for filtered duplicates</string>
+    <string name="smart_filter_off_description">Enable smart filtering to see repeated exposure statistics.</string>
     <string name="filter_stats_failed">Could not load filtering statistics</string>
     <string name="retry">Retry</string>
     <string name="filter_statistics">Filtering statistics</string>
@@ -150,7 +153,7 @@
     <string name="webview_spacing_unavailable">%1$s% · Paragraph spacing is unavailable in WebView. Turn WebView off to use it.</string>
     <string name="math_font">Formula font</string>
     <string name="retry_math_font_download">Retry formula font download</string>
-    <string name="math_font_pending">Not yet implemented. Integration will follow the upstream math font support release. Formulas use the default font; imported files and your selection are preserved.</string>
+    <string name="math_font_pending">Formulas use the default font for now. Your imported fonts and previous selection are preserved.</string>
     <string name="restore_typography_basic">Resets only font size, line height, and paragraph spacing.</string>
     <string name="typography_restored">Default typography restored</string>
     <string name="answer_page">Answer page</string>
@@ -203,12 +206,14 @@
     <string name="startup_page">Default startup page</string>
     <string name="startup_page_description">Choose from pages currently shown in the bottom navigation bar.</string>
     <string name="startup_page_changed">Startup page set to %1$s. Takes effect after restarting</string>
-    <string name="bottom_bar_tap_to_top">Tap bottom navigation to scroll to top or refresh</string>
-    <string name="bottom_bar_tap_to_top_description">Tap the current page in the bottom bar to scroll to the top, or refresh if already there. Double-tap to refresh directly.</string>
+    <string name="bottom_bar_tap_to_top">Go to top or refresh</string>
+    <string name="bottom_bar_tap_to_top_description">Tap the current tab to go to the top. Tap again at the top or double-tap anywhere on that tab to refresh.</string>
     <string name="auto_hide_bottom_bar">Auto-hide bottom navigation while scrolling</string>
     <string name="auto_hide_bottom_bar_description">Hide bottom navigation when swiping up and show it when swiping down.</string>
     <string name="landscape_list_detail">Two-pane landscape layout</string>
-    <string name="back_and_sharing">Back navigation and sharing</string>
+    <string name="back_and_sharing">Back navigation, comments and sharing</string>
+    <string name="compact_comment_input">Compact comment input</string>
+    <string name="compact_comment_input_description">Hide the account selector and extra tools. Comments are not shared as posts. Turn off to restore your sync preference.</string>
     <string name="no_animation">No animation</string>
     <string name="slide_transition">Slide</string>
     <string name="page_transition">Page transitions</string>
@@ -225,9 +230,8 @@
     <string name="recommendations_feed">Recommendations and feed</string>
     <string name="recommendation_source">Recommendation source</string>
     <string name="recommendation_algorithm">Recommendation algorithm</string>
-    <string name="browser_recommendations">Web recommendations; the browser does not support Android recommendations or background fetching</string>
     <string name="recommendation_login">Use login for recommendations</string>
-    <string name="recommendation_login_description">Include login credentials when fetching recommendations</string>
+    <string name="recommendation_login_description">When off, only web recommendations for guests are shown. Turn it back on to resume your chosen algorithm.</string>
     <string name="home_feed">Home feed</string>
     <string name="show_feed_thumbnails">Show feed card thumbnails</string>
     <string name="auto_refresh_home">Refresh the home feed at startup</string>
@@ -295,7 +299,6 @@
     <string name="not_logged_in">Not signed in</string>
     <string name="finish_verification_first">Complete security verification before managing your account</string>
     <string name="logged_in_as">Signed in · @%1$s</string>
-    <string name="browser_login_prompt">Verify your Zhihu account on the sign-in screen</string>
     <string name="login_for_maintenance">Sign in or import cookies to use all maintenance tools</string>
     <string name="browser_login_privacy">Accounts and sign-in credentials are saved in this site’s local storage. Signing out removes the current account; Delete app clears all saved accounts. Scripts on the same origin may access this data.</string>
     <string name="cookie_security_warning">Cookies are account credentials. Do not share them with anyone.</string>
@@ -304,10 +307,8 @@
     <string name="verifying_login">Verifying…</string>
     <string name="verify_login_failed">Login verification failed</string>
     <string name="login_valid">Login is valid</string>
-    <string name="browser_login_unverified">Login is not verified. Check your sign-in on the official website and this tab’s authorization</string>
     <string name="login_invalid">Login is invalid. Sign in again or import cookies</string>
     <string name="refresh_token">Refresh token</string>
-    <string name="browser_no_mobile_token">The browser does not use mobile tokens</string>
     <string name="refresh_token_description">Reissue login credentials for the current account</string>
     <string name="refresh_token_requires_login">Sign in or import cookies before refreshing</string>
     <string name="refreshing_token">Refreshing…</string>
@@ -315,8 +316,6 @@
     <string name="refresh_succeeded">Refresh succeeded</string>
     <string name="refresh_credentials_missing">Sign in again if mobile refresh credentials are missing. If you just tried refreshing, wait before trying again</string>
     <string name="import_cookie">Import cookies</string>
-    <string name="browser_manage_session">Browser sign-in</string>
-    <string name="browser_session_cookie_description">Open sign-in to scan a QR code or use your existing Zhihu session</string>
     <string name="import_cookie_description">Sign in with your own cookies. They will be verified before import</string>
     <string name="verifying_cookie">Verifying cookies…</string>
     <string name="network_diagnostics">Network request diagnostics</string>
@@ -334,7 +333,6 @@
     <string name="web_edition">Web edition</string>
     <string name="web_update_channel">Checks the published version of this website only. No GitHub token or nightly channel is used.</string>
     <string name="web_unpublished">Development / unpublished build</string>
-    <string name="web_unpublished_description">This page has no production build ID. Update checks are available only on the published website.</string>
     <string name="web_update_ready">Core files for version %1$s are downloaded and verified. It is not running yet; optional resources load on demand.</string>
     <string name="web_reload_update">Apply downloaded update</string>
     <string name="web_reload_confirmation">Reload this page to update?</string>
@@ -445,7 +443,6 @@
     <string name="checking">Checking…</string>
     <string name="download_in_progress">Downloading…</string>
     <string name="install_update">Install update</string>
-    <string name="apk_install_unsupported">Installing APK updates is not supported</string>
     <string name="current_version">Current version %1$s</string>
     <string name="skip_version">Skip this version</string>
     <string name="china_download_mirror">Download from a China mirror</string>
@@ -546,12 +543,21 @@
     <string name="original_content_unavailable">%1$s\nThe original content is no longer available</string>
     <string name="delete_blocked_record">Delete this blocked-content record</string>
     <string name="reading_playback">Read aloud and playback</string>
+    <string name="reading_engine">Speech engine</string>
+    <string name="reading_engine_description">View playback status, available engines and voices</string>
+    <string name="available_reading_engines">Available engines and voices</string>
+    <string name="reading_engine_on_demand">Loaded when reading starts</string>
+    <string name="reading_idle">Idle</string>
+    <string name="reading_initializing">Preparing speech engine</string>
+    <string name="reading_loading">Loading text</string>
+    <string name="reading_failed">Read-aloud failed</string>
+    <string name="reading_chunk_progress">%1$s · Part %2$d of %3$d</string>
     <string name="read_aloud_preview">Read-aloud preview</string>
     <string name="read_aloud_changes_note">Changes apply the next time you start reading aloud and do not affect the current queue.</string>
     <string name="reading_template">Current reading template</string>
-    <string name="reading_template_description">Braces mark dynamic content replaced during playback. Transition text between items is not included.</string>
-    <string name="reading_content">Content to read aloud</string>
-    <string name="reading_content_footer">Use the arrows to change reading order. Missing fields, such as titles or dates, are skipped automatically.</string>
+    <string name="reading_template_description">Text in brackets is replaced during playback. Transitions between items are not shown.</string>
+    <string name="reading_content">Reading order</string>
+    <string name="reading_content_order_hint">Use the arrows to reorder what is read aloud. Missing details such as a title or date are skipped.</string>
     <string name="keep_readable_field">The comment count is 0. Keep at least one other content field</string>
     <string name="publication_time">Publication time</string>
     <string name="publication_time_disabled">Select Publication time under Content to read aloud to enable these options.</string>
@@ -632,7 +638,7 @@
     <string name="search_recommendation_description">Choose Web, Android, local, or mixed recommendations.</string>
     <string name="search_recommendation_login_description">Choose whether recommendation requests include login credentials.</string>
     <string name="search_quality_filter_description">Keep low-quality content, show blocking rules, or hide it entirely.</string>
-    <string name="search_smart_filter_description">Filter recurring content that has not been opened.</string>
+    <string name="search_smart_filter_description">Filter opened items and repeated recommendations without interaction.</string>
     <string name="search_followed_users_description">Choose whether to filter content from users you follow.</string>
     <string name="search_keyword_blocking_description">Filter content by keyword.</string>
     <string name="search_user_blocking_description">Filter content by user.</string>
@@ -658,8 +664,6 @@
     <string name="search_unread_badge_description">Control unread badges on the home and account entries.</string>
     <string name="reset_read_records">Reset read records</string>
     <string name="search_reset_read_records_description">Clear read records for home announcements and author pin notifications. Confirmation is required.</string>
-    <string name="android_system_notifications_summary">Only for the current account on this device; off by default. Checks no more often than every 15 minutes while online, not in real time.</string>
-    <string name="system_notifications_unsupported">System notifications are not supported on this platform. Check the in-app notifications page instead.</string>
     <string name="system_notifications">System notifications</string>
     <string name="system_notification_section">Notification settings / System notifications</string>
     <string name="show_in_app_notifications">Show in app</string>
@@ -698,12 +702,12 @@
         <item quantity="other">Clear %1$d exposure records?</item>
     </plurals>
     <plurals name="filtered_duplicate_count">
-        <item quantity="one">Filtered %1$d duplicate item</item>
-        <item quantity="other">Filtered %1$d duplicate items</item>
+        <item quantity="one">%1$d item reached the repeat threshold</item>
+        <item quantity="other">%1$d items reached the repeat threshold</item>
     </plurals>
     <plurals name="exposure_statistics">
-        <item quantity="one">%1$d exposure recorded, %2$d% filtered</item>
-        <item quantity="other">%1$d exposures recorded, %2$d% filtered</item>
+        <item quantity="one">%1$d item recorded, %2$d% at the threshold</item>
+        <item quantity="other">%1$d items recorded, %2$d% at the threshold</item>
     </plurals>
     <plurals name="clear_blocked_count">
         <item quantity="one">Clear %1$d blocked-content record?</item>

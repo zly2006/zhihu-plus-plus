@@ -95,6 +95,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
+private enum class NlpOperation { Model, Test, Extract }
+
 /** 与 Full 共用屏蔽规则、阈值与匹配记录，只替换非 Android 的模型宿主。 */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -118,17 +120,15 @@ actual fun PlatformNlpSettingsContent() {
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showRecords by rememberSaveable { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
-    var testing by remember { mutableStateOf(false) }
+    var operation by remember { mutableStateOf<NlpOperation?>(null) }
     var testJob by remember { mutableStateOf<Job?>(null) }
     var testResult by remember { mutableStateOf<SemanticRuleTestResult?>(null) }
     var testError by remember { mutableStateOf<(() -> String)?>(null) }
     val testInput = rememberTextFieldState()
     val ruleTexts = phrases.readyValue?.map { it.keyword }.orEmpty()
-    var modelActionRunning by remember { mutableStateOf(false) }
     var loadJob by remember { mutableStateOf<Job?>(null) }
     var modelError by remember { mutableStateOf<OfflineNlpFailure?>(null) }
     val extractionInput = rememberTextFieldState()
-    var extracting by remember { mutableStateOf(false) }
     var extractionJob by remember { mutableStateOf<Job?>(null) }
     var extractionFailed by remember { mutableStateOf(false) }
     var extractionResult by remember { mutableStateOf<KeywordExtractionResult?>(null) }
@@ -151,8 +151,8 @@ actual fun PlatformNlpSettingsContent() {
     }
 
     fun modelAction(loading: Boolean = false, action: suspend () -> Unit) {
-        if (modelActionRunning || testing || extracting) return
-        modelActionRunning = true
+        if (operation != null) return
+        operation = NlpOperation.Model
         modelError = null
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -163,7 +163,7 @@ actual fun PlatformNlpSettingsContent() {
                 AppLog.e("OfflineNlpSettings", "Model operation failed", e)
                 modelError = e.toOfflineNlpFailure()
             } finally {
-                modelActionRunning = false
+                operation = null
                 loadJob = null
             }
         }
@@ -191,11 +191,11 @@ actual fun PlatformNlpSettingsContent() {
     }
 
     fun extractKeywords() {
-        if (!extractionAvailable || extracting || submitting || modelActionRunning || testing) return
+        if (!extractionAvailable || submitting || operation != null) return
         val input = extractionInput.text.toString()
         if (input.isBlank()) return
         val sourceScope = keywordScope
-        extracting = true
+        operation = NlpOperation.Extract
         extractionFailed = false
         extractionResult = null
         selectedKeywords = emptySet()
@@ -214,7 +214,7 @@ actual fun PlatformNlpSettingsContent() {
                 AppLog.e("OfflineNlpSettings", "Keyword extraction failed", error)
                 if (extractionInput.text.contentEquals(input) && keywordScope == sourceScope) extractionFailed = true
             } finally {
-                extracting = false
+                operation = null
                 extractionJob = null
             }
         }
@@ -249,7 +249,7 @@ actual fun PlatformNlpSettingsContent() {
                 SettingsContent {
                     OfflineNlpModelSection(
                         state = modelState,
-                        busy = modelActionRunning || testing || extracting,
+                        busy = operation != null,
                         loading = loadJob != null,
                         operationError = modelError,
                         onLoad = { modelAction(loading = true) { OfflineNlpController.load() } },
@@ -302,12 +302,12 @@ actual fun PlatformNlpSettingsContent() {
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8)) {
                                     AppButton(
-                                        text = if (extracting) WidgetsStrings.keywordExtracting else KeywordExtractionStrings.title,
-                                        enabled = extractionAvailable && !extracting && !submitting && !modelActionRunning && !testing && extractionInput.text.isNotBlank(),
+                                        text = if (operation == NlpOperation.Extract) WidgetsStrings.keywordExtracting else KeywordExtractionStrings.title,
+                                        enabled = extractionAvailable && !submitting && operation == null && extractionInput.text.isNotBlank(),
                                         onClick = { extractKeywords() },
                                         modifier = Modifier.testTag("nlpSettings:extractKeywords"),
                                     )
-                                    if (extracting) {
+                                    if (operation == NlpOperation.Extract) {
                                         AppTextButton(text = AccountStrings.cancel, onClick = { extractionJob?.cancel() })
                                     }
                                 }
@@ -374,16 +374,16 @@ actual fun PlatformNlpSettingsContent() {
                                 )
                                 if (!ready) Text(SettingsStrings.nlpInactive, color = MaterialTheme.colorScheme.error)
                                 AppButton(
-                                    text = if (testing) WidgetsStrings.loading else SettingsStrings.nlpTest,
-                                    enabled = ready && !modelActionRunning && !testing && !extracting && testInput.text.isNotBlank() && ruleTexts.isNotEmpty(),
+                                    text = if (operation == NlpOperation.Test) WidgetsStrings.loading else SettingsStrings.nlpTest,
+                                    enabled = ready && operation == null && testInput.text.isNotBlank() && ruleTexts.isNotEmpty(),
                                     modifier = Modifier.testTag("nlpSettings:test"),
                                     onClick = {
-                                        if (testing || extracting || modelActionRunning || OfflineNlpController.state.value != OfflineNlpModelState.Ready) return@AppButton
+                                        if (operation != null || OfflineNlpController.state.value != OfflineNlpModelState.Ready) return@AppButton
                                         val input = testInput.text.toString()
                                         val testScope = keywordScope
                                         val testThreshold = threshold
                                         val testPhrases = ruleTexts.toList()
-                                        testing = true
+                                        operation = NlpOperation.Test
                                         testResult = null
                                         testError = null
                                         testJob = scope.launch(start = CoroutineStart.LAZY) {
@@ -406,7 +406,7 @@ actual fun PlatformNlpSettingsContent() {
                                                 val failure = e.toOfflineNlpFailure(OfflineNlpErrorCode.INFERENCE_FAILED)
                                                 testError = { SettingsStrings.nlpOperationFailed(failure.displayMessage) }
                                             } finally {
-                                                testing = false
+                                                operation = null
                                                 testJob = null
                                             }
                                         }

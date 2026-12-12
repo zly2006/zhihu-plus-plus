@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private fun calculateReadingProgress(
     scrollValue: Int,
@@ -86,18 +87,15 @@ private fun calculateScrollbarThumbOffsetPx(
 @Composable
 fun VerticalReadingProgressBar(
     scrollState: ScrollState,
-    scrollValue: Int = scrollState.value,
-    maxScrollValue: Int = scrollState.maxValue,
-    isScrollInProgress: Boolean = scrollState.isScrollInProgress,
     modifier: Modifier = Modifier,
     fadeOutDelayMillis: Long = 1200L,
     minThumbHeight: Dp = 24.dp,
     trackColor: Color = Color.Unspecified,
     thumbColor: Color = Color.Unspecified,
 ) {
-    val showProgressBar by remember(maxScrollValue) {
-        derivedStateOf { maxScrollValue > 0 && maxScrollValue != Int.MAX_VALUE }
-    }
+    val maxScrollValue = scrollState.maxValue
+    val showProgressBar = maxScrollValue > 0 && maxScrollValue != Int.MAX_VALUE
+    val isScrollInProgress = scrollState.isScrollInProgress
     var shouldKeepVisible by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
 
@@ -115,21 +113,13 @@ fun VerticalReadingProgressBar(
         }
     }
 
-    val progress by remember(scrollValue, maxScrollValue) {
-        derivedStateOf {
-            calculateReadingProgress(
-                scrollValue = scrollValue,
-                maxValue = maxScrollValue,
-            )
-        }
-    }
-
     val alpha by animateFloatAsState(
         targetValue = if (shouldKeepVisible) 1f else 0f,
         animationSpec = tween(durationMillis = if (shouldKeepVisible) 120 else 260),
         label = "readingProgressBarAlpha",
     )
-    if (alpha <= 0f && !isDragging) return
+    val visible by remember { derivedStateOf { alpha > 0f || isDragging } }
+    if (!visible) return
 
     val resolvedTrackColor = if (trackColor == Color.Unspecified) {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
@@ -160,21 +150,16 @@ fun VerticalReadingProgressBar(
         val maxThumbOffsetPx = (viewportHeightPx - thumbHeightPx).coerceAtLeast(0f)
         val scope = rememberCoroutineScope()
 
-        val thumbOffsetY = with(density) {
-            calculateScrollbarThumbOffsetPx(
-                progress = progress,
-                viewportHeightPx = viewportHeightPx,
-                thumbHeightPx = thumbHeightPx,
-            ).toDp()
-        }
+        // 位置同时用于可见滑块、触摸区域和拖动起点；像素变化只触发布局。
+        fun thumbOffsetPx(): Float = calculateScrollbarThumbOffsetPx(
+            progress = calculateReadingProgress(scrollState.value, maxScrollValue),
+            viewportHeightPx = viewportHeightPx,
+            thumbHeightPx = thumbHeightPx,
+        )
 
         val draggableState = rememberDraggableState { delta ->
             if (!isDragging || delta == 0f || maxThumbOffsetPx == 0f) return@rememberDraggableState
-            val currentOffset = calculateScrollbarThumbOffsetPx(
-                progress = progress,
-                viewportHeightPx = viewportHeightPx,
-                thumbHeightPx = thumbHeightPx,
-            )
+            val currentOffset = thumbOffsetPx()
             val newOffset = (currentOffset + delta).coerceIn(0f, maxThumbOffsetPx)
             val newProgress = newOffset / maxThumbOffsetPx
             scope.launch {
@@ -195,7 +180,7 @@ fun VerticalReadingProgressBar(
             )
             Box(
                 modifier = Modifier
-                    .offset(y = thumbOffsetY)
+                    .offset { IntOffset(0, thumbOffsetPx().roundToInt()) }
                     .width(4.dp)
                     .height(thumbHeight)
                     .clip(RoundedCornerShape(50))
@@ -208,7 +193,7 @@ fun VerticalReadingProgressBar(
             modifier = Modifier
                 .offset {
                     val hitHeightPx = hitHeight.roundToPx()
-                    val centeredTop = thumbOffsetY.roundToPx() - (hitHeightPx - thumbHeight.roundToPx()) / 2
+                    val centeredTop = thumbOffsetPx().roundToInt() - (hitHeightPx - thumbHeight.roundToPx()) / 2
                     IntOffset(0, centeredTop.coerceIn(0, constraints.maxHeight - hitHeightPx))
                 }.size(AppDimens.TouchTarget, hitHeight)
                 .draggable(

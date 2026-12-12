@@ -23,13 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.github.zly2006.zhihu.navigation.Account
-import com.github.zly2006.zhihu.navigation.Daily
-import com.github.zly2006.zhihu.navigation.Follow
 import com.github.zly2006.zhihu.navigation.Home
-import com.github.zly2006.zhihu.navigation.HotList
-import com.github.zly2006.zhihu.navigation.MyCollections
-import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.TopLevelDestination
 import com.github.zly2006.zhihu.platform.platformBottomBarItemLimit
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
@@ -76,35 +70,34 @@ class ZhihuMainPreferenceState internal constructor(
 @Composable
 internal fun rememberZhihuMainPreferenceState(): ZhihuMainPreferenceState {
     val settings = rememberSettingsStore()
-    val allBottomBarItemKeys = remember {
-        listOf(Home.name, Follow.name, HotList.name, Daily.name, OnlineHistory.name, MyCollections.name, Account.name)
-    }
     val state = remember(settings) {
         ZhihuMainPreferenceState {
-            val selectedKeys = normalizeBottomBarSelection(
-                settings.getStringSet(
-                    BOTTOM_BAR_ITEMS_PREFERENCE_KEY,
-                    defaultBottomBarSelectionKeys(platformBottomBarItemLimit),
-                ),
-                enforceMinimumSelection = true,
-                maximumSelection = platformBottomBarItemLimit,
-            )
-            val orderedSelectedKeys = bottomBarItemOrderFromPreference(
-                settings.getStringOrNull(BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY),
-                selectedKeys,
-            )
-            ZhihuMainPreferenceSnapshot(
-                tapToScrollToTopEnabled = settings.getBoolean("bottomBarTapScrollToTop", true),
-                autoHideBottomBar = settings.getBoolean("autoHideBottomBar", false),
-                landscapeListDetailEnabled = settings.getBoolean(LANDSCAPE_LIST_DETAIL_PREFERENCE_KEY, true),
-                selectedBottomBarItemKeys = orderedSelectedKeys,
-                startDestination = navDestinationFromName(
-                    resolveValidStartDestinationKey(
-                        settings.getString(START_DESTINATION_PREFERENCE_KEY, Home.name),
-                        orderedSelectedKeys.ifEmpty { allBottomBarItemKeys.filter { it in selectedKeys } },
+            settings.readBatch {
+                val selectedKeys = normalizeBottomBarSelection(
+                    getStringSet(
+                        BOTTOM_BAR_ITEMS_PREFERENCE_KEY,
+                        defaultBottomBarSelectionKeys(platformBottomBarItemLimit),
                     ),
-                ),
-            )
+                    enforceMinimumSelection = true,
+                    maximumSelection = platformBottomBarItemLimit,
+                )
+                val orderedSelectedKeys = bottomBarItemOrderFromPreference(
+                    getStringOrNull(BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY),
+                    selectedKeys,
+                )
+                ZhihuMainPreferenceSnapshot(
+                    tapToScrollToTopEnabled = getBoolean("bottomBarTapScrollToTop", true),
+                    autoHideBottomBar = getBoolean("autoHideBottomBar", false),
+                    landscapeListDetailEnabled = getBoolean(LANDSCAPE_LIST_DETAIL_PREFERENCE_KEY, true),
+                    selectedBottomBarItemKeys = orderedSelectedKeys,
+                    startDestination = navDestinationFromName(
+                        resolveValidStartDestinationKey(
+                            getString(START_DESTINATION_PREFERENCE_KEY, Home.name),
+                            orderedSelectedKeys,
+                        ),
+                    ),
+                )
+            }
         }
     }
     DisposableEffect(settings, state) {

@@ -18,15 +18,10 @@
 package com.github.zly2006.zhihu.viewmodel
 
 import com.github.zly2006.zhihu.data.Feed
-import com.github.zly2006.zhihu.data.ZhihuJson
-import com.github.zly2006.zhihu.data.ZhihuPaging
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 data class CollectionHtmlExportProgress(
     val totalCount: Int,
@@ -75,10 +70,7 @@ internal suspend fun ZhihuApiEnvironment.loadCollectionItemsForExport(
         ensureExportAccountActive()
         val rawData = json["data"] as? JsonArray ?: throw PageFormatException { DomainStrings.missingList }
         val pagingJson = json["paging"] as? JsonObject ?: throw PageFormatException { DomainStrings.invalidResponse }
-        val terminal = (pagingJson["is_end"] ?: pagingJson["isEnd"])?.jsonPrimitive?.booleanOrNull == true
-        val paging = ZhihuJson.decodeJson<ZhihuPaging>(
-            if (terminal && "next" !in pagingJson) JsonObject(pagingJson + ("next" to JsonPrimitive(""))) else pagingJson,
-        )
+        val paging = pagingJson.decodePaging()
         items.addAll(
             decodeJsonListItems(rawData, { decodeJsonListItem(CollectionItem.serializer(), it) }) { item, error ->
                 logDecodeFailure("CollectionContentViewModel", item, error)

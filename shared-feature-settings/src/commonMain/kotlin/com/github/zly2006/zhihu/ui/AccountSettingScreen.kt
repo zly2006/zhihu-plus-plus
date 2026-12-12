@@ -485,14 +485,6 @@ private fun AccountSettingAboutSection(
             },
         )
         SettingItem(
-            title = { Text(ReaderStrings.communityCredits) },
-            description = { Text(ReaderStrings.communityCreditsDescription) },
-            icon = { AppIcon(Icons.Default.Groups, null) },
-            modifier = Modifier.testTag("accountSettings.communityCredits"),
-            onClick = onOpenCommunityCredits,
-        )
-
-        SettingItem(
             title = { Text(ReaderStrings.projectLicense) },
             description = { Text("AGPL-3.0-only") },
             icon = { Icon(painterResource(Res.drawable.ic_license_24dp), null) },
@@ -520,6 +512,13 @@ private fun AccountSettingAboutSection(
             icon = { AppIcon(Icons.Default.Cloud, null) },
             modifier = Modifier.testTag("accountSettings.webdav"),
             onClick = onOpenWebDav,
+        )
+        SettingItem(
+            title = { Text(ReaderStrings.communityCredits) },
+            description = { Text(ReaderStrings.communityCreditsDescription) },
+            icon = { AppIcon(Icons.Default.Groups, null) },
+            modifier = Modifier.testTag("accountSettings.communityCredits"),
+            onClick = onOpenCommunityCredits,
         )
     }
 }

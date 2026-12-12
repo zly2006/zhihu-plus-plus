@@ -79,12 +79,10 @@ object AppDimens {
     val CardCornerRadius = 24.dp
     val SheetCornerRadius = 28.dp
     val MenuCornerRadius = 16.dp
-    val AccountEntrySize = 56.dp
     val InputCornerRadius = 18.dp
     val LoginFieldCornerRadius = 16.dp
     val CompactCornerRadius = 10.dp
     val SmallCornerRadius = 8.dp
-    val TinyCornerRadius = 4.dp
 
     val AvatarSizeCompact = 34.dp
     val AvatarSizeSmall = 24.dp
@@ -98,7 +96,6 @@ object AppDimens {
 
     val TouchTarget = 48.dp
     val IconButtonMinSize = 40.dp
-    val ControlHeightCompact = 36.dp
     val MiuixTopBarHeight = 56.dp
     val TopBarTitleHorizontalPadding = 4.dp
     val SearchBarHeightMiuix = 52.dp
@@ -131,31 +128,24 @@ object AppDimens {
     val SpinnerSize = 40.dp
     val InlineSpinnerSize = 20.dp
     val LargeInputHeight = 96.dp
-    val DropdownMenuCornerRadius = 16.dp
-    val DropdownMenuElevation = 8.dp
 
     val ProfileHeroAvatarHeight = 56.dp
     val AccountQuickAccessHeight = 84.dp
     val AccountQuickAccessSpacing = 8.dp
     val ProfileActionSize = 40.dp
     val ProfileEditActionSize = 48.dp
-    val ProfileAvatarLarge = 80.dp
 
     val ScanHeroSize = 132.dp
     val ScanHeroCorner = 36.dp
     val ScanIconSize = 72.dp
     val QrCodeSize = 240.dp
     val ProgressIndicatorSize = 32.dp
-    val FullWidthImageRatio = 1f / 3f
 
     val ContentMaxWidth = 560.dp
     val NoticeMaxWidth = 480.dp
     val LoginMethodHeight = 54.dp
     val LoginHeroTopSpacing = 40.dp
-    val LoginNoticeBodyTopSpacing = 28.dp
-    val NoticeCardCorner = 20.dp
     val DividerThickness = 1.dp
-    val SettingControlWidth = 160.dp
     val ArticleReadingMaxWidth = 720.dp
     val OverlayBlurRadius = 16.dp
     val GlassBlurRadius = 40.dp

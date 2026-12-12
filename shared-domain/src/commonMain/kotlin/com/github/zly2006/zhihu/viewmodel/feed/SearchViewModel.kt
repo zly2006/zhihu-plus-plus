@@ -35,6 +35,9 @@ import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -139,86 +142,97 @@ open class SearchViewModel(
         environment: PaginationEnvironment,
         rawData: JsonArray,
     ): List<Feed> {
-        val existingIds = if (isRefreshPending) mutableSetOf() else committedEntities.mapTo(mutableSetOf(), SearchEntity::id)
-        val decodedEntities = mutableListOf<SearchEntity>()
-        var decodedTopicCount = 0
-        val indexedEntries = rawData.withIndex().sortedBy { (responseOrder, element) ->
+        val tab = searchTab
+
+        fun sortedEntries() = rawData.withIndex().sortedBy { (responseOrder, element) ->
             (element as? JsonObject)
                 ?.get("index")
                 ?.jsonPrimitive
                 ?.content
                 ?.toIntOrNull() ?: responseOrder
         }
-        if (searchTab == SearchTab.General) {
+
+        if (tab == SearchTab.General) {
             val settings = environment.feedDisplaySettings()
-            pendingGeneralEntities = indexedEntries.mapNotNull { (_, element) ->
-                val entry = element as? JsonObject ?: return@mapNotNull null
-                if (entry["type"]?.jsonPrimitive?.content != "search_result") return@mapNotNull null
-                val content = entry["object"] as? JsonObject ?: return@mapNotNull null
-                try {
-                    if (content["type"]?.jsonPrimitive?.content == "people") {
-                        PendingGeneralEntity.Person(ZhihuJson.decodeJson<DataHolder.People>(content))
-                    } else {
-                        val feed = CommonFeed(
-                            id = content["id"]?.jsonPrimitive?.content ?: return@mapNotNull null,
-                            verb = SEARCH_RESULT_VERB,
-                            target = ZhihuJson.decodeJson<Feed.Target>(content),
-                        )
-                        PendingGeneralEntity.Content(feed, createDisplayItem(settings, feed).stableKey)
+            pendingGeneralEntities = withContext(Dispatchers.Default) {
+                sortedEntries().mapNotNull { (_, element) ->
+                    ensureActive()
+                    val entry = element as? JsonObject ?: return@mapNotNull null
+                    if (entry["type"]?.jsonPrimitive?.content != "search_result") return@mapNotNull null
+                    val content = entry["object"] as? JsonObject ?: return@mapNotNull null
+                    try {
+                        if (content["type"]?.jsonPrimitive?.content == "people") {
+                            PendingGeneralEntity.Person(ZhihuJson.decodeJson<DataHolder.People>(content))
+                        } else {
+                            val feed = CommonFeed(
+                                id = content["id"]?.jsonPrimitive?.content ?: return@mapNotNull null,
+                                verb = SEARCH_RESULT_VERB,
+                                target = ZhihuJson.decodeJson<Feed.Target>(content),
+                            )
+                            PendingGeneralEntity.Content(feed, createDisplayItem(settings, feed).stableKey)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        environment.logDecodeFailure("SearchViewModel", element, e)
+                        null
                     }
-                } catch (e: Exception) {
-                    environment.logDecodeFailure("SearchViewModel", element, e)
-                    null
                 }
             }
             return pendingGeneralEntities.mapNotNull { (it as? PendingGeneralEntity.Content)?.feed }
         }
-        val feeds = indexedEntries.mapNotNull { (_, element) ->
-            val entry = element as? JsonObject ?: return@mapNotNull null
-            if (entry["type"]?.jsonPrimitive?.content != "search_result") return@mapNotNull null
-            val content = entry["object"] as? JsonObject ?: return@mapNotNull null
-            try {
-                when (searchTab) {
-                    SearchTab.General -> error("General 搜索已在保序分支解码")
-                    SearchTab.People -> {
-                        val person = ZhihuJson.decodeJson<DataHolder.People>(content)
-                        if (existingIds.add(person.id)) decodedEntities += SearchEntity.Person(person)
-                        null
-                    }
-                    SearchTab.Topic -> {
-                        val topic = ZhihuJson.decodeJson<TopicSearchObject>(content)
-                        if (topic.type != "topic") return@mapNotNull null
-                        decodedTopicCount++
-                        if (existingIds.add(topic.id)) {
-                            decodedEntities += SearchEntity.Topic(
-                                topic = DataHolder.Topic(
-                                    id = topic.id,
-                                    type = topic.type,
-                                    url = topic.url,
-                                    name = topic.name.decodeSearchText(),
-                                    avatarUrl = topic.avatarUrl,
-                                    topicType = topic.topicType,
-                                ),
-                                excerpt = topic.excerpt.decodeSearchText(),
-                                visitCount = topic.visitCount,
-                                discussCount = topic.topAnswerCount,
-                                isFollowing = topic.isFollowing,
-                            )
+
+        val existingIds = if (isRefreshPending) mutableSetOf() else committedEntities.mapTo(mutableSetOf(), SearchEntity::id)
+        pendingTabEntities = withContext(Dispatchers.Default) {
+            val decodedEntities = mutableListOf<SearchEntity>()
+            var decodedTopicCount = 0
+            for ((_, element) in sortedEntries()) {
+                ensureActive()
+                val entry = element as? JsonObject ?: continue
+                if (entry["type"]?.jsonPrimitive?.content != "search_result") continue
+                val content = entry["object"] as? JsonObject ?: continue
+                try {
+                    when (tab) {
+                        SearchTab.General -> error("General 搜索已在保序分支解码")
+                        SearchTab.People -> {
+                            val person = ZhihuJson.decodeJson<DataHolder.People>(content)
+                            if (existingIds.add(person.id)) decodedEntities += SearchEntity.Person(person)
                         }
-                        null
+                        SearchTab.Topic -> {
+                            val topic = ZhihuJson.decodeJson<TopicSearchObject>(content)
+                            if (topic.type != "topic") continue
+                            decodedTopicCount++
+                            if (existingIds.add(topic.id)) {
+                                decodedEntities += SearchEntity.Topic(
+                                    topic = DataHolder.Topic(
+                                        id = topic.id,
+                                        type = topic.type,
+                                        url = topic.url,
+                                        name = topic.name.decodeSearchText(),
+                                        avatarUrl = topic.avatarUrl,
+                                        topicType = topic.topicType,
+                                    ),
+                                    excerpt = topic.excerpt.decodeSearchText(),
+                                    visitCount = topic.visitCount,
+                                    discussCount = topic.topAnswerCount,
+                                    isFollowing = topic.isFollowing,
+                                )
+                            }
+                        }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    environment.logDecodeFailure("SearchViewModel", element, e)
                 }
-            } catch (e: Exception) {
-                environment.logDecodeFailure("SearchViewModel", element, e)
-                null
             }
+            if (tab == SearchTab.Topic && rawData.isNotEmpty() && decodedTopicCount == 0) {
+                val count = rawData.size
+                throw DisplayFailure { DomainStrings.unreadableTopicResults(count) }
+            }
+            decodedEntities
         }
-        if (searchTab == SearchTab.Topic && rawData.isNotEmpty() && decodedTopicCount == 0) {
-            val count = rawData.size
-            throw DisplayFailure { DomainStrings.unreadableTopicResults(count) }
-        }
-        pendingTabEntities = decodedEntities
-        return feeds
+        return emptyList()
     }
 
     override suspend fun prepareResponse(environment: PaginationEnvironment, data: List<Feed>, rawData: JsonArray): () -> Unit {

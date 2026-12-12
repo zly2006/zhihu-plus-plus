@@ -27,6 +27,7 @@ import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.navigation.Question
+import com.github.zly2006.zhihu.navigation.withReadingQueueSource
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
@@ -167,6 +168,23 @@ val FeedDisplayItem.navDestination: NavDestination?
 internal val Feed.navDestination: NavDestination?
     get() = target?.toNavDestination { plainSearchText(it) }
 
+/** 只把同一条内容已有的正文交给点击产生的路由，不在列表测量或构造朗读队列时准备预览。 */
+fun FeedDisplayItem.prepareNavigation(readingQueueSourceId: String?): NavDestination? {
+    val route = navDestination?.withReadingQueueSource(readingQueueSourceId)
+    if (route !is Article || isFiltered) return route
+    val html = when (val source = raw) {
+        is DataHolder.Answer -> source.content.takeIf { route.type == ArticleType.Answer && source.id == route.id }
+        is DataHolder.Article -> source.content.takeIf { route.type == ArticleType.Article && source.id == route.id }
+        else -> when (val target = feed?.target) {
+            is Feed.AnswerTarget -> target.content.takeIf { route.type == ArticleType.Answer && target.id == route.id }
+            is Feed.ArticleTarget -> target.content.takeIf { route.type == ArticleType.Article && target.id == route.id }
+            else -> null
+        }
+    }
+    route.previewHtml = html?.takeIf(String::isNotBlank)
+    return route
+}
+
 /** 保存导航到历史或可恢复 UI 状态时才编码；运行时卡片直接持有导航值。 */
 fun NavDestination.encodeStoredNavDestination(): String = feedNavigationJson.encodeToString<NavDestination>(this)
 
@@ -271,11 +289,20 @@ object ZhihuJson {
         encodeDefaults = true
     }
 
-    @Suppress("FunctionName")
-    fun snakeCaseToCamelCase(snakeCase: String): String = snakeCase
-        .split("_")
-        .joinToString("") { it.replaceFirstChar { char -> char.uppercase() } }
-        .replaceFirstChar { it.lowercase() }
+    fun snakeCaseToCamelCase(snakeCase: String): String {
+        if (snakeCase.isEmpty() || (snakeCase[0] in 'a'..'z' && '_' !in snakeCase)) return snakeCase
+        return buildString(snakeCase.length) {
+            var capitalize = true
+            for (char in snakeCase) {
+                if (char == '_') {
+                    capitalize = true
+                } else {
+                    if (capitalize) append(char.uppercase()) else append(char)
+                    capitalize = false
+                }
+            }
+        }.replaceFirstChar { it.lowercase() }
+    }
 
     fun snakeCaseToCamelCase(json: JsonElement): JsonElement = when (json) {
         is JsonObject -> buildJsonObject {

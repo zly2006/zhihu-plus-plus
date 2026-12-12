@@ -38,6 +38,9 @@ import com.github.zly2006.zhihu.viewmodel.FeedDisplaySettings
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.PaginationViewModel
 import com.github.zly2006.zhihu.viewmodel.QualityFilterMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
@@ -199,25 +202,28 @@ class PeopleActivitiesViewModel(
         decode = { decodePage(environment, it) },
     )
 
-    private fun decodePage(environment: PaginationEnvironment, rawData: JsonArray): List<PeopleActivity> {
+    private suspend fun decodePage(environment: PaginationEnvironment, rawData: JsonArray): List<PeopleActivity> {
         val settings = environment.feedDisplaySettings()
         val seen = if (isRefreshPending) mutableSetOf() else allData.mapTo(mutableSetOf()) { it.item.stableKey }
-        return rawData
-            .asSequence()
-            .filterIsInstance<JsonObject>()
-            .flatMap { row ->
-                if ((row["type"] as? JsonPrimitive)?.content == "feed_group") {
-                    (row["list"] as? JsonArray).orEmpty().asSequence().filterIsInstance<JsonObject>()
-                } else {
-                    sequenceOf(row)
-                }
-            }.mapNotNull { row ->
-                try {
-                    PeopleActivity.decode(row, person, settings)?.takeIf { seen.add(it.item.stableKey) }
-                } catch (error: SerializationException) {
-                    environment.logDecodeFailure("PeopleActivities", row, error)
-                    null
-                }
-            }.toList()
+        return withContext(Dispatchers.Default) {
+            rawData
+                .asSequence()
+                .filterIsInstance<JsonObject>()
+                .flatMap { row ->
+                    if ((row["type"] as? JsonPrimitive)?.content == "feed_group") {
+                        (row["list"] as? JsonArray).orEmpty().asSequence().filterIsInstance<JsonObject>()
+                    } else {
+                        sequenceOf(row)
+                    }
+                }.mapNotNull { row ->
+                    ensureActive()
+                    try {
+                        PeopleActivity.decode(row, person, settings)?.takeIf { seen.add(it.item.stableKey) }
+                    } catch (error: SerializationException) {
+                        environment.logDecodeFailure("PeopleActivities", row, error)
+                        null
+                    }
+                }.toList()
+        }
     }
 }

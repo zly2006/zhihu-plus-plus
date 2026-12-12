@@ -172,7 +172,7 @@ private class JvmOfflineNlpPlatform : OfflineNlpPlatform {
                 digest.update(buffer, 0, count)
             }
         }
-        return digest.digest().toHex() == spec.sha256
+        return digest.digest().toHexString() == spec.sha256
     }
 
     private suspend fun downloadFile(
@@ -214,7 +214,7 @@ private class JvmOfflineNlpPlatform : OfflineNlpPlatform {
             currentCoroutineContext().ensureActive()
             onProgress(OfflineNlpModelState.Verifying(spec.name))
             check(downloadedBytes == spec.expectedBytes) { offlineNlpError(OfflineNlpErrorCode.DOWNLOAD_SIZE, spec.name) }
-            check(digest.digest().toHex() == spec.sha256) { offlineNlpError(OfflineNlpErrorCode.DOWNLOAD_HASH, spec.name) }
+            check(digest.digest().toHexString() == spec.sha256) { offlineNlpError(OfflineNlpErrorCode.DOWNLOAD_HASH, spec.name) }
             try {
                 Files.move(temporary, destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             } catch (_: AtomicMoveNotSupportedException) {
@@ -227,8 +227,6 @@ private class JvmOfflineNlpPlatform : OfflineNlpPlatform {
         }
     }
 }
-
-private fun ByteArray.toHex(): String = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 private fun jvmOfflineNlpUnsupportedReason(): OfflineNlpFailure? {
     val os = System.getProperty("os.name").lowercase(Locale.ROOT)

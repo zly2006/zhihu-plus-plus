@@ -50,7 +50,7 @@ import androidx.webkit.WebViewFeature
 import com.github.zly2006.zhihu.data.currentAndroidApplicationContext
 import com.github.zly2006.zhihu.data.isZhihuRequestHost
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
-import com.github.zly2006.zhihu.ui.components.setupUpWebviewClient
+import com.github.zly2006.zhihu.ui.components.setupWebViewClient
 import com.github.zly2006.zhihu.util.isZhihuLoginRiskControl
 import com.github.zly2006.zhihu.util.telemetry
 import io.ktor.http.URLProtocol
@@ -58,16 +58,8 @@ import io.ktor.http.Url
 import kotlinx.coroutines.launch
 import java.util.TimeZone
 
-actual val supportedLoginMethods: List<LoginMethod> = listOf(
-    LoginMethod.Phone,
-    LoginMethod.Qr,
-    LoginMethod.Web,
-)
-
 @Composable
 internal actual fun LoginMethodReady(method: LoginMethod): Boolean = true
-
-actual val isLoginRiskControlSupported: Boolean = true
 
 actual val phoneLoginDeviceInfo: ZhihuPhoneLoginDeviceInfo
     get() = currentAndroidApplicationContext().phoneLoginDeviceInfo()
@@ -79,16 +71,13 @@ actual fun decodePhoneLoginCaptchaImage(content: String) = runCatching {
 }.getOrNull()
 
 @Composable
-actual fun QrLoginPane(onLoginSuccess: (String) -> Unit) {
+actual fun QrLoginPane() {
     val context = LocalContext.current
-    AccountQrLoginPane { username ->
-        telemetry(context, "login")
-        onLoginSuccess(username)
-    }
+    AccountQrLoginPane { telemetry(context, "login") }
 }
 
 @Composable
-actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
+actual fun WebLoginPane() {
     val context = LocalContext.current
     val accountStore = rememberZhihuAccountStore()
     val accountClient = accountStore.client
@@ -96,7 +85,6 @@ actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
     val failureObserver = remember(accountClient) { accountClient.webViewFailureObserver { readWebViewCookies(ZHIHU_HOME_URL) } }
     var isVerifying by remember { mutableStateOf(false) }
 
-    val loginSuccess = rememberUpdatedState(onLoginSuccess)
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
@@ -115,7 +103,6 @@ actual fun WebLoginPane(onLoginSuccess: (String) -> Unit) {
                                 if (accountStore.login(accountClient, cookies.toMutableMap())) {
                                     accountStore.reportLoginSuccess(accountStore.client, accountStore.session.username)
                                     telemetry(context, "login")
-                                    loginSuccess.value(accountStore.session.username)
                                 }
                             } finally {
                                 isVerifying = false
@@ -183,7 +170,7 @@ private fun configureWebLogin(
     onRiskControl: (String, Map<String, String>) -> Unit,
     onCookiesReady: (Map<String, String>) -> Unit,
 ) {
-    webView.setupUpWebviewClient()
+    webView.setupWebViewClient()
     webView.settings.javaScriptEnabled = true
     webView.settings.userAgentString = ZHIHU_DESKTOP_USER_AGENT
     webView.webViewClient = object : WebViewClient() {

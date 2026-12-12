@@ -19,7 +19,8 @@ package com.github.zly2006.zhihu.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,10 +41,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.article.ArticleContentSearchState
@@ -63,7 +66,9 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
         if (state.visible) focusRequester.requestFocus()
     }
     val glass = appGlassContainerColor(MaterialTheme.colorScheme.background) == Color.Transparent
-    Box(
+    val matches = state.matchCount
+    val counter = if (matches > 0) "${state.current + 1}/$matches" else null
+    BoxWithConstraints(
         modifier = Modifier
             .widthIn(max = AppDimens.ArticleReadingMaxWidth)
             .fillMaxWidth()
@@ -71,32 +76,24 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
             .padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space8)
             .testTag("article_search_panel"),
     ) {
-        Column(Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppSearchField(
-                    state = state.query,
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .testTag("article_search_field"),
-                    placeholder = ContentStrings.searchContent,
-                    containerColor = if (glass) Color.Transparent else Color.Unspecified,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onKeyboardAction = {
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                        state.retry()
-                    },
-                )
-                if (state.matchCount > 0) {
+        // 按最大页码预留位置，避免跨过 9/10 等位数边界时按钮跳行。
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val stacked =
+            counter != null &&
+                with(density) {
+                    val counterWidth = measurer.measure("$matches/$matches", skin.footnote1, softWrap = false).size.width
+                    maxWidth < AppDimens.Space120 + AppDimens.TouchTarget * 3 + counterWidth.toDp() + AppDimens.Space16
+                }
+        val navigation: @Composable () -> Unit = {
+            if (counter != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${state.current + 1}/${state.matchCount}",
+                        text = counter,
                         maxLines = 1,
                         style = skin.footnote1,
                         color = skin.onSurfaceVariantSummary,
-                        modifier = Modifier
-                            .padding(horizontal = AppDimens.Space8)
-                            .testTag("article_search_status"),
+                        modifier = Modifier.padding(horizontal = AppDimens.Space8).testTag("article_search_status"),
                     )
                     AppIconButton(
                         onClick = {
@@ -121,6 +118,26 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
                         AppIcon(Icons.Default.KeyboardArrowDown, contentDescription = ContentStrings.nextMatch)
                     }
                 }
+            }
+        }
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppSearchField(
+                    state = state.query,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focusRequester)
+                        .testTag("article_search_field"),
+                    placeholder = ContentStrings.searchContent,
+                    containerColor = if (glass) Color.Transparent else Color.Unspecified,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    onKeyboardAction = {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        state.retry()
+                    },
+                )
+                if (!stacked) navigation()
                 AppIconButton(
                     onClick = {
                         keyboardController?.hide()
@@ -131,6 +148,9 @@ internal fun ArticleContentSearchPanel(state: ArticleContentSearchState) {
                 ) {
                     AppIcon(Icons.Default.Close, contentDescription = ContentStrings.closeSearch)
                 }
+            }
+            if (stacked) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { navigation() }
             }
             val status = when {
                 state.locating -> ContentStrings.locatingMatch

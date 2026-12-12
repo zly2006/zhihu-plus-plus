@@ -35,8 +35,15 @@ internal abstract class FileSettingsStore : SettingsStore() {
 
     protected abstract fun saveEntries(entries: Map<String, SettingValue>)
 
-    override fun readValue(key: String): SettingValue? = lock.withLock {
-        withFileLock { loadEntries()[key] }
+    override fun readValue(key: String): SettingValue? = readEntries()[key]
+
+    override fun <T> readBatch(read: SettingsReader.() -> T): T {
+        val entries = readEntries()
+        return read(
+            object : SettingsReader() {
+                override fun readValue(key: String): SettingValue? = entries[key]
+            },
+        )
     }
 
     override fun readEntries(): Map<String, SettingValue> = lock.withLock {

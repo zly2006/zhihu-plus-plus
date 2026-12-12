@@ -36,8 +36,6 @@ actual val isJvm: Boolean = false
 
 actual val isNative: Boolean = false
 
-actual val isAigcVoteSupported: Boolean = true
-
 actual val isArticleHtmlExportSupported: Boolean = true
 
 actual val isArticleImageExportSupported: Boolean = true
@@ -55,7 +53,7 @@ actual fun platformSettingsStore(): SettingsStore = androidSettingsStore(current
 actual fun appPrivateDirectory(): Path = Path(currentAndroidApplicationContext().filesDir.absolutePath)
 
 actual val platformKeywordSemanticMatcher: KeywordSemanticMatcher?
-    get() = androidKeywordSemanticMatcher
+    get() = if (isBlocklistNlpSupported) androidKeywordSemanticMatcher else null
 
 actual val platformSemanticRuntimeGeneration: StateFlow<Long> = MutableStateFlow(0L).asStateFlow()
 
@@ -86,6 +84,15 @@ fun androidSettingsStore(context: Context): SettingsStore {
         }
 
         override fun readValue(key: String): SettingValue? = valueOf(preferences.all[key])
+
+        override fun <T> readBatch(read: SettingsReader.() -> T): T {
+            val entries = preferences.all
+            return read(
+                object : SettingsReader() {
+                    override fun readValue(key: String): SettingValue? = valueOf(entries[key])
+                },
+            )
+        }
 
         override fun commit(updates: Map<String, SettingValue?>) = synchronized(preferences) {
             val current = preferences.all

@@ -19,8 +19,6 @@ package com.github.zly2006.zhihu.editor
 
 import androidx.compose.runtime.Composable
 
-actual val isImagePickerSupported: Boolean = true
-
 @Composable
 actual fun rememberImagePickerLauncher(onPicked: (PickedImage) -> Unit): ImagePickerLauncher = rememberNativeImagePicker(onPicked)
 

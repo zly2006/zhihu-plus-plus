@@ -19,6 +19,8 @@ package com.github.zly2006.zhihu.viewmodel
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.zly2006.zhihu.data.AigcVoteFlagRequest
 import com.github.zly2006.zhihu.data.AigcVoteFlagResponse
@@ -34,7 +36,6 @@ import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.platform.UserMessageSink
-import com.github.zly2006.zhihu.platform.isAigcVoteSupported
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.ZhihuFetchSignature
 import io.ktor.client.call.body
@@ -51,10 +52,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlin.reflect.KMutableProperty0
 import kotlin.time.Clock
 
-internal class ArticleAigcController(
+enum class AigcFlagOperation { Idle, Checking, Submitting }
+
+class ArticleAigcController internal constructor(
     private val article: Article,
     private val userMessages: UserMessageSink,
     private val scope: () -> CoroutineScope,
@@ -65,19 +67,6 @@ internal class ArticleAigcController(
     private val authorIdValue: () -> String,
     private val authorUrlTokenValue: () -> String,
     private val authorNameValue: () -> String,
-    aigcVoteAvailableState: KMutableProperty0<Boolean>,
-    aigcVoteLoadingState: KMutableProperty0<Boolean>,
-    aigcVoteErrorState: KMutableProperty0<(() -> String)?>,
-    aigcVoteCreditState: KMutableProperty0<Int>,
-    aigcVoteProgressState: KMutableProperty0<Int>,
-    aigcVoteCapState: KMutableProperty0<Int>,
-    aigcCreditBypassAvailableState: KMutableProperty0<Boolean>,
-    aigcVoterNameState: KMutableProperty0<String>,
-    aigcNamedVotersState: KMutableProperty0<List<AigcVoteNamedVoter>>,
-    aigcEffectiveFlagCountState: KMutableProperty0<Int>,
-    aigcCurrentVersionFlagCountState: KMutableProperty0<Int>,
-    zhihuaiAigcSupportVoterCountState: KMutableProperty0<Int>,
-    aigcFlaggedState: KMutableProperty0<Boolean>,
 ) {
     private val title: String
         get() = titleValue()
@@ -94,25 +83,44 @@ internal class ArticleAigcController(
     private val authorName: String
         get() = authorNameValue()
 
-    private var aigcVoteAvailable by aigcVoteAvailableState
-    private var aigcVoteLoading by aigcVoteLoadingState
-    private var aigcVoteError by aigcVoteErrorState
-    private var aigcVoteCredit by aigcVoteCreditState
-    private var aigcVoteProgress by aigcVoteProgressState
-    private var aigcVoteCap by aigcVoteCapState
-    private var aigcCreditBypassAvailable by aigcCreditBypassAvailableState
-    private var aigcVoterName by aigcVoterNameState
-    private var aigcNamedVoters by aigcNamedVotersState
-    private var aigcEffectiveFlagCount by aigcEffectiveFlagCountState
-    private var aigcCurrentVersionFlagCount by aigcCurrentVersionFlagCountState
-    private var zhihuaiAigcSupportVoterCount by zhihuaiAigcSupportVoterCountState
-    private var aigcFlagged by aigcFlaggedState
+    var operation by mutableStateOf(AigcFlagOperation.Idle)
+        private set
+    private var errorText by mutableStateOf<(() -> String)?>(null)
+    val errorMessage: String? get() = errorText?.invoke()
+    var credit by mutableIntStateOf(0)
+        private set
+    var progress by mutableIntStateOf(0)
+        private set
+    var creditCap by mutableIntStateOf(5)
+        private set
+    var creditBypassAvailable by mutableStateOf(false)
+        private set
+    var voterName by mutableStateOf("")
+        private set
+    var namedVoters by mutableStateOf<List<AigcVoteNamedVoter>>(emptyList())
+        private set
 
-    private var aigcMaxScrollRatio by mutableFloatStateOf(0f)
-    private var aigcReadSyncStarted = false
+    /** 自家后端支持人数：在 Zhihu++ 服务中把该内容标记为 AIGC 的有效用户数。 */
+    var effectiveFlagCount by mutableIntStateOf(0)
+        private set
+    var currentVersionFlagCount by mutableIntStateOf(0)
+        private set
+
+    /** 外部来源支持人数：仅来自 zhihuai.sx349.xyz 的支持票投票人数。 */
+    var externalVoterCount by mutableIntStateOf(0)
+        private set
+
+    /** 展示用 AIGC 支持总人数：自家后端支持人数 + zhihuai 外部支持人数。 */
+    val supportVoterCount: Int
+        get() = effectiveFlagCount + externalVoterCount
+    var flagged by mutableStateOf(false)
+        private set
+
+    private var maxScrollRatio by mutableFloatStateOf(0f)
+    private var readSyncStarted = false
     private val openedAtEpochSeconds = Clock.System.now().epochSeconds
 
-    fun updateAigcReadProgress(
+    fun updateReadProgress(
         currentScroll: Int,
         maxScroll: Int,
     ) {
@@ -121,24 +129,24 @@ internal class ArticleAigcController(
             maxScroll <= 0 -> 1f
             else -> (currentScroll.toFloat() / maxScroll.toFloat()).coerceIn(0f, 1f)
         }
-        if (ratio > aigcMaxScrollRatio) {
-            aigcMaxScrollRatio = ratio
+        if (ratio > maxScrollRatio) {
+            maxScrollRatio = ratio
         }
     }
 
-    fun isAigcFlagEvidenceReady(): Boolean = currentAigcReadEvidence().isEligibleForCredit()
+    fun isEvidenceReady(): Boolean = currentAigcReadEvidence().isEligibleForCredit()
 
-    fun loadAigcFlagStatus(environment: AigcVoteEnvironment) {
-        if (!environment.accountClient.isCurrent) return
-        aigcVoteAvailable = isAigcVoteSupported && environment.isAigcVoteEnabled()
+    fun loadFlagStatus(environment: AigcVoteEnvironment) {
+        if (operation != AigcFlagOperation.Idle || !environment.accountClient.isCurrent) return
         val voter = environment.aigcVoteVoter()
-        aigcVoterName = voter?.name.orEmpty()
-        if (!aigcVoteAvailable) return
+        voterName = voter?.name.orEmpty()
+        if (!environment.isAigcVoteEnabled()) return
         val client = environment.aigcVoteHttpClient()
 
         scope().launch {
-            aigcVoteLoading = true
-            aigcVoteError = null
+            if (operation != AigcFlagOperation.Idle) return@launch
+            operation = AigcFlagOperation.Checking
+            errorText = null
             try {
                 val response = client
                     .get(
@@ -154,35 +162,34 @@ internal class ArticleAigcController(
                     }.requireAigcSuccess()
                     .body<AigcVoteFlagStatusResponse>()
                 if (!environment.accountClient.isCurrent) return@launch
-                aigcFlagged = response.myFlagged
-                aigcVoteCredit = response.credit
-                aigcVoteProgress = response.progress
-                aigcVoteCap = response.cap
-                aigcCreditBypassAvailable = response.creditBypassAvailable
-                aigcEffectiveFlagCount = response.effectiveFlagCount
-                aigcNamedVoters = response.voters
-                zhihuaiAigcSupportVoterCount = response.externalSource?.voterCount ?: 0
+                flagged = response.myFlagged
+                credit = response.credit
+                progress = response.progress
+                creditCap = response.cap
+                creditBypassAvailable = response.creditBypassAvailable
+                effectiveFlagCount = response.effectiveFlagCount
+                namedVoters = response.voters
+                externalVoterCount = response.externalSource?.voterCount ?: 0
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.e("ArticleViewModel", "Failed to load AIGC vote status", e)
-                aigcVoteError = { e.message ?: DomainStrings.aigcStatusFailed }
+                errorText = { e.message ?: DomainStrings.aigcStatusFailed }
             } finally {
-                aigcVoteLoading = false
+                operation = AigcFlagOperation.Idle
             }
         }
     }
 
-    fun syncAigcReadEventIfEligible(environment: AigcVoteEnvironment) {
-        if (!environment.accountClient.isCurrent) return
-        aigcVoteAvailable = isAigcVoteSupported && environment.isAigcVoteEnabled()
-        if (!aigcVoteAvailable || aigcReadSyncStarted || content.isBlank()) return
-        val client = environment.aigcVoteHttpClient()
-
+    fun syncReadIfEligible(environment: AigcVoteEnvironment) {
+        if (readSyncStarted || content.isBlank() || !environment.accountClient.isCurrent) return
         val evidence = currentAigcReadEvidence()
         val contentUpdatedAt = currentContentUpdatedAt()
         if (!evidence.isEligibleForCredit() || contentUpdatedAt <= 0) return
-        aigcReadSyncStarted = true
+        // 滚动只累积阅读进度，真正发送前才核对当前账号和持久化开关。
+        if (!environment.isAigcVoteEnabled()) return
+        val client = environment.aigcVoteHttpClient()
+        readSyncStarted = true
 
         scope().launch {
             try {
@@ -202,55 +209,41 @@ internal class ArticleAigcController(
                     }.requireAigcSuccess()
                     .body<AigcVoteReadEventsResponse>()
                 if (!environment.accountClient.isCurrent) return@launch
-                aigcVoteCredit = response.credit
-                aigcVoteProgress = response.progress
-                aigcVoteCap = response.cap
-                aigcVoteError = null
+                credit = response.credit
+                progress = response.progress
+                creditCap = response.cap
+                errorText = null
             } catch (e: CancellationException) {
+                readSyncStarted = false
                 throw e
             } catch (e: Exception) {
                 AppLog.e("ArticleViewModel", "Failed to sync AIGC read event", e)
-                aigcVoteError = { e.message ?: DomainStrings.aigcCreditSyncFailed }
-                aigcReadSyncStarted = false
+                errorText = { e.message ?: DomainStrings.aigcCreditSyncFailed }
+                readSyncStarted = false
             }
         }
     }
 
-    fun submitAigcFlag(environment: AigcVoteEnvironment) {
-        if (!environment.accountClient.isCurrent) return
-        aigcVoteAvailable = isAigcVoteSupported && environment.isAigcVoteEnabled()
-        if (!aigcVoteAvailable) {
-            aigcVoteError = { DomainStrings.aigcNotConfigured }
-            aigcVoteError?.let { userMessages.showShortMessage(it()) }
-            return
-        }
-        val client = environment.aigcVoteHttpClient()
-        if (content.isBlank()) {
-            aigcVoteError = { DomainStrings.articleNotReady }
-            aigcVoteError?.let { userMessages.showShortMessage(it()) }
-            return
-        }
+    private fun reject(reason: () -> String) {
+        errorText = reason
+        userMessages.showShortMessage(reason())
+    }
+
+    fun submitFlag(environment: AigcVoteEnvironment) {
+        if (operation != AigcFlagOperation.Idle || !environment.accountClient.isCurrent) return
+        if (!environment.isAigcVoteEnabled()) return reject { DomainStrings.aigcNotConfigured }
+        if (content.isBlank()) return reject { DomainStrings.articleNotReady }
         val voter = environment.aigcVoteVoter()
-        aigcVoterName = voter?.name.orEmpty()
-        if (voter == null) {
-            aigcVoteError = { DomainStrings.aigcLoginNeeded }
-            aigcVoteError?.let { userMessages.showShortMessage(it()) }
-            return
-        }
-        if (aigcVoteCredit <= 0 && !aigcFlagged && !aigcCreditBypassAvailable) {
-            aigcVoteError = { DomainStrings.aigcNoCredit }
-            aigcVoteError?.let { userMessages.showShortMessage(it()) }
-            return
-        }
-        if (!aigcCreditBypassAvailable && !isAigcFlagEvidenceReady()) {
-            aigcVoteError = { DomainStrings.aigcReadMore }
-            aigcVoteError?.let { userMessages.showShortMessage(it()) }
-            return
-        }
+        voterName = voter?.name.orEmpty()
+        if (voter == null) return reject { DomainStrings.aigcLoginNeeded }
+        if (credit <= 0 && !flagged && !creditBypassAvailable) return reject { DomainStrings.aigcNoCredit }
+        if (!creditBypassAvailable && !isEvidenceReady()) return reject { DomainStrings.aigcReadMore }
+        val client = environment.aigcVoteHttpClient()
 
         scope().launch {
-            aigcVoteLoading = true
-            aigcVoteError = null
+            if (operation != AigcFlagOperation.Idle) return@launch
+            operation = AigcFlagOperation.Submitting
+            errorText = null
             try {
                 val submission = AigcVoteFlagSubmission(
                     contentType = aigcContentType(),
@@ -282,22 +275,22 @@ internal class ArticleAigcController(
                     }.requireAigcSuccess()
                     .body<AigcVoteFlagResponse>()
                 if (!environment.accountClient.isCurrent) return@launch
-                aigcFlagged = response.myFlagged
-                aigcVoteCredit = response.credit
-                aigcCreditBypassAvailable = response.creditBypassAvailable
-                aigcEffectiveFlagCount = response.effectiveFlagCount
-                aigcCurrentVersionFlagCount = response.currentVersionFlagCount
-                aigcNamedVoters = response.voters
-                zhihuaiAigcSupportVoterCount = response.externalSource?.voterCount ?: 0
+                flagged = response.myFlagged
+                credit = response.credit
+                creditBypassAvailable = response.creditBypassAvailable
+                effectiveFlagCount = response.effectiveFlagCount
+                currentVersionFlagCount = response.currentVersionFlagCount
+                namedVoters = response.voters
+                externalVoterCount = response.externalSource?.voterCount ?: 0
                 userMessages.showShortMessage(DomainStrings.aigcFlagSaved)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.e("ArticleViewModel", "AIGC flag failed", e)
-                aigcVoteError = { e.message ?: DomainStrings.aigcFlagFailed }
+                errorText = { e.message ?: DomainStrings.aigcFlagFailed }
                 userMessages.showShortMessage(DomainStrings.aigcFlagFailedDetail(e.message.orEmpty()))
             } finally {
-                aigcVoteLoading = false
+                operation = AigcFlagOperation.Idle
             }
         }
     }
@@ -306,7 +299,7 @@ internal class ArticleAigcController(
         val nowEpochSeconds = Clock.System.now().epochSeconds
         return AigcVoteReadEvidence(
             foregroundDurationMs = (nowEpochSeconds - openedAtEpochSeconds).coerceAtLeast(0) * 1_000,
-            maxScrollRatio = aigcMaxScrollRatio.toDouble(),
+            maxScrollRatio = maxScrollRatio.toDouble(),
             openedAtEpochSeconds = openedAtEpochSeconds,
         )
     }

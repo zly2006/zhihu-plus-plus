@@ -169,7 +169,7 @@ private class AppleWebPageBrowser(
     }
 
     @Composable
-    override fun Content(modifier: Modifier) = AppleWebPageView(modifier, ::getOrCreateView)
+    override fun Content(modifier: Modifier, openContentLink: (String) -> Boolean) = AppleWebPageView(modifier, ::getOrCreateView)
 
     private fun getOrCreateView(): WKWebView {
         view?.let { return it }

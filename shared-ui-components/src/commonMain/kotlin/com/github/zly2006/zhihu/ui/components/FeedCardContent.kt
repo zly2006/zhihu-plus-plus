@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,11 +66,8 @@ import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.LocalNavigator
-import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
-import com.github.zly2006.zhihu.ui.rememberObservedSetting
-import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
-import com.github.zly2006.zhihu.ui.subscreens.PREF_LINE_HEIGHT
+import com.github.zly2006.zhihu.ui.subscreens.rememberReadingTextPreferences
 import com.github.zly2006.zhihu.viewmodel.QUALITY_FILTER_MODE_PREFERENCE_KEY
 
 /**
@@ -131,9 +127,7 @@ internal fun FeedCardContent(
     prominentMetadata: (@Composable () -> Unit)?,
     detailsContent: (@Composable () -> Unit)?,
 ) {
-    val settings = rememberSettingsStore()
-    val fontSizePercent by rememberObservedSetting(settings, PREF_FONT_SIZE) { getInt(PREF_FONT_SIZE, 100) }
-    val lineHeightPercent by rememberObservedSetting(settings, PREF_LINE_HEIGHT) { getInt(PREF_LINE_HEIGHT, 160) }
+    val (fontSizePercent, lineHeightPercent) = rememberReadingTextPreferences()
     val visiblePinImages = pinImages.takeIf { showFeedThumbnail && !item.isFiltered }.orEmpty()
     val sourceLabel = item.feed?.sourceLabel.takeUnless { item.isFiltered }
     val navigator = LocalNavigator.current
@@ -159,6 +153,8 @@ internal fun FeedCardContent(
             moreMenu()
         }
     }
+    val thumbnail = thumbnailModel.takeIf { showFeedThumbnail && !item.isFiltered }
+    val summary = item.summary?.takeIf { it.isNotBlank() }
     if (item.title.isNotEmpty()) {
         val titleStyle = if (isMiuix) {
             LocalAppSkinTokens.current.title4.copy(fontWeight = FontWeight.SemiBold)
@@ -171,7 +167,7 @@ internal fun FeedCardContent(
             titleStyle.lineHeight * fontSizePercent / 100
         }
         Row(
-            modifier = Modifier.padding(bottom = AppDimens.FeedCardTitleSpacing),
+            modifier = Modifier.padding(bottom = if (summary != null) AppDimens.FeedCardTitleSpacing else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.Space6),
         ) {
@@ -189,31 +185,36 @@ internal fun FeedCardContent(
         }
     }
     Column {
-        Row {
-            Text(
-                text = item.cardText(item.summary.orEmpty(), MaterialTheme.colorScheme.primary),
-                style = (if (isMiuix) LocalAppSkinTokens.current.body2 else MaterialTheme.typography.bodyMedium).copy(
-                    fontSize = 14.sp * fontSizePercent / 100,
-                    lineHeight = 14.sp * fontSizePercent / 100 * lineHeightPercent / 100,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (thumbnailModel != null && showFeedThumbnail && !item.isFiltered) {
-                Spacer(modifier = Modifier.width(AppDimens.FeedCardThumbnailSpacing))
-                AsyncImage(
-                    model = thumbnailModel,
-                    contentDescription = WidgetsStrings.thumbnail,
-                    modifier = Modifier
-                        .padding(top = AppDimens.Space8)
-                        .sizeIn(
-                            maxHeight = AppDimens.FeedCardThumbnailMaxHeight,
-                            maxWidth = AppDimens.FeedCardThumbnailMaxWidth,
-                        ).clip(RoundedCornerShape(AppDimens.SmallCornerRadius)),
-                    contentScale = ContentScale.FillHeight,
-                )
+        if (summary != null || thumbnail != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.FeedCardThumbnailSpacing)) {
+                if (summary != null) {
+                    Text(
+                        text = item.cardText(summary, MaterialTheme.colorScheme.primary),
+                        style = (if (isMiuix) LocalAppSkinTokens.current.body2 else MaterialTheme.typography.bodyMedium).copy(
+                            fontSize = 14.sp * fontSizePercent / 100,
+                            lineHeight = 14.sp * fontSizePercent / 100 * lineHeightPercent / 100,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (thumbnail != null) {
+                    AsyncImage(
+                        model = thumbnail,
+                        contentDescription = WidgetsStrings.thumbnail,
+                        modifier = Modifier
+                            .padding(top = AppDimens.Space8)
+                            .sizeIn(
+                                maxHeight = AppDimens.FeedCardThumbnailMaxHeight,
+                                maxWidth = AppDimens.FeedCardThumbnailMaxWidth,
+                            ).clip(RoundedCornerShape(AppDimens.SmallCornerRadius)),
+                        contentScale = ContentScale.FillHeight,
+                    )
+                }
             }
         }
         PinFeedImages(images = visiblePinImages, modifier = Modifier.padding(top = AppDimens.Space8))

@@ -18,9 +18,12 @@
 package com.github.zly2006.zhihu.export
 
 import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.nodes.Comment
 import com.fleeksoft.ksoup.nodes.DataNode
 import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
+import com.fleeksoft.ksoup.nodes.Node
+import com.fleeksoft.ksoup.nodes.TextNode
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.ArticleExportBudgetExceeded
@@ -48,8 +51,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.font.PDType0Font
-import org.jsoup.Jsoup
-import org.jsoup.helper.W3CDom
 import org.xml.sax.InputSource
 import org.xml.sax.SAXParseException
 import java.io.ByteArrayInputStream
@@ -67,7 +68,9 @@ import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.transform.TransformerFactory
 import javax.xml.transform.dom.DOMSource
 import javax.xml.transform.stream.StreamResult
+import org.w3c.dom.Document as W3cDocument
 import org.w3c.dom.Element as XmlElement
+import org.w3c.dom.Node as XmlNode
 
 private const val PDF_FONT_FAMILY = "Zhihu PDF SC"
 private val desktopPdfExportMutex = Mutex()
@@ -102,7 +105,7 @@ internal suspend fun ArticleExportContentEnvironment.exportDesktopPdf(
                 }
                 val visibleText = document.body().text()
                 validatePdfGlyphs(visibleText, pdfFonts.map { it.second })
-                val w3c = W3CDom.convert(Jsoup.parse(document.outerHtml()))
+                val w3c = ksoupToW3cDocument(document)
                 var renderFailure = false
                 val builder = PdfRendererBuilder()
                     .withW3cDocument(w3c, "about:blank")
@@ -382,6 +385,66 @@ private fun safePdfSvg(source: String): String {
                 .apply { setOutputProperty("omit-xml-declaration", "yes") }
                 .transform(DOMSource(root), StreamResult(output))
         }.toString()
+}
+
+private val XML_NAME_PATTERN = Regex("[a-zA-Z_:][-a-zA-Z0-9_:.]*")
+private const val XHTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
+private const val XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/"
+
+/** 直接将 Ksoup DOM 转为 openhtmltopdf 需要的 W3C DOM，避免额外引入 jsoup。 */
+private fun ksoupToW3cDocument(source: Document): W3cDocument {
+    val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+    val target = factory.newDocumentBuilder().newDocument()
+    val namespaces = ArrayDeque<Map<String, String>>()
+    namespaces.addLast(mapOf("" to XHTML_NAMESPACE))
+
+    fun appendNode(parent: XmlNode, node: Node) {
+        when (node) {
+            is Element -> {
+                val scope = HashMap(namespaces.last())
+                for (attribute in node.attributes()) {
+                    val key = attribute.key
+                    if (key == "xmlns") {
+                        scope[""] = attribute.value
+                    } else if (key.startsWith("xmlns:")) {
+                        scope[key.substringAfter(':')] = attribute.value
+                    }
+                }
+                namespaces.addLast(scope)
+                val tag = node.tagName()
+                val prefix = tag.substringBefore(':', "")
+                val namespace = scope[prefix]
+                val element = if (XML_NAME_PATTERN.matches(tag)) {
+                    target.createElementNS(namespace, tag)
+                } else {
+                    target.createElementNS(XHTML_NAMESPACE, "span")
+                }
+                for (attribute in node.attributes()) {
+                    val key = attribute.key
+                    if (!XML_NAME_PATTERN.matches(key)) continue
+                    if (key == "xmlns" || key.startsWith("xmlns:")) {
+                        element.setAttributeNS(XMLNS_NAMESPACE, key, attribute.value)
+                    } else if (':' in key) {
+                        val attrNamespace = scope[key.substringBefore(':')]
+                        element.setAttributeNS(attrNamespace, key, attribute.value)
+                    } else {
+                        element.setAttribute(key, attribute.value)
+                    }
+                }
+                parent.appendChild(element)
+                for (child in node.childNodes()) appendNode(element, child)
+                namespaces.removeLast()
+            }
+            is TextNode -> parent.appendChild(target.createTextNode(node.getWholeText()))
+            is DataNode -> parent.appendChild(target.createTextNode(node.getWholeData()))
+            is Comment -> parent.appendChild(target.createComment(node.getData()))
+        }
+    }
+
+    for (child in source.childNodes()) {
+        if (child is Element) appendNode(target, child)
+    }
+    return target
 }
 
 private val PDF_EXPORT_CSS =

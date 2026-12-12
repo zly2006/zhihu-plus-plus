@@ -32,6 +32,7 @@
 | `desktopApp`、`macosApp`、`macosUiDebug` | JVM、macOS 原生宿主及离屏调试工具 |
 | `iosApp`、`webApp` | SwiftUI/Xcode、Kotlin/Wasm 宿主 |
 | `sentence_embeddings` | Android Full 的 tokenizer 与句向量推理 |
+| `rs-zse-sign` | zse96 签名的历史 Rust 实现，仅留档，不参与构建与打包 |
 
 ## 代码约定
 

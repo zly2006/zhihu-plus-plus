@@ -98,7 +98,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.HostStrings
+import com.github.zly2006.zhihu.ui.components.AppDialog
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -128,6 +130,8 @@ private fun formatTime(ms: Long): String {
     return "%d:%02d".format(total / 60, total % 60)
 }
 
+private enum class Playback { Preparing, Playing, Paused, Ended, Failed }
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun VideoPlayerView(
@@ -136,17 +140,17 @@ internal fun VideoPlayerView(
     isFastForwardingState: MutableState<Boolean>,
     isLandscape: Boolean,
     onBack: () -> Unit,
-    onPlayerReady: (MediaPlayer) -> Unit,
+    onPlayerReady: (MediaPlayer?) -> Unit,
 ) {
-    val isPlayingState = remember { mutableStateOf(true) }
-    var videoEnded by remember { mutableStateOf(false) }
+    var playback by remember { mutableStateOf(Playback.Preparing) }
+    val isPlaying = playback == Playback.Playing
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var controlsVisible by remember { mutableStateOf(false) }
     var videoHasFocus by remember { mutableStateOf(false) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var screenLocked by remember { mutableStateOf(false) }
     var lockHintVisible by remember { mutableStateOf(false) }
-    var currentPosition by remember { mutableLongStateOf(0L) }
+    var currentPosition by remember { mutableLongStateOf(savedPosition) }
     var duration by remember { mutableLongStateOf(0L) }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var dragSeekPreview by remember { mutableLongStateOf(0L) }
@@ -166,19 +170,43 @@ internal fun VideoPlayerView(
         onDispose { accessibilityManager.removeTouchExplorationStateChangeListener(listener) }
     }
 
+    fun failPlayback(player: MediaPlayer) {
+        if (mediaPlayer !== player) return
+        mediaPlayer = null
+        onPlayerReady(null)
+        player.release()
+        playback = Playback.Failed
+        isFastForwardingState.value = false
+        screenLocked = false
+        speedMenuExpanded = false
+        lockHintVisible = false
+        playbackSpeed = 1f
+        dragSeekPreview = 0L
+    }
+
+    if (playback == Playback.Failed) {
+        AppDialog(
+            title = HostStrings.videoTitle,
+            summary = HostStrings.videoFailed,
+            confirmText = ContentStrings.retry,
+            dismissText = HostStrings.menuBack,
+            onConfirm = { playback = Playback.Preparing },
+            onDismissRequest = onBack,
+        )
+        return
+    }
+
     fun togglePlayback(): Boolean {
+        if (playback == Playback.Preparing) return false
         val p = mediaPlayer ?: return false
         return try {
             if (p.isPlaying) {
                 p.pause()
             } else {
-                if (videoEnded) {
-                    p.seekTo(0)
-                    videoEnded = false
-                }
+                if (playback == Playback.Ended) p.seekTo(0)
                 p.start()
             }
-            isPlayingState.value = p.isPlaying
+            playback = if (p.isPlaying) Playback.Playing else Playback.Paused
             controlsVisible = true
             true
         } catch (_: IllegalStateException) {
@@ -193,7 +221,7 @@ internal fun VideoPlayerView(
             p.playbackParams = PlaybackParams().setSpeed(speed)
             /** 设置 playbackParams 会启动已暂停的播放器。 */
             if (!wasPlaying && p.isPlaying) p.pause()
-            isPlayingState.value = p.isPlaying
+            playback = if (p.isPlaying) Playback.Playing else Playback.Paused
         } catch (_: Exception) {
         }
     }
@@ -215,20 +243,20 @@ internal fun VideoPlayerView(
         fallback
     }
 
-    LaunchedEffect(controlsVisible, isPlayingState.value) {
-        while (controlsVisible || isPlayingState.value) {
+    LaunchedEffect(controlsVisible, playback) {
+        while (mediaPlayer != null && playback != Playback.Preparing && (controlsVisible || isPlaying)) {
             currentPosition = safeGetMediaTime(currentPosition) { this.currentPosition }
             duration = safeGetMediaTime(duration) { this.duration }
             delay(200)
         }
     }
-    LaunchedEffect(isPlayingState.value, screenLocked, touchExplorationEnabled, videoHasFocus, speedMenuExpanded) {
-        if (!screenLocked && (!isPlayingState.value || touchExplorationEnabled || videoHasFocus || speedMenuExpanded)) {
+    LaunchedEffect(isPlaying, screenLocked, touchExplorationEnabled, videoHasFocus, speedMenuExpanded) {
+        if (!screenLocked && (!isPlaying || touchExplorationEnabled || videoHasFocus || speedMenuExpanded)) {
             controlsVisible = true
         }
     }
-    LaunchedEffect(controlsVisible, isPlayingState.value, touchExplorationEnabled, videoHasFocus, speedMenuExpanded) {
-        if (controlsVisible && isPlayingState.value && !touchExplorationEnabled && !videoHasFocus && !speedMenuExpanded) {
+    LaunchedEffect(controlsVisible, isPlaying, touchExplorationEnabled, videoHasFocus, speedMenuExpanded) {
+        if (controlsVisible && isPlaying && !touchExplorationEnabled && !videoHasFocus && !speedMenuExpanded) {
             delay(3000)
             controlsVisible = false
         }
@@ -262,31 +290,41 @@ internal fun VideoPlayerView(
                                     }
                                     return
                                 }
-                                val player = MediaPlayer().apply {
-                                    setDataSource(viewCtx, videoUrl.toUri())
+                                val player = MediaPlayer()
+                                mediaPlayer = player
+                                try {
+                                    player.setOnErrorListener { failed, _, _ ->
+                                        failPlayback(failed)
+                                        true
+                                    }
+                                    player.setDataSource(viewCtx, videoUrl.toUri())
                                     val output = Surface(surface)
                                     try {
-                                        setSurface(output)
+                                        player.setSurface(output)
                                     } finally {
                                         output.release()
                                     }
-                                    setOnPreparedListener {
-                                        if (savedPosition > 0) seekTo(savedPosition.toInt())
-                                        start()
-                                        isPlayingState.value = true
+                                    player.setOnPreparedListener { ready ->
+                                        if (ready !== mediaPlayer) return@setOnPreparedListener
+                                        try {
+                                            if (currentPosition > 0) ready.seekTo(currentPosition.toInt())
+                                            ready.start()
+                                            playback = Playback.Playing
+                                        } catch (_: IllegalStateException) {
+                                            failPlayback(ready)
+                                        }
                                     }
-                                    setOnVideoSizeChangedListener { _, w, h ->
+                                    player.setOnVideoSizeChangedListener { _, w, h ->
                                         if (w > 0 && h > 0) videoAspectRatio = w.toFloat() / h.toFloat()
                                     }
-                                    setOnCompletionListener {
-                                        videoEnded = true
-                                        isPlayingState.value = false
+                                    player.setOnCompletionListener { completed ->
+                                        if (mediaPlayer === completed) playback = Playback.Ended
                                     }
-                                    setOnErrorListener { _, _, _ -> true }
-                                    prepareAsync()
+                                    player.prepareAsync()
+                                    onPlayerReady(player)
+                                } catch (_: Exception) {
+                                    failPlayback(player)
                                 }
-                                mediaPlayer = player
-                                onPlayerReady(player)
                             }
 
                             override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
@@ -302,6 +340,12 @@ internal fun VideoPlayerView(
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+
+        if (playback == Playback.Preparing) {
+            if (isLandscape) LandscapeOverlay(onBack = onBack) else PortraitOverlay(Color.Black, onBack = onBack)
+            Text(ContentStrings.loading, color = Color.White, modifier = Modifier.align(Alignment.Center))
+            return@Box
         }
 
         val screenW = LocalResources.current.displayMetrics.widthPixels
@@ -331,7 +375,7 @@ internal fun VideoPlayerView(
                     contentDescription = HostStrings.videoSurface
                     stateDescription = if (screenLocked) {
                         HostStrings.videoLocked
-                    } else if (isPlayingState.value) {
+                    } else if (isPlaying) {
                         HostStrings.videoPlaying
                     } else {
                         HostStrings.videoPaused
@@ -350,7 +394,7 @@ internal fun VideoPlayerView(
                             },
                         )
                     } else {
-                        listOf(CustomAccessibilityAction(if (isPlayingState.value) HostStrings.videoPause else HostStrings.videoPlay) { togglePlayback() })
+                        listOf(CustomAccessibilityAction(if (isPlaying) HostStrings.videoPause else HostStrings.videoPlay) { togglePlayback() })
                     }
                 }.onKeyEvent { event ->
                     if (event.key != Key.Enter && event.key != Key.Spacebar) {
@@ -454,7 +498,7 @@ internal fun VideoPlayerView(
 
         VideoPlayerControls(
             visible = controlsVisible,
-            isPlaying = isPlayingState.value,
+            isPlaying = isPlaying,
             timeText = { "${formatTime(currentPosition)} / ${formatTime(duration)}" },
             playbackSpeed = playbackSpeed,
             speedMenuExpanded = speedMenuExpanded,

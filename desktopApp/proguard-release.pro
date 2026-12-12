@@ -12,10 +12,6 @@
 # BatikSVGDrawer 默认 SECURE，不执行 Batik POM 中 optional 的 Jython 脚本。
 -dontwarn org.apache.batik.script.jpython.JPythonInterpreter
 
-# jsoup 的 optional RE2J 不在运行时；Regex.hasRe2j() 缺库时使用 JDK 正则。
--dontwarn org.jsoup.helper.Re2jRegex
--dontwarn org.jsoup.helper.Re2jRegex$Re2jMatcher
-
 # XMPBox 的 TypeMapping/XMPSchemaFactory 反射读取属性注解并调用模型构造器。
 -keepclassmembers class org.apache.xmpbox.** {
     @org.apache.xmpbox.type.PropertyType <fields>;

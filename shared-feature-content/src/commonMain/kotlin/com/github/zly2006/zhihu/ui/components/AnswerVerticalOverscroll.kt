@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -180,6 +181,7 @@ fun AnswerVerticalOverscroll(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(containerColor)
             .clipToBounds()
             .nestedScroll(nestedScrollConnection)
             .pointerInput(overscrollOffset, isContentNonScrollable, window.isWindowFocused) {
@@ -207,18 +209,40 @@ fun AnswerVerticalOverscroll(
                 )
             },
     ) {
-        val offset = overscrollOffset.value
-        val showPrevious = offset > 0f
+        val direction by remember(overscrollOffset) {
+            derivedStateOf {
+                val shift = overscrollOffset.value.roundToInt()
+                when {
+                    shift > 0 -> AnswerPreviewDirection.Previous
+                    shift < 0 -> AnswerPreviewDirection.Next
+                    else -> null
+                }
+            }
+        }
+        val showPrevious = direction == AnswerPreviewDirection.Previous
         val preview = if (showPrevious) previousAnswer else nextAnswer
-        if (offset.roundToInt() != 0 && preview != null) {
-            Box(Modifier.matchParentSize().padding(viewportPadding).clipToBounds()) {
+        if (direction != null && preview != null) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(viewportPadding)
+                    .drawWithContent {
+                        // 只绘制正文让出的区域，透明背景不需要再覆盖一层不透明矩形。
+                        val shift = overscrollOffset.value.roundToInt().toFloat()
+                        val top = if (shift < 0f) maxOf(0f, size.height + shift) else 0f
+                        val bottom = if (shift > 0f) minOf(shift, size.height) else size.height
+                        if (shift != 0f && top < bottom) {
+                            clipRect(top = top, bottom = bottom) { this@drawWithContent.drawContent() }
+                        }
+                    },
+            ) {
                 AnswerPreviewCard(
                     authorName = preview.authorName,
                     excerpt = preview.title,
                     avatarUrl = preview.authorAvatarUrl,
                     label = if (showPrevious) ContentStrings.previousAnswerFrom(preview.sourceLabel) else ContentStrings.nextAnswerFrom(preview.sourceLabel),
                     icon = if (showPrevious) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
-                    isTriggered = abs(offset) >= triggerThresholdPx,
+                    isTriggered = overscrollOffset.atThreshold,
                     reverseLayout = !showPrevious,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -416,6 +440,8 @@ internal fun rememberAnswerOverscroll(maxPx: Float, thresholdPx: Float): AnswerO
     }
 }
 
+internal enum class AnswerPreviewDirection { Previous, Next }
+
 /** 手势位移同步更新以判断真实松手时的位置；只有回弹使用动画。 */
 internal class AnswerOverscrollState(
     private val maxPx: Float,
@@ -429,18 +455,19 @@ internal class AnswerOverscrollState(
         private set
     var isDragging by mutableStateOf(false)
         private set
+    val atThreshold by derivedStateOf { abs(value) >= thresholdPx }
     private var rebound: Job? = null
 
     fun dragBy(delta: Float, previous: Boolean, next: Boolean): Boolean {
         if (delta == 0f || (raw == 0f && ((delta > 0f && !previous) || (delta < 0f && !next)))) return false
         rebound?.cancel()
         rebound = null
-        val wasReady = isDragging && abs(value) >= thresholdPx
+        val wasReady = isDragging && atThreshold
         raw += delta
         if ((raw > 0f && !previous) || (raw < 0f && !next)) raw = 0f
         isDragging = true
         value = maxPx * tanh(raw / (maxPx * DAMPING_FACTOR))
-        if (!wasReady && abs(value) >= thresholdPx) onThreshold()
+        if (!wasReady && atThreshold) onThreshold()
         return true
     }
 
