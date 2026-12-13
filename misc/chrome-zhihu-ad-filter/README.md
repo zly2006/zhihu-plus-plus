@@ -20,12 +20,6 @@
 - 条目类型为 `feed_advert`；
 - `promotion_extra`、`ad_info`、`feed_specific`、`monitor_urls`。
 
-## 文件
-
-- `manifest.json`：MV3 扩展元数据；
-- `content.js`：在 `document_start` 向页面执行环境注入脚本；
-- `injected.js`：fetch 拦截与响应过滤逻辑。
-
 ## 在 Chrome 中加载
 
 1. 打开 `chrome://extensions`。

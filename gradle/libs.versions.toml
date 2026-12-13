@@ -59,7 +59,7 @@ ws = "8.23.2"
 fflate = "0.8.4"
 qrcodeGenerator = "2.0.4"
 jsqr = "1.4.0"
-openhtmltopdf = "1.2.5"
+openhtmltopdf = "1.2.6"
 jclOverSlf4j = "2.0.20"
 
 [libraries]

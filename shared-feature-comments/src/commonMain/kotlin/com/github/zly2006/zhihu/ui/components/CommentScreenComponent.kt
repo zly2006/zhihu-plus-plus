@@ -71,6 +71,8 @@ import com.github.zly2006.zhihu.ui.CommentNavigationHandoff
 import com.github.zly2006.zhihu.ui.CommentPanelTab
 import com.github.zly2006.zhihu.ui.CommentScreen
 import com.github.zly2006.zhihu.ui.commentThreadKey
+import com.github.zly2006.zhihu.ui.navigation.LocalNavEntryOverlayHost
+import com.github.zly2006.zhihu.ui.platform.PlatformBackHandler
 import com.github.zly2006.zhihu.ui.platform.exportTestTagsForUiAutomation
 import com.github.zly2006.zhihu.viewmodel.CommentItem
 import kotlinx.coroutines.flow.merge
@@ -83,24 +85,22 @@ internal expect val commentDialogProperties: DialogProperties
 /** 只决定评论编辑器是否另开面板，不改变根评论和子评论列表的呈现。 */
 internal expect fun prefersCommentComposerSheet(): Boolean
 
-/** 独立评论窗口的菜单留在自身 Scaffold；移动端 IME 返回由独立编辑窗口处理。 */
+/** 优先挂在当前导航条目覆盖层，跳转新页并返回时保留原位；无导航条目时回退独立窗口。 */
 @Composable
 private fun CommentDialogSheet(
     onDismissRequest: () -> Unit,
+    overlayKey: String,
     content: @Composable (MutableState<Boolean>) -> Unit,
 ) {
     val emojiPickerState = remember { mutableStateOf(false) }
-    RegisterOverlayBlur()
-    AppWindowDialog(
-        onDismissRequest = {
-            if (emojiPickerState.value) {
-                emojiPickerState.value = false
-            } else {
-                onDismissRequest()
-            }
-        },
-        properties = commentDialogProperties,
-    ) {
+    val handleDismiss = {
+        if (emojiPickerState.value) {
+            emojiPickerState.value = false
+        } else {
+            onDismissRequest()
+        }
+    }
+    val sheetBody: @Composable () -> Unit = {
         AppScaffold(
             modifier = if (platformName == "Android") Modifier.safeDrawingPadding() else Modifier,
             containerColor = Color.Transparent,
@@ -122,7 +122,7 @@ private fun CommentDialogSheet(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClickLabel = CommentsStrings.closeComments,
-                            onClick = onDismissRequest,
+                            onClick = handleDismiss,
                         ),
                 )
                 Box(
@@ -136,6 +136,21 @@ private fun CommentDialogSheet(
                     }
                 }
             }
+        }
+    }
+    val overlayHost = LocalNavEntryOverlayHost.current
+    if (overlayHost != null) {
+        overlayHost.Overlay(key = overlayKey) {
+            PlatformBackHandler(enabled = true, onBack = handleDismiss)
+            sheetBody()
+        }
+    } else {
+        RegisterOverlayBlur()
+        AppWindowDialog(
+            onDismissRequest = handleDismiss,
+            properties = commentDialogProperties,
+        ) {
+            sheetBody()
         }
     }
 }
@@ -176,7 +191,8 @@ internal fun CommentScreenComponent(
         }
     }
     val commentsWanted = showComments || pendingCommentId != null
-    val commentsVisible = commentsWanted && (entryOnTop || (hostLifecycle == null && externalPickerActive))
+    val usesNavEntryOverlay = LocalNavEntryOverlayHost.current != null
+    val commentsVisible = commentsWanted && (usesNavEntryOverlay || entryOnTop || (hostLifecycle == null && externalPickerActive))
     var authorCommentPolicyAcknowledged by remember {
         mutableStateOf(settings.getBoolean(ZH_PLUS_AUTHOR_COMMENT_POLICY_ACKNOWLEDGED_KEY, false))
     }
@@ -237,7 +253,7 @@ internal fun CommentScreenComponent(
     val voicePlayer = key(commentClient) { rememberVoiceCommentPlayer() }
     CompositionLocalProvider(LocalVoiceCommentPlayer provides voicePlayer) {
         if (commentsVisible) {
-            CommentDialogSheet(onDismissRequest = ::dismissRootComments) { emojiPickerState ->
+            CommentDialogSheet(onDismissRequest = ::dismissRootComments, overlayKey = "$panelKey:root") { emojiPickerState ->
                 CommentScreen(
                     content = { content },
                     onDismiss = ::dismissRootComments,
@@ -275,7 +291,7 @@ internal fun CommentScreenComponent(
         }
 
         if (commentsVisible && activeChildComment != null && childTarget != null) {
-            CommentDialogSheet(onDismissRequest = ::dismissChildComments) { emojiPickerState ->
+            CommentDialogSheet(onDismissRequest = ::dismissChildComments, overlayKey = "$panelKey:child") { emojiPickerState ->
                 CommentScreen(
                     content = { childTarget },
                     onDismiss = ::dismissChildComments,

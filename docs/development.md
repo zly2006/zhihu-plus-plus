@@ -11,7 +11,7 @@
   当前使用 Compose Multiplatform 1.13.0、KSP 2.3.15、kotlinx.serialization 1.13.0；[Compose 兼容规则](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html#kotlin-compatibility)要求编译插件与 Kotlin 同版，不要求运行库跟随编号。
   KSP 2 使用独立分析实现，不能按编号推断兼容；升级仍须实际编译 Room 生成代码及各端 serialization 消费者。
 - [Kotlin 2.5.0 官方兼容表](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html#version-compatibility)列 Gradle 8.14–9.8.1、AGP 8.8.2–9.4.1、Xcode 27.0。
-  仓库使用 Gradle 9.9.4、AGP 9.5.3，runner 当前 Xcode 27.1 高于表中测试版本，需实际构建验证，不视为官方已保证，也不隐式降级。
+  仓库使用的 Gradle、AGP 和 runner Xcode 版本以版本目录与工作流为准；与官方兼容表不一致时仍需实际构建验证，不视为官方已保证，也不隐式降级。
 - Maven 与 npm 依赖版本只固定在版本目录，构建脚本引用别名，不写版本字面量；最终解析用目标变体的 `dependencyInsight` 核对，不互换 JetBrains 与 AndroidX 版本号。
   应用版本、独立脚本和平台目标不是依赖，版本留在各自所有者；settings 的工具链解析插件在目录装载前解析，版本写在 `settings.gradle.kts`。
   具体工具版本和 CI 参数以[构建工作流](../.github/workflows/other-branches-test.yml)为准。
@@ -88,7 +88,7 @@ Cookie 持久化和账号状态共用 `shared-core` 的 `AccountSessionLock`。�
 
 ## Android 变体
 
-`app` 保留 `full` / `lite` flavor，最低 API 27，以 [app 构建脚本](../app/build.gradle.kts)及共享约定为准。编译 SDK 从共享约定继承，当前需 `platforms;android-37.2`；它不改变 targetSdk 或最低系统版本。
+`app` 保留 `full` / `lite` flavor，最低 API 27，编译 SDK 从共享约定继承，以 [app 构建脚本](../app/build.gradle.kts)及共享约定为准；它不改变 targetSdk 或最低系统版本。
 Android KMP 每次只编译一套版本专属 actual，从 APK、bundle、install、compile 或单元测试任务名推断版本；Full/Lite 必须分两次 Gradle 调用。
 独立 KMP 任务可用 `-PzhihuAndroidVariant=lite` 或 `full`；未指定且任务名不含 flavor 时默认 Lite。非法值、混合任务及属性冲突均报错。
 共享 Android 代码放 `androidMain`，专属实现放 `androidFull` / `androidLite`。两种包型均从 `miuixThemeMain` 接入换肤实现。Debug APK 在 `app/build/outputs/apk/<flavor>/debug/`，Release 用相应 `assemble*Release`。
@@ -114,7 +114,6 @@ Android KMP 每次只编译一套版本专属 actual，从 APK、bundle、instal
 - MIUIX 图标的二进制及元数据校验见 [verification-metadata.xml](../gradle/verification-metadata.xml)，依赖报告不代替制品校验。
 - Skiko 必须与所选 Compose 官方制品匹配，不单独强制版本或关闭兼容检查；宿主编译图和运行图分别核对。
 - ONNX Runtime 的 Android、Apple 与 JVM 依赖统一版本；JVM 制品不含 `osx-x64`，与 macOS 仅支持 Apple Silicon 一致。各端按官方方式关闭运行库遥测；升级时同步更新 `desktopApp/src/main/resources/META-INF/licenses/onnxruntime/` 下的声明。
-- 桌面 PDF 导出用 `Ksoup` 转 W3C DOM；`openhtmltopdf-svg-support` 排除 Batik 传递的 `xml-apis:xml-apis`，避免遮蔽 JDK 内置 `java.xml`。
 - Android 音视频与朗读通知使用平台 `MediaPlayer` / `MediaSession` / `MediaStyle`。
 - 上游原测试不替代应用消费者的验证，不修改原测试或 golden；应用 Markdown 的[缓存与布局契约](markdown-library-dependency.md#缓存与布局契约)独立保留。
 
@@ -173,7 +172,7 @@ Actions → **Build Check** → **Run workflow** 默认构建 Android Lite；仅
 
 macOS 原生打包（Build Check、PR Release 验收、Nightly 和正式发布）、`macosArm64Test`、离屏冒烟及 iOS 作业统一使用 Apple Silicon `xcode-27`。Kotlin 2.5.0 的[宿主分派实现](https://github.com/JetBrains/kotlin/blob/v2.5.0/native/utils/src/org/jetbrains/kotlin/konan/target/HostManager.kt)和[官方 Native 制品](https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-native-prebuilt/2.5.0/)已不提供 macOS Intel 宿主，不能继续用 Intel 交叉编译或只改 Xcode 选择。纯打包任务不启动应用；JVM macOS 仍可本地构建，不另设 CI 打包任务。
 
-标准 `xcode-27` 的[官方规格](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)为 7 GB 内存，不使用付费 xlarge。Apple 编译作业只开一个 worker，限定本 job 的 Kotlin JVM 编译为 `in-process`，并以 `--no-daemon` 在阶段结束释放 Gradle；本地默认策略不变。macOS Debug / Release 堆分别为 4 / 5 GiB，metaspace 上限 1 GiB；iOS 的预算与断言见 [iOS 构建说明](../iosApp/README.md#手动构建与-ci-验收)。这些是实际配置上限，不是峰值 RSS 证明：Native 链接及系统仍有额外占用，必须用完整构建和诊断检查 OOM，不能以 runner 分配成功或静态自检替代。
+Apple 编译作业使用标准 GitHub-hosted runner，只开一个 worker，限定本 job 的 Kotlin JVM 编译为 `in-process`，并以 `--no-daemon` 在阶段结束释放 Gradle；本地默认策略不变。构建堆、metaspace、超时与诊断参数以工作流和脚本为准，见 [iOS 构建说明](../iosApp/README.md#手动构建与-ci-验收)。预算检查不是峰值 RSS 证明：Native 链接及系统仍有额外占用，必须用完整构建和诊断检查 OOM，不能以 runner 分配成功或静态自检替代。
 
 iOS Simulator 的 Full 实际测试由 PR 手动验收执行，构建与测试阶段均使用 `xcode-27`，交接时校验一致的 Xcode 和 SDK。该标签不保证排队容量；Kotlin 2.5.0 / Xcode 27.1 及上述内存预算仍需实际 Apple CI 验证。不另打包 Full/Lite 模拟器归档；Lite 设备交付校验保留，但不覆盖 Lite 模拟器专属问题。
 

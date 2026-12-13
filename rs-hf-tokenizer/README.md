@@ -1,6 +1,6 @@
 # HuggingFace Tokenizers 的 Rust JNI 接口
 
-[HuggingFace Tokenizers](https://github.com/huggingface/tokenizers) 使用 Rust 编写，可以作为 Rust crate 引入。本模块源自 Shubham Panchal 的 [Sentence-Embeddings-Android](https://github.com/shubham0204/Sentence-Embeddings-Android)，构建说明按 Zhihu++ 配置整理；署名和许可见 [LICENSE](LICENSE)。
+[HuggingFace Tokenizers](https://github.com/huggingface/tokenizers) 使用 Rust 编写，可以作为 Rust crate 引入。本模块源自 Shubham Panchal 的 [Sentence-Embeddings-Android](https://github.com/shubham0204/Sentence-Embeddings-Android)，署名和许可见 [LICENSE](LICENSE)。
 
 JNI 接口从 `tokenizer.json` 的字节创建 tokenizer，对输入文本分词，并将 `ids`、`attention_mask` 和 `token_type_ids` 编码为 JSON，通过 `jstring`（Java `String`）返回 Android 端解码。原包名参与 JNI 导出符号编码，不能只修改 Kotlin 包名。用完后调用现有 `close()` 释放 tokenizer。
 

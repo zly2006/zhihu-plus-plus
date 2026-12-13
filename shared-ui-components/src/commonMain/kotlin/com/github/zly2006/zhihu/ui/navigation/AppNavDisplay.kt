@@ -17,11 +17,18 @@
 
 package com.github.zly2006.zhihu.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
@@ -43,6 +50,30 @@ import kotlin.reflect.KClass
 
 /** 当前正在组合的访问实例；退场条目仍保留自身身份，不能用实时栈顶反推。 */
 val LocalAppNavEntry = staticCompositionLocalOf<AppNavEntry?> { null }
+
+/** 导航条目级全屏覆盖层宿主；覆盖层随该条目进出导航栈，跳转新页时不销毁，返回无二次弹出。 */
+class NavEntryOverlayHost {
+    internal val layers = mutableStateListOf<OverlayLayer>()
+
+    internal class OverlayLayer(
+        val key: Any,
+        content: @Composable () -> Unit,
+    ) {
+        var content by mutableStateOf(content)
+    }
+
+    @Composable
+    fun Overlay(key: Any, content: @Composable () -> Unit) {
+        val layer = remember(this, key) { OverlayLayer(key, content) }
+        layer.content = content
+        DisposableEffect(this, layer) {
+            layers.add(layer)
+            onDispose { layers.remove(layer) }
+        }
+    }
+}
+
+val LocalNavEntryOverlayHost = staticCompositionLocalOf<NavEntryOverlayHost?> { null }
 
 class AppNavEntryBuilder {
     @PublishedApi
@@ -116,18 +147,31 @@ fun AppNavDisplay(
                 onDispose { scopedEntries.remove(scope) }
             }
         }
+        val overlayHost = remember(entry.id) { NavEntryOverlayHost() }
+
         /** 固定 Provider 调用点，窄宽切换不搬动内容；其他条目保留库的 owner（可为空）。 */
         val entryLocals = if (entry.id == activeEntryId) {
             arrayOf(
                 LocalAppNavEntry provides entry,
+                LocalNavEntryOverlayHost provides overlayHost,
                 LocalLifecycleOwner provides paneLifecycleOwner,
                 LocalNavigationEventDispatcherOwner provides paneDispatcherOwner,
             )
         } else {
-            arrayOf(LocalAppNavEntry provides entry)
+            arrayOf(
+                LocalAppNavEntry provides entry,
+                LocalNavEntryOverlayHost provides overlayHost,
+            )
         }
         CompositionLocalProvider(*entryLocals) {
-            definitions.Content(entry, entryWrapper)
+            Box(Modifier.fillMaxSize()) {
+                definitions.Content(entry, entryWrapper)
+                overlayHost.layers.forEach { layer ->
+                    key(layer.key) {
+                        layer.content()
+                    }
+                }
+            }
         }
     }
 

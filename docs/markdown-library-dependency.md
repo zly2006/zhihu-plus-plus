@@ -4,7 +4,7 @@
 
 - HRM Markdown：官方 Maven 的 `io.github.huarangmeng:markdown-parser`、`markdown-renderer`，包名 `com.hrm.markdown.*`；编译和打包均不替换为本地源码项目。图片通过 `MarkdownRenderKeys.Image` 注册应用渲染器，与视频指令插件同时保留；页头、页尾和选区工具栏使用 `MarkdownComponents`。
 - Android Lite 和 Full 将 Mermaid 围栏作为代码块显示。两者保留普通正文所需的 `diagram-core` 默认主题，省去图表的解析、布局和绘制模块。
-- HRM LaTeX：`io.github.huarangmeng:latex-parser`、`latex-renderer`，包名 `com.hrm.latex.*`。默认公式使用 KaTeX。Android Lite 首次显示含公式的文档时，按固定 SHA-256 校验官方纯字体包。HRM 在字体就绪前显示 TeX 原式，读取失败时提供重试。字体就绪后通过 `LatexConfig.fontFamilies` 排版，后续离线使用本地副本。其他包型使用随库字体。自定义公式字体当前标记为待实现：等待[上游 LaTeX #77](https://github.com/huarangmeng/latex/pull/77) 合并并发布正式制品后，再接入 MATH provider 与字形源；不引入未合并快照。暂停期间使用默认公式字体，保留已导入的本地文件及选择记录，不开放导入和切换。
+- HRM LaTeX：`io.github.huarangmeng:latex-parser`、`latex-renderer`，包名 `com.hrm.latex.*`。默认公式使用 KaTeX。Android Lite 首次显示含公式的文档时，按固定 SHA-256 校验官方纯字体包。HRM 在字体就绪前显示 TeX 原式，读取失败时提供重试。字体就绪后通过 `LatexConfig.fontFamilies` 排版，后续离线使用本地副本。其他包型使用随库字体。不开放自定义公式字体导入或切换；历史字体文件和选择记录不参与 WebDAV 同步。
 
 用目标变体的 `dependencyInsight` 核对最终传递依赖与 HRM 官方来源。
 

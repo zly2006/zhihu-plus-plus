@@ -25,7 +25,7 @@ bash .agents/skills/launch-on-device/deploy.sh
 
 Full 使用 `:app:assembleFullDebug`，两种变体分两次构建。手动安装和启动时，每条 ADB 命令都明确 `-s "$ANDROID_SERIAL"`。
 
-Launcher 的 `SplashActivity` 是指向 `MainActivity` 的别名。Android 12 及以上的开场由系统 `SplashScreen` 播放，应用内不重播；旧版从静态首帧接续共享动画。通过 `cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p <包名>` 获取组件，再以相同的 action/category 验收冷启动和重入；热重入不重播。
+Launcher 的 `SplashActivity` 是指向 `MainActivity` 的别名。Android 12 及以上的开场由系统 `SplashScreen` 播放，应用内不重播。通过 `cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p <包名>` 获取组件，再以相同的 action/category 验收冷启动和重入；热重入不重播。
 
 ## 失败处理
 

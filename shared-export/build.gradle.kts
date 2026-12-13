@@ -60,8 +60,3 @@ kotlin {
         }
     }
 }
-
-configurations.configureEach {
-    // JDK 提供 JAXP；旧标准包会遮蔽 ACCESS_EXTERNAL_*，SVG DOM 的 xml-apis-ext 仍保留。
-    exclude(group = "xml-apis", module = "xml-apis")
-}

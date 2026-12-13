@@ -53,11 +53,10 @@ Zhihu++ 独创的本地推荐算法把内容推荐完全放在本地进行，独
 
 > **Full 与 Lite 的区别**
 >
-> Full 包含 ONNX 运行时，可在端侧离线推理，支持基于 LLM embedding 的智能内容过滤。这部分主要是对端侧 AI 的技术尝试，实际功能仍在开发中。
-> Lite 不支持智能内容过滤，但体积更小、性能更好。按需选择即可。
-
-- Windows、macOS 和 Web 经过测试，但仍在 Beta 阶段，功能与稳定性可能变化。
-- iOS 的 Full / Lite 与 Android 包型划分一致；Linux 与 iOS 目前只验证了可打包，缺乏实际运行测试，仍处于 Alpha 阶段，可能存在 bug。
+> - **Full**：包含 ONNX 运行时，可在端侧离线推理，支持基于 LLM embedding 的智能内容过滤（功能仍在持续演进）。
+> - **Lite**：不支持智能内容过滤，体积更小、性能更轻快，按需选择即可。
+>
+> 各平台均可在外观设置中切换 Material 3 Expressive 与 Miuix 皮肤。
 
 ## 功能
 
@@ -104,15 +103,16 @@ Zhihu++ 独创的本地推荐算法把内容推荐完全放在本地进行，独
 
 ### 内容创作
 
-- 写回答、编辑已有回答、保存草稿和发布回答
-- Markdown 编辑、预览和插入图片
+- 写回答、编辑已有回答、发布文章、发布想法（Pin）与发起提问，支持本地草稿保存
+- Markdown 编辑、预览、插入图片与快捷格式工具栏
 
 ### 社区互动
 
-- 个人主页（含关注订阅板块）、关注 / 拉黑用户、屏蔽推荐
+- 个人主页（含关注订阅板块）、关注 / 特别关注 / 拉黑用户、屏蔽推荐
+- 话题详情页（讨论 / 想法切换、排序、关注与发想法）
 - 查看回答赞同者列表，以及关注的人赞同
-- 评论区（含子评论、回复、点赞、按时间排序）
-- 通知（分类、红点设置、全部标记已读、自动标记已读与通知筛选）
+- 评论区（含子评论、句评、转发、排序、点赞、表情显示，支持发送照片、贴纸与语音评论）
+- 通知（分类、红点设置、全部标记已读、自动标记已读、通知筛选与私信）
 - 可记名标记疑似 AIGC 内容，并查看有效标记和投票人
 - 表情包：经典表情 `[惊喜]` <img src="misc/emojis/emoji_1114211280118018048.png" height="18" style="display:inline"> 强势回归
 
@@ -125,18 +125,17 @@ Zhihu++ 独创的本地推荐算法把内容推荐完全放在本地进行，独
 - **导出 / 导入屏蔽词**，支持跨设备迁移
 - 屏蔽历史记录
 
-### 其他
+### 跨平台与体验
 
-- 基于 Kotlin Multiplatform 共享核心代码，支持 Android 与实验性桌面端
+- 基于 Kotlin Multiplatform 共享核心代码，覆盖 Android、Windows、macOS、Linux、iOS 与 Web
+- 支持 Material 3 Expressive 与 Miuix（HyperOS 风格）双皮肤切换、自定义主题色、AMOLED 纯黑与玻璃模糊效果
+- WebDAV 同步备份与恢复屏蔽列表和应用设置
 - 支持 zse96 v2 签名算法，可调用约 99% 的网页端 API
 - 支持模拟安卓端 API 调用
 - Deep Link 与剪贴板链接识别跳转
 - 二维码扫码结果展示和复制，可提取网址、Wi-Fi 密码等
-- 主界面横滑切换标签页
-- 防沉迷提醒
-- 自定义初始页面
-- 双击快速**点赞**或**打开评论区**
-- 点击底部导航栏回到顶部 / 刷新
+- 主界面横滑切换标签页、双击快速**点赞**或**打开评论区**、点击底部导航栏回到顶部 / 刷新
+- 防沉迷提醒、翻页手势/快捷键与自定义初始页面
 
 ## 遥测
 
@@ -160,7 +159,7 @@ Zhihu++ 独创的本地推荐算法把内容推荐完全放在本地进行，独
 如果对其他知乎客户端感兴趣，这些客户端都无需 root，也欢迎尝试：
 
 - [Hydrogen](https://github.com/zhihulite/Hydrogen)
-- [Zhihu--](https://github.com/huamurui/zhihu-minus-minus)（极早期开发阶段，功能尚有欠缺）
+- [Zhihu--](https://github.com/huamurui/zhihu-minus-minus)
 - [Zhihu++ Swift 版（iOS）](https://github.com/kangyun1994/zhihu-plus-plus-swift)
 - [Zhihu++ HMOS（鸿蒙版）](https://github.com/zhuoyi233/zhihu-plus-plus-HMOS)
 

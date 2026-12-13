@@ -47,4 +47,4 @@ description: 验证知乎的产品行为、接口、字段、分页和创作流�
 ## 已有协议契约
 
 - 正文划线参考[段评选区契约](../../../docs/segment-selection-contract.md#划线字段)；消息读写参考[通知中心](../../../docs/notification-center.md)。
-- 问题回答列表 `GET /api/v4/questions/{id}/feeds` 的缩略图位于 `data[*].target.thumbnail_info`：`count` 为数量，`thumbnails` 的 image 含 `url`、`token`、`width`、`height`，无图为零和空数组。复用 `DataHolder.ThumbnailInfo` / `ThumbnailRich`，取首图给 `FeedCard`，沿用 `showFeedThumbnail`、尺寸、裁切和导航；无图不占位、不额外请求详情。图片用浏览器 UA `Mozilla/5.0`（Web 由浏览器设置），不带账号 Cookie；该字段仅在问题回答列表确认，不外推到其他接口。
+- 问题回答列表 `GET /api/v4/questions/{id}/feeds` 的缩略图位于 `data[*].target.thumbnail_info`：`count` 为数量，`thumbnails` 的 image 含 `url`、`token`、`width`、`height`，无图为零和空数组。无图不占位、不额外请求详情。图片用浏览器 UA `Mozilla/5.0`（Web 由浏览器设置），不带账号 Cookie；该字段仅在问题回答列表确认，不外推到其他接口。
