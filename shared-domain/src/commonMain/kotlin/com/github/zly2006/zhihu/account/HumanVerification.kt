@@ -54,6 +54,13 @@ class HumanVerification internal constructor(
         mutableState.value = HumanVerificationState(HumanVerificationPhase.PROMPT, trusted)
     }
 
+    internal fun requestZseCookie(url: String) = owner.sessionLock.withLock {
+        if (!owner.isCurrent || mutableState.value.phase != HumanVerificationPhase.ACTIVE) return@withLock
+        if (!url.startsWith("https://www.zhihu.com/")) return@withLock
+        this.candidateCookies = null
+        mutableState.value = HumanVerificationState(HumanVerificationPhase.PROMPT, url, isZseCookieCollection = true)
+    }
+
     fun begin() = owner.sessionLock.withLock {
         val current = mutableState.value
         if (owner.isCurrent && current.url != null && current.phase == HumanVerificationPhase.PROMPT) {
@@ -95,7 +102,11 @@ class HumanVerification internal constructor(
         return owner.sessionLock.withLock {
             if (!owns(expected)) return@withLock false
             candidateCookies = null
-            mutableState.value = expected.copy(phase = HumanVerificationPhase.RESTART_REQUIRED)
+            mutableState.value = if (expected.isZseCookieCollection) {
+                HumanVerificationState(HumanVerificationPhase.ACTIVE)
+            } else {
+                expected.copy(phase = HumanVerificationPhase.RESTART_REQUIRED)
+            }
             true
         }
     }
@@ -154,7 +165,7 @@ class HumanVerification internal constructor(
         expected.phase == HumanVerificationPhase.VERIFYING &&
         mutableState.value === expected
 
-    internal fun dismiss() = owner.sessionLock.withLock {
+    fun dismiss() = owner.sessionLock.withLock {
         candidateCookies = null
         mutableState.value = HumanVerificationState(HumanVerificationPhase.DISMISSED)
     }

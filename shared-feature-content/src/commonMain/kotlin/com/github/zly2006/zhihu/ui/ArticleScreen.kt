@@ -467,8 +467,15 @@ fun ArticleScreen(
     val nav = answerNavigationState.answerNavigator
     val canRefreshArticle = viewModel.httpClient != null && !legacyWebViewActive
     val refreshArticleEnabled = !viewModel.isLoading && !viewModel.isLoadingFullContent
+    var manualRefreshing by remember(viewModel) { mutableStateOf(false) }
+    LaunchedEffect(viewModel.isLoading) {
+        if (!viewModel.isLoading) manualRefreshing = false
+    }
     val refreshArticle = {
-        if (!viewModel.isLoading && !viewModel.isLoadingFullContent) viewModel.loadArticle(environment)
+        if (!viewModel.isLoading && !viewModel.isLoadingFullContent) {
+            manualRefreshing = true
+            viewModel.loadArticle(environment)
+        }
     }
     if (canRefreshArticle && !showActionsMenu) RegisterRefreshShortcut(refreshArticle)
 
@@ -479,7 +486,7 @@ fun ArticleScreen(
         } else {
             MainContent { padding, body ->
                 AppPullToRefreshBox(
-                    isRefreshing = viewModel.isLoading && hasBody,
+                    isRefreshing = manualRefreshing && viewModel.isLoading,
                     refreshEnabled = refreshArticleEnabled,
                     onRefresh = refreshArticle,
                     showRefreshButton = false,

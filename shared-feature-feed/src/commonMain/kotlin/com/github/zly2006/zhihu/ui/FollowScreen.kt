@@ -103,6 +103,7 @@ import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.AppSpinner
 import com.github.zly2006.zhihu.ui.components.AppTabRow
 import com.github.zly2006.zhihu.ui.components.AppTextButton
+import com.github.zly2006.zhihu.ui.components.ContentSkeleton
 import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockConfirmDialog
 import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockRequest
 import com.github.zly2006.zhihu.ui.components.FeedCard
@@ -111,6 +112,7 @@ import com.github.zly2006.zhihu.ui.components.FeedPullToRefresh
 import com.github.zly2006.zhihu.ui.components.NoOpPagerNestedScrollConnection
 import com.github.zly2006.zhihu.ui.components.PaginatedList
 import com.github.zly2006.zhihu.ui.components.RefreshShortcutScope
+import com.github.zly2006.zhihu.ui.components.SkeletonLayout
 import com.github.zly2006.zhihu.ui.components.contentClickable
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberNavEntryOnTop
@@ -671,6 +673,7 @@ private fun FollowFeedScreen(
                 onLoadMore = { if (page != 2 || isActive) viewModel.loadMore(environment) },
                 isEnd = { viewModel.isEnd },
                 isLoading = { viewModel.isLoading || (page == 2 && !isActive) },
+                initialLoadingContent = { ContentSkeleton(SkeletonLayout.Feed) },
                 loadError = { viewModel.errorMessage },
                 onRetry = { viewModel.retry(environment) },
             ) { item ->

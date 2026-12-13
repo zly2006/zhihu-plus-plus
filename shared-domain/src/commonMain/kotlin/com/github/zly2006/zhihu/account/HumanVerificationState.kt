@@ -22,6 +22,7 @@ enum class HumanVerificationPhase { ACTIVE, PROMPT, VERIFYING, RESTART_REQUIRED,
 data class HumanVerificationState(
     val phase: HumanVerificationPhase = HumanVerificationPhase.ACTIVE,
     val url: String? = null,
+    val isZseCookieCollection: Boolean = false,
 ) {
     val blocksSessionChange: Boolean
         get() = phase != HumanVerificationPhase.ACTIVE && phase != HumanVerificationPhase.DISMISSED

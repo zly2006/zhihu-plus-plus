@@ -132,6 +132,9 @@
     <string name="restart_title">Restart the app</string>
     <string name="verification_restart_summary">Security verification passed and the first 403 record was cleared. Fully quit and reopen the app to apply the verified credentials.</string>
     <string name="acknowledge">Got it</string>
+    <string name="zse_cookie_title">Fetch __zse_ck</string>
+    <string name="zse_cookie_summary">This account is missing __zse_ck, which may cause 403 errors on some Zhihu requests. Open the Zhihu page to fetch it.</string>
+    <string name="zse_cookie_instructions">Loading Zhihu to fetch __zse_ck; this closes automatically once obtained. If the page redirects or does not finish automatically, tap the button below.</string>
     <string name="http403_title">Request blocked (403)</string>
     <string name="http403_summary">Zhihu rejected this request. Send the first 403 report to the developer so the API can be checked.\nOnly the first record is retained. Tokens, cookies, signatures, and URL parameters are redacted. A 403 may also relate to sign-in or security verification, not necessarily a broken API.</string>
     <string name="http403_copy">Copy redacted report</string>

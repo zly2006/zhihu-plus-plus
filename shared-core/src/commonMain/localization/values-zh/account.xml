@@ -132,6 +132,9 @@
     <string name="restart_title">请重启应用</string>
     <string name="verification_restart_summary">安全验证已通过，首次 403 记录已自动清空。请完全退出应用后重新打开，使验证信息生效。</string>
     <string name="acknowledge">知道了</string>
+    <string name="zse_cookie_title">获取 __zse_ck</string>
+    <string name="zse_cookie_summary">当前账号缺少 __zse_ck，部分知乎接口可能返回 403。需要打开知乎页面自动获取。</string>
+    <string name="zse_cookie_instructions">正在加载知乎页面获取 __zse_ck；获取到后会自动关闭。若页面发生跳转或未自动完成，请点击右下角按钮。</string>
     <string name="http403_title">遇到 403 了</string>
     <string name="http403_summary">知乎拒绝了这次请求。请将首次 403 信息反馈给作者，以便检查并更新接口。\n仅保留首次记录，Token、Cookie、签名和地址参数已脱敏。403 也可能与登录或安全验证有关，不一定是接口失效。</string>
     <string name="http403_copy">复制脱敏信息</string>

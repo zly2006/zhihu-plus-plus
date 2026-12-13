@@ -135,7 +135,7 @@ fun HotListScreen(
                 ),
                 isEnd = { viewModel.isEnd },
                 isLoading = { viewModel.isLoading },
-                initialLoadingContent = { ContentSkeleton(SkeletonLayout.Feed) },
+                initialLoadingContent = { ContentSkeleton(SkeletonLayout.HotList) },
                 loadError = { viewModel.errorMessage },
                 onRetry = { viewModel.retry(environment) },
                 key = { it.stableKey },

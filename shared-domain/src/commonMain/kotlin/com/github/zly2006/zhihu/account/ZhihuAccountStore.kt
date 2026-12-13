@@ -25,6 +25,7 @@ import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.DisplayFailure
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,6 +137,10 @@ class ZhihuAccountStore(
             }
         },
     )
+
+    init {
+        sessionLock.withLock { checkZseCookie(mutableClient, accountState.value.session) }
+    }
 
     val accountsState: StateFlow<ZhihuAccounts> = accountState.state
     val session: ZhihuAccountSession
@@ -359,7 +364,21 @@ class ZhihuAccountStore(
             throw error
         } finally {
             // 本地保存失败恢复原账号；外部读取失败保持关闭，冲突重载已换好的 client 不再重建。
-            if (!closed.value && mutableClient === previous) mutableClient = ZhihuAccountClient(this, engine, http403Log)
+            if (!closed.value && mutableClient === previous) {
+                val next = ZhihuAccountClient(this, engine, http403Log)
+                mutableClient = next
+                checkZseCookie(next, accountState.value.session)
+            }
+        }
+    }
+
+    private fun checkZseCookie(target: ZhihuAccountClient, targetSession: ZhihuAccountSession) {
+        if (!targetSession.login) return
+        val zseCk = targetSession.cookies["__zse_ck"]?.trim()
+        if (zseCk.isNullOrEmpty() || zseCk == "\"\"") {
+            val profileId = targetSession.profile?.urlToken?.takeIf(String::isNotBlank) ?: targetSession.profile?.id?.takeIf(String::isNotBlank)
+            val url = profileId?.let { "https://www.zhihu.com/people/${it.encodeURLPathPart()}" } ?: "https://www.zhihu.com/"
+            target.humanVerification.requestZseCookie(url)
         }
     }
 

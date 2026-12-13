@@ -94,7 +94,6 @@ fun classifyHttpFailure(
     val kind = when {
         code == 100 && message in setOf("ERR_TICKET_NOT_EXIST", "ERR_LOGIN_TICKET_EXPIRED") -> HttpFailureKind.SESSION_EXPIRED
         error?.needLogin == true ||
-            code == 40353 ||
             name == "need_login" ||
             message == "need_login" ||
             message?.contains(ZHIHU_LOGIN_REQUIRED_MESSAGE) == true ||
@@ -102,7 +101,7 @@ fun classifyHttpFailure(
             (url.isZhihuLoginRiskControl() && url.parameters["need_login"] == "true") ||
             htmlRequiresLogin -> HttpFailureKind.LOGIN_REQUIRED
         verificationUrl != null || url.isZhihuLoginRiskControl() -> HttpFailureKind.HUMAN_VERIFICATION
-        name == "unhuman" || message == "unhuman" || code == 40352 -> HttpFailureKind.HUMAN_VERIFICATION
+        name == "unhuman" || message == "unhuman" -> HttpFailureKind.HUMAN_VERIFICATION
         else -> HttpFailureKind.FORBIDDEN
     }
     return record.copy(

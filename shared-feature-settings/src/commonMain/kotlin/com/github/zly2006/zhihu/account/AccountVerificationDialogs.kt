@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,11 +41,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.DialogProperties
 import com.github.zly2006.zhihu.data.feedbackText
 import com.github.zly2006.zhihu.i18n.AccountStrings
 import com.github.zly2006.zhihu.navigation.requestLoginNavigation
+import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
 import com.github.zly2006.zhihu.ui.components.AppDialog
@@ -55,6 +58,7 @@ import com.github.zly2006.zhihu.ui.components.RegisterOverlayBlur
 import com.github.zly2006.zhihu.ui.platform.exportTestTagsForUiAutomation
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -90,15 +94,24 @@ fun AccountVerificationDialogs(
     var completing by remember(client, url) { mutableStateOf(false) }
     var completionError by remember(client, url) { mutableStateOf<(() -> String)?>(null) }
     val scope = rememberCoroutineScope()
+    val accountStore = rememberZhihuAccountStore()
+    val uriHandler = LocalUriHandler.current
     if (!visible) return
 
     when (state.phase) {
         HumanVerificationPhase.PROMPT -> AppDialog(
-            title = AccountStrings.verificationRequiredTitle,
-            summary = AccountStrings.verificationRequiredSummary,
-            confirmText = AccountStrings.verificationGo,
+            title = if (state.isZseCookieCollection) AccountStrings.zseCookieTitle else AccountStrings.verificationRequiredTitle,
+            summary = if (state.isZseCookieCollection) AccountStrings.zseCookieSummary else AccountStrings.verificationRequiredSummary,
+            confirmText = if (state.isZseCookieCollection) AccountStrings.zseCookieTitle else AccountStrings.verificationGo,
             confirmEnabled = !url.isNullOrBlank(),
-            onConfirm = client.humanVerification::begin,
+            onConfirm = {
+                if (accountStore.isBrowserPlatform && !url.isNullOrBlank()) {
+                    uriHandler.openUri(url)
+                    client.humanVerification.dismiss()
+                } else {
+                    client.humanVerification.begin()
+                }
+            },
             onDismissRequest = {},
             modifier = Modifier.testTag("human_verification_prompt"),
         )
@@ -142,6 +155,19 @@ fun AccountVerificationDialogs(
                     }
                 }
             }
+            LaunchedEffect(client, url, readCookies, state.isZseCookieCollection) {
+                val reader = readCookies ?: return@LaunchedEffect
+                if (!state.isZseCookieCollection) return@LaunchedEffect
+                while (client.humanVerification.state.value.phase == HumanVerificationPhase.VERIFYING) {
+                    val cookies = runCatching { reader() }.getOrDefault(emptyMap())
+                    val zse = cookies["__zse_ck"]?.trim()
+                    if (!zse.isNullOrEmpty() && zse != "\"\"") {
+                        complete(automaticallyVerified = true)
+                        break
+                    }
+                    delay(600)
+                }
+            }
             RegisterOverlayBlur()
             AppWindowDialog(
                 onDismissRequest = {},
@@ -153,7 +179,11 @@ fun AccountVerificationDialogs(
             ) {
                 AppScaffold(
                     modifier = Modifier.fillMaxSize().exportTestTagsForUiAutomation().testTag("human_verification_page"),
-                    topBar = { AppCompactTopBar(title = AccountStrings.verificationTitle) },
+                    topBar = {
+                        AppCompactTopBar(
+                            title = if (state.isZseCookieCollection) AccountStrings.zseCookieTitle else AccountStrings.verificationTitle,
+                        )
+                    },
                     bottomBar = {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(AppDimens.Space12),
@@ -161,9 +191,13 @@ fun AccountVerificationDialogs(
                             verticalArrangement = Arrangement.spacedBy(AppDimens.Space8),
                         ) {
                             AppButton(
-                                text = if (completing) AccountStrings.verificationConfirming else AccountStrings.verificationDone,
+                                text = when {
+                                    completing -> AccountStrings.verificationConfirming
+                                    state.isZseCookieCollection -> AccountStrings.webChallengeAuthorized
+                                    else -> AccountStrings.verificationDone
+                                },
                                 enabled = !completing && readCookies != null,
-                                onClick = { complete(automaticallyVerified = false) },
+                                onClick = { complete(automaticallyVerified = state.isZseCookieCollection) },
                                 modifier = Modifier.testTag("human_verification_complete"),
                             )
                         }
@@ -171,7 +205,7 @@ fun AccountVerificationDialogs(
                 ) { innerPadding ->
                     Column(Modifier.fillMaxSize().padding(innerPadding)) {
                         Text(
-                            AccountStrings.verificationInstructions,
+                            if (state.isZseCookieCollection) AccountStrings.zseCookieInstructions else AccountStrings.verificationInstructions,
                             modifier = Modifier.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space8),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -192,6 +226,11 @@ fun AccountVerificationDialogs(
                                             // 仅合并本次验证改变的凭据，避免旧快照覆盖并发请求更新的 Cookie。
                                             updated.forEach { (name, value) ->
                                                 if (initialCookies[name] != value) changedCookies[name] = value else changedCookies.remove(name)
+                                            }
+                                            val oldZse = initialCookies["__zse_ck"]?.trim()
+                                            val newZse = updated["__zse_ck"]?.trim()
+                                            if ((oldZse.isNullOrEmpty() || oldZse == "\"\"") && !newZse.isNullOrEmpty() && newZse != "\"\"") {
+                                                complete(automaticallyVerified = true)
                                             }
                                         },
                                         onCookieReaderReady = { readCookies = it },
@@ -215,7 +254,7 @@ fun AccountVerificationDialogs(
         HumanVerificationPhase.ACTIVE, HumanVerificationPhase.DISMISSED -> feedback?.let { first ->
             AppDialog(
                 title = AccountStrings.http403Title,
-                summary = AccountStrings.http403Summary,
+                summary = first.errorMessage?.takeIf(String::isNotBlank) ?: AccountStrings.http403Summary,
                 confirmText = AccountStrings.http403Copy,
                 onConfirm = {
                     copyText(AccountStrings.http403Clipboard, first.feedbackText())
