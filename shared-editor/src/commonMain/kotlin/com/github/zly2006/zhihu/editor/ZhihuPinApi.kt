@@ -68,13 +68,11 @@ class ZhihuPinApi(
     ): Unit = accountClient.withAuthenticatedClient { _, cookies ->
         val payload = buildPinContentPayload(title, compilePinMarkdown(markdown), images)
         currentCoroutineContext().ensureActive()
-        val xsrf = cookies["_xsrf"]
-        check(xsrf != null) { ContentStrings.pinSaveXsrfMissing }
+        check(cookies["_xsrf"] != null) { ContentStrings.pinSaveXsrfMissing }
         accountClient
             .post("https://api.zhihu.com/content/drafts") {
                 contentType(ContentType.Application.Json)
                 header(HttpHeaders.Referrer, "https://www.zhihu.com/")
-                header("x-xsrftoken", xsrf)
                 setBody(PinContentRequest(data = payload))
             }.raiseForStatus()
         currentCoroutineContext().ensureActive()
@@ -87,13 +85,11 @@ class ZhihuPinApi(
     ): Long = accountClient.withAuthenticatedClient { _, cookies ->
         val payload = buildPinContentPayload(title, compilePinMarkdown(markdown), images)
         currentCoroutineContext().ensureActive()
-        val xsrf = cookies["_xsrf"]
-        check(xsrf != null) { ContentStrings.pinPublishXsrfMissing }
+        check(cookies["_xsrf"] != null) { ContentStrings.pinPublishXsrfMissing }
         val response = accountClient
             .post("https://www.zhihu.com/api/v4/content/publish") {
                 contentType(ContentType.Application.Json)
                 header(HttpHeaders.Referrer, "https://www.zhihu.com/")
-                header("x-xsrftoken", xsrf)
                 setBody(PinContentRequest(data = payload))
             }.raiseForStatus()
             .json<DataHolder.ContentPublishResponse>()

@@ -25,5 +25,5 @@ data class HumanVerificationState(
     val isZseCookieCollection: Boolean = false,
 ) {
     val blocksSessionChange: Boolean
-        get() = phase != HumanVerificationPhase.ACTIVE && phase != HumanVerificationPhase.DISMISSED
+        get() = !isZseCookieCollection && phase != HumanVerificationPhase.ACTIVE && phase != HumanVerificationPhase.DISMISSED
 }

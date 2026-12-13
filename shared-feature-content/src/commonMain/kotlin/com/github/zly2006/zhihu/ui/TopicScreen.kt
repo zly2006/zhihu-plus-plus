@@ -45,9 +45,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -165,7 +163,6 @@ fun TopicScreen(topic: Topic) {
         TopicViewModel(topic.id).apply { initializeSection(topic.section, visit.tab, visit.discussionSort, visit.ideasSort) }
     }
     val listState = rememberLazyListState()
-    val headerScrollState = rememberScrollState()
     val headerState = rememberTopAppBarState(initialHeightOffsetLimit = 0f)
     val headerScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = headerState)
     val pageTurnTarget = rememberPageTurnTarget(listState = listState, enabled = !showShareDialog)
@@ -267,7 +264,7 @@ fun TopicScreen(topic: Topic) {
                                     headerState.heightOffsetLimit = limit
                                     headerState.heightOffset = fraction * limit
                                 }
-                            }.verticalScroll(headerScrollState),
+                            },
                     ) {
                         TopicHeader(
                             detail = viewModel.detail,

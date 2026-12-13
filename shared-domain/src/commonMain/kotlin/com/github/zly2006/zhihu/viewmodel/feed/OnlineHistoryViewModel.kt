@@ -132,8 +132,9 @@ class OnlineHistoryViewModel(
                 loadJsonPage(
                     environment,
                     fetch = {
-                        val url = (lastPaging?.next ?: initialUrl).replace("http://", "https://")
-                        environment.fetchJson(url, "data[*].content,excerpt,headline,target.author.badge_v2")
+                        val nextUrl = lastPaging?.next
+                        val url = (nextUrl ?: initialUrl).replace("http://", "https://")
+                        environment.fetchJson(url, if (nextUrl != null) "" else "data[*].content,excerpt,headline,target.author.badge_v2")
                     },
                     decode = { emptyList() },
                 )

@@ -89,10 +89,11 @@ fun LoginScreen(
     val phoneLoginState = rememberPhoneLoginState()
     var noticesConfirmed by rememberSetting(settings, "loginNoticesConfirmed", false)
     val accountStore = rememberZhihuAccountStore()
+    val hasExistingAccount = remember(accountStore) { accountStore.accounts.any { it.session.login } }
     val pageOwner = remember(accountStore) { accountStore.client }
     val loginReceipt by accountStore.loginSuccessReceipt.collectAsState()
 
-    if (!noticesConfirmed) {
+    if (!noticesConfirmed && !hasExistingAccount) {
         LoginWelcomeStage(
             onBack = onBack,
             onOpenTerms = { uriHandler.openUri(ZHIHU_TERMS_URL) },

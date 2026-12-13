@@ -17,6 +17,8 @@
 
 package com.github.zly2006.zhihu.viewmodel.comment
 
+import com.github.zly2006.zhihu.data.ZHIHU_MOBILE_APP_VERSION
+import com.github.zly2006.zhihu.data.ZHIHU_MOBILE_APP_ZA
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
@@ -74,8 +76,8 @@ suspend fun ZhihuApiEnvironment.fetchCommentJson(url: String, include: String): 
 }
 
 internal fun HttpRequestBuilder.applyCommentAppHeaders() {
-    headers["x-app-version"] = "11.12.0"
-    headers["x-app-za"] = "OS=Android&Release=15&VersionName=11.12.0&VersionCode=41208&Product=com.zhihu.android&DeviceType=AndroidPhone"
+    headers["x-app-version"] = ZHIHU_MOBILE_APP_VERSION
+    headers["x-app-za"] = ZHIHU_MOBILE_APP_ZA
 }
 
 data class CommentImageAttachment(

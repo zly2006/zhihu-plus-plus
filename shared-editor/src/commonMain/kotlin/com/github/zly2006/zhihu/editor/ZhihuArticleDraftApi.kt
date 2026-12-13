@@ -18,15 +18,14 @@
 package com.github.zly2006.zhihu.editor
 
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
+import com.github.zly2006.zhihu.data.applyZhihuMobileHeaders
 import com.github.zly2006.zhihu.util.json
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
-import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.formUrlEncode
@@ -55,10 +54,8 @@ class ZhihuArticleDraftApi(
         }
         client
             .post(url) {
-                /** /articles/write 对 Web UA 返回 403，草稿请求需保留已验证的 Android 编辑器环境。 */
-                header(HttpHeaders.UserAgent, "com.zhihu.android/Futureve/11.12.0 Mozilla/5.0 (Linux; Android 15)")
-                header("x-api-version", "3.0.89")
-                cookies["_xsrf"]?.let { header("x-xsrftoken", it) }
+                /** /articles/write 对 Web UA 返回 403，草稿请求需保留统一 Android App 请求头。 */
+                applyZhihuMobileHeaders()
                 contentType(ContentType.Application.FormUrlEncoded)
                 setBody(
                     Parameters
@@ -84,9 +81,7 @@ class ZhihuArticleDraftApi(
     ): ArticleEditorDraft = accountClient.withAuthenticatedClient { client, cookies ->
         client
             .put("https://api.zhihu.com/articles/$articleId/draft") {
-                header(HttpHeaders.UserAgent, "com.zhihu.android/Futureve/11.12.0 Mozilla/5.0 (Linux; Android 15)")
-                header("x-api-version", "3.0.89")
-                cookies["_xsrf"]?.let { header("x-xsrftoken", it) }
+                applyZhihuMobileHeaders()
                 contentType(ContentType.Application.FormUrlEncoded)
                 setBody(
                     Parameters

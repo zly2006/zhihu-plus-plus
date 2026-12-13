@@ -36,7 +36,6 @@ import com.github.zly2006.zhihu.util.serializeZhidaSummaryRequest
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.accept
-import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
@@ -109,7 +108,6 @@ class ArticleAiSummaryController internal constructor(
                         .preparePost("https://www.zhihu.com/ai_ingress/stream/completion") {
                             accept(ContentType.Text.EventStream)
                             contentType(ContentType.Application.Json)
-                            header("x-xsrftoken", cookies["_xsrf"].orEmpty())
                             setBody(serializeZhidaSummaryRequest(request))
                             signZhihuFetchRequest(cookies)
                         }.execute { response ->

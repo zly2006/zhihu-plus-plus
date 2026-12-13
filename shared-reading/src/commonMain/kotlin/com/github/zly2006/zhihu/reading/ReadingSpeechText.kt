@@ -154,7 +154,7 @@ fun renderReadingTransition(
     val author = nextItem.author.cleanReadingMetadata()
     val normalizedTemplate = if (author.isBlank()) {
         template.replace(
-            Regex("(?:[，,]\\s*)?(?:作者|author)\\s*[：:]?\\s*\\{author}", RegexOption.IGNORE_CASE),
+            Regex("(?:[，,]\\s*)?(?:作者|author)\\s*[：:]?\\s*\\{author\\}", RegexOption.IGNORE_CASE),
             "",
         )
     } else {

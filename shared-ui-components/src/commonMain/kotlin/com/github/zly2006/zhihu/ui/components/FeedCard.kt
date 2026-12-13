@@ -46,8 +46,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -209,9 +211,17 @@ fun FeedCard(
     FeedItemSurface(
         modifier = modifier
             .focusRequester(cardFocus)
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 contentDescription = cardLabel
                 selected = isSelected
+                if (menuItems != null || item.feed != null) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(WidgetsStrings.moreOptions) {
+                            showMenu = true
+                            true
+                        },
+                    )
+                }
             },
         horizontalPadding = horizontalPadding,
         onClick = { performClick(item) },

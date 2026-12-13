@@ -96,6 +96,7 @@ import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.feed.HomeFeedStateViewModel
 import com.github.zly2006.zhihu.viewmodel.feed.HomeFeedViewModel
 import com.github.zly2006.zhihu.viewmodel.local.LocalHomeFeedViewModel
+import com.github.zly2006.zhihu.viewmodel.notification.shouldShowNotification
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +155,7 @@ fun HomeScreen(
     accountSheet: @Composable (visible: Boolean, onDismiss: () -> Unit, unreadCount: Int, showUnreadBadge: Boolean) -> Unit,
     showTopActions: Boolean = true,
     isActive: Boolean = true,
+    onUnreadCountChange: (Int) -> Unit = {},
 ) {
     val readingPlayerOverlayPadding = LocalReadingPlayerOverlayPadding.current
     val navigator = LocalNavigator.current
@@ -249,12 +251,16 @@ fun HomeScreen(
         if (!account.login || !isActive || !showUnreadBadge) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
-                val total = paginationEnvironment
+                val overview = paginationEnvironment
                     .get("$MOBILE_NOTIFICATION_MESSAGE_URL?limit=20", ZhihuRequestProfile.Mobile)
                     .raiseForStatus()
                     .json<MobileNotificationMessageOverview>()
-                    .totalUnreadCount
-                if (accountStore.client === unreadOwner) unreadCount = total
+                val total = overview.head.sumOf { it.unreadCount } +
+                    overview.data.filter(notificationSettings::shouldShowNotification).sumOf { it.unreadCount }
+                if (accountStore.client === unreadOwner) {
+                    unreadCount = total
+                    onUnreadCountChange(total)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

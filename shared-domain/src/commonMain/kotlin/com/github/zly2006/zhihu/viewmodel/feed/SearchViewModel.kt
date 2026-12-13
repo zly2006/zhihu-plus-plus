@@ -72,7 +72,8 @@ open class SearchViewModel(
     override val initialUrl: String
         get() = zhihuSearchUrl(searchQuery, searchTab, filters, restrictedMemberHashId)
 
-    override val include = "data[*].highlight,object,type"
+    override val include: String
+        get() = if (restrictedMemberHashId.isNotBlank()) "" else "data[*].highlight,object,type"
 
     fun selectTab(
         environment: PaginationEnvironment,

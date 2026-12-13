@@ -31,6 +31,10 @@ import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
@@ -43,6 +47,8 @@ import com.github.zly2006.zhihu.navigation.HotList
 import com.github.zly2006.zhihu.navigation.MyCollections
 import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.TopLevelDestination
+import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
+import com.github.zly2006.zhihu.runtime.platform.rememberNotificationSettingsStore
 import com.github.zly2006.zhihu.ui.components.BottomBarItem
 import com.github.zly2006.zhihu.ui.components.NoOpPagerNestedScrollConnection
 import com.github.zly2006.zhihu.ui.components.RefreshShortcutScope
@@ -95,6 +101,10 @@ internal fun MainTabsPager(
     innerPadding: PaddingValues,
     showHomeTopActions: Boolean,
 ) {
+    val accountStore = rememberZhihuAccountStore()
+    val notificationSettings = rememberNotificationSettingsStore()
+    val showUnreadBadge = notificationSettings.getUnreadBadgeEnabled()
+    var sharedUnreadCount by remember(accountStore.client) { mutableIntStateOf(0) }
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize(),
@@ -110,6 +120,7 @@ internal fun MainTabsPager(
                     innerPadding = innerPadding,
                     showTopActions = showHomeTopActions,
                     isActive = active,
+                    onUnreadCountChange = { sharedUnreadCount = it },
                     accountSheet = { visible, dismiss, unreadCount, showBadge ->
                         AccountSettingSheet(visible, dismiss, unreadCount, showBadge)
                     },
@@ -140,7 +151,12 @@ internal fun MainTabsPager(
                     innerPadding = innerPadding,
                     isActive = active,
                 )
-                MainTabPage.AccountPage -> AccountSettingScreen(innerPadding = innerPadding, isActive = active)
+                MainTabPage.AccountPage -> AccountSettingScreen(
+                    innerPadding = innerPadding,
+                    unreadCount = sharedUnreadCount,
+                    showUnreadBadge = showUnreadBadge,
+                    isActive = active,
+                )
             }
         }
     }

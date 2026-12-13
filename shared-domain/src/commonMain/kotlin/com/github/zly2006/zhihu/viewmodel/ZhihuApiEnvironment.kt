@@ -100,7 +100,7 @@ interface ZhihuApiEnvironment {
         val prepare: suspend HttpRequestBuilder.() -> Unit = {
             url {
                 protocol = URLProtocol.HTTPS
-                if (include.isNotEmpty()) parameters["include"] = include
+                if (include.isNotEmpty() && "include" !in parameters) parameters["include"] = include
             }
             configure()
         }

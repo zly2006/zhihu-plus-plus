@@ -134,10 +134,10 @@ fun ZhihuMain(
         }
     }
     val floatingBottomBar by rememberObservedSetting(settings, FLOATING_BOTTOM_BAR_PREFERENCE_KEY) {
-        getBoolean(FLOATING_BOTTOM_BAR_PREFERENCE_KEY, true)
+        getBoolean(FLOATING_BOTTOM_BAR_PREFERENCE_KEY, false)
     }
     val appBlurEnabled by rememberObservedSetting(settings, APP_BLUR_PREFERENCE_KEY) {
-        getBoolean(APP_BLUR_PREFERENCE_KEY, true)
+        getBoolean(APP_BLUR_PREFERENCE_KEY, false)
     }
     val predictiveBackEnabled by rememberObservedSetting(settings, "enable_predictive_back") {
         getBoolean("enable_predictive_back", true)

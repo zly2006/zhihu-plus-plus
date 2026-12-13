@@ -66,9 +66,8 @@ internal fun rememberArticleTopBarState(
                 if (currentScroll == 0) {
                     state.hiddenFraction.snapTo(0f)
                 } else if (autoHide && height > 0f && delta != 0) {
-                    val distanceFromBottom = (scrollState.maxValue - currentScroll).coerceAtLeast(0)
                     val hidden = state.hiddenFraction.value + delta / height
-                    state.hiddenFraction.snapTo(hidden.coerceIn(0f, (distanceFromBottom / height).coerceAtMost(1f)))
+                    state.hiddenFraction.snapTo(hidden.coerceIn(0f, 1f))
                 }
             }
         }

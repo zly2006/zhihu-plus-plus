@@ -25,6 +25,7 @@ import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.account.CommentSender
 import com.github.zly2006.zhihu.data.CommentSortOrder
 import com.github.zly2006.zhihu.data.DataHolder
+import com.github.zly2006.zhihu.data.applyZhihuMobileHeaders
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
@@ -41,7 +42,6 @@ import com.github.zly2006.zhihu.viewmodel.sendFailureText
 import com.github.zly2006.zhihu.viewmodel.setCommentLiked
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -187,9 +187,7 @@ abstract class BaseCommentViewModel(
                 val requestBody: HttpRequestBuilder.() -> Unit = {
                     contentType(ContentType.Application.Json)
                     if (hasVoice) {
-                        header("User-Agent", "com.zhihu.android/Futureve/11.12.0 Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Mobile Safari/537.36")
-                        header("x-api-version", "3.1.8")
-                        applyCommentAppHeaders()
+                        applyZhihuMobileHeaders()
                     }
                     setBody(body)
                 }

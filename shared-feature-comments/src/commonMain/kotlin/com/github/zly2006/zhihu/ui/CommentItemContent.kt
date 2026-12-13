@@ -55,6 +55,9 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
@@ -113,13 +116,42 @@ internal fun CommentItem(
     var collapsedTextOverflows by remember(commentData.content) { mutableStateOf(false) }
     var collapsedTextHeight by remember(commentData.content) { mutableIntStateOf(0) }
 
+    val commentActions = buildList {
+        if (!readOnly && !isLikeLoading) {
+            add(
+                CustomAccessibilityAction(if (isLiked) CommentsStrings.unlike else CommentsStrings.like) {
+                    toggleLike()
+                    true
+                },
+            )
+        }
+        onChildCommentClick?.let { openChild ->
+            add(
+                CustomAccessibilityAction(if (readOnly) CommentsStrings.viewReplies else CommentsStrings.reply) {
+                    openChild(comment)
+                    true
+                },
+            )
+        }
+        authorPerson.name.takeIf(String::isNotBlank)?.let { authorName ->
+            add(
+                CustomAccessibilityAction(authorName) {
+                    navigator.onNavigate(authorPerson)
+                    true
+                },
+            )
+        }
+    }
+
     CommentRowLayout(
         tag = "comment_${commentData.id}",
         avatarUrl = commentData.author.avatarUrl,
         onAvatarClick = { navigator.onNavigate(authorPerson) },
         time = commentData.createdTime,
         region = commentData.commentTag.firstOrNull { it.type == "ip_info" }?.text,
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            customActions = commentActions
+        },
         actions = {
             CommentItemActions(
                 id = commentData.id,

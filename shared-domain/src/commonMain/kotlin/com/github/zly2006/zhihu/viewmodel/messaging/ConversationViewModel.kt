@@ -216,7 +216,15 @@ class ConversationViewModel : NotificationPaginationViewModel<MobileNotification
     }
 
     suspend fun resume(environment: PaginationEnvironment) {
-        val client = useAccount(environment)
+        if (!environment.isLoggedIn) return
+        val client = try {
+            useAccount(environment)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errorHandle(e)
+            return
+        }
         if (lastPaging == null) {
             loadFor(environment)
             return

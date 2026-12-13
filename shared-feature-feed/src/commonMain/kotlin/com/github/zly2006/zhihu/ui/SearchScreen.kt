@@ -167,7 +167,12 @@ fun SearchScreen(
             }
             settings.putString(SEARCH_HISTORY_KEY, ZhihuJson.json.encodeToString(searchHistoryItems.toList()))
         }
-        navigator.onNavigate(search.copy(query = trimmedQuery))
+        val next = search.copy(query = trimmedQuery)
+        if (isMemberSearch || search.query.isNotBlank()) {
+            navigator.onReplace(next)
+        } else {
+            navigator.onNavigate(next)
+        }
     }
 
     suspend fun fetchHotSearch() {

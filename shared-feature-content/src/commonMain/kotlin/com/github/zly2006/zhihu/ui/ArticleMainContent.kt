@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -57,6 +58,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.pageDown
+import androidx.compose.ui.semantics.pageUp
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.account.ZhihuAccountStore
@@ -103,6 +107,7 @@ import com.github.zly2006.zhihu.util.smoothGradient
 import com.github.zly2006.zhihu.viewmodel.ArticleAnswerSwitchData
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
 import com.github.zly2006.zhihu.viewmodel.PageEnvironment
+import kotlinx.coroutines.launch
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -227,11 +232,25 @@ internal fun ArticleMainContent(
         CompositionLocalProvider(LocalBringIntoViewSpec provides articleBringIntoViewSpec) {
             @Composable
             fun ScrollableContent() {
+                val a11yScrollScope = rememberCoroutineScope()
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .then(if (bodyViewport != null) titleScroll else Modifier)
-                        .verticalScroll(scrollState)
+                        .semantics {
+                            pageDown {
+                                if (!scrollState.canScrollForward) return@pageDown false
+                                val step = (scrollState.viewportSize * 0.85f).toInt().coerceAtLeast(1)
+                                a11yScrollScope.launch { scrollState.animateScrollTo((scrollState.value + step).coerceAtMost(scrollState.maxValue)) }
+                                true
+                            }
+                            pageUp {
+                                if (!scrollState.canScrollBackward) return@pageUp false
+                                val step = (scrollState.viewportSize * 0.85f).toInt().coerceAtLeast(1)
+                                a11yScrollScope.launch { scrollState.animateScrollTo((scrollState.value - step).coerceAtLeast(0)) }
+                                true
+                            }
+                        }.verticalScroll(scrollState)
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding)
                         .padding(top = AppDimens.Space4, bottom = if (isImmersiveMode) readingPlayerOverlayPadding else 0.dp),

@@ -42,7 +42,8 @@ abstract class JsonPaginationViewModel<T : Any>(
     /** 请求的通用附加字段；子类可覆盖以包含接口所需字段。 */
     open val include = "data[*].content,excerpt,headline,target.author.badge_v2"
 
-    protected open suspend fun fetchPageJson(environment: PaginationEnvironment, url: String): JsonObject? = environment.fetchJson(url, include)
+    protected open suspend fun fetchPageJson(environment: PaginationEnvironment, url: String): JsonObject? =
+        environment.fetchJson(url, if (lastPaging?.next != null) "" else include)
 
     override suspend fun fetchFeeds(environment: PaginationEnvironment) = loadJsonPage(
         environment,

@@ -21,6 +21,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -44,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,7 +61,9 @@ import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.reading.ReadingPlaybackStatus
 import com.github.zly2006.zhihu.reading.rememberReadingPlayerController
+import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
+import com.github.zly2006.zhihu.ui.components.AppBottomActionBar
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppFloatingToolbar
@@ -69,6 +73,7 @@ import com.github.zly2006.zhihu.ui.components.AppIconToggleButton
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.AppTooltip
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
+import com.github.zly2006.zhihu.ui.subscreens.FLOATING_BOTTOM_BAR_PREFERENCE_KEY
 import com.github.zly2006.zhihu.util.formatCompactCount
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
 import org.jetbrains.compose.resources.painterResource
@@ -96,60 +101,81 @@ internal fun ContentActionDock(
     moreActions: @Composable (Color) -> Unit = {},
 ) {
     val tokens = LocalAppSkinTokens.current
-    val actionColor = if (settingSkinIsMiuix()) tokens.onSurface else tokens.onSurfaceVariantSummary
+    val settings = rememberSettingsStore()
+    val floating by rememberObservedSetting(settings, FLOATING_BOTTOM_BAR_PREFERENCE_KEY) {
+        getBoolean(FLOATING_BOTTOM_BAR_PREFERENCE_KEY, false)
+    }
+    val miuix = settingSkinIsMiuix()
+    val actionColor = if (miuix) tokens.onSurface else tokens.onSurfaceVariantSummary
     val countButton = Modifier.widthIn(min = AppDimens.TouchTarget).height(AppDimens.TouchTarget)
     val buttonPadding = PaddingValues(horizontal = AppDimens.Space8)
-    Column(
-        modifier = Modifier
-            .padding(bottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding() + AppDimens.Space16 + playerPadding)
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = AppDimens.PageHorizontalPadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        aboveDock()
-        AppFloatingToolbar(modifier = Modifier.testTag(tag)) {
-            AppTooltip(reactionLabel, above = true) {
-                AppButton(
-                    onClick = onReaction,
-                    enabled = reactionEnabled,
-                    modifier = countButton.testTag(reactionTag).semantics {
-                        selected = reactionSelected
-                        stateDescription = reactionStateDescription
-                        onClick(label = reactionLabel, action = null)
-                    },
-                    containerColor = if (reactionSelected) tokens.primary else Color.Transparent,
-                    contentColor = if (reactionSelected) tokens.onPrimary else actionColor,
-                    contentPadding = buttonPadding,
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_vote_up_24dp),
-                        contentDescription = reactionLabel,
-                        modifier = Modifier.size(AppDimens.IconSizeMedium),
-                    )
-                    Spacer(Modifier.width(AppDimens.Space4))
-                    Text(
-                        if (reactionPending) ContentStrings.submittingEllipsis else formatCompactCount(reactionCount),
-                        style = tokens.footnote1,
-                        maxLines = 1,
-                    )
-                }
-            }
-            AppTextButton(
-                onClick = onComments,
-                modifier = countButton.testTag(commentsTag),
-                contentColor = actionColor,
+    val dockItems: @Composable RowScope.() -> Unit = {
+        AppTooltip(reactionLabel, above = true) {
+            AppButton(
+                onClick = onReaction,
+                enabled = reactionEnabled,
+                modifier = countButton.testTag(reactionTag).semantics {
+                    selected = reactionSelected
+                    stateDescription = reactionStateDescription
+                    onClick(label = reactionLabel, action = null)
+                },
+                containerColor = if (reactionSelected) tokens.primary else Color.Transparent,
+                contentColor = if (reactionSelected) tokens.onPrimary else actionColor,
                 contentPadding = buttonPadding,
             ) {
-                AppIcon(
-                    Icons.AutoMirrored.Filled.Comment,
-                    contentDescription = ContentStrings.comments,
+                Icon(
+                    painter = painterResource(Res.drawable.ic_vote_up_24dp),
+                    contentDescription = reactionLabel,
                     modifier = Modifier.size(AppDimens.IconSizeMedium),
                 )
                 Spacer(Modifier.width(AppDimens.Space4))
-                Text(formatCompactCount(commentCount), style = tokens.footnote1, maxLines = 1)
+                Text(
+                    if (reactionPending) ContentStrings.submittingEllipsis else formatCompactCount(reactionCount),
+                    style = tokens.footnote1,
+                    maxLines = 1,
+                )
             }
-            moreActions(actionColor)
+        }
+        AppTextButton(
+            onClick = onComments,
+            modifier = countButton.testTag(commentsTag),
+            contentColor = actionColor,
+            contentPadding = buttonPadding,
+        ) {
+            AppIcon(
+                Icons.AutoMirrored.Filled.Comment,
+                contentDescription = ContentStrings.comments,
+                modifier = Modifier.size(AppDimens.IconSizeMedium),
+            )
+            Spacer(Modifier.width(AppDimens.Space4))
+            Text(formatCompactCount(commentCount), style = tokens.footnote1, maxLines = 1)
+        }
+        moreActions(actionColor)
+    }
+    if (floating) {
+        Column(
+            modifier = Modifier
+                .padding(bottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding() + AppDimens.Space16 + playerPadding)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = AppDimens.PageHorizontalPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            aboveDock()
+            AppFloatingToolbar(modifier = Modifier.testTag(tag), content = dockItems)
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = playerPadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            aboveDock()
+            AppBottomActionBar(
+                modifier = Modifier.testTag(tag),
+                content = dockItems,
+            )
         }
     }
 }

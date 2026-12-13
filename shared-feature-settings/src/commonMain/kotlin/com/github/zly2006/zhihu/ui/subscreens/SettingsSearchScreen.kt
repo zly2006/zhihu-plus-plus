@@ -169,7 +169,7 @@ private data class SettingsSearchEntry(
 private val requiresFloatingBottomBar = SettingsSearchRequirement(
     hint = { SettingsStrings.requiresFloatingBar },
     parent = { Account.AppearanceSettings(setting = FLOATING_BOTTOM_BAR_PREFERENCE_KEY) },
-    isMet = { settings -> rememberObservedSetting(settings, FLOATING_BOTTOM_BAR_PREFERENCE_KEY) { getBoolean(FLOATING_BOTTOM_BAR_PREFERENCE_KEY, true) }.value },
+    isMet = { settings -> rememberObservedSetting(settings, FLOATING_BOTTOM_BAR_PREFERENCE_KEY) { getBoolean(FLOATING_BOTTOM_BAR_PREFERENCE_KEY, false) }.value },
 )
 private val requiresMiuixSkin = SettingsSearchRequirement(
     hint = { SettingsStrings.requiresMiuixSkin },

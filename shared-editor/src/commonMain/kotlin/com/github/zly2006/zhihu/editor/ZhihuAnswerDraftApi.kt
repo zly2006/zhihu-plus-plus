@@ -65,13 +65,11 @@ class ZhihuAnswerDraftApi(
         tocEnabled: Boolean,
         remoteSettings: JsonObject?,
     ): Unit = accountClient.withAuthenticatedClient<Unit> { client, cookies ->
-        val xsrf = cookies["_xsrf"]
-        check(xsrf != null) { ContentStrings.answerDraftXsrfMissing }
+        check(cookies["_xsrf"] != null) { ContentStrings.answerDraftXsrfMissing }
         client
             .post("https://www.zhihu.com/api/v4/questions/$questionId/draft") {
                 contentType(ContentType.Application.Json)
                 header(HttpHeaders.Referrer, "https://www.zhihu.com/question/$questionId/answer/${answerId ?: ""}")
-                header("x-xsrftoken", xsrf)
                 val draftBody = ZhihuJson.json.encodeToJsonElement(
                     PatchDraftRequest.serializer(),
                     PatchDraftRequest(content = html, settings = PatchDraftSettings(tableOfContentsEnabled = tocEnabled)),
@@ -96,12 +94,10 @@ class ZhihuAnswerDraftApi(
         html: String,
         tocEnabled: Boolean,
     ): Long = accountClient.withAuthenticatedClient { client, cookies ->
-        val xsrf = cookies["_xsrf"]
-        check(xsrf != null) { ContentStrings.answerDraftXsrfMissing }
+        check(cookies["_xsrf"] != null) { ContentStrings.answerDraftXsrfMissing }
         val response = client
             .post("https://www.zhihu.com/api/v4/content/publish") {
                 contentType(ContentType.Application.Json)
-                header("x-xsrftoken", xsrf)
                 setBody(
                     PublishAnswerRequest(
                         data = PublishAnswerData(

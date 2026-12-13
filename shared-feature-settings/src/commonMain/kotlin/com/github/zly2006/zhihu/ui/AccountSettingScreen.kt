@@ -22,7 +22,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -159,7 +158,7 @@ fun AccountSettingSheet(
     var navigationJob by remember { mutableStateOf<Job?>(null) }
 
     fun dismissOnce(afterDismiss: (() -> Unit)? = null) {
-        if (dismissed || sheetState.isVisible) return
+        if (dismissed) return
         dismissed = true
         onDismiss()
         afterDismiss?.invoke()
@@ -289,12 +288,12 @@ private fun AccountSettingContent(
     ) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(innerPadding)
+                .fillMaxSize()
                 .testTag(ACCOUNT_SETTINGS_SCROLL_TAG)
                 .pageTurnViewportWithGuide(pageTurnTarget, PaddingValues())
                 .verticalScroll(scrollState)
-                .padding(padding),
+                .padding(padding)
+                .padding(innerPadding),
         ) {
             SettingsContent {
                 AccountSettingHeader()

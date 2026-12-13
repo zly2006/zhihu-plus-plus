@@ -196,8 +196,9 @@ class PeopleActivitiesViewModel(
         environment,
         fetch = {
             @Suppress("HttpUrlsUsage")
-            val url = (lastPaging?.next ?: initialUrl).replace("http://", "https://")
-            environment.fetchJson(url, include)
+            val nextUrl = lastPaging?.next
+            val url = (nextUrl ?: initialUrl).replace("http://", "https://")
+            environment.fetchJson(url, if (nextUrl != null) "" else include)
         },
         decode = { decodePage(environment, it) },
     )

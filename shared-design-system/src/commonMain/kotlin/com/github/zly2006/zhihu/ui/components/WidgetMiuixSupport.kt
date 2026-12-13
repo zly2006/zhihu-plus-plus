@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -25,6 +26,12 @@ internal expect fun MiuixBottomBar(
     items: List<BottomBarItem>,
     modifier: Modifier,
     floating: Boolean,
+)
+
+@Composable
+internal expect fun MiuixBottomActionBar(
+    modifier: Modifier,
+    content: @Composable RowScope.() -> Unit,
 )
 
 @Composable
