@@ -24,6 +24,7 @@ import com.github.zly2006.zhihu.platform.isJvm
 import com.github.zly2006.zhihu.platform.isNative
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
+import com.github.zly2006.zhihu.updater.AUTO_CHECK_UPDATES_PREFERENCE_KEY
 import com.github.zly2006.zhihu.updater.GithubAsset
 import com.github.zly2006.zhihu.updater.GithubRelease
 import com.github.zly2006.zhihu.updater.SYSTEM_UPDATE_AUTO_CHECK_INTERVAL_MILLIS
@@ -233,6 +234,7 @@ internal suspend fun checkSystemReleaseUpdate(
 ) {
     val githubToken = settings.getStringOrNull("githubToken")?.takeIf { it.isNotBlank() }
     val now = Clock.System.now().toEpochMilliseconds()
+    if (auto && !settings.getBoolean(AUTO_CHECK_UPDATES_PREFERENCE_KEY, false)) return
     if (auto && now - settings.getLong("lastUpdateCheck", 0) < SYSTEM_UPDATE_AUTO_CHECK_INTERVAL_MILLIS && githubToken == null) return
     state.runUpdateCheck(auto) {
         settings.putLong("lastUpdateCheck", now)

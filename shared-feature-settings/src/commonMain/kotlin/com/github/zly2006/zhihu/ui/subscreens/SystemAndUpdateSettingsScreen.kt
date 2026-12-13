@@ -77,6 +77,7 @@ import com.github.zly2006.zhihu.ui.components.SettingItemWithSwitch
 import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
 import com.github.zly2006.zhihu.ui.rememberAppVersionInfo
 import com.github.zly2006.zhihu.ui.rememberSetting
+import com.github.zly2006.zhihu.updater.AUTO_CHECK_UPDATES_PREFERENCE_KEY
 import com.github.zly2006.zhihu.updater.UpdateStep
 import com.github.zly2006.zhihu.updater.describeUpdateFailure
 import com.github.zly2006.zhihu.util.ContinuousUsageReminderPolicy
@@ -172,8 +173,17 @@ fun SystemAndUpdateSettingsScreen(
             onOpenUrl = { openWebUrl(it) },
         )
 
+        var autoCheckUpdates by rememberSetting(settings, AUTO_CHECK_UPDATES_PREFERENCE_KEY, false)
         var checkNightlyUpdates by rememberSetting(settings, "checkNightlyUpdates", false)
         SettingItemGroup(title = SettingsStrings.updateChannel) {
+            SettingItemWithSwitch(
+                title = { Text(SettingsStrings.autoCheckUpdates) },
+                description = { Text(SettingsStrings.autoCheckUpdatesDescription) },
+                checked = !browserPlatform && autoCheckUpdates,
+                enabled = !browserPlatform,
+                onCheckedChange = { autoCheckUpdates = it },
+                settingKey = AUTO_CHECK_UPDATES_PREFERENCE_KEY,
+            )
             SettingItemWithSwitch(
                 title = { Text(SettingsStrings.checkNightlyUpdates) },
                 description = { Text(if (browserPlatform) SettingsStrings.webUpdateChannel else SettingsStrings.checkNightlyUpdatesDescription) },

@@ -69,6 +69,7 @@ object UpdateManager {
     }
 
     suspend fun autoCheckForUpdate(context: Context, engine: HttpClientEngine): Boolean {
+        if (!androidSettingsStore(context).getBoolean(AUTO_CHECK_UPDATES_PREFERENCE_KEY, false)) return false
         if (!shouldPerformAutoCheck(context) && getGitHubToken(context) == null) return false
         Log.i("UpdateManager", "Performing auto update check")
         runUpdateCheck(

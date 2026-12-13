@@ -34,6 +34,7 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+const val AUTO_CHECK_UPDATES_PREFERENCE_KEY = "autoCheckUpdates"
 internal const val SYSTEM_UPDATE_AUTO_CHECK_INTERVAL_MILLIS = 3 * 60 * 60 * 1000L
 
 enum class UpdateStep {

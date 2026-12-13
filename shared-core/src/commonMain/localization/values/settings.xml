@@ -440,6 +440,8 @@
     <string name="download_failed">Download failed</string>
     <string name="install_failed">Installation failed</string>
     <string name="check_updates">Check for updates</string>
+    <string name="auto_check_updates">Automatically check for updates</string>
+    <string name="auto_check_updates_description">Periodically check GitHub Releases on startup (notify only, no auto-download)</string>
     <string name="checking">Checking…</string>
     <string name="download_in_progress">Downloading…</string>
     <string name="install_update">Install update</string>

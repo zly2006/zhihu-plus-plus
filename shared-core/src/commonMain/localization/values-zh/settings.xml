@@ -440,6 +440,8 @@
     <string name="download_failed">下载失败</string>
     <string name="install_failed">安装失败</string>
     <string name="check_updates">检查更新</string>
+    <string name="auto_check_updates">自动检查更新</string>
+    <string name="auto_check_updates_description">启动时定期检查 GitHub Releases 新版本（仅提示，不自动下载）</string>
     <string name="checking">检查中...</string>
     <string name="download_in_progress">下载中...</string>
     <string name="install_update">安装更新</string>
