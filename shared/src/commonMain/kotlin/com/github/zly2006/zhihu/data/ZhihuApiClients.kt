@@ -78,15 +78,17 @@ data class ZhihuVotersResponse(
     val data: List<DataHolder.Author> = emptyList(),
 )
 
+private const val ZHIHU_MOBILE_APP_VERSION = "11.12.0"
+
 internal val ZHIHU_MOBILE_HEADERS = mapOf(
     "x-api-version" to "3.1.8",
-    "x-app-version" to "10.61.0",
+    "x-app-version" to ZHIHU_MOBILE_APP_VERSION,
     "x-app-za" to
-        "OS=Android&Release=12&Model=sdk_gphone64_arm64&VersionName=10.61.0&VersionCode=26107&Product=com.zhihu.android&Width=1440&Height=2952&Installer=%E7%81%B0%E5%BA%A6&DeviceType=AndroidPhone&Brand=google",
+        "OS=Android&Release=15&VersionName=$ZHIHU_MOBILE_APP_VERSION&VersionCode=41208&Product=com.zhihu.android&DeviceType=AndroidPhone",
 )
 
-const val ZHIHU_ANDROID_USER_AGENT = "com.zhihu.android/Futureve/10.61.0 Mozilla/5.0 (Linux; Android 12; sdk_gphone64_arm64 " +
-    "Build/SE1A.220630.001.A1; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/57.0.1000.10 Mobile Safari/537.36"
+const val ZHIHU_ANDROID_USER_AGENT = "com.zhihu.android/Futureve/$ZHIHU_MOBILE_APP_VERSION Mozilla/5.0 (Linux; Android 15; Pixel 8 " +
+    "Build/AP2A.240905.003; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.0.0 Mobile Safari/537.36"
 
 internal fun HttpClientConfig<*>.installZhihuMobileClientProfile() {
     install(UserAgent) { agent = ZHIHU_ANDROID_USER_AGENT }
