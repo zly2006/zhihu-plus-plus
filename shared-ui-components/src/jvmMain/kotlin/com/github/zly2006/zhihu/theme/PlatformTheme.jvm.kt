@@ -17,7 +17,6 @@
 
 package com.github.zly2006.zhihu.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
@@ -47,9 +46,6 @@ import java.io.IOException
 import java.nio.file.Path
 
 @Composable
-actual fun currentSystemInDarkTheme(): Boolean = isSystemInDarkTheme()
-
-@Composable
 actual fun platformDynamicThemeSeedColor(): Color? = produceState<Color?>(null) {
     val publish: (Color?) -> Unit = { color -> launch { value = color } }
     withContext(Dispatchers.IO) {
@@ -62,10 +58,13 @@ actual fun platformDynamicThemeSeedColor(): Color? = produceState<Color?>(null) 
                             publish(if (argb ushr 24 == 0) null else Color(argb))
                         }.use { awaitCancellation() }
                 }
-                os.startsWith("Linux", ignoreCase = true) -> observePortalAccent(publish)
+
+                os.startsWith("Linux", ignoreCase = true) -> {
+                    observePortalAccent(publish)
+                }
             }
         } catch (_: TimeoutCancellationException) {
-            /** 可选色源超时只禁用动态色；父组合取消仍必须继续传播。 */
+            // 可选色源超时只禁用动态色；父组合取消仍必须继续传播。
             currentCoroutineContext().ensureActive()
             publish(null)
         } catch (cancelled: CancellationException) {
@@ -73,7 +72,7 @@ actual fun platformDynamicThemeSeedColor(): Color? = produceState<Color?>(null) 
         } catch (_: Exception) {
             publish(null)
         } catch (_: LinkageError) {
-            /** 开发运行或旧包缺少随包 JNI 时明确禁用，不能让可选色源阻断启动。 */
+            // 开发运行或旧包缺少随包 JNI 时明确禁用，不能让可选色源阻断启动。
             publish(null)
         }
     }
@@ -119,7 +118,7 @@ private suspend fun observePortalAccent(onColor: (Color?) -> Unit) {
                         changes.close()
                     }
                 })
-            /** build 只做可中断的 NIO/SASL；先持有连接，再执行可能停滞的 Hello。 */
+            // build 只做可中断的 NIO/SASL；先持有连接，再执行可能停滞的 Hello。
             builder.transportConfig().withRegisterSelf(false).withTimeout(0)
             builder.build().also { ownedConnection = it }
         }
@@ -163,7 +162,7 @@ private suspend fun observePortalAccent(onColor: (Color?) -> Unit) {
     } finally {
         changes.close()
         try {
-            /** 独占连接整体关闭即可撤销订阅，不额外等待同步 RemoveMatch；取消也必须释放 owner。 */
+            // 独占连接整体关闭即可撤销订阅，不额外等待同步 RemoveMatch；取消也必须释放 owner。
             withContext(NonCancellable) { portalCall { ownedConnection?.close() } }
         } finally {
             onColor(null)
@@ -176,7 +175,7 @@ private suspend fun <T> portalCall(block: () -> T): T = withTimeout(2_000) {
     try {
         runInterruptible(Dispatchers.IO, block)
     } catch (error: Exception) {
-        /** D-Bus 会把 InterruptedException/ClosedByInterruptException 包成协议异常。 */
+        // D-Bus 会把 InterruptedException/ClosedByInterruptException 包成协议异常。
         currentCoroutineContext().ensureActive()
         throw error
     }

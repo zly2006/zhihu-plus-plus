@@ -19,7 +19,6 @@ package com.github.zly2006.zhihu.platform
 
 import com.github.zly2006.zhihu.data.macosAppDataDirectoryPath
 import com.github.zly2006.zhihu.data.macosBackgroundUiDebugDataDirectoryPath
-import com.github.zly2006.zhihu.ui.subscreens.MACOS_QUIT_ON_WINDOW_CLOSE_PREFERENCE_KEY
 import platform.Foundation.NSHomeDirectory
 
 actual val nativeIsDesktop: Boolean = true
@@ -28,10 +27,6 @@ actual val platformName: String = "macOS"
 
 fun isMacosQuitOnWindowCloseEnabled(): Boolean =
     nativeSettingsStore("settings.properties").getBoolean(MACOS_QUIT_ON_WINDOW_CLOSE_PREFERENCE_KEY, false)
-
-actual val isPageTurnSupported: Boolean = true
-
-actual val isAnswerSwipeSupported: Boolean = true
 
 actual val defaultAnswerSwitchMode: String = "off"
 

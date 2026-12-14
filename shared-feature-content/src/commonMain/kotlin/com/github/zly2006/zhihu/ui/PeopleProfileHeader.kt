@@ -66,7 +66,6 @@ import com.github.zly2006.zhihu.data.OfficialBadge
 import com.github.zly2006.zhihu.data.officialBadge
 import com.github.zly2006.zhihu.data.officialBadgeDetails
 import com.github.zly2006.zhihu.i18n.ContentStrings
-import com.github.zly2006.zhihu.platform.rememberImagePreviewOpener
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
@@ -76,6 +75,7 @@ import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.AuthorBadge
 import com.github.zly2006.zhihu.ui.components.contentClickable
+import com.github.zly2006.zhihu.ui.platform.rememberImagePreviewOpener
 import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
 import com.github.zly2006.zhihu.util.formatCompactCount
 import kotlinx.coroutines.launch

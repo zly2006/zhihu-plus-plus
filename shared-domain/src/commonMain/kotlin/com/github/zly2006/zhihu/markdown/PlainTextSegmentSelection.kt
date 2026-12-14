@@ -210,12 +210,21 @@ private class SelectionProjection {
     fun appendHtml(node: HtmlNode, isFormatted: Boolean) {
         if (truncated) return
         when (node) {
-            is TextNode -> append(node.getWholeText(), isFormatted)
+            is TextNode -> {
+                append(node.getWholeText(), isFormatted)
+            }
+
             is Element -> {
                 val tag = node.tagName().lowercase()
                 when {
-                    node.hasAttr("data-pid") -> truncated = true
-                    tag == "br" -> lineBreak()
+                    node.hasAttr("data-pid") -> {
+                        truncated = true
+                    }
+
+                    tag == "br" -> {
+                        lineBreak()
+                    }
+
                     tag in htmlTextContainers -> {
                         val segmentHighlight = tag == "span" &&
                             node.hasClass("highlight-wrap") &&
@@ -224,20 +233,38 @@ private class SelectionProjection {
                             !node.hasAttr("style")
                         node.childNodes().forEach { appendHtml(it, isFormatted || !segmentHighlight) }
                     }
-                    else -> truncated = true
+
+                    else -> {
+                        truncated = true
+                    }
                 }
             }
-            else -> truncated = true
+
+            else -> {
+                truncated = true
+            }
         }
     }
 
     fun appendAst(node: Node, formatted: Boolean) {
         if (truncated) return
         when (node) {
-            is Text -> append(node.literal, formatted)
-            is HardLineBreak -> lineBreak()
-            is InlineCode -> append(node.literal, isFormatted = true)
-            is KeyboardInput -> append(node.literal, isFormatted = true)
+            is Text -> {
+                append(node.literal, formatted)
+            }
+
+            is HardLineBreak -> {
+                lineBreak()
+            }
+
+            is InlineCode -> {
+                append(node.literal, isFormatted = true)
+            }
+
+            is KeyboardInput -> {
+                append(node.literal, isFormatted = true)
+            }
+
             is Highlight -> {
                 val classes = node.attributes["class"]
                     .orEmpty()
@@ -249,10 +276,14 @@ private class SelectionProjection {
                     "style" !in node.attributes
                 node.children.forEach { appendAst(it, formatted || !segmentHighlight) }
             }
+
             is StrongEmphasis, is Emphasis, is Strikethrough, is Subscript, is Superscript, is Link, is StyledText -> {
                 node.children.forEach { appendAst(it, formatted = true) }
             }
-            else -> truncated = true
+
+            else -> {
+                truncated = true
+            }
         }
     }
 }

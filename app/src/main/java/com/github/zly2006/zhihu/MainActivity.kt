@@ -61,6 +61,7 @@ import com.github.zly2006.zhihu.data.isZhihuRequestHost
 import com.github.zly2006.zhihu.data.redactDiagnosticText
 import com.github.zly2006.zhihu.i18n.AppLocale
 import com.github.zly2006.zhihu.i18n.HostStrings
+import com.github.zly2006.zhihu.navigation.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.WebPage
 import com.github.zly2006.zhihu.navigation.resolveContent
@@ -81,7 +82,6 @@ import com.github.zly2006.zhihu.runtime.storage.filter.getContentFilterDatabase
 import com.github.zly2006.zhihu.theme.THEME_STYLE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.theme.ThemeStyle
 import com.github.zly2006.zhihu.theme.ZhihuTheme
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.ui.AndroidZhihuMain
 import com.github.zly2006.zhihu.ui.ZhihuMainNavigationCoordinator
 import com.github.zly2006.zhihu.ui.ZhihuMainTabsState
@@ -357,13 +357,25 @@ class MainActivity : ComponentActivity() {
     private var pageTurnLongPressConsumed = false
 
     private fun pageTurnCommand(keyCode: Int): PageTurnCommand? = when (keyCode) {
-        KeyEvent.KEYCODE_PAGE_DOWN -> PageTurnCommand.PageDown
-        KeyEvent.KEYCODE_PAGE_UP -> PageTurnCommand.PageUp
-        KeyEvent.KEYCODE_VOLUME_DOWN if (androidSettingsStore(this).getBoolean(PREF_VOLUME_KEY_PAGE_TURN, false)) ->
+        KeyEvent.KEYCODE_PAGE_DOWN -> {
             PageTurnCommand.PageDown
-        KeyEvent.KEYCODE_VOLUME_UP if (androidSettingsStore(this).getBoolean(PREF_VOLUME_KEY_PAGE_TURN, false)) ->
+        }
+
+        KeyEvent.KEYCODE_PAGE_UP -> {
             PageTurnCommand.PageUp
-        else -> null
+        }
+
+        KeyEvent.KEYCODE_VOLUME_DOWN if (androidSettingsStore(this).getBoolean(PREF_VOLUME_KEY_PAGE_TURN, false)) -> {
+            PageTurnCommand.PageDown
+        }
+
+        KeyEvent.KEYCODE_VOLUME_UP if (androidSettingsStore(this).getBoolean(PREF_VOLUME_KEY_PAGE_TURN, false)) -> {
+            PageTurnCommand.PageUp
+        }
+
+        else -> {
+            null
+        }
     }
 
     // androidx.core 把 ComponentActivity.dispatchKeyEvent 标成库内限定，Lint 把正常的重写和 super 调用也算进去。
@@ -385,19 +397,27 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+
                     event.repeatCount == 0 -> {
                         pageTurnLongPressConsumed = false
                         true
                     }
-                    else -> true
+
+                    else -> {
+                        true
+                    }
                 }
             }
+
             KeyEvent.ACTION_UP -> {
                 val consumed = pageTurnLongPressConsumed || pageTurnDispatcher.dispatch(command)
                 pageTurnLongPressConsumed = false
                 consumed
             }
-            else -> super.dispatchKeyEvent(event)
+
+            else -> {
+                super.dispatchKeyEvent(event)
+            }
         }
     }
 

@@ -74,7 +74,6 @@ import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.comments.MentionCandidate
 import com.github.zly2006.zhihu.i18n.CommentsStrings
 import com.github.zly2006.zhihu.markdown.rememberMarkdownImageModel
-import com.github.zly2006.zhihu.platform.rememberImagePreviewOpener
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppDimens
@@ -86,6 +85,7 @@ import com.github.zly2006.zhihu.ui.components.RecordedVoiceComment
 import com.github.zly2006.zhihu.ui.components.VoiceCommentPlayer
 import com.github.zly2006.zhihu.ui.components.VoiceCommentRecorder
 import com.github.zly2006.zhihu.ui.components.appPageActionColor
+import com.github.zly2006.zhihu.ui.platform.rememberImagePreviewOpener
 import com.github.zly2006.zhihu.viewmodel.comment.CommentImageAttachment
 import com.github.zly2006.zhihu.viewmodel.comment.CommentSticker
 
@@ -251,31 +251,37 @@ internal fun CommentScreenVoicePreview(
                 )
             }
 
-            uploadedVoiceId != null -> Text(
-                text = CommentsStrings.voiceReady,
-                style = skin.footnote1,
-                color = skin.onSurface,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
+            uploadedVoiceId != null -> {
+                Text(
+                    text = CommentsStrings.voiceReady,
+                    style = skin.footnote1,
+                    color = skin.onSurface,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
 
-            voiceUploadError != null -> AppTextButton(
-                text = CommentsStrings.retryUpload,
-                onClick = { uploadRecordedVoice() },
-                contentColor = skin.onSurface,
-                enabled = !isSending,
-                modifier = Modifier
-                    .testTag(COMMENT_VOICE_UPLOAD_RETRY_TAG)
-                    .semantics {
-                        stateDescription = voiceUploadError.orEmpty()
-                        liveRegion = LiveRegionMode.Polite
-                    },
-            )
+            voiceUploadError != null -> {
+                AppTextButton(
+                    text = CommentsStrings.retryUpload,
+                    onClick = { uploadRecordedVoice() },
+                    contentColor = skin.onSurface,
+                    enabled = !isSending,
+                    modifier = Modifier
+                        .testTag(COMMENT_VOICE_UPLOAD_RETRY_TAG)
+                        .semantics {
+                            stateDescription = voiceUploadError.orEmpty()
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                )
+            }
 
-            else -> Text(
-                text = CommentsStrings.waitingToUpload,
-                style = skin.footnote1,
-                color = skin.onSurfaceVariantSummary,
-            )
+            else -> {
+                Text(
+                    text = CommentsStrings.waitingToUpload,
+                    style = skin.footnote1,
+                    color = skin.onSurfaceVariantSummary,
+                )
+            }
         }
         Spacer(modifier = Modifier.weight(1f))
         CommentComposerAction(

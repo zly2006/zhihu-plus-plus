@@ -57,33 +57,41 @@ internal fun BlocklistSettingsAddDialog(
     onConfirmTopic: (String, String) -> Unit,
 ) {
     when (dialogTab) {
-        BlocklistTab.Keywords -> AddKeywordDialog(
-            submitting = submitting,
-            onDismiss = dismiss,
-            onConfirm = onConfirmKeyword,
-        )
+        BlocklistTab.Keywords -> {
+            AddKeywordDialog(
+                submitting = submitting,
+                onDismiss = dismiss,
+                onConfirm = onConfirmKeyword,
+            )
+        }
 
-        BlocklistTab.Users -> AddUserDialog(
-            submitting = submitting,
-            onDismiss = dismiss,
-            onConfirm = onConfirmUser,
-        )
+        BlocklistTab.Users -> {
+            AddUserDialog(
+                submitting = submitting,
+                onDismiss = dismiss,
+                onConfirm = onConfirmUser,
+            )
+        }
 
-        BlocklistTab.QuestionAuthors -> AddUserDialog(
-            title = AccountStrings.blockQuestionAuthorTitle,
-            hint = AccountStrings.blockQuestionAuthorHint,
-            submitting = submitting,
-            onDismiss = dismiss,
-            onConfirm = onConfirmQuestionAuthor,
-        )
+        BlocklistTab.QuestionAuthors -> {
+            AddUserDialog(
+                title = AccountStrings.blockQuestionAuthorTitle,
+                hint = AccountStrings.blockQuestionAuthorHint,
+                submitting = submitting,
+                onDismiss = dismiss,
+                onConfirm = onConfirmQuestionAuthor,
+            )
+        }
 
-        BlocklistTab.Topics -> AddTopicDialog(
-            submitting = submitting,
-            onDismiss = dismiss,
-            onConfirm = onConfirmTopic,
-        )
+        BlocklistTab.Topics -> {
+            AddTopicDialog(
+                submitting = submitting,
+                onDismiss = dismiss,
+                onConfirm = onConfirmTopic,
+            )
+        }
 
-        BlocklistTab.Nlp -> Unit
+        BlocklistTab.Nlp -> {}
     }
 }
 

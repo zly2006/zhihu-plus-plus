@@ -99,22 +99,25 @@ fun AccountVerificationDialogs(
     if (!visible) return
 
     when (state.phase) {
-        HumanVerificationPhase.PROMPT -> AppDialog(
-            title = if (state.isZseCookieCollection) AccountStrings.zseCookieTitle else AccountStrings.verificationRequiredTitle,
-            summary = if (state.isZseCookieCollection) AccountStrings.zseCookieSummary else AccountStrings.verificationRequiredSummary,
-            confirmText = if (state.isZseCookieCollection) AccountStrings.zseCookieTitle else AccountStrings.verificationGo,
-            confirmEnabled = !url.isNullOrBlank(),
-            onConfirm = {
-                if (accountStore.isBrowserPlatform && !url.isNullOrBlank()) {
-                    uriHandler.openUri(url)
-                    client.humanVerification.dismiss()
-                } else {
-                    client.humanVerification.begin()
-                }
-            },
-            onDismissRequest = {},
-            modifier = Modifier.testTag("human_verification_prompt"),
-        )
+        HumanVerificationPhase.PROMPT -> {
+            AppDialog(
+                title = if (state.isZseCookieCollection) AccountStrings.zseCookieTitle else AccountStrings.verificationRequiredTitle,
+                summary = if (state.isZseCookieCollection) AccountStrings.zseCookieSummary else AccountStrings.verificationRequiredSummary,
+                confirmText = if (state.isZseCookieCollection) AccountStrings.zseCookieTitle else AccountStrings.verificationGo,
+                confirmEnabled = !url.isNullOrBlank(),
+                onConfirm = {
+                    if (accountStore.isBrowserPlatform && !url.isNullOrBlank()) {
+                        uriHandler.openUri(url)
+                        client.humanVerification.dismiss()
+                    } else {
+                        client.humanVerification.begin()
+                    }
+                },
+                onDismissRequest = {},
+                modifier = Modifier.testTag("human_verification_prompt"),
+            )
+        }
+
         HumanVerificationPhase.VERIFYING -> {
             if (url.isNullOrBlank()) {
                 AppDialog(
@@ -243,27 +246,33 @@ fun AccountVerificationDialogs(
                 }
             }
         }
-        HumanVerificationPhase.RESTART_REQUIRED -> AppDialog(
-            title = AccountStrings.restartTitle,
-            summary = AccountStrings.verificationRestartSummary,
-            confirmText = AccountStrings.acknowledge,
-            onConfirm = client.humanVerification::acknowledgeRestart,
-            onDismissRequest = {},
-            modifier = Modifier.testTag("human_verification_restart"),
-        )
-        HumanVerificationPhase.ACTIVE, HumanVerificationPhase.DISMISSED -> feedback?.let { first ->
+
+        HumanVerificationPhase.RESTART_REQUIRED -> {
             AppDialog(
-                title = AccountStrings.http403Title,
-                summary = first.errorMessage?.takeIf(String::isNotBlank) ?: AccountStrings.http403Summary,
-                confirmText = AccountStrings.http403Copy,
-                onConfirm = {
-                    copyText(AccountStrings.http403Clipboard, first.feedbackText())
-                    client.http403Log.dismissFeedback()
-                },
-                dismissText = AccountStrings.later,
-                onDismissRequest = client.http403Log::dismissFeedback,
-                modifier = Modifier.testTag("http403_feedback_prompt"),
+                title = AccountStrings.restartTitle,
+                summary = AccountStrings.verificationRestartSummary,
+                confirmText = AccountStrings.acknowledge,
+                onConfirm = client.humanVerification::acknowledgeRestart,
+                onDismissRequest = {},
+                modifier = Modifier.testTag("human_verification_restart"),
             )
+        }
+
+        HumanVerificationPhase.ACTIVE, HumanVerificationPhase.DISMISSED -> {
+            feedback?.let { first ->
+                AppDialog(
+                    title = AccountStrings.http403Title,
+                    summary = first.errorMessage?.takeIf(String::isNotBlank) ?: AccountStrings.http403Summary,
+                    confirmText = AccountStrings.http403Copy,
+                    onConfirm = {
+                        copyText(AccountStrings.http403Clipboard, first.feedbackText())
+                        client.http403Log.dismissFeedback()
+                    },
+                    dismissText = AccountStrings.later,
+                    onDismissRequest = client.http403Log::dismissFeedback,
+                    modifier = Modifier.testTag("http403_feedback_prompt"),
+                )
+            }
         }
     }
 }

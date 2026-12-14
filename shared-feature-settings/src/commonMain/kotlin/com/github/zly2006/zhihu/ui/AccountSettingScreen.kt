@@ -63,6 +63,7 @@ import com.github.zly2006.zhihu.navigation.requestLoginNavigation
 import com.github.zly2006.zhihu.platform.platformBottomBarItemLimit
 import com.github.zly2006.zhihu.reading.isReadingPlayerSupported
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
+import com.github.zly2006.zhihu.runtime.platform.rememberAppVersionInfo
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.ui.components.AppBottomSheet
@@ -82,12 +83,12 @@ import com.github.zly2006.zhihu.ui.state.rememberAccountUiState
 import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEMS_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_LINE_HEIGHT
-import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
 import com.github.zly2006.zhihu.ui.subscreens.defaultBottomBarSelectionKeys
 import com.github.zly2006.zhihu.ui.subscreens.normalizeBottomBarSelection
-import com.github.zly2006.zhihu.ui.subscreens.rememberSystemUpdateState
 import com.github.zly2006.zhihu.ui.subscreens.shouldShowAccountHistoryShortcut
+import com.github.zly2006.zhihu.updater.SystemUpdateState
 import com.github.zly2006.zhihu.updater.UpdateStep
+import com.github.zly2006.zhihu.updater.rememberSystemUpdateState
 import com.github.zly2006.zhihu.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -215,7 +216,7 @@ private fun AccountSettingContent(
     val updateState by systemUpdateState.collectAsState()
     val versionInfo = rememberAppVersionInfo()
     val readingPlayerSupported = isReadingPlayerSupported
-    val launchQrScanner = if (isAccountQrScanSupported) rememberAccountQrScanAction() else null
+    val launchQrScanner = rememberAccountQrScanAction()
 
     val bottomBarItemKeys by rememberObservedSetting(settings, BOTTOM_BAR_ITEMS_PREFERENCE_KEY) {
         getStringSet(BOTTOM_BAR_ITEMS_PREFERENCE_KEY, defaultBottomBarSelectionKeys(platformBottomBarItemLimit))
@@ -275,9 +276,13 @@ private fun AccountSettingContent(
                 val versionType = if (state.isNightly) ReaderStrings.nightlyRelease else ReaderStrings.stableRelease
                 userMessages.showShortMessage(ReaderStrings.newReleaseAvailable(versionType, state.version))
             }
-            is SystemUpdateState.Error -> if (state.step == UpdateStep.Check) {
-                userMessages.showLongMessage(ReaderStrings.updateCheckFailed(state.message))
+
+            is SystemUpdateState.Error -> {
+                if (state.step == UpdateStep.Check) {
+                    userMessages.showLongMessage(ReaderStrings.updateCheckFailed(state.message))
+                }
             }
+
             else -> {}
         }
     }
@@ -416,7 +421,7 @@ private fun AccountSettingContent(
                             throw e
                         } catch (e: Exception) {
                             if (accountStore.accountsState.value === accountsBefore) {
-                                /** 保存失败会重建可用客户端；账号快照未变时，确认和错误归还给恢复的客户端。 */
+                                // 保存失败会重建可用客户端；账号快照未变时，确认和错误归还给恢复的客户端。
                                 logoutTarget = accountStore.client
                                 logoutError = e.message.orEmpty()
                             } else {

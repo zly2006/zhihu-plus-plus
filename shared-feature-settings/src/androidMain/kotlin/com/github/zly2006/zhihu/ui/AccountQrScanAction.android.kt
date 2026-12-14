@@ -29,8 +29,6 @@ private const val SCANNER_ACTIVITY = "com.github.zly2006.zhihu.QRCodeScanActivit
 private const val SCAN_RESULT_KEY = "scan_result"
 private const val LOGIN_QR_PREFIX = "https://www.zhihu.com/account/scan/login/"
 
-actual val isAccountQrScanSupported: Boolean = true
-
 @Composable
 actual fun rememberAccountQrScanAction(): () -> Unit {
     val context = LocalContext.current

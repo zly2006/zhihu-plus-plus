@@ -111,11 +111,13 @@ fun WriteContentPreviewSheet(
                     isLoading -> {
                         AppSpinner(modifier = Modifier.align(Alignment.Center))
                     }
+
                     useWebView && html != null && isLegacyWebViewSupported -> {
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             ZhihuHtmlWebViewContent(html = html)
                         }
                     }
+
                     html != null -> {
                         RenderMarkdown(
                             html = html,
@@ -127,6 +129,7 @@ fun WriteContentPreviewSheet(
                             enableScroll = true,
                         )
                     }
+
                     markdown != null && !useWebView -> {
                         RenderMarkdownText(
                             markdown = markdown,
@@ -138,6 +141,7 @@ fun WriteContentPreviewSheet(
                             enableScroll = true,
                         )
                     }
+
                     else -> {
                         Text(
                             text = ContentStrings.noPreview,

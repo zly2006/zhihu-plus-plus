@@ -72,12 +72,18 @@ internal fun String.zhihuEquationSemantics(): ZhihuEquationSemantics {
         var cursor = start
         while (cursor < length) {
             when {
-                this[cursor].isWhitespace() -> cursor++
+                this[cursor].isWhitespace() -> {
+                    cursor++
+                }
+
                 this[cursor] == '%' -> {
                     cursor++
                     while (cursor < length && this[cursor] != '\n' && this[cursor] != '\r') cursor++
                 }
-                else -> return cursor
+
+                else -> {
+                    return cursor
+                }
             }
         }
         return cursor
@@ -97,15 +103,20 @@ internal fun String.zhihuEquationSemantics(): ZhihuEquationSemantics {
 
     while (index < length) {
         when (this[index]) {
-            '%' -> index = skipIgnorable(index)
+            '%' -> {
+                index = skipIgnorable(index)
+            }
+
             '{' -> {
                 groupDepth++
                 index++
             }
+
             '}' -> {
                 if (groupDepth > 0) groupDepth--
                 index++
             }
+
             '\\' -> {
                 if (index + 1 < length && this[index + 1] == '\\') {
                     val afterSeparator = index + 2
@@ -148,7 +159,10 @@ internal fun String.zhihuEquationSemantics(): ZhihuEquationSemantics {
                 }
                 index = commandEnd
             }
-            else -> index++
+
+            else -> {
+                index++
+            }
         }
     }
     return ZhihuEquationSemantics(isDisplay, hasEquationTag)

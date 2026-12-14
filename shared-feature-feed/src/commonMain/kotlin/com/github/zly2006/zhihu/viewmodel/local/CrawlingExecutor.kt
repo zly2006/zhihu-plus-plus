@@ -40,7 +40,7 @@ class CrawlingExecutor(
     private val settings: SettingsStore,
 ) {
     suspend fun recoverAbandonedTasks() = withContext(Dispatchers.Default) {
-        /** 恢复只能在无活抓取的 OS 锁内进行，不能按执行时长判断。 */
+        // 恢复只能在无活抓取的 OS 锁内进行，不能按执行时长判断。
         withCrawlingLock(dao.databaseFilePath()) { dao.recoverAbandonedTasks() }
     }
 
@@ -54,7 +54,7 @@ class CrawlingExecutor(
                 val executedAt = maxOf(Clock.System.now().toEpochMilliseconds(), (task.executedAt ?: 0L) + 1L)
                 var claimed = false
                 try {
-                    /** 领取提交与归属接收不可被取消打断；网络仍可取消。 */
+                    // 领取提交与归属接收不可被取消打断；网络仍可取消。
                     withContext(NonCancellable) { claimed = dao.claimTask(task.id, task.executedAt, executedAt) == 1 }
                     if (!claimed) return@withCrawlingLock
                     currentCoroutineContext().ensureActive()
@@ -69,7 +69,7 @@ class CrawlingExecutor(
 
                     dao.completeTask(task.id, executedAt, results)
                 } catch (e: CancellationException) {
-                    /** 保留代次并仅释放本次领取，不能复活已完成任务。 */
+                    // 保留代次并仅释放本次领取，不能复活已完成任务。
                     if (claimed) {
                         try {
                             withContext(NonCancellable) { dao.finishTask(task.id, executedAt, CrawlingStatus.NotStarted) }

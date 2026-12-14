@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import com.github.zly2006.zhihu.util.ProvideContentColorTextStyle
 
 /** 整行切换；内嵌 Switch 不创建独立点击或语义节点。 */
 @Composable
@@ -215,7 +214,10 @@ fun SettingItem(
         }
     }
     val trailingContent: (@Composable () -> Unit)? = when {
-        endAction != null -> endAction
+        endAction != null -> {
+            endAction
+        }
+
         onClick != null -> {
             {
                 AppIcon(
@@ -230,7 +232,10 @@ fun SettingItem(
                 )
             }
         }
-        else -> null
+
+        else -> {
+            null
+        }
     }
     if (checked != null && onCheckedChange != null && bottomAction == null && contentModifier == Modifier) {
         SegmentedListItem(

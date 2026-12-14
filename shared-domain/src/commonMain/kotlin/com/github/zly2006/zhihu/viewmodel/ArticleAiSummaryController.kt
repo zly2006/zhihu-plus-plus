@@ -138,12 +138,17 @@ class ArticleAiSummaryController internal constructor(
                                             answer.summary
                                         }
                                     }
+
                                     "error" -> {
                                         val message = decodeZhidaStreamErrorMessage(payload.data)
                                         throw DisplayFailure { message ?: DomainStrings.summaryFailed }
                                     }
-                                    "end" -> streamEnded = true
-                                    else -> Unit
+
+                                    "end" -> {
+                                        streamEnded = true
+                                    }
+
+                                    else -> {}
                                 }
                             }
 
@@ -161,15 +166,19 @@ class ArticleAiSummaryController internal constructor(
                                     line.startsWith("event:") -> {
                                         frameEvent = line.substringAfter("event:").trim()
                                     }
+
                                     line.startsWith("data:") -> {
                                         frameDataLines += line.substringAfter("data:")
                                     }
+
                                     line.isBlank() -> {
                                         flushFrame()
                                         frameEvent = null
                                     }
-                                    line.startsWith(":") -> Unit
-                                    else -> Unit
+
+                                    line.startsWith(":") -> {}
+
+                                    else -> {}
                                 }
                             }
 

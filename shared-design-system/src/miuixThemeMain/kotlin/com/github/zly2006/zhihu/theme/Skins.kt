@@ -48,7 +48,7 @@ fun MiuixThemeHost(
             secondaryContainer = if (amoledTheme) baseColorScheme.surfaceContainerHigh else originalColors.secondaryContainer,
         )
         MiuixTheme(colors = colors) {
-            /** Material Text/Icon 不读取 Miuix 内容色，须在容器作用域桥接。 */
+            // Material Text/Icon 不读取 Miuix 内容色，须在容器作用域桥接。
             CompositionLocalProvider(LocalContentColor provides MiuixContentColor.current) {
                 content()
             }
@@ -84,7 +84,7 @@ fun zhihuColorScheme(
         surfaceContainer = miuix.surfaceContainer,
         surfaceContainerHigh = miuix.surfaceContainerHigh,
         surfaceContainerHighest = miuix.surfaceContainerHighest,
-        /** Miuix 缺少 Low/Lowest/Bright/Dim，用中性表面避免混入壁纸色。 */
+        // Miuix 缺少 Low/Lowest/Bright/Dim，用中性表面避免混入壁纸色。
         surfaceContainerLow = miuix.surfaceContainer,
         surfaceContainerLowest = miuix.surface,
         surfaceBright = miuix.surface,
@@ -94,7 +94,7 @@ fun zhihuColorScheme(
         onPrimary = miuix.onPrimary,
         primaryContainer = miuix.primaryContainer,
         onPrimaryContainer = miuix.onPrimaryContainer,
-        /** 原生 secondary 文字对比不足，使用达标的 secondaryVariant 色对。 */
+        // 原生 secondary 文字对比不足，使用达标的 secondaryVariant 色对。
         secondary = miuix.secondaryVariant,
         onSecondary = miuix.onSecondaryVariant,
         secondaryContainer = miuix.secondaryVariant,

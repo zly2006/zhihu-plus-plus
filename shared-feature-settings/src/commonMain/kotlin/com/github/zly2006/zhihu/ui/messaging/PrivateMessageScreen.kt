@@ -277,8 +277,9 @@ fun PrivateMessageScreen(destination: Notification.Message) {
         },
     ) { paddingValues ->
         AppPullToRefreshBox(
-            isRefreshing = viewModel.isLoadingFirstPage && viewModel.allData.isNotEmpty(),
-            onRefresh = { viewModel.refresh(environment) },
+            isRefreshing = viewModel.isRefreshingByUser,
+            refreshEnabled = !viewModel.isLoading,
+            onRefresh = { viewModel.refreshByUser(environment) },
             modifier = Modifier.fillMaxSize().padding(paddingValues),
             contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp + LocalReadingPlayerOverlayPadding.current),
             scrollState = listState,
@@ -354,11 +355,18 @@ fun PrivateMessageScreen(destination: Notification.Message) {
                                     pendingAction = action
                                     actionTargets = listOf(target)
                                 }
-                                PrivateMessageAction.Select -> selectedIds = setOf(target.stableId)
-                                PrivateMessageAction.Report -> privateMessageReportUrl(listOf(target), destination.peerId, viewModel.peer, selfId)?.let {
-                                    navigator.onNavigate(WebPage(it))
+
+                                PrivateMessageAction.Select -> {
+                                    selectedIds = setOf(target.stableId)
                                 }
-                                PrivateMessageAction.Copy -> Unit
+
+                                PrivateMessageAction.Report -> {
+                                    privateMessageReportUrl(listOf(target), destination.peerId, viewModel.peer, selfId)?.let {
+                                        navigator.onNavigate(WebPage(it))
+                                    }
+                                }
+
+                                PrivateMessageAction.Copy -> {}
                             }
                         }
                     }

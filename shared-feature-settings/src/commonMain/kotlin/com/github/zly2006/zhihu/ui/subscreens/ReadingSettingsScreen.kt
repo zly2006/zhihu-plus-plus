@@ -34,16 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.github.zly2006.zhihu.i18n.SettingsStrings
-import com.github.zly2006.zhihu.markdown.CUSTOM_MATH_FONTS_KEY
-import com.github.zly2006.zhihu.markdown.SELECTED_MATH_FONT_KEY
 import com.github.zly2006.zhihu.markdown.htmlToMdAst
 import com.github.zly2006.zhihu.markdown.readingMarkdownStyle
 import com.github.zly2006.zhihu.markdown.rememberDefaultMarkdownMath
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.platform.defaultAnswerSwitchMode
-import com.github.zly2006.zhihu.platform.isAnswerSwipeSupported
-import com.github.zly2006.zhihu.platform.isPageTurnSupported
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
@@ -312,59 +308,57 @@ fun ReadingSettingsScreen(
             }
         }
         SettingItemGroup(title = SettingsStrings.answerSwitching) {
-            if (isAnswerSwipeSupported) {
-                val answerSwitchOptions = listOf(
-                    "off" to SettingsStrings.off,
-                    "vertical" to SettingsStrings.swipeVertical,
-                    "horizontal" to SettingsStrings.swipeHorizontal,
-                )
-                SettingItemSelect(
-                    title = { Text(SettingsStrings.answerSwitchGesture) },
-                    description = { Text(SettingsStrings.answerSwitchGestureDescription) },
-                    options = answerSwitchOptions.map { it.second },
-                    selectedIndex = answerSwitchOptions.indexOfFirst { it.first == answerSwitchMode },
-                    onSelect = { index ->
-                        val (mode, label) = answerSwitchOptions[index]
-                        answerSwitchMode = mode
-                        userMessages.showShortMessage(SettingsStrings.settingChanged(label))
-                    },
-                    settingKey = ANSWER_SWITCH_MODE_PREFERENCE_KEY,
-                )
+            val answerSwitchOptions = listOf(
+                "off" to SettingsStrings.off,
+                "vertical" to SettingsStrings.swipeVertical,
+                "horizontal" to SettingsStrings.swipeHorizontal,
+            )
+            SettingItemSelect(
+                title = { Text(SettingsStrings.answerSwitchGesture) },
+                description = { Text(SettingsStrings.answerSwitchGestureDescription) },
+                options = answerSwitchOptions.map { it.second },
+                selectedIndex = answerSwitchOptions.indexOfFirst { it.first == answerSwitchMode },
+                onSelect = { index ->
+                    val (mode, label) = answerSwitchOptions[index]
+                    answerSwitchMode = mode
+                    userMessages.showShortMessage(SettingsStrings.settingChanged(label))
+                },
+                settingKey = ANSWER_SWITCH_MODE_PREFERENCE_KEY,
+            )
 
-                var storedSensitivity by rememberSetting(
-                    settings,
-                    ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY,
-                    DEFAULT_ANSWER_SWITCH_SENSITIVITY,
+            var storedSensitivity by rememberSetting(
+                settings,
+                ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY,
+                DEFAULT_ANSWER_SWITCH_SENSITIVITY,
+            )
+            val sensitivity = normalizedAnswerSwitchSensitivity(storedSensitivity)
+            AnimatedVisibility(visible = answerSwitchMode != "off") {
+                SettingItem(
+                    title = { Text(SettingsStrings.answerSwitchSensitivity) },
+                    description = {
+                        Text(SettingsStrings.answerSwitchSensitivityDescription((sensitivity * 10).roundToInt() / 10f))
+                    },
+                    settingKey = ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY,
+                    bottomAction = {
+                        val slider = rememberSliderState(
+                            value = sensitivity,
+                            steps = 24,
+                            trackRange = MIN_ANSWER_SWITCH_SENSITIVITY..MAX_ANSWER_SWITCH_SENSITIVITY,
+                        )
+                        slider.value = sensitivity
+                        AppSlider(
+                            state = slider,
+                            onValueChange = {
+                                val next = (it * 10).roundToInt() / 10f
+                                if (next != storedSensitivity) storedSensitivity = next
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = AppDimens.Space8)
+                                .testTag(APPEARANCE_SETTINGS_ANSWER_SWITCH_SENSITIVITY_TAG),
+                        )
+                    },
                 )
-                val sensitivity = normalizedAnswerSwitchSensitivity(storedSensitivity)
-                AnimatedVisibility(visible = answerSwitchMode != "off") {
-                    SettingItem(
-                        title = { Text(SettingsStrings.answerSwitchSensitivity) },
-                        description = {
-                            Text(SettingsStrings.answerSwitchSensitivityDescription((sensitivity * 10).roundToInt() / 10f))
-                        },
-                        settingKey = ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY,
-                        bottomAction = {
-                            val slider = rememberSliderState(
-                                value = sensitivity,
-                                steps = 24,
-                                trackRange = MIN_ANSWER_SWITCH_SENSITIVITY..MAX_ANSWER_SWITCH_SENSITIVITY,
-                            )
-                            slider.value = sensitivity
-                            AppSlider(
-                                state = slider,
-                                onValueChange = {
-                                    val next = (it * 10).roundToInt() / 10f
-                                    if (next != storedSensitivity) storedSensitivity = next
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = AppDimens.Space8)
-                                    .testTag(APPEARANCE_SETTINGS_ANSWER_SWITCH_SENSITIVITY_TAG),
-                            )
-                        },
-                    )
-                }
             }
 
             var doubleTapPreference by rememberSetting(
@@ -388,30 +382,28 @@ fun ReadingSettingsScreen(
             )
         }
 
-        if (isPageTurnSupported) {
-            SettingItemGroup {
-                val volumeKeyPageTurn by rememberSetting(settings, PREF_VOLUME_KEY_PAGE_TURN, false)
-                val showPageTurnFab by rememberSetting(settings, PREF_SHOW_PAGE_TURN_FAB, false)
-                SettingItem(
-                    modifier = Modifier.testTag(READING_LAYOUT_SETTINGS_PAGE_TURN_TAG),
-                    title = { Text(if (platformName != "Android") SettingsStrings.pageTurning else SettingsStrings.einkPageTurning) },
-                    description = {
-                        Text(
-                            (
-                                if (platformName == "Android") {
-                                    SettingsStrings.pageTurnSummary(
-                                        if (volumeKeyPageTurn) SettingsStrings.enabled else SettingsStrings.off,
-                                        if (showPageTurnFab) SettingsStrings.show else SettingsStrings.hide,
-                                    )
-                                } else {
-                                    SettingsStrings.pageTurnButtonsSummary(if (showPageTurnFab) SettingsStrings.show else SettingsStrings.hide)
-                                }
-                            ) + if (useWebView) SettingsStrings.webviewPageTurnNote else "",
-                        )
-                    },
-                    onClick = { navigator.onNavigate(Account.PageTurnSettings()) },
-                )
-            }
+        SettingItemGroup {
+            val volumeKeyPageTurn by rememberSetting(settings, PREF_VOLUME_KEY_PAGE_TURN, false)
+            val showPageTurnFab by rememberSetting(settings, PREF_SHOW_PAGE_TURN_FAB, false)
+            SettingItem(
+                modifier = Modifier.testTag(READING_LAYOUT_SETTINGS_PAGE_TURN_TAG),
+                title = { Text(if (platformName != "Android") SettingsStrings.pageTurning else SettingsStrings.einkPageTurning) },
+                description = {
+                    Text(
+                        (
+                            if (platformName == "Android") {
+                                SettingsStrings.pageTurnSummary(
+                                    if (volumeKeyPageTurn) SettingsStrings.enabled else SettingsStrings.off,
+                                    if (showPageTurnFab) SettingsStrings.show else SettingsStrings.hide,
+                                )
+                            } else {
+                                SettingsStrings.pageTurnButtonsSummary(if (showPageTurnFab) SettingsStrings.show else SettingsStrings.hide)
+                            }
+                        ) + if (useWebView) SettingsStrings.webviewPageTurnNote else "",
+                    )
+                },
+                onClick = { navigator.onNavigate(Account.PageTurnSettings()) },
+            )
         }
 
         if (isLegacyWebViewSupported) {

@@ -84,10 +84,17 @@ private fun HttpFailureRecord.redacted(hidden: String, invalidUrl: String): Http
     headers = headers.mapValues { (name, values) ->
         values.map { value ->
             when {
-                isSensitiveRequestHeader(name) -> hidden
-                value.startsWith("https://", ignoreCase = true) || value.startsWith("http://", ignoreCase = true) ->
+                isSensitiveRequestHeader(name) -> {
+                    hidden
+                }
+
+                value.startsWith("https://", ignoreCase = true) || value.startsWith("http://", ignoreCase = true) -> {
                     diagnosticDisplayUrl(value, hidden, invalidUrl)
-                else -> value
+                }
+
+                else -> {
+                    value
+                }
             }
         }
     },

@@ -88,7 +88,7 @@ private val glassTopBarContentPadding = Modifier.padding(horizontal = AppDimens.
 
 @Composable
 actual fun AppOverlayHost(content: @Composable () -> Unit) {
-    /** 同树 popup 必须绘制在背景 blur 外；此宿主不能登记玻璃采样源，避免悬浮控件采样自身。 */
+    // 同树 popup 必须绘制在背景 blur 外；此宿主不能登记玻璃采样源，避免悬浮控件采样自身。
     MiuixScaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),

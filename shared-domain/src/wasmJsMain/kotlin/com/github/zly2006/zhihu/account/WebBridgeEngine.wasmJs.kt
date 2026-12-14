@@ -87,27 +87,41 @@ private class WebBridgeEngine(
     @OptIn(InternalAPI::class)
     override suspend fun execute(data: HttpRequestData): HttpResponseData {
         val body = when (val content = data.body) {
-            is OutgoingContent.NoContent -> null
-            is OutgoingContent.ByteArrayContent -> content.bytes()
-            is OutgoingContent.ReadChannelContent -> content.readFrom().readBuffer().readByteArray()
-            is OutgoingContent.WriteChannelContent -> coroutineScope {
-                val channel = ByteChannel(autoFlush = true)
-                val writer = launch {
+            is OutgoingContent.NoContent -> {
+                null
+            }
+
+            is OutgoingContent.ByteArrayContent -> {
+                content.bytes()
+            }
+
+            is OutgoingContent.ReadChannelContent -> {
+                content.readFrom().readBuffer().readByteArray()
+            }
+
+            is OutgoingContent.WriteChannelContent -> {
+                coroutineScope {
+                    val channel = ByteChannel(autoFlush = true)
+                    val writer = launch {
+                        try {
+                            content.writeTo(channel)
+                            channel.flushAndClose()
+                        } catch (error: Throwable) {
+                            channel.cancel(error)
+                            throw error
+                        }
+                    }
                     try {
-                        content.writeTo(channel)
-                        channel.flushAndClose()
-                    } catch (error: Throwable) {
-                        channel.cancel(error)
-                        throw error
+                        channel.readBuffer().readByteArray()
+                    } finally {
+                        writer.cancel()
                     }
                 }
-                try {
-                    channel.readBuffer().readByteArray()
-                } finally {
-                    writer.cancel()
-                }
             }
-            else -> error("Unsupported HTTP request body")
+
+            else -> {
+                error("Unsupported HTTP request body")
+            }
         }
         require(body == null || body.size <= 64 * 1024 * 1024)
         val headers = HeadersBuilder()
@@ -159,14 +173,34 @@ private class WebBridgeEngine(
                 }
             } else {
                 val error = when (kind) {
-                    "cancelled" -> CancellationException("Browser request cancelled")
-                    "uncertain" -> BrowserMutationUncertain(detail)
-                    "invalid-response" -> UnreadableBridgeResponse(code)
-                    "unsupported" -> WebBridgeIssue.entries.find { it.wire == detail }?.let(::WebBridgeCapabilityException)
-                        ?: BrowserBridgeException(BrowserSessionStatus.Unavailable)
-                    "missing" -> BrowserBridgeException(BrowserSessionStatus.MissingBridge)
-                    "denied" -> BrowserBusinessRequestRejected(BrowserBridgeException(BrowserSessionStatus.Denied, detail = detail).message.orEmpty())
-                    else -> BrowserBridgeException(BrowserSessionStatus.Unavailable, detail = detail)
+                    "cancelled" -> {
+                        CancellationException("Browser request cancelled")
+                    }
+
+                    "uncertain" -> {
+                        BrowserMutationUncertain(detail)
+                    }
+
+                    "invalid-response" -> {
+                        UnreadableBridgeResponse(code)
+                    }
+
+                    "unsupported" -> {
+                        WebBridgeIssue.entries.find { it.wire == detail }?.let(::WebBridgeCapabilityException)
+                            ?: BrowserBridgeException(BrowserSessionStatus.Unavailable)
+                    }
+
+                    "missing" -> {
+                        BrowserBridgeException(BrowserSessionStatus.MissingBridge)
+                    }
+
+                    "denied" -> {
+                        BrowserBusinessRequestRejected(BrowserBridgeException(BrowserSessionStatus.Denied, detail = detail).message.orEmpty())
+                    }
+
+                    else -> {
+                        BrowserBridgeException(BrowserSessionStatus.Unavailable, detail = detail)
+                    }
                 }
                 response.completeExceptionally(error)
                 chunks.close(error)

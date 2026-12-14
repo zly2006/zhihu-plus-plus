@@ -87,7 +87,10 @@ fun AnnotatedString.Builder.dfsSimple(
     when (node) {
         is Element -> {
             when (node.tagName()) {
-                "br" -> append("\n")
+                "br" -> {
+                    append("\n")
+                }
+
                 "a" -> {
                     val href = node.attr("href")
                     val linkText = node.text()
@@ -103,8 +106,10 @@ fun AnnotatedString.Builder.dfsSimple(
                     }
                 }
 
-                else -> node.childNodes().forEach {
-                    dfsSimple(it, onOpenLink, linkColor, componentUsed)
+                else -> {
+                    node.childNodes().forEach {
+                        dfsSimple(it, onOpenLink, linkColor, componentUsed)
+                    }
                 }
             }
         }
@@ -135,6 +140,9 @@ fun AnnotatedString.Builder.dfsSimple(
                 processTextWithEmoji(text.substring(cursor), componentUsed)
             }
         }
-        else -> append(node.outerHtml())
+
+        else -> {
+            append(node.outerHtml())
+        }
     }
 }

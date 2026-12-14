@@ -34,20 +34,46 @@ import kotlinx.serialization.json.Json
 /** 原因字段是已持久化的应用格式。只解释已知前缀，保留名称、关键词和未知格式。 */
 val BlockedFeedRecord.displayBlockedReason: String
     get() = when (blockedReason) {
-        "已读过且未关注作者" -> DomainStrings.blockedReadUnfollowed
-        "多次展示但未互动" -> DomainStrings.blockedRepeatedExposure
-        "低质量推荐" -> DomainStrings.blockedLowQualityFeed
-        "关键词屏蔽" -> DomainStrings.blockedByKeyword
-        "知乎盐选付费内容" -> DomainStrings.blockedPaidContent
-        "知乎广告平台内容" -> DomainStrings.blockedAdPlatform
-        "知乎学堂内容" -> DomainStrings.blockedSchool
-        "微信公众号文章" -> DomainStrings.blockedWechat
-        else -> when {
-            blockedReason.startsWith("屏蔽作者：") -> DomainStrings.blockedAuthor(blockedReason.removePrefix("屏蔽作者："))
-            blockedReason.startsWith("屏蔽提问者：") -> DomainStrings.blockedQuestionAuthor(blockedReason.removePrefix("屏蔽提问者："))
-            blockedReason.startsWith("NLP语义屏蔽：") -> DomainStrings.blockedSemantic(blockedReason.removePrefix("NLP语义屏蔽："))
-            blockedReason.startsWith("屏蔽主题：") -> DomainStrings.blockedTopic(blockedReason.removePrefix("屏蔽主题："))
-            else -> blockedReason
+        "已读过且未关注作者" -> {
+            DomainStrings.blockedReadUnfollowed
+        }
+
+        "多次展示但未互动" -> {
+            DomainStrings.blockedRepeatedExposure
+        }
+
+        "低质量推荐" -> {
+            DomainStrings.blockedLowQualityFeed
+        }
+
+        "关键词屏蔽" -> {
+            DomainStrings.blockedByKeyword
+        }
+
+        "知乎盐选付费内容" -> {
+            DomainStrings.blockedPaidContent
+        }
+
+        "知乎广告平台内容" -> {
+            DomainStrings.blockedAdPlatform
+        }
+
+        "知乎学堂内容" -> {
+            DomainStrings.blockedSchool
+        }
+
+        "微信公众号文章" -> {
+            DomainStrings.blockedWechat
+        }
+
+        else -> {
+            when {
+                blockedReason.startsWith("屏蔽作者：") -> DomainStrings.blockedAuthor(blockedReason.removePrefix("屏蔽作者："))
+                blockedReason.startsWith("屏蔽提问者：") -> DomainStrings.blockedQuestionAuthor(blockedReason.removePrefix("屏蔽提问者："))
+                blockedReason.startsWith("NLP语义屏蔽：") -> DomainStrings.blockedSemantic(blockedReason.removePrefix("NLP语义屏蔽："))
+                blockedReason.startsWith("屏蔽主题：") -> DomainStrings.blockedTopic(blockedReason.removePrefix("屏蔽主题："))
+                else -> blockedReason
+            }
         }
     }
 
@@ -112,27 +138,35 @@ data class FilterableContent(
 
 /** 回答卡片的标题属于问题，不能按卡片类型把全部文本分给回答规则。 */
 fun FilterableContent.keywordTexts(scope: KeywordScope): List<String?> = when (scope) {
-    KeywordScope.ALL -> listOf(title, summary, content)
-    KeywordScope.QUESTION -> when {
-        raw is DataHolder.Answer -> listOf(title, raw.question.title, (source as? Feed.AnswerTarget)?.question?.detail)
-        raw is DataHolder.Question -> listOf(title, raw.title, raw.detail)
-        source is Feed.AnswerTarget -> listOf(title, source.question.title, source.question.detail)
-        source is Feed.QuestionTarget -> listOf(title, source.title, source.detail)
-        contentType == ContentType.ANSWER -> listOf(title)
-        contentType == ContentType.QUESTION -> listOf(title)
-        else -> emptyList()
-    }.distinct()
-    KeywordScope.ANSWER -> if (raw is DataHolder.Answer || source is Feed.AnswerTarget || contentType == ContentType.ANSWER) {
-        listOf(
-            summary,
-            content,
-            (raw as? DataHolder.Answer)?.excerpt,
-            (raw as? DataHolder.Answer)?.content,
-            (source as? Feed.AnswerTarget)?.excerpt,
-            (source as? Feed.AnswerTarget)?.content,
-        ).distinct()
-    } else {
-        emptyList()
+    KeywordScope.ALL -> {
+        listOf(title, summary, content)
+    }
+
+    KeywordScope.QUESTION -> {
+        when {
+            raw is DataHolder.Answer -> listOf(title, raw.question.title, (source as? Feed.AnswerTarget)?.question?.detail)
+            raw is DataHolder.Question -> listOf(title, raw.title, raw.detail)
+            source is Feed.AnswerTarget -> listOf(title, source.question.title, source.question.detail)
+            source is Feed.QuestionTarget -> listOf(title, source.title, source.detail)
+            contentType == ContentType.ANSWER -> listOf(title)
+            contentType == ContentType.QUESTION -> listOf(title)
+            else -> emptyList()
+        }.distinct()
+    }
+
+    KeywordScope.ANSWER -> {
+        if (raw is DataHolder.Answer || source is Feed.AnswerTarget || contentType == ContentType.ANSWER) {
+            listOf(
+                summary,
+                content,
+                (raw as? DataHolder.Answer)?.excerpt,
+                (raw as? DataHolder.Answer)?.content,
+                (source as? Feed.AnswerTarget)?.excerpt,
+                (source as? Feed.AnswerTarget)?.content,
+            ).distinct()
+        } else {
+            emptyList()
+        }
     }
 }
 
@@ -146,15 +180,26 @@ fun FeedDisplayItem.toFilterableContent(
     title = title.ifBlank { feed?.target?.title.orEmpty() },
     summary = summary,
     content = when (rawContent) {
-        is DataHolder.Answer -> rawContent.content
-        is DataHolder.Article -> rawContent.content
-        is DataHolder.Pin -> rawContent.contentHtml
-        else -> when (val target = feed?.target) {
-            is Feed.AnswerTarget -> target.content.takeIf(String::isNotBlank)
-            is Feed.ArticleTarget -> target.content.takeIf(String::isNotBlank)
-            is Feed.QuestionTarget -> target.detail.takeIf(String::isNotBlank)
-            is Feed.PinTarget -> target.contentHtml.takeIf(String::isNotBlank)
-            else -> null
+        is DataHolder.Answer -> {
+            rawContent.content
+        }
+
+        is DataHolder.Article -> {
+            rawContent.content
+        }
+
+        is DataHolder.Pin -> {
+            rawContent.contentHtml
+        }
+
+        else -> {
+            when (val target = feed?.target) {
+                is Feed.AnswerTarget -> target.content.takeIf(String::isNotBlank)
+                is Feed.ArticleTarget -> target.content.takeIf(String::isNotBlank)
+                is Feed.QuestionTarget -> target.detail.takeIf(String::isNotBlank)
+                is Feed.PinTarget -> target.contentHtml.takeIf(String::isNotBlank)
+                else -> null
+            }
         }
     } ?: content.takeUnless { isQualityFiltered && qualityFilterReason == null } ?: summary,
     authorName = authorName ?: rawContent.filterAuthor?.name ?: feed?.target?.author?.name,

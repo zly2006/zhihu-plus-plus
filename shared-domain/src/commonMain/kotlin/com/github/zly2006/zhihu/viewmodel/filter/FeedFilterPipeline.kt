@@ -114,11 +114,17 @@ class FeedContentFilterPipeline(
             val kept = ArrayList<FilterableContent>(filteredContents.size)
             filteredContents.forEach { content ->
                 when {
-                    content.authorId in blockedUserIds ->
+                    content.authorId in blockedUserIds -> {
                         blocked.add(content to "屏蔽作者：${content.authorName ?: content.authorId}")
-                    content.questionAuthorId in blockedQuestionAuthorIds ->
+                    }
+
+                    content.questionAuthorId in blockedQuestionAuthorIds -> {
                         blocked.add(content to "屏蔽提问者：${content.questionAuthorName ?: content.questionAuthorId}")
-                    else -> kept.add(content)
+                    }
+
+                    else -> {
+                        kept.add(content)
+                    }
                 }
             }
             filteredContents = kept
@@ -255,7 +261,10 @@ class FeedDisplayFilterPipeline(
         if (settings.reverseBlock) {
             return items.mapNotNull { item ->
                 when {
-                    item.feed is AdvertisementFeed -> item
+                    item.feed is AdvertisementFeed -> {
+                        item
+                    }
+
                     else -> {
                         val content = itemContentPairs.firstOrNull { it.first.stableKey == item.stableKey }?.second ?: return@mapNotNull null
                         if (!settings.filterFollowedUserContent && content.isFollowing) return@mapNotNull null

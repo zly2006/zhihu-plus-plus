@@ -35,7 +35,7 @@ import com.github.zly2006.zhihu.ui.components.LocalPageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
 import com.github.zly2006.zhihu.ui.navigation.rememberAppNavHost
-import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateAutoCheck
+import com.github.zly2006.zhihu.updater.SystemUpdateAutoCheck
 
 @Composable
 fun DesktopZhihuMain() {

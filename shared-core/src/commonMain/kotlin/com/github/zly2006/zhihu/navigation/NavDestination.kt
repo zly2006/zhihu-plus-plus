@@ -533,21 +533,31 @@ fun resolveContent(url: Url): NavDestination? {
                 ?.takeIf { id -> id.isNotEmpty() && id.all { it in '0'..'9' } }
                 ?: return null
             val content = when (segments[1]) {
-                "answer" -> Article(
-                    type = ArticleType.Answer,
-                    id = contentId,
-                )
+                "answer" -> {
+                    Article(
+                        type = ArticleType.Answer,
+                        id = contentId,
+                    )
+                }
 
-                "article" -> Article(
-                    type = ArticleType.Article,
-                    id = contentId,
-                )
+                "article" -> {
+                    Article(
+                        type = ArticleType.Article,
+                        id = contentId,
+                    )
+                }
 
-                "pin" -> Pin(id = contentId)
+                "pin" -> {
+                    Pin(id = contentId)
+                }
 
-                "question" -> Question(questionId = contentId)
+                "question" -> {
+                    Question(questionId = contentId)
+                }
 
-                else -> return null
+                else -> {
+                    return null
+                }
             }
             return CommentHolder(commentId = commentId, article = content)
         } else if (url.host == "answers") {

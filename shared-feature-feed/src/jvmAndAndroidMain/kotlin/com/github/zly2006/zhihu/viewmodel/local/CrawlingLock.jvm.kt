@@ -26,7 +26,7 @@ internal actual suspend fun tryAcquireCrawlingLock(databasePath: String): AutoCl
     check(database.isFile) { "抓取数据库不存在" }
     val windows = System.getProperty("os.name")?.startsWith("Windows", ignoreCase = true) == true
     if (!windows) {
-        /** 硬链接别名会分裂 sidecar 身份，不能安全恢复另一别名的任务。 */
+        // 硬链接别名会分裂 sidecar 身份，不能安全恢复另一别名的任务。
         check((Files.getAttribute(database.toPath(), "unix:nlink") as Number).toLong() == 1L) { "抓取数据库不支持硬链接" }
     }
     /** NTFS 流随文件身份共享；POSIX sidecar 与 Native 共用字节区间。 */
@@ -38,7 +38,7 @@ internal actual suspend fun tryAcquireCrawlingLock(databasePath: String): AutoCl
             file.close()
             return null
         }
-        /** 删除锁文件会让活执行与恢复分别锁住不同 inode。 */
+        // 删除锁文件会让活执行与恢复分别锁住不同 inode。
         return AutoCloseable { file.close() }
     } catch (error: Throwable) {
         runCatching { file.close() }.exceptionOrNull()?.let { if (it !== error) error.addSuppressed(it) }

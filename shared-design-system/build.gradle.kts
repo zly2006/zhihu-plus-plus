@@ -45,7 +45,6 @@ kotlin {
                     implementation(libs.miuix.preference)
                     implementation(libs.miuix.icons.symbol)
                     implementation(libs.miuix.glass)
-                    implementation(libs.androidx.navigationevent.compose)
                 }
             }
         androidMain { configureAndroidVariant(miuixThemeMain) }
@@ -56,6 +55,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":shared-core"))
             implementation(libs.jb.compose.runtime)
+            implementation(libs.androidx.navigationevent.compose)
             implementation(libs.jb.compose.foundation)
             implementation(libs.material3)
             implementation(libs.jb.material.icons.extended)

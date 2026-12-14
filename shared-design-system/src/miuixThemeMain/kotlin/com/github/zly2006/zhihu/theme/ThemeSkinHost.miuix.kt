@@ -34,7 +34,7 @@ internal actual fun MiuixSkinIndication(enabled: Boolean, content: @Composable (
     val color = MiuixTheme.colorScheme.onBackground
     val miuixIndication = remember(color) { MiuixIndication(color = color) }
     val indication = if (enabled) miuixIndication else LocalIndication.current
-    /** 只替换 Indication 值，不能移动 content 的组合位置。 */
+    // 只替换 Indication 值，不能移动 content 的组合位置。
     CompositionLocalProvider(LocalIndication provides indication, content = content)
 }
 

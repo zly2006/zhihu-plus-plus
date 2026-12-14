@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
-import com.github.zly2006.zhihu.ui.ReaderDisplayFailure
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppEmptyState
@@ -51,6 +50,7 @@ import com.github.zly2006.zhihu.ui.components.SettingsContent
 import com.github.zly2006.zhihu.ui.components.appGroupedPageBackground
 import com.github.zly2006.zhihu.ui.components.appPageTitleBarScroll
 import com.github.zly2006.zhihu.ui.components.rememberAppPageTitleBarScrollState
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.viewmodel.LoadState
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
@@ -89,14 +89,14 @@ fun OpenSourceLicensesScreen() {
                 withContext(Dispatchers.Default) {
                     /** aboutlibraries 解析失败也返回空列表，须区分损坏与真正空清单。 */
                     val declared = (Json.parseToJsonElement(json) as? JsonObject)?.get("libraries") as? JsonArray
-                        ?: throw ReaderDisplayFailure("许可证清单格式不正确") { ReaderStrings.licenseManifestInvalid }
+                        ?: throw DisplayFailure("许可证清单格式不正确") { ReaderStrings.licenseManifestInvalid }
                     val libraries = Libs
                         .Builder()
                         .withJson(json)
                         .build()
                         .libraries
                     if (declared.isNotEmpty() && libraries.isEmpty()) {
-                        throw ReaderDisplayFailure("许可证清单解析失败") { ReaderStrings.licenseManifestParseFailed }
+                        throw DisplayFailure("许可证清单解析失败") { ReaderStrings.licenseManifestParseFailed }
                     }
                     libraries
                         .sortedBy { it.name.lowercase() }
@@ -137,7 +137,7 @@ fun OpenSourceLicensesScreen() {
                 onSuccess = { LoadState.Ready(it) },
                 onFailure = { error ->
                     LoadState.Failed(
-                        if (error is ReaderDisplayFailure) error.displayMessage() else error.message ?: ReaderStrings.licenseManifestReadFailed,
+                        if (error is DisplayFailure) error.displayMessage() else error.message ?: ReaderStrings.licenseManifestReadFailed,
                     )
                 },
             ) ?: LoadState.Loading,
@@ -212,11 +212,17 @@ private fun LibraryLicenseRow(
             @Composable { Text(summary) }
         },
         onClick = when {
-            hasLicenseText -> onOpen
+            hasLicenseText -> {
+                onOpen
+            }
+
             website != null -> {
                 { onOpenUri(website) }
             }
-            else -> null
+
+            else -> {
+                null
+            }
         },
     )
 }

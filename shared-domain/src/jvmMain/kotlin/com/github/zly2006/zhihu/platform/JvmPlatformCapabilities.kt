@@ -105,14 +105,4 @@ actual val isNative: Boolean = false
 
 actual val isBlocklistNlpSupported: Boolean = true
 
-actual val isArticleHtmlExportSupported: Boolean = true
-
-actual val isArticlePdfExportSupported: Boolean = true
-
-actual val isArticleImageExportSupported: Boolean = true
-
-actual val isPageTurnSupported: Boolean = true
-
-actual val isAnswerSwipeSupported: Boolean = true
-
 actual val defaultAnswerSwitchMode: String = "off"

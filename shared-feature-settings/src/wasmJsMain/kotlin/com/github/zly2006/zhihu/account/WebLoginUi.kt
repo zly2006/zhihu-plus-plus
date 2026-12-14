@@ -217,9 +217,6 @@ actual fun decodePhoneLoginCaptchaImage(content: String): ImageBitmap? = runCatc
 actual fun generateQrLoginBitmap(content: String): ImageBitmap = webQrLoginBitmap(content)
 
 @Composable
-actual fun QrLoginPane() = AccountQrLoginPane()
-
-@Composable
 internal actual fun AccountQrConfirmationPane(url: String, owner: ZhihuAccountClient, modifier: Modifier) =
     ExternalAccountQrConfirmationPane(url, modifier)
 

@@ -94,7 +94,7 @@ class OnlineHistoryViewModel(
             clearLoadedItems()
             loaded = false
         }
-        if (changedAccount || !loaded && displayItems.isEmpty() && !isLoading) refresh(environment)
+        if (changedAccount || (!loaded && displayItems.isEmpty() && !isLoading)) refresh(environment)
     }
 
     fun clearForGuest() {

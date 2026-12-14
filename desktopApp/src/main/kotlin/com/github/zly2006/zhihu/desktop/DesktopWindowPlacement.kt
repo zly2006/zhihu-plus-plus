@@ -118,6 +118,7 @@ internal class DesktopWindowPlacement(
                 val bounds = frame.bounds
                 if (!bounds.isEmpty) latest = SavedWindowPlacement(bounds, maximized = false)
             }
+
             state and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH -> {
                 latest = latest?.copy(maximized = true)
             }

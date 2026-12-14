@@ -251,8 +251,11 @@ private fun Element.isBlockBoundary(
     "table",
     "div",
     -> true
+
     "img" -> equationNode(this) is MathBlock
+
     "a" -> attr("class").contains("video-box")
+
     else -> false
 }
 
@@ -260,12 +263,14 @@ private fun HtmlConversionContext.convertElementToBlock(
     element: Element,
     inheritedPid: String?,
 ): List<MarkdownNode> = when (element.tagName().lowercase()) {
-    "h1", "h2", "h3", "h4", "h5", "h6" -> listOf(
-        Heading(level = element.tagName()[1].digitToInt()).apply {
-            blockAttributes = element.attributes().associate { it.key to it.value }
-            appendChildren(extractInlineChildren(element))
-        },
-    )
+    "h1", "h2", "h3", "h4", "h5", "h6" -> {
+        listOf(
+            Heading(level = element.tagName()[1].digitToInt()).apply {
+                blockAttributes = element.attributes().associate { it.key to it.value }
+                appendChildren(extractInlineChildren(element))
+            },
+        )
+    }
 
     "p" -> {
         fun Element.textWithOnlyWhitespace(): Boolean =
@@ -295,26 +300,42 @@ private fun HtmlConversionContext.convertElementToBlock(
         }
     }
 
-    "blockquote" -> listOf(
-        BlockQuote().apply {
-            blockAttributes = element.attributes().associate { it.key to it.value }
-            convertNodesToBlocks(element.childNodes(), element.attr("data-pid").ifBlank { inheritedPid }).forEach(::appendChild)
-        },
-    )
+    "blockquote" -> {
+        listOf(
+            BlockQuote().apply {
+                blockAttributes = element.attributes().associate { it.key to it.value }
+                convertNodesToBlocks(element.childNodes(), element.attr("data-pid").ifBlank { inheritedPid }).forEach(::appendChild)
+            },
+        )
+    }
 
-    "pre" -> listOf(createCodeBlock(element))
+    "pre" -> {
+        listOf(createCodeBlock(element))
+    }
 
-    "ul" -> listOf(createListBlock(element, ordered = false))
+    "ul" -> {
+        listOf(createListBlock(element, ordered = false))
+    }
 
-    "ol" -> listOf(createListBlock(element, ordered = true))
+    "ol" -> {
+        listOf(createListBlock(element, ordered = true))
+    }
 
-    "hr" -> listOf(ThematicBreak())
+    "hr" -> {
+        listOf(ThematicBreak())
+    }
 
-    "img" -> listOfNotNull(createBlockImage(element))
+    "img" -> {
+        listOfNotNull(createBlockImage(element))
+    }
 
-    "figure" -> listOfNotNull(createFigureBlock(element))
+    "figure" -> {
+        listOfNotNull(createFigureBlock(element))
+    }
 
-    "table" -> listOf(createTableBlock(element))
+    "table" -> {
+        listOf(createTableBlock(element))
+    }
 
     "div" -> {
         convertNodesToBlocks(element.childNodes(), element.attr("data-pid").ifBlank { inheritedPid })
@@ -328,7 +349,9 @@ private fun HtmlConversionContext.convertElementToBlock(
         }
     }
 
-    else -> emptyList()
+    else -> {
+        emptyList()
+    }
 }
 
 private fun createCodeBlock(element: Element): FencedCodeBlock {
@@ -421,7 +444,7 @@ private fun HtmlConversionContext.createFigureBlock(element: Element): MarkdownN
                 ?: image.attr("width").toIntOrNull(),
             imageHeight = image.attr("data-rawheight").toIntOrNull()
                 ?: image.attr("height").toIntOrNull(),
-            /** Figure 是叶节点，img. 前缀避免原图属性覆盖 figure 的 class/id。 */
+            // Figure 是叶节点，img. 前缀避免原图属性覆盖 figure 的 class/id。
             attributes = element.attributes().associate { it.key to it.value } +
                 image.attributes().associate { "img.${it.key}" to it.value },
         )
@@ -550,23 +573,37 @@ private fun HtmlConversionContext.extractInlineChildren(
 }
 
 private fun HtmlNode.hasInlineContent(): Boolean = when (this) {
-    is TextNode -> text().isNotBlank()
-    is Element -> when (tagName().lowercase()) {
-        "br" -> false
-        "img" -> extractEquationTex(this) != null || extractImageUrl(this::attr) != null
-        else -> childNodes().any { it.hasInlineContent() } || text().isNotBlank()
+    is TextNode -> {
+        text().isNotBlank()
     }
-    else -> false
+
+    is Element -> {
+        when (tagName().lowercase()) {
+            "br" -> false
+            "img" -> extractEquationTex(this) != null || extractImageUrl(this::attr) != null
+            else -> childNodes().any { it.hasInlineContent() } || text().isNotBlank()
+        }
+    }
+
+    else -> {
+        false
+    }
 }
 
 private fun HtmlNode.supportsSegmentHighlightFormat(): Boolean = when (this) {
-    is TextNode -> true
+    is TextNode -> {
+        true
+    }
+
     is Element -> {
         val supportedTag = tagName().lowercase() in SEGMENT_HIGHLIGHT_FORMAT_TAGS ||
             (tagName().equals("span", ignoreCase = true) && hasClass("highlight-wrap"))
         supportedTag && childNodes().all(HtmlNode::supportsSegmentHighlightFormat)
     }
-    else -> false
+
+    else -> {
+        false
+    }
 }
 
 private fun HtmlConversionContext.extractInlineNode(
@@ -584,147 +621,167 @@ private fun HtmlConversionContext.extractInlineNode(
         }
     }
 
-    is Element -> when (node.tagName().lowercase()) {
-        "strong", "b" -> listOf(
-            StrongEmphasis().apply { appendChildren(extractInlineChildren(node, segmentHighlightsEnabled)) },
-        )
-
-        "em", "i" -> listOf(
-            Emphasis().apply { appendChildren(extractInlineChildren(node, segmentHighlightsEnabled)) },
-        )
-
-        "del", "s", "strike" -> listOf(
-            Strikethrough().apply { appendChildren(extractInlineChildren(node, segmentHighlightsEnabled)) },
-        )
-
-        "mark" -> listOf(
-            Highlight(attributes = node.attributes().associate { it.key to it.value }).apply {
-                appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
-            },
-        )
-
-        "span" -> {
-            if (segmentHighlightsEnabled && node.hasClass("highlight-wrap")) {
+    is Element -> {
+        when (node.tagName().lowercase()) {
+            "strong", "b" -> {
                 listOf(
-                    /** 下划线由渲染器装饰槽绘制，不能再叠加 TextDecoration。 */
-                    Highlight(
-                        attributes = node.attributes().associate { it.key to it.value },
-                    ).apply {
-                        appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
-                    },
+                    StrongEmphasis().apply { appendChildren(extractInlineChildren(node, segmentHighlightsEnabled)) },
                 )
-            } else {
+            }
+
+            "em", "i" -> {
                 listOf(
-                    StyledText(attributes = node.attributes().associate { it.key to it.value }).apply {
+                    Emphasis().apply { appendChildren(extractInlineChildren(node, segmentHighlightsEnabled)) },
+                )
+            }
+
+            "del", "s", "strike" -> {
+                listOf(
+                    Strikethrough().apply { appendChildren(extractInlineChildren(node, segmentHighlightsEnabled)) },
+                )
+            }
+
+            "mark" -> {
+                listOf(
+                    Highlight(attributes = node.attributes().associate { it.key to it.value }).apply {
                         appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
                     },
                 )
             }
-        }
 
-        "sub" -> listOf(
-            Subscript(attributes = node.attributes().associate { it.key to it.value }).apply {
-                appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
-            },
-        )
-
-        "sup" -> {
-            if (node.attr("data-draft-type") == "reference") {
-                val index = node.attr("data-numero").toInt()
-                document.footnoteDefinitions[node.attr("data-numero")] = FootnoteDefinition(index.toString(), index).apply {
-                    appendChild(
-                        Paragraph().apply {
-                            appendChild(Text(node.attr("data-text")))
-                            val url = node.attr("data-url")
-                            if (url.isNotBlank()) {
-                                appendChild(
-                                    Link(destination = url).apply {
-                                        appendChild(Text(url))
-                                    },
-                                )
-                            }
+            "span" -> {
+                if (segmentHighlightsEnabled && node.hasClass("highlight-wrap")) {
+                    listOf(
+                        // 下划线由渲染器装饰槽绘制，不能再叠加 TextDecoration。
+                        Highlight(
+                            attributes = node.attributes().associate { it.key to it.value },
+                        ).apply {
+                            appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
+                        },
+                    )
+                } else {
+                    listOf(
+                        StyledText(attributes = node.attributes().associate { it.key to it.value }).apply {
+                            appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
                         },
                     )
                 }
-                listOf(FootnoteReference(index.toString(), index))
-            } else {
+            }
+
+            "sub" -> {
                 listOf(
-                    Superscript(attributes = node.attributes().associate { it.key to it.value }).apply {
+                    Subscript(attributes = node.attributes().associate { it.key to it.value }).apply {
                         appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
                     },
                 )
             }
-        }
 
-        "kbd" -> listOf(KeyboardInput(node.text()))
-
-        "code" -> listOf(InlineCode(node.text()))
-
-        "a" -> {
-            val href = node.attr("href")
-            listOf(
-                Link(
-                    destination = normalizeLinkDestination(href),
-                    title = node.attr("title").ifBlank { null },
-                    attributes = node.attributes().associate { it.key to it.value },
-                ).apply {
-                    appendChildren(
-                        extractInlineChildren(node, segmentHighlightsEnabled).ifEmpty {
-                            listOf(
-                                Text(node.text()),
-                            )
-                        },
-                    )
-                },
-            )
-        }
-
-        "br" -> listOf(HardLineBreak())
-
-        "img" -> {
-            val equation = node.extractEquationNode()
-            if (equation != null) {
-                listOf(equation)
-            } else {
-                extractImageUrl(node::attr)
-                    ?.let { url ->
-                        listOf(
-                            Image(
-                                destination = url,
-                                title = node.attr("title").ifBlank { null },
-                                imageWidth = node.attr("width").toIntOrNull(),
-                                imageHeight = node.attr("height").toIntOrNull(),
-                                attributes = node.attributes().associate { it.key to it.value },
-                            ).apply {
-                                node.attr("alt").takeIf { it.isNotBlank() }?.let {
+            "sup" -> {
+                if (node.attr("data-draft-type") == "reference") {
+                    val index = node.attr("data-numero").toInt()
+                    document.footnoteDefinitions[node.attr("data-numero")] = FootnoteDefinition(index.toString(), index).apply {
+                        appendChild(
+                            Paragraph().apply {
+                                appendChild(Text(node.attr("data-text")))
+                                val url = node.attr("data-url")
+                                if (url.isNotBlank()) {
                                     appendChild(
-                                        Text(it),
+                                        Link(destination = url).apply {
+                                            appendChild(Text(url))
+                                        },
                                     )
                                 }
                             },
                         )
-                    }.orEmpty()
+                    }
+                    listOf(FootnoteReference(index.toString(), index))
+                } else {
+                    listOf(
+                        Superscript(attributes = node.attributes().associate { it.key to it.value }).apply {
+                            appendChildren(extractInlineChildren(node, segmentHighlightsEnabled))
+                        },
+                    )
+                }
             }
-        }
 
-        else -> {
-            val children = extractInlineChildren(node, segmentHighlightsEnabled)
-            if (children.isNotEmpty()) {
-                children
-            } else {
-                node
-                    .text()
-                    .takeIf { it.isNotBlank() }
-                    ?.let {
-                        listOf(
-                            Text(it),
+            "kbd" -> {
+                listOf(KeyboardInput(node.text()))
+            }
+
+            "code" -> {
+                listOf(InlineCode(node.text()))
+            }
+
+            "a" -> {
+                val href = node.attr("href")
+                listOf(
+                    Link(
+                        destination = normalizeLinkDestination(href),
+                        title = node.attr("title").ifBlank { null },
+                        attributes = node.attributes().associate { it.key to it.value },
+                    ).apply {
+                        appendChildren(
+                            extractInlineChildren(node, segmentHighlightsEnabled).ifEmpty {
+                                listOf(
+                                    Text(node.text()),
+                                )
+                            },
                         )
-                    }.orEmpty()
+                    },
+                )
+            }
+
+            "br" -> {
+                listOf(HardLineBreak())
+            }
+
+            "img" -> {
+                val equation = node.extractEquationNode()
+                if (equation != null) {
+                    listOf(equation)
+                } else {
+                    extractImageUrl(node::attr)
+                        ?.let { url ->
+                            listOf(
+                                Image(
+                                    destination = url,
+                                    title = node.attr("title").ifBlank { null },
+                                    imageWidth = node.attr("width").toIntOrNull(),
+                                    imageHeight = node.attr("height").toIntOrNull(),
+                                    attributes = node.attributes().associate { it.key to it.value },
+                                ).apply {
+                                    node.attr("alt").takeIf { it.isNotBlank() }?.let {
+                                        appendChild(
+                                            Text(it),
+                                        )
+                                    }
+                                },
+                            )
+                        }.orEmpty()
+                }
+            }
+
+            else -> {
+                val children = extractInlineChildren(node, segmentHighlightsEnabled)
+                if (children.isNotEmpty()) {
+                    children
+                } else {
+                    node
+                        .text()
+                        .takeIf { it.isNotBlank() }
+                        ?.let {
+                            listOf(
+                                Text(it),
+                            )
+                        }.orEmpty()
+                }
             }
         }
     }
 
-    else -> emptyList()
+    else -> {
+        emptyList()
+    }
 }
 
 private fun normalizeLinkDestination(href: String): String =

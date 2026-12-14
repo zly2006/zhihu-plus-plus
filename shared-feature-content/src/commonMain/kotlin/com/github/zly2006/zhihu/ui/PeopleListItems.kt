@@ -259,13 +259,19 @@ internal fun FollowedTopicListItem(topic: FollowedTopic) {
 }
 
 private fun DataHolder.Column.webUrl(): String = when {
-    url.contains("/api/v4/columns/") ->
+    url.contains("/api/v4/columns/") -> {
         url
             .replace("http://", "https://")
             .replace("/api/v4/columns/", "/column/")
+    }
 
-    url.startsWith("http") && !url.contains("/api/") -> url.replace("http://", "https://")
-    else -> "https://www.zhihu.com/column/$id"
+    url.startsWith("http") && !url.contains("/api/") -> {
+        url.replace("http://", "https://")
+    }
+
+    else -> {
+        "https://www.zhihu.com/column/$id"
+    }
 }
 
 @Composable

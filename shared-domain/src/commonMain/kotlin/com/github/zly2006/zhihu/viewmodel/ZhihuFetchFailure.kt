@@ -23,6 +23,7 @@ import com.github.zly2006.zhihu.account.ZhihuLoginRequiredException
 import com.github.zly2006.zhihu.data.HttpFailureKind
 import com.github.zly2006.zhihu.data.HttpFailureRecord
 import com.github.zly2006.zhihu.data.classifyHttpFailure
+import com.github.zly2006.zhihu.data.forbiddenDisplayMessage
 import com.github.zly2006.zhihu.data.redactDiagnosticText
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.DisplayFailure
@@ -40,10 +41,22 @@ internal class PageFormatException(
 }
 
 internal fun zhihuFetchFailureText(error: Exception): () -> String = when (error) {
-    is PageFormatException -> error.displayMessage
-    is DisplayFailure -> error.displayMessage
-    is InvalidRefreshTokenException, is ZhihuIdentityApiException -> ({ redactDiagnosticText(error.message.orEmpty()) })
-    is ZhihuLoginRequiredException -> DomainStrings::loginRequired
+    is PageFormatException -> {
+        error.displayMessage
+    }
+
+    is DisplayFailure -> {
+        error.displayMessage
+    }
+
+    is InvalidRefreshTokenException, is ZhihuIdentityApiException -> {
+        ({ redactDiagnosticText(error.message.orEmpty()) })
+    }
+
+    is ZhihuLoginRequiredException -> {
+        DomainStrings::loginRequired
+    }
+
     is HttpStatusException -> {
         val status = error.status
         val failure = classifyHttpFailure(
@@ -62,21 +75,27 @@ internal fun zhihuFetchFailureText(error: Exception): () -> String = when (error
             error.bodyText,
         )
         val kind = failure.kind
+        val reason = failure.forbiddenDisplayMessage() ?: status.description
         val render = {
             when {
                 status == HttpStatusCode.NotFound -> DomainStrings.httpNotFound
                 kind == HttpFailureKind.SESSION_EXPIRED -> DomainStrings.sessionExpiredHttp(status.value)
                 kind == HttpFailureKind.HUMAN_VERIFICATION -> DomainStrings.verificationHttp(status.value)
                 kind == HttpFailureKind.LOGIN_REQUIRED -> DomainStrings.loginRequiredHttp(status.value)
-                else -> DomainStrings.httpFailed(status.value, status.description)
+                else -> DomainStrings.httpFailed(status.value, reason)
             }
         }
         render
     }
-    is SerializationException, is NoTransformationFoundException -> DomainStrings::invalidResponse
-    else ->
+
+    is SerializationException, is NoTransformationFoundException -> {
+        DomainStrings::invalidResponse
+    }
+
+    else -> {
         error.message
             ?.takeIf(String::isNotBlank)
             ?.let(::redactDiagnosticText)
             ?.let { detail -> { detail } } ?: DomainStrings::networkFailed
+    }
 }

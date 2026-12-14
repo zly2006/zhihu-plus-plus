@@ -84,7 +84,7 @@ internal fun SearchScreenLandingContent(
             onSelect = onSelect,
         )
     } else if (
-        showSearchHistory && searchHistoryItems.isNotEmpty() || showHotSearch && hotSearchItems.isNotEmpty()
+        (showSearchHistory && searchHistoryItems.isNotEmpty()) || (showHotSearch && hotSearchItems.isNotEmpty())
     ) {
         SearchScreenHistoryAndHotSearch(
             showSearchHistory = showSearchHistory,

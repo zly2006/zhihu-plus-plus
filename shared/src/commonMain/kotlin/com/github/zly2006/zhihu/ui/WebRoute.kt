@@ -140,24 +140,62 @@ private fun NavDestination.path(): String? {
             .param("focus", focus.takeIf { it.isNotEmpty() && this in linkableSettingsDestinations })
     }
     return when (this) {
-        is Article -> if (id > 0) "$type/$id" else null
-        is Question -> if (questionId > 0) "question/$questionId" else null
-        is Pin -> if (id > 0) "pin/$id" else null
-        is Person -> userTokenOrId.takeIf { it != Person.EMPTY_ID && personToken.matches(it) }?.let { "people/$it".param("section", peopleSections[jumpTo]) }
-        is Topic -> id.publicId()?.let { "topic/$it".param("section", section.takeIf(topicSections::contains)) }
-        is CollectionContent -> collectionId.publicId()?.let { "collection/$it" }
-        is Collections -> userToken.takeIf(personToken::matches)?.let { "people/$it/collections" }
-        is Search -> if (query.length <= 512 && query.none(Char::isISOControl) && (restrictedMemberHashId.isEmpty() || memberId.matches(restrictedMemberHashId))) {
-            "search".param("q", query).param("member", restrictedMemberHashId)
-        } else {
+        is Article -> {
+            if (id > 0) "$type/$id" else null
+        }
+
+        is Question -> {
+            if (questionId > 0) "question/$questionId" else null
+        }
+
+        is Pin -> {
+            if (id > 0) "pin/$id" else null
+        }
+
+        is Person -> {
+            userTokenOrId.takeIf { it != Person.EMPTY_ID && personToken.matches(it) }?.let { "people/$it".param("section", peopleSections[jumpTo]) }
+        }
+
+        is Topic -> {
+            id.publicId()?.let { "topic/$it".param("section", section.takeIf(topicSections::contains)) }
+        }
+
+        is CollectionContent -> {
+            collectionId.publicId()?.let { "collection/$it" }
+        }
+
+        is Collections -> {
+            userToken.takeIf(personToken::matches)?.let { "people/$it/collections" }
+        }
+
+        is Search -> {
+            if (query.length <= 512 && query.none(Char::isISOControl) && (restrictedMemberHashId.isEmpty() || memberId.matches(restrictedMemberHashId))) {
+                "search".param("q", query).param("member", restrictedMemberHashId)
+            } else {
+                null
+            }
+        }
+
+        is Notification.Entry -> {
+            if (MobileNotificationCategory.entries.any { it.entryName == entryName } || entryName == "invite") "notifications/entry/$entryName" else null
+        }
+
+        is WriteAnswerChooser -> {
+            if (defaultSelectedPage in 1..3) "write/answers".param("page", defaultSelectedPage.toString().takeUnless { it == "2" }) else null
+        }
+
+        is WriteAnswer -> {
+            if (questionId > 0) "write/answer/$questionId" else null
+        }
+
+        is WritePin -> {
+            publishTopicId.publicId()?.let { "write/pin/$it" }
+        }
+
+        // 私信、任意网页、内部交接和外部视频均没有可公开重建的页面地址。
+        else -> {
             null
         }
-        is Notification.Entry -> if (MobileNotificationCategory.entries.any { it.entryName == entryName } || entryName == "invite") "notifications/entry/$entryName" else null
-        is WriteAnswerChooser -> if (defaultSelectedPage in 1..3) "write/answers".param("page", defaultSelectedPage.toString().takeUnless { it == "2" }) else null
-        is WriteAnswer -> if (questionId > 0) "write/answer/$questionId" else null
-        is WritePin -> publishTopicId.publicId()?.let { "write/pin/$it" }
-        /** 私信、任意网页、内部交接和外部视频均没有可公开重建的页面地址。 */
-        else -> null
     }
 }
 
@@ -187,24 +225,65 @@ private class RoutePath(
             val focus = params.remove("focus")
             create(focus.orEmpty()).also { require(focus == null || it in linkableSettingsDestinations) }
         } ?: when {
-            name == "search" -> Search(params.remove("q").orEmpty(), params.remove("member").orEmpty())
-            name == "write/answers" -> WriteAnswerChooser(params.remove("page")?.toInt() ?: 2)
-            parent == "answer" -> Article(type = ArticleType.Answer, id = requireNotNull(id.publicId()))
-            parent == "article" -> Article(type = ArticleType.Article, id = requireNotNull(id.publicId()))
-            parent == "question" -> Question(requireNotNull(id.publicId()))
-            parent == "pin" -> Pin(requireNotNull(id.publicId()))
-            parent == "people" -> Person(
-                id.takeIf(memberId::matches) ?: Person.EMPTY_ID,
-                id,
-                jumpTo = params.remove("section")?.let { key -> peopleSections.entries.first { it.value == key }.key }.orEmpty(),
-            )
-            segments.size == 3 && segments.first() == "people" && id == "collections" -> Collections(segments[1])
-            parent == "collection" -> CollectionContent(id)
-            parent == "topic" -> Topic(id, section = params.remove("section")?.also { require(it in topicSections) }.orEmpty())
-            parent == "notifications/entry" -> Notification.Entry(id, "")
-            parent == "write/answer" -> WriteAnswer(requireNotNull(id.publicId()))
-            parent == "write/pin" -> WritePin(publishTopicId = requireNotNull(id.publicId()).toString())
-            else -> error("Unknown route")
+            name == "search" -> {
+                Search(params.remove("q").orEmpty(), params.remove("member").orEmpty())
+            }
+
+            name == "write/answers" -> {
+                WriteAnswerChooser(params.remove("page")?.toInt() ?: 2)
+            }
+
+            parent == "answer" -> {
+                Article(type = ArticleType.Answer, id = requireNotNull(id.publicId()))
+            }
+
+            parent == "article" -> {
+                Article(type = ArticleType.Article, id = requireNotNull(id.publicId()))
+            }
+
+            parent == "question" -> {
+                Question(requireNotNull(id.publicId()))
+            }
+
+            parent == "pin" -> {
+                Pin(requireNotNull(id.publicId()))
+            }
+
+            parent == "people" -> {
+                Person(
+                    id.takeIf(memberId::matches) ?: Person.EMPTY_ID,
+                    id,
+                    jumpTo = params.remove("section")?.let { key -> peopleSections.entries.first { it.value == key }.key }.orEmpty(),
+                )
+            }
+
+            segments.size == 3 && segments.first() == "people" && id == "collections" -> {
+                Collections(segments[1])
+            }
+
+            parent == "collection" -> {
+                CollectionContent(id)
+            }
+
+            parent == "topic" -> {
+                Topic(id, section = params.remove("section")?.also { require(it in topicSections) }.orEmpty())
+            }
+
+            parent == "notifications/entry" -> {
+                Notification.Entry(id, "")
+            }
+
+            parent == "write/answer" -> {
+                WriteAnswer(requireNotNull(id.publicId()))
+            }
+
+            parent == "write/pin" -> {
+                WritePin(publishTopicId = requireNotNull(id.publicId()).toString())
+            }
+
+            else -> {
+                error("Unknown route")
+            }
         }
         require(params.isEmpty() && page.path() != null)
         return page

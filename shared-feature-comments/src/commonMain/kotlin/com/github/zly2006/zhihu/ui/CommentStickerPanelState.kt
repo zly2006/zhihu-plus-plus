@@ -82,13 +82,17 @@ internal class CommentStickerPanelState(
         loadingEntry = entry
         try {
             when (entry) {
-                EmojiPanelEntry.Default -> Unit
-                EmojiPanelEntry.Favorites -> supervisorScope {
-                    // 推荐失败不应取消自己的收藏，也不能清空已经显示的收藏。
-                    val recommended = async { fetchRecommendedStickers(paginationEnvironment).stickers }
-                    collectedStickers = fetchCollectedStickers(paginationEnvironment).stickers
-                    recommendations = recommended.await()
+                EmojiPanelEntry.Default -> {}
+
+                EmojiPanelEntry.Favorites -> {
+                    supervisorScope {
+                        // 推荐失败不应取消自己的收藏，也不能清空已经显示的收藏。
+                        val recommended = async { fetchRecommendedStickers(paginationEnvironment).stickers }
+                        collectedStickers = fetchCollectedStickers(paginationEnvironment).stickers
+                        recommendations = recommended.await()
+                    }
                 }
+
                 is EmojiPanelEntry.Group -> {
                     val stickers = fetchGroupStickers(paginationEnvironment, entry.group.id)
                     if (stickers.isNotEmpty()) groups[entry.group.id] = stickers

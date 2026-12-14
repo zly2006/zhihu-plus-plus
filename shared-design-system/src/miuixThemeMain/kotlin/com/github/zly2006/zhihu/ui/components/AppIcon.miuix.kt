@@ -88,6 +88,7 @@ internal actual fun miuixAppIconVector(image: ImageVector): ImageVector {
         "AutoMirrored.Filled", "AutoMirrored.Outlined", "AutoMirrored.Rounded",
         "AutoMirrored.Sharp", "AutoMirrored.TwoTone",
         -> Unit
+
         else -> return image
     }
     val symbol = when (image.name.substringAfterLast('.')) {
@@ -177,23 +178,28 @@ internal actual fun miuixAppIconVector(image: ImageVector): ImageVector {
             )
             for (node in group) {
                 when (node) {
-                    is VectorGroup -> copyGroup(node)
-                    is VectorPath -> builder.addPath(
-                        pathData = node.pathData,
-                        pathFillType = node.pathFillType,
-                        name = node.name,
-                        fill = node.fill,
-                        fillAlpha = node.fillAlpha,
-                        stroke = node.stroke,
-                        strokeAlpha = node.strokeAlpha,
-                        strokeLineWidth = node.strokeLineWidth,
-                        strokeLineCap = node.strokeLineCap,
-                        strokeLineJoin = node.strokeLineJoin,
-                        strokeLineMiter = node.strokeLineMiter,
-                        trimPathStart = node.trimPathStart,
-                        trimPathEnd = node.trimPathEnd,
-                        trimPathOffset = node.trimPathOffset,
-                    )
+                    is VectorGroup -> {
+                        copyGroup(node)
+                    }
+
+                    is VectorPath -> {
+                        builder.addPath(
+                            pathData = node.pathData,
+                            pathFillType = node.pathFillType,
+                            name = node.name,
+                            fill = node.fill,
+                            fillAlpha = node.fillAlpha,
+                            stroke = node.stroke,
+                            strokeAlpha = node.strokeAlpha,
+                            strokeLineWidth = node.strokeLineWidth,
+                            strokeLineCap = node.strokeLineCap,
+                            strokeLineJoin = node.strokeLineJoin,
+                            strokeLineMiter = node.strokeLineMiter,
+                            trimPathStart = node.trimPathStart,
+                            trimPathEnd = node.trimPathEnd,
+                            trimPathOffset = node.trimPathOffset,
+                        )
+                    }
                 }
             }
             builder.clearGroup()

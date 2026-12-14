@@ -26,9 +26,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     id("zhihu.kmp-conventions")
-    id("zhihu.javafx")
     alias(libs.plugins.kotlin.plugin.compose)
-    alias(libs.plugins.kotlin.plugin.serialization)
     alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.compose)
     id("zhihu.formatting")
@@ -46,17 +44,12 @@ val prepareWasmEmojiDrawables =
 val generateWasmUiMetadata =
     tasks.register<Sync>("generateWasmUiMetadata") {
         val mapping = providers.fileContents(miscResources.file("emoji_mapping.json")).asText
-        val version = providers.gradleProperty("app.versionName")
         inputs.property("emojiMapping", mapping)
-        inputs.property("appVersion", version)
         filteringCharset = "UTF-8"
         from(layout.projectDirectory.file("src/wasmJsMain/templates/WasmUiMetadata.kt.template")) {
             eachFile {
                 name = name.removeSuffix(".template")
-                expand(
-                    "emojiMapping" to JsonOutput.toJson(mapping.get()).replace("$", "\\$"),
-                    "appVersion" to JsonOutput.toJson(version.get()).replace("$", "\\$"),
-                )
+                expand("emojiMapping" to JsonOutput.toJson(mapping.get()).replace("$", "\\$"))
             }
         }
         into(layout.buildDirectory.dir("generated/wasmUiMetadata"))
@@ -90,7 +83,7 @@ kotlin {
         }
         commonMain.dependencies {
             api(project(":shared-ui-components"))
-            api(project(":shared-reading"))
+            implementation(project(":shared-reading"))
             implementation(project(":shared-runtime"))
             implementation(libs.jb.compose.runtime)
             implementation(libs.jb.compose.foundation)
@@ -102,49 +95,27 @@ kotlin {
             implementation(libs.coil.network.core)
             implementation(libs.jetbrains.lifecycle.runtime.compose)
             implementation(libs.jetbrains.lifecycle.viewmodel.compose)
-            implementation(libs.androidx.navigationevent.compose)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.serialization.kotlinx.json)
             implementation(libs.ksoup)
             implementation(libs.markdown.renderer)
-            implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.io.core)
             implementation(libs.kotlinx.serialization.json)
-        }
-        commonTest.dependencies {
-            implementation(kotlin("test"))
-            implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
         }
         androidMain {
             dependsOn(jvmAndAndroidMain)
             configureAndroidVariant()
             dependencies {
-                implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.core.ktx)
-                implementation(libs.androidx.lifecycle.livedata.ktx)
-                implementation(libs.androidx.webkit)
-                implementation(libs.zxing.core)
                 implementation(libs.coil.gif)
                 implementation(libs.coil.network.ktor3.android)
-                implementation(libs.ktor.client.android)
             }
         }
         jvmMain {
             dependsOn(jvmAndAndroidMain)
         }
         jvmMain.dependencies {
-            implementation(libs.jb.ui.backhandler.desktop)
-            implementation(libs.navigationevent)
             implementation(libs.coil.network.ktor3)
-            implementation(libs.zxing.core)
-            implementation(libs.ktor.client.cio)
-            implementation(libs.kotlinx.coroutines.swing)
-        }
-        findByName("macosMain")?.dependencies {
-            implementation(libs.ktor.client.darwin)
         }
     }
 }
@@ -153,13 +124,8 @@ compose.resources {
     customDirectory(kotlin.run { sourceSets.wasmJsMain.name }, prepareWasmEmojiDrawables.flatMap { it.destinationDirectory })
 }
 
-// 打包应用不依赖源码目录，所需资源必须进入类路径。
+// 打包应用不依赖源码目录，表情资源必须进入类路径。
 tasks.named<ProcessResources>("jvmProcessResources") {
-    val appVersionName = providers.gradleProperty("app.versionName")
-    inputs.property("appVersionName", appVersionName)
-    filesMatching("zhihu-version.txt") {
-        expand("appVersionName" to appVersionName.get())
-    }
     from(rootProject.file("misc")) {
         include("emoji_mapping.json", "emojis/*.png")
         into("misc")

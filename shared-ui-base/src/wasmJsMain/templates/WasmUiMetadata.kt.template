@@ -19,5 +19,4 @@ package com.github.zly2006.zhihu.ui
 
 import kotlinx.serialization.json.Json
 
-internal const val webAppVersion: String = ${appVersion}
 internal val webEmojiFiles = Json.decodeFromString<Map<String, String>>(${emojiMapping})

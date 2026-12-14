@@ -177,7 +177,7 @@ fun DailyScreen(
     AccountLaunchedEffect(showDatePicker, pendingDateSelection) {
         if (showDatePicker) return@AccountLaunchedEffect
         val selectedDate = pendingDateSelection ?: return@AccountLaunchedEffect
-        /** 平台日期弹窗关闭后等一帧归还焦点与测量，再替换页面。 */
+        // 平台日期弹窗关闭后等一帧归还焦点与测量，再替换页面。
         withFrameNanos { }
         viewModel.loadDate(httpClient, selectedDate)
         if (viewModel.error == null) listState.scrollToItem(0)
@@ -420,7 +420,7 @@ fun DailyScreen(
                                         )
                                     }
                                 }
-                                /** 分页阈值与可见日期定位依赖每日一个 lazy item。 */
+                                // 分页阈值与可见日期定位依赖每日一个 lazy item。
                                 item(key = "group_${section.date}") {
                                     Column {
                                         section.stories.forEach { story ->

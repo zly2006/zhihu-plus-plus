@@ -82,6 +82,9 @@ Invoke-Checked (Join-Path $JavaHome 'bin\jmod.exe') @('extract', '--dir', $jdkRe
 [xml]$main = [IO.File]::ReadAllText((Join-Path $jdkResources 'classes\jdk\jpackage\internal\resources\main.wxs'))
 $ns = [Xml.XmlNamespaceManager]::new($main.NameTable)
 $ns.AddNamespace('w', 'http://schemas.microsoft.com/wix/2006/wi')
+$media = $main.SelectSingleNode('/w:Wix/w:Product/w:Media[@Cabinet]', $ns)
+if (!$media) { throw 'Unsupported jpackage WiX template: missing cabinet media.' }
+$media.SetAttribute('CompressionLevel', 'high')
 $features = @($main.SelectNodes('/w:Wix/w:Product/w:Feature[@Id="DefaultFeature"]', $ns))
 if ($features.Count -ne 1) { throw 'Unsupported jpackage WiX template: expected one DefaultFeature.' }
 $fragmentPath = Join-Path $root 'desktopApp\native-notifications-portable\PortableNotifications.wxi'

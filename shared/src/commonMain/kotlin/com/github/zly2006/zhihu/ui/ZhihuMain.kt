@@ -87,6 +87,8 @@ import com.github.zly2006.zhihu.ui.components.resolvePageTransitionPreset
 import com.github.zly2006.zhihu.ui.navigation.AppNavDisplay
 import com.github.zly2006.zhihu.ui.navigation.AppNavHost
 import com.github.zly2006.zhihu.ui.navigation.LocalAppNavEntry
+import com.github.zly2006.zhihu.ui.navigation.LocalNavEntryOverlayStack
+import com.github.zly2006.zhihu.ui.navigation.NavEntryOverlayStack
 import com.github.zly2006.zhihu.ui.navigation.rememberAppNavHost
 import com.github.zly2006.zhihu.ui.state.AccountViewModelStoreProvider
 import com.github.zly2006.zhihu.ui.subscreens.APP_BLUR_PREFERENCE_KEY
@@ -145,11 +147,6 @@ fun ZhihuMain(
     val pageTransition by rememberObservedSetting(settings, PAGE_TRANSITION_PREFERENCE_KEY) {
         resolvePageTransitionPreset(getString(PAGE_TRANSITION_PREFERENCE_KEY, DEFAULT_PAGE_TRANSITION_PRESET))
     }
-    val swipeBack = if (predictiveBackEnabled) {
-        appNavSwipeDismiss(layoutDirection == LayoutDirection.Rtl)
-    } else {
-        NavSwipeDirection.None
-    }
     val navTransition = appNavTransition(pageTransition, enabled = predictiveBackEnabled)
     val navEffects = navDisplayEffects(pageTransition == "aosp" && predictiveBackEnabled).let { effects ->
         if (predictiveBackEnabled) effects else effects.copy(enableCornerClip = false, dimAmount = 0f)
@@ -189,8 +186,16 @@ fun ZhihuMain(
         panes.showDetailStackListDetail -> stacks.detailListEntry?.id
         else -> null
     }
+    val overlayStack = remember { NavEntryOverlayStack() }
+    val overlayEntry = overlayStack.topEntryId(refreshPrimaryEntry, refreshSecondaryEntry)
+    val swipeBack = if (predictiveBackEnabled && overlayEntry == null) {
+        appNavSwipeDismiss(layoutDirection == LayoutDirection.Rtl)
+    } else {
+        NavSwipeDirection.None
+    }
     BindRefreshShortcutPanes(refreshPrimaryEntry, refreshSecondaryEntry) {
-        navHost.topEntryId == stacks.currentEntryId &&
+        overlayEntry == null &&
+            navHost.topEntryId == stacks.currentEntryId &&
             detailHost.topEntryId == detailEntryId &&
             paneState.detailOwnerEntryId == stacks.detailOwnerEntryId &&
             overlayBlurController.openedOverlayCount == 0 &&
@@ -200,14 +205,16 @@ fun ZhihuMain(
         maxLifecycle = if (panes.mainPaneVisible) Lifecycle.State.RESUMED else Lifecycle.State.CREATED,
     )
 
-    /** 两栏同时可见时只让较晚打开的一栏接收返回，详情栏只剩占位页时仍由主栈处理。 */
-    val detailPaneTakesBack = panes.detailPaneVisible && panes.hasOpenSecondaryDetail && panes.detailPaneHandlesBack
+    /** 先处理可见的最上层面板，再按两栏页面的打开顺序返回。 */
+    val detailPaneTakesBack = panes.detailPaneVisible &&
+        panes.hasOpenSecondaryDetail &&
+        (overlayEntry?.let(detailHost::containsEntry) ?: panes.detailPaneHandlesBack)
     val mainPaneDispatcherOwner = rememberNavigationEventDispatcherOwner(
         enabled = panes.mainPaneVisible && !detailPaneTakesBack,
         parent = LocalNavigationEventDispatcherOwner.current,
     )
     LaunchedEffect(stacks.currentEntryId, stacks.detailOwnerEntryId, detailEntryId) {
-        /** 主栈退掉打开详情的页面后，详情栈只退到仍有来源的那一层。 */
+        // 主栈退掉打开详情的页面后，详情栈只退到仍有来源的那一层。
         while (paneState.detailOwnerEntryId?.let(navHost::containsEntry) == false && detailHost.back()) { }
         paneState.pruneDetailOwners()
     }
@@ -275,17 +282,24 @@ fun ZhihuMain(
                 override fun openUri(uri: String) {
                     val destination = resolveNavigationUrl(uri)
                     when {
-                        destination != null -> onNavigate(destination)
+                        destination != null -> {
+                            onNavigate(destination)
+                        }
+
                         isSystemContactUri(uri) -> {
                             runCatching { platformUriHandler.openUri(uri) }
                                 .onFailure { messages.showShortMessage(AppStrings.linkNoApp) }
                         }
-                        else -> messages.showShortMessage(AppStrings.unsupportedLink)
+
+                        else -> {
+                            messages.showShortMessage(AppStrings.unsupportedLink)
+                        }
                     }
                 }
             }
         },
         LocalAppOverlayBlurController provides overlayBlurController,
+        LocalNavEntryOverlayStack provides overlayStack,
         LocalAppGlassEnabled provides appBlurEnabled,
         LocalReadingPlayerBottomBarHeightReaders provides readingUi.bottomBarHeightReaders,
         LocalReadingPlayerOverlayPadding providesComputed {
@@ -402,7 +416,7 @@ fun ZhihuMain(
 
                 if (panes.showListDetail || panes.showDetailPane || panes.showMainStackListDetail || panes.hasMainReadingListContext || panes.hasOpenSecondaryDetail || stacks.detailTop == null) {
                     paneStateHolder.SaveableStateProvider("detail") {
-                        /** 隐藏时保存导航子树，独立窗口随所属页面暂停；改宽只调整原宿主布局。 */
+                        // 隐藏时保存导航子树，独立窗口随所属页面暂停；改宽只调整原宿主布局。
                         Box(if (panes.showListDetail || panes.showDetailPane || panes.showMainStackListDetail || panes.hasMainReadingListContext) Modifier.fillMaxSize() else Modifier.size(0.dp)) {
                             if (!panes.showMainStackListDetail || panes.hasOpenSecondaryDetail) {
                                 ZhihuMainDetailPane(
@@ -415,20 +429,32 @@ fun ZhihuMain(
                                     detailPaneWidth = detailPaneWidth,
                                     detailPaneStart = detailPaneStart,
                                     modifier = when {
-                                        panes.showDetailStackListDetail -> Modifier.fillMaxSize()
-                                        panes.showMainReadingListContext ->
+                                        panes.showDetailStackListDetail -> {
+                                            Modifier.fillMaxSize()
+                                        }
+
+                                        panes.showMainReadingListContext -> {
                                             Modifier
                                                 .align(Alignment.CenterStart)
                                                 .width(listPaneWidth)
                                                 .fillMaxHeight()
                                                 .testTag("list_pane")
-                                        panes.hasMainReadingListContext -> Modifier.fillMaxSize().testTag("list_pane")
-                                        panes.showListDetail ->
+                                        }
+
+                                        panes.hasMainReadingListContext -> {
+                                            Modifier.fillMaxSize().testTag("list_pane")
+                                        }
+
+                                        panes.showListDetail -> {
                                             Modifier
                                                 .align(Alignment.CenterEnd)
                                                 .width(detailPaneWidth)
                                                 .fillMaxHeight()
-                                        else -> Modifier.fillMaxSize()
+                                        }
+
+                                        else -> {
+                                            Modifier.fillMaxSize()
+                                        }
                                     },
                                     detailHost = detailHost,
                                     navigator = Navigator(
@@ -448,7 +474,7 @@ fun ZhihuMain(
                     }
                 }
 
-                /** 与两栏同级且后绘制，使拖拽层先命中并向下共享输入；浮动栏仍在它之上。 */
+                // 与两栏同级且后绘制，使拖拽层先命中并向下共享输入；浮动栏仍在它之上。
                 if (currentDestination != Login && panes.hasSplitPanes) {
                     ZhihuMainPaneDivider(
                         modifier = Modifier.align(Alignment.CenterStart).offset(x = listPaneWidth),
@@ -462,10 +488,17 @@ fun ZhihuMain(
 
                 if (readingPlayer != null) {
                     val playerPane = when {
-                        panes.showListDetail && !panes.showDetailPane -> Modifier.align(Alignment.CenterStart).width(listPaneWidth)
-                        currentDestination != Login && panes.hasSplitPanes ->
+                        panes.showListDetail && !panes.showDetailPane -> {
+                            Modifier.align(Alignment.CenterStart).width(listPaneWidth)
+                        }
+
+                        currentDestination != Login && panes.hasSplitPanes -> {
                             Modifier.align(Alignment.CenterEnd).width(detailPaneWidth)
-                        else -> Modifier.fillMaxWidth()
+                        }
+
+                        else -> {
+                            Modifier.fillMaxWidth()
+                        }
                     }
                     Box(playerPane.fillMaxHeight()) {
                         ZhihuMainReadingPlayerBar(

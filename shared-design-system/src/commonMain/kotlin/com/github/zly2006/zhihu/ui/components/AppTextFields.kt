@@ -227,7 +227,7 @@ fun AppSearchField(
             decorator = { innerTextField ->
                 with(decorator) {
                     Decoration {
-                        /** Skia 单行字形需要完整的最小高度，不能仅增高外层顶栏。 */
+                        // Skia 单行字形需要完整的最小高度，不能仅增高外层顶栏。
                         Box(Modifier.heightIn(min = textHeight), propagateMinConstraints = true) { innerTextField() }
                     }
                 }

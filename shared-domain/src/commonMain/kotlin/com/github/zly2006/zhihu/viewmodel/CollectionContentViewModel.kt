@@ -346,18 +346,37 @@ data class CollectionHtmlExportDialogState(
         }
     val resultMessage: String?
         get() = when (phase) {
-            CollectionExportPhase.Empty -> DomainStrings.exportEmptyHint
-            CollectionExportPhase.Failed -> failure?.message ?: DomainStrings.unknownError
-            CollectionExportPhase.Complete -> when (val delivered = delivery) {
-                is ArticleExportResult.Completed -> "${DomainStrings.exportTotals(successCount, skippedCount, failedCount)}\n${delivered.completionMessage}"
-                ArticleExportResult.Cancelled -> null
-                null -> if (zipFilePath != null) {
-                    DomainStrings.exportTotals(successCount, skippedCount, failedCount)
-                } else {
-                    DomainStrings.exportNoArticles(skippedCount, failedCount)
+            CollectionExportPhase.Empty -> {
+                DomainStrings.exportEmptyHint
+            }
+
+            CollectionExportPhase.Failed -> {
+                failure?.message ?: DomainStrings.unknownError
+            }
+
+            CollectionExportPhase.Complete -> {
+                when (val delivered = delivery) {
+                    is ArticleExportResult.Completed -> {
+                        "${DomainStrings.exportTotals(successCount, skippedCount, failedCount)}\n${delivered.completionMessage}"
+                    }
+
+                    ArticleExportResult.Cancelled -> {
+                        null
+                    }
+
+                    null -> {
+                        if (zipFilePath != null) {
+                            DomainStrings.exportTotals(successCount, skippedCount, failedCount)
+                        } else {
+                            DomainStrings.exportNoArticles(skippedCount, failedCount)
+                        }
+                    }
                 }
             }
-            else -> null
+
+            else -> {
+                null
+            }
         }
     val progress: Float
         get() = if (totalCount <= 0) 0f else (processedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f)

@@ -39,7 +39,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import com.github.zly2006.zhihu.util.ProvideContentColorTextStyle
 
 /** 隐藏项缩小时连同前置间距收缩，避免折叠后留空。 */
 @Composable

@@ -225,7 +225,7 @@ class PhoneLoginState internal constructor(
 
     internal suspend fun clearVerificationOnPhoneChanges() {
         snapshotFlow { phoneNumber.text.toString() }.drop(1).collect {
-            /** 同一帧若已为新号码发起请求，不再清它的验证码或结果。 */
+            // 同一帧若已为新号码发起请求，不再清它的验证码或结果。
             if (currentRequestPhone == null) invalidateDigits()
         }
     }
@@ -284,6 +284,7 @@ class PhoneLoginState internal constructor(
                 captchaInput.undoState.clearHistory()
                 resendSeconds = RESEND_COOLDOWN_SECONDS
             }
+
             is ZhihuPhoneDigitsResult.CaptchaRequired -> {
                 needsCaptcha = true
                 captchaImageBase64 = result.imageBase64
@@ -464,7 +465,7 @@ class PhoneLoginState internal constructor(
                         fetchedDeviceCookie = cookies["d_c0"]?.takeIf(String::isNotBlank)
                     }
             } finally {
-                /** 移动访客初始化携带网页 d_c0 会返回 500；该凭据只在登录时合并。 */
+                // 移动访客初始化携带网页 d_c0 会返回 500；该凭据只在登录时合并。
                 cookies.clear()
                 cookies.putAll(mobileCookies)
             }

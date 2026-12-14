@@ -196,6 +196,7 @@ dependencies {
     implementation(project(":shared-ui-components"))
     implementation(project(":shared-ui-base"))
     implementation(project(":shared-reading"))
+    implementation(project(":shared-updater"))
     implementation(project(":shared-feature-settings"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.ktor.client.core.jvm)

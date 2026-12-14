@@ -38,9 +38,3 @@ actual val platformSemanticRuntimeGeneration: StateFlow<Long>
 actual val isJvm: Boolean = false
 
 actual val isNative: Boolean = true
-
-actual val isArticleHtmlExportSupported: Boolean = true
-
-actual val isArticleImageExportSupported: Boolean = true
-
-actual val isArticlePdfExportSupported: Boolean = true

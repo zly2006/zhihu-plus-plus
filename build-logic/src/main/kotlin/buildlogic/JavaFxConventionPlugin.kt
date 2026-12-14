@@ -75,6 +75,10 @@ class JavaFxConventionPlugin : Plugin<Project> {
             }
         }
         project.plugins.withId("org.jetbrains.kotlin.multiplatform") {
+            // 编译时使用 JavaFX 的 WebEngine 类型；JDK 25 运行时已含同名模块，不重复打包。
+            val jsObject = project.dependencies.variantOf(versions.findLibrary("openjfx-jsobject").get()) { variant ->
+                variant.classifier(platform.get())
+            }
             project.extensions.configure(KotlinMultiplatformExtension::class.java) { kotlin ->
                 kotlin.sourceSets.configureEach { sourceSet ->
                     val configuration = when (sourceSet.name) {
@@ -83,6 +87,7 @@ class JavaFxConventionPlugin : Plugin<Project> {
                         else -> return@configureEach
                     }
                     modules.forEach { project.dependencies.add(configuration, it) }
+                    if (sourceSet.name == "jvmMain") project.dependencies.add(configuration, jsObject)
                 }
             }
         }

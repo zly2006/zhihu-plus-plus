@@ -20,7 +20,6 @@ package com.github.zly2006.zhihu.platform
 import android.content.Context
 import androidx.core.content.edit
 import com.github.zly2006.zhihu.data.currentAndroidApplicationContext
-import com.github.zly2006.zhihu.ui.PREFERENCE_NAME
 import com.github.zly2006.zhihu.viewmodel.filter.KeywordSemanticMatcher
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordSemanticMatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,16 +35,6 @@ actual val isJvm: Boolean = false
 
 actual val isNative: Boolean = false
 
-actual val isArticleHtmlExportSupported: Boolean = true
-
-actual val isArticleImageExportSupported: Boolean = true
-
-actual val isArticlePdfExportSupported: Boolean = true
-
-actual val isPageTurnSupported: Boolean = true
-
-actual val isAnswerSwipeSupported: Boolean = true
-
 actual val defaultAnswerSwitchMode: String = "vertical"
 
 actual fun platformSettingsStore(): SettingsStore = androidSettingsStore(currentAndroidApplicationContext())
@@ -56,6 +45,8 @@ actual val platformKeywordSemanticMatcher: KeywordSemanticMatcher?
     get() = if (isBlocklistNlpSupported) androidKeywordSemanticMatcher else null
 
 actual val platformSemanticRuntimeGeneration: StateFlow<Long> = MutableStateFlow(0L).asStateFlow()
+
+private const val PREFERENCE_NAME = "com.github.zly2006.zhihu_preferences"
 
 fun androidSettingsStore(context: Context): SettingsStore {
     val preferences = context.applicationContext.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)

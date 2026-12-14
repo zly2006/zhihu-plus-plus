@@ -51,14 +51,25 @@ internal class FeedDiagnostics {
     fun snapshot(): String = entries.joinToString(separator = ",", prefix = "[", postfix = "]") { it.first }
 
     private fun JsonElement.redacted(): JsonElement = when (this) {
-        JsonNull -> this
-        is JsonArray -> JsonArray(map { it.redacted() })
-        is JsonObject -> JsonObject(
-            mapValues { (key, value) ->
-                if (isSensitiveRequestHeader(key) || key.lowercase() in PRIVATE_FIELDS) JsonPrimitive("已隐藏") else value.redacted()
-            },
-        )
-        is JsonPrimitive -> if (isString) JsonPrimitive(redactDiagnosticText(content)) else this
+        JsonNull -> {
+            this
+        }
+
+        is JsonArray -> {
+            JsonArray(map { it.redacted() })
+        }
+
+        is JsonObject -> {
+            JsonObject(
+                mapValues { (key, value) ->
+                    if (isSensitiveRequestHeader(key) || key.lowercase() in PRIVATE_FIELDS) JsonPrimitive("已隐藏") else value.redacted()
+                },
+            )
+        }
+
+        is JsonPrimitive -> {
+            if (isString) JsonPrimitive(redactDiagnosticText(content)) else this
+        }
     }
 
     private companion object {

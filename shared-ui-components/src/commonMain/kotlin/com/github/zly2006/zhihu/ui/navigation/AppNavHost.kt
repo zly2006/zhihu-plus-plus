@@ -88,14 +88,24 @@ class AppNavHost internal constructor(
             if (backStack.firstOrNull() == route) popToRoot()
             return
         }
+        entries.add(newEntry(route))
+    }
+
+    /** 同栈分栏的来源页不一定在栈顶，替换它时保留上方详情的访问实例。 */
+    fun replace(entry: AppNavEntry, route: NavDestination): AppNavEntry? {
+        val index = entries.indexOf(entry)
+        if (index <= 0) return null
+        return newEntry(route).also { entries[index] = it }
+    }
+
+    private fun newEntry(route: NavDestination): AppNavEntry {
+        require(route != MainTabs && route != EmptyDetail)
         val id = Random.nextLong().toString(16) + Random.nextLong().toString(16)
-        entries.add(
-            when (route) {
-                is Article -> AppNavEntry.Reading(id, route)
-                is Search -> AppNavEntry.Searching(id, route)
-                else -> AppNavEntry.Page(id, route)
-            },
-        )
+        return when (route) {
+            is Article -> AppNavEntry.Reading(id, route)
+            is Search -> AppNavEntry.Searching(id, route)
+            else -> AppNavEntry.Page(id, route)
+        }
     }
 
     /** 浏览器前进恢复已有访问身份，不重建同业务目标的另一条记录。 */

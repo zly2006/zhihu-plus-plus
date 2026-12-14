@@ -173,7 +173,7 @@ class ZhihuMainTabsState internal constructor(
         val previous = if (usesBrowserHistory) visited.getOrNull(visited.lastIndex - 1) else null
         val page = pages.indexOfFirst { it.bottomDestination == previous }.takeIf { it >= 0 } ?: backRootPage(usesBrowserHistory)
         val target = pages[page].bottomDestination
-        /** 同步占用返回目标至停稳，连按不能在动画协程启动前再消费一层。 */
+        // 同步占用返回目标至停稳，连按不能在动画协程启动前再消费一层。
         backTarget = target
         visited = if (previous == target) visited.dropLast(1) else listOf(target)
         coroutineScope.launch {

@@ -118,44 +118,51 @@ internal fun CommentScreenEmojiPanel(
             }
         } else {
             when (val entry = panel.emojiEntry) {
-                EmojiPanelEntry.Default -> DefaultCommentEmojiGrid(
-                    emojis = commentEmojis,
-                    emojiInlineContent = emojiInlineContent,
-                    onEmojiClick = { emoji ->
-                        onEmojiClick(emoji.placeholder)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                )
+                EmojiPanelEntry.Default -> {
+                    DefaultCommentEmojiGrid(
+                        emojis = commentEmojis,
+                        emojiInlineContent = emojiInlineContent,
+                        onEmojiClick = { emoji ->
+                            onEmojiClick(emoji.placeholder)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                }
 
-                EmojiPanelEntry.Favorites -> FavoritesStickerPanel(
-                    collected = panel.collectedStickers,
-                    recommended = panel.recommendedStickers,
-                    isUploading = panel.isUploadingSticker,
-                    onUpload = onUpload,
-                    onCollectedClick = { sticker ->
-                        onStickerClick(sticker)
-                    },
-                    onCollectedLongClick = panel::removeCollectedSticker,
-                    onRecommendedClick = { sticker ->
-                        onStickerClick(sticker)
-                    },
-                    onRecommendedLongClick = panel::collectSticker,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                )
-                is EmojiPanelEntry.Group -> StickerGrid(
-                    stickers = panel.groupStickers,
-                    showTitles = true,
-                    onClick = { sticker ->
-                        onStickerClick(sticker)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                )
+                EmojiPanelEntry.Favorites -> {
+                    FavoritesStickerPanel(
+                        collected = panel.collectedStickers,
+                        recommended = panel.recommendedStickers,
+                        isUploading = panel.isUploadingSticker,
+                        onUpload = onUpload,
+                        onCollectedClick = { sticker ->
+                            onStickerClick(sticker)
+                        },
+                        onCollectedLongClick = panel::removeCollectedSticker,
+                        onRecommendedClick = { sticker ->
+                            onStickerClick(sticker)
+                        },
+                        onRecommendedLongClick = panel::collectSticker,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                }
+
+                is EmojiPanelEntry.Group -> {
+                    StickerGrid(
+                        stickers = panel.groupStickers,
+                        showTitles = true,
+                        onClick = { sticker ->
+                            onStickerClick(sticker)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                }
             }
         }
     }

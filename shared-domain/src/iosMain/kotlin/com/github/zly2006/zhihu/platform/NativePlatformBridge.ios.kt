@@ -28,10 +28,6 @@ actual val nativeIsDesktop: Boolean = false
 
 actual val platformName: String = "iOS"
 
-actual val isPageTurnSupported: Boolean = true
-
-actual val isAnswerSwipeSupported: Boolean = true
-
 actual val defaultAnswerSwitchMode: String = "vertical"
 
 @OptIn(ExperimentalForeignApi::class)

@@ -131,7 +131,9 @@ private fun MarkdownNode.appendMarkdownBlock(
             out.append("\n")
         }
 
-        is ThematicBreak -> out.append("---\n\n")
+        is ThematicBreak -> {
+            out.append("---\n\n")
+        }
 
         is MathBlock -> {
             val tex = literal.trim()
@@ -186,18 +188,54 @@ private fun ListItem.appendMarkdownListItem(out: StringBuilder) {
 
 private fun MarkdownNode.appendMarkdownInline(out: StringBuilder) {
     when (this) {
-        is Text -> out.append(literal)
-        is StrongEmphasis -> out.append("**").also { children.forEach { it.appendMarkdownInline(out) } }.append("**")
-        is Emphasis -> out.append("*").also { children.forEach { it.appendMarkdownInline(out) } }.append("*")
-        is Strikethrough -> out.append("~~").also { children.forEach { it.appendMarkdownInline(out) } }.append("~~")
-        is Highlight -> children.forEach { it.appendMarkdownInline(out) }
-        is Subscript -> out.append("<sub>").also { children.forEach { it.appendMarkdownInline(out) } }.append("</sub>")
-        is Superscript -> out.append("<sup>").also { children.forEach { it.appendMarkdownInline(out) } }.append("</sup>")
-        is InlineCode -> out.append("`").append(literal).append("`")
-        is KeyboardInput -> out.append("<kbd>").append(literal).append("</kbd>")
-        is HardLineBreak -> out.append("\n")
-        is InlineMath -> out.append("$").append(literal.trim()).append("$")
-        is FootnoteReference -> out.append("[^").append(index).append("]")
+        is Text -> {
+            out.append(literal)
+        }
+
+        is StrongEmphasis -> {
+            out.append("**").also { children.forEach { it.appendMarkdownInline(out) } }.append("**")
+        }
+
+        is Emphasis -> {
+            out.append("*").also { children.forEach { it.appendMarkdownInline(out) } }.append("*")
+        }
+
+        is Strikethrough -> {
+            out.append("~~").also { children.forEach { it.appendMarkdownInline(out) } }.append("~~")
+        }
+
+        is Highlight -> {
+            children.forEach { it.appendMarkdownInline(out) }
+        }
+
+        is Subscript -> {
+            out.append("<sub>").also { children.forEach { it.appendMarkdownInline(out) } }.append("</sub>")
+        }
+
+        is Superscript -> {
+            out.append("<sup>").also { children.forEach { it.appendMarkdownInline(out) } }.append("</sup>")
+        }
+
+        is InlineCode -> {
+            out.append("`").append(literal).append("`")
+        }
+
+        is KeyboardInput -> {
+            out.append("<kbd>").append(literal).append("</kbd>")
+        }
+
+        is HardLineBreak -> {
+            out.append("\n")
+        }
+
+        is InlineMath -> {
+            out.append("$").append(literal.trim()).append("$")
+        }
+
+        is FootnoteReference -> {
+            out.append("[^").append(index).append("]")
+        }
+
         is Link -> {
             val text = buildString { children.forEach { it.appendMarkdownInline(this) } }.ifBlank { destination }
             out
@@ -218,7 +256,9 @@ private fun MarkdownNode.appendMarkdownInline(out: StringBuilder) {
                 .append(")")
         }
 
-        else -> if (this is ContainerNode) children.forEach { it.appendMarkdownInline(out) }
+        else -> {
+            if (this is ContainerNode) children.forEach { it.appendMarkdownInline(out) }
+        }
     }
 }
 

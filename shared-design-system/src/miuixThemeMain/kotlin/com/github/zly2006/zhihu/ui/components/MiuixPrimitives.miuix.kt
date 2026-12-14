@@ -172,7 +172,7 @@ internal actual object MiuixPrimitives {
         dismissAction: () -> Unit,
         destructive: Boolean,
     ) {
-        /** 确认窗必须盖住当前 Sheet，不能投递到下层 Scaffold。 */
+        // 确认窗必须盖住当前 Sheet，不能投递到下层 Scaffold。
         WindowDialog(
             show = true,
             modifier = modifier,

@@ -113,9 +113,6 @@ actual fun decodePhoneLoginCaptchaImage(content: String) = runCatching {
 }.getOrNull()
 
 @Composable
-actual fun QrLoginPane() = AccountQrLoginPane()
-
-@Composable
 actual fun WebLoginPane() {
     val store = rememberZhihuAccountStore()
     val owner = store.client

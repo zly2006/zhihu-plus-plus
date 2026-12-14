@@ -143,12 +143,21 @@ internal fun rememberBottomBarAvoidingBringIntoViewSpec(
                 val effectiveContainerTop = topInset.coerceAtMost(effectiveContainerSize)
                 val trailingEdge = offset + size
                 return when {
-                    offset >= effectiveContainerTop && trailingEdge <= effectiveContainerSize -> 0f
-                    offset < effectiveContainerTop && trailingEdge > effectiveContainerSize -> 0f
+                    offset >= effectiveContainerTop && trailingEdge <= effectiveContainerSize -> {
+                        0f
+                    }
+
+                    offset < effectiveContainerTop && trailingEdge > effectiveContainerSize -> {
+                        0f
+                    }
+
                     abs(offset - effectiveContainerTop) < abs(trailingEdge - effectiveContainerSize) -> {
                         offset - effectiveContainerTop
                     }
-                    else -> trailingEdge - effectiveContainerSize
+
+                    else -> {
+                        trailingEdge - effectiveContainerSize
+                    }
                 }
             }
         }

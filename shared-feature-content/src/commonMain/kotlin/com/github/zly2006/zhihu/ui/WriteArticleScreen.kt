@@ -128,7 +128,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
 
     fun persistDraft() = localDraft.save(currentDraft())
 
-    /** 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。 */
+    // 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。
     DisposableEffect(draftKey, accountClient) {
         onDispose { persistDraft() }
     }
@@ -168,7 +168,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
                 }
                 currentCoroutineContext().ensureActive()
                 if (account.client !== accountClient) return@withLock
-                /** 草稿结果回写到发布之间仍持有原账号操作范围，避免关联身份切换插入。 */
+                // 草稿结果回写到发布之间仍持有原账号操作范围，避免关联身份切换插入。
                 accountClient.withAuthenticatedClient { _, _ ->
                     val currentId = articleId
                     if (account.isBrowserPlatform && currentId == null) {
@@ -205,7 +205,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
             } catch (error: Exception) {
                 if (account.client !== accountClient) return@withLock
                 if (account.isBrowserPlatform && articleId == null) {
-                    if (error is BrowserBusinessRequestRejected || error is HttpStatusException && error.status.value in 400..499) {
+                    if (error is BrowserBusinessRequestRejected || (error is HttpStatusException && error.status.value in 400..499)) {
                         browserCreateUncertain = false
                     }
                     persistDraft()

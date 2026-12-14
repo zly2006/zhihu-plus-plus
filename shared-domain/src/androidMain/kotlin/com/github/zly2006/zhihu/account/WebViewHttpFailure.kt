@@ -57,12 +57,12 @@ fun ZhihuAccountClient.webViewFailureObserver(
             headers = headers,
             loggedIn = loggedIn,
             authenticatedRequest = headers.any { (name, values) ->
-                name.equals(HttpHeaders.Authorization, ignoreCase = true) &&
-                    values.any { it.isNotBlank() } ||
-                    name.equals(HttpHeaders.Cookie, ignoreCase = true) &&
-                    values.any { cookie ->
-                        cookie.split(';').any { it.trim().startsWith("z_c0=") && it.substringAfter('=').isNotBlank() }
-                    }
+                (name.equals(HttpHeaders.Authorization, ignoreCase = true) && values.any { it.isNotBlank() }) ||
+                    (
+                        name.equals(HttpHeaders.Cookie, ignoreCase = true) && values.any { cookie ->
+                            cookie.split(';').any { it.trim().startsWith("z_c0=") && it.substringAfter('=').isNotBlank() }
+                        }
+                    )
             },
             kind = HttpFailureKind.FORBIDDEN,
             source = "WebView",

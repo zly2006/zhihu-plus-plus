@@ -44,10 +44,14 @@ internal actual fun nativeSettingsStore(relativePath: String): SettingsStore {
         override fun readValue(key: String): SettingValue? = withSettingsLock {
             when (val value = defaults.objectForKey(namespace + key)) {
                 null -> null
+
                 is String -> decodeLegacySetting(key, value)
+
                 // 原生容器区分新值与旧 NSString / NSArray，不把普通字符串当序列化数据。
                 is Map<*, *> -> Json.decodeFromString(SettingValue.serializer(), checkNotNull(value["typedValue"] as? String))
+
                 is List<*> -> SettingValue.StringSetValue(value.map { it as String }.toSet())
+
                 else -> error("Unsupported NSUserDefaults setting type")
             }
         }

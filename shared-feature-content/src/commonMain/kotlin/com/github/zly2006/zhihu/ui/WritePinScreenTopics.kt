@@ -63,7 +63,7 @@ internal fun typedPinTopicStart(before: Pair<String, TextRange>, after: Pair<Str
     val start = oldSelection.end
     val end = start + 1
     if (!oldSelection.collapsed || selection != TextRange(end) || new.length != old.length + 1) return null
-    if (new[start] != '#' || start > 0 && !new[start - 1].isWhitespace()) return null
+    if (new[start] != '#' || (start > 0 && !new[start - 1].isWhitespace())) return null
     if (end < new.length && new[end] !in "\r\n") return null
     if (old != new.removeRange(start, end)) return null
 

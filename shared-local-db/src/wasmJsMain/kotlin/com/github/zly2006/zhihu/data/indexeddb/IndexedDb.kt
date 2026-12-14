@@ -179,7 +179,7 @@ internal class IndexedDatabase(
                 } catch (_: Throwable) {
                 }
             }
-            /** 无调度器且仅允许等待 IDB 请求，下一条请求在当前活动事务的浏览器回调内发出。 */
+            // 无调度器且仅允许等待 IDB 请求，下一条请求在当前活动事务的浏览器回调内发出。
             block.startCoroutine(
                 scope,
                 Continuation(EmptyCoroutineContext) { outcome ->

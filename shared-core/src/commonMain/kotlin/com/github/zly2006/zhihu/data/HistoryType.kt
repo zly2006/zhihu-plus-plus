@@ -45,16 +45,36 @@ object HistoryType {
     val filters = arrayOf(ANSWER, ARTICLE, PIN, QUESTION, VIDEO, PERSON, TOPIC, COLUMN, BOOK, ROUND_TABLE, SPECIAL, COLLECTION, OTHER)
 
     fun from(destination: NavDestination): String = when (destination) {
-        is Article -> when (destination.type) {
-            ArticleType.Answer -> ANSWER
-            ArticleType.Article -> ARTICLE
+        is Article -> {
+            when (destination.type) {
+                ArticleType.Answer -> ANSWER
+                ArticleType.Article -> ARTICLE
+            }
         }
-        is Pin -> PIN
-        is Question -> QUESTION
-        is Video -> VIDEO
-        is Person -> PERSON
-        is Topic -> TOPIC
-        else -> OTHER
+
+        is Pin -> {
+            PIN
+        }
+
+        is Question -> {
+            QUESTION
+        }
+
+        is Video -> {
+            VIDEO
+        }
+
+        is Person -> {
+            PERSON
+        }
+
+        is Topic -> {
+            TOPIC
+        }
+
+        else -> {
+            OTHER
+        }
     }
 
     fun fromContentType(contentType: String?): String = when (contentType?.lowercase()) {

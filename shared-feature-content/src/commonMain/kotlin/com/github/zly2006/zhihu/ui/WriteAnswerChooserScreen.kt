@@ -316,29 +316,37 @@ fun WriteAnswerChooserScreen(args: WriteAnswerChooser) {
                         contentAlignment = Alignment.Center,
                     ) {
                         when {
-                            model.isLoading || (!model.hasLoaded && model.errorMessage == null) -> AppSpinner(Modifier.testTag("write_answer_chooser_loading"))
-                            model.errorMessage != null -> AppEmptyState(
-                                title = ContentStrings.questionLoadFailed,
-                                description = model.errorMessage,
-                                action = {
-                                    AppButton(
-                                        text = ContentStrings.retry,
-                                        onClick = { model.retry(environment) },
-                                        modifier = Modifier.testTag(WRITE_ANSWER_CHOOSER_RETRY_TAG),
-                                    )
-                                },
-                            )
-                            else -> AppEmptyState(
-                                title = if (model.tab == WriteAnswerChoiceTab.Invite) ContentStrings.noAnswerInvitations else ContentStrings.noQuestionsToAnswer,
-                                description = ContentStrings.answerChooserEmptyHelp,
-                                action = {
-                                    AppTextButton(
-                                        text = ContentStrings.reload,
-                                        onClick = { model.refresh(environment) },
-                                        modifier = Modifier.testTag(WRITE_ANSWER_CHOOSER_RETRY_TAG),
-                                    )
-                                },
-                            )
+                            model.isLoading || (!model.hasLoaded && model.errorMessage == null) -> {
+                                AppSpinner(Modifier.testTag("write_answer_chooser_loading"))
+                            }
+
+                            model.errorMessage != null -> {
+                                AppEmptyState(
+                                    title = ContentStrings.questionLoadFailed,
+                                    description = model.errorMessage,
+                                    action = {
+                                        AppButton(
+                                            text = ContentStrings.retry,
+                                            onClick = { model.retry(environment) },
+                                            modifier = Modifier.testTag(WRITE_ANSWER_CHOOSER_RETRY_TAG),
+                                        )
+                                    },
+                                )
+                            }
+
+                            else -> {
+                                AppEmptyState(
+                                    title = if (model.tab == WriteAnswerChoiceTab.Invite) ContentStrings.noAnswerInvitations else ContentStrings.noQuestionsToAnswer,
+                                    description = ContentStrings.answerChooserEmptyHelp,
+                                    action = {
+                                        AppTextButton(
+                                            text = ContentStrings.reload,
+                                            onClick = { model.refresh(environment) },
+                                            modifier = Modifier.testTag(WRITE_ANSWER_CHOOSER_RETRY_TAG),
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 } else {

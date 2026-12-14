@@ -20,7 +20,7 @@ package com.github.zly2006.zhihu.ui.subscreens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.github.zly2006.zhihu.i18n.ReaderStrings
-import com.github.zly2006.zhihu.ui.ReaderDisplayFailure
+import com.github.zly2006.zhihu.util.DisplayFailure
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readBytes
@@ -30,7 +30,7 @@ import platform.Foundation.NSFileManager
 
 @Composable
 actual fun rememberLicenseManifestReader(): suspend () -> String = remember {
-    { loadNativeAboutLibrariesJson() ?: throw ReaderDisplayFailure(LICENSE_MANIFEST_MISSING_MESSAGE) { ReaderStrings.licenseManifestMissing } }
+    { loadNativeAboutLibrariesJson() ?: throw DisplayFailure(LICENSE_MANIFEST_MISSING_MESSAGE) { ReaderStrings.licenseManifestMissing } }
 }
 
 @OptIn(ExperimentalForeignApi::class)

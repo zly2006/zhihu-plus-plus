@@ -27,13 +27,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.navigation.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.navigation.isWebPageUrl
 import com.github.zly2006.zhihu.platform.ExternalUrlOpener
 import com.github.zly2006.zhihu.platform.PlainTextClipboard
 import com.github.zly2006.zhihu.platform.SystemUrlOpener
 import com.github.zly2006.zhihu.platform.ZhihuWebUrlOpener
 import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.util.clipboardManager
 
 private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
@@ -45,7 +45,7 @@ fun openInSystemBrowser(context: Context, url: String) {
         return
     }
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-        /** 按无主机约束的网页协议选择浏览器；实际交付原网址，避免知乎 App Link 再次进入本应用。 */
+        // 按无主机约束的网页协议选择浏览器；实际交付原网址，避免知乎 App Link 再次进入本应用。
         selector = Intent(Intent.ACTION_VIEW, "https:".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
         if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

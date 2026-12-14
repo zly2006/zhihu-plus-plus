@@ -171,7 +171,7 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
         localDraftSaved = true
     }
 
-    /** 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。 */
+    // 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。
     DisposableEffect(draftKey, accountClient) {
         onDispose { persistDraft() }
     }

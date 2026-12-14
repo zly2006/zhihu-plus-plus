@@ -166,17 +166,17 @@ fun CollectionBrowseScreen(
             }
         }
     }
+
+    fun canRefresh() = isActive && !collectionsViewModel.isLoading && contentViewModel?.isLoading != true
+
+    fun refresh() {
+        if (useLocalCollections || !canRefresh()) return
+        collectionsViewModel.refresh(environment)
+        if (randomMode) randomSeed = Random.nextInt() else contentViewModel?.refresh(environment)
+    }
+
     LaunchedEffect(scrollToTopTrigger) {
-        listState.handleTabReselect(scrollToTopTrigger - cachedScrollToTopTrigger) {
-            if (!useLocalCollections) {
-                collectionsViewModel.refresh(environment)
-                if (randomMode) {
-                    randomSeed = Random.nextInt()
-                } else {
-                    contentViewModel?.refresh(environment)
-                }
-            }
-        }
+        listState.handleTabReselect(scrollToTopTrigger - cachedScrollToTopTrigger, ::refresh)
         cachedScrollToTopTrigger = scrollToTopTrigger
     }
 
@@ -299,6 +299,7 @@ fun CollectionBrowseScreen(
                     content = {},
                 )
             }
+
             collections.isEmpty() && (useLocalCollections || collectionsViewModel.isEnd || collectionsViewModel.isRefreshingPage) -> {
                 @Composable
                 fun EmptyCollections(modifier: Modifier) {
@@ -323,6 +324,7 @@ fun CollectionBrowseScreen(
                     }
                 }
             }
+
             contentViewModel == null -> {
                 Box(
                     modifier = Modifier
@@ -333,6 +335,7 @@ fun CollectionBrowseScreen(
                     AppSpinner(modifier = Modifier.testTag(COLLECTION_BROWSE_LOADING_COLLECTIONS_TAG))
                 }
             }
+
             else -> {
                 val showEmptyState = contentViewModel.allData.isEmpty() && contentViewModel.isEnd
                 val viewportPadding = PaddingValues(bottom = LocalReadingPlayerOverlayPadding.current)
@@ -378,7 +381,7 @@ fun CollectionBrowseScreen(
                             preferenceName = "collectionRandomRefresh",
                             initiallyOnLeft = !useLocalCollections && LocalLayoutDirection.current == LayoutDirection.Ltr,
                             onClick = {
-                                randomSeed = Random.nextInt()
+                                if (canRefresh()) randomSeed = Random.nextInt()
                             },
                         ) {
                             if (contentViewModel.isLoading) {
@@ -394,12 +397,10 @@ fun CollectionBrowseScreen(
                 } else {
                     AppPullToRefreshBox(
                         isRefreshing = collectionsViewModel.isRefreshingPage || contentViewModel.isRefreshingPage,
+                        refreshEnabled = canRefresh(),
                         scrollState = listState.takeUnless { showEmptyState },
                         contentPadding = viewportPadding,
-                        onRefresh = {
-                            collectionsViewModel.refresh(environment)
-                            if (randomMode) randomSeed = Random.nextInt() else contentViewModel.refresh(environment)
-                        },
+                        onRefresh = ::refresh,
                         modifier = modifier.testTag(COLLECTION_BROWSE_PULL_TO_REFRESH_TAG),
                     ) { content(it) }
                 }

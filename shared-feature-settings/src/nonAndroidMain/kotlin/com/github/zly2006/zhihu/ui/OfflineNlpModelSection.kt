@@ -70,18 +70,41 @@ internal fun OfflineNlpModelSection(
             Column(verticalArrangement = Arrangement.spacedBy(AppDimens.Space8)) {
                 Text(
                     when (state) {
-                        is OfflineNlpModelState.Unsupported -> state.reason.displayMessage
-                        OfflineNlpModelState.NotDownloaded -> SettingsStrings.nlpNotDownloaded
-                        OfflineNlpModelState.Unloaded -> SettingsStrings.nlpUnloaded
-                        is OfflineNlpModelState.Downloading -> SettingsStrings.nlpDownloadProgress(
-                            state.fileName,
-                            modelMegabytesText(state.downloadedBytes),
-                            modelMegabytesText(state.totalBytes),
-                        )
-                        is OfflineNlpModelState.Verifying -> SettingsStrings.nlpVerifying(state.fileName)
-                        OfflineNlpModelState.Loading -> WidgetsStrings.loading
-                        OfflineNlpModelState.Ready -> SettingsStrings.nlpReady
-                        is OfflineNlpModelState.Error -> SettingsStrings.nlpOperationFailed(state.failure.displayMessage)
+                        is OfflineNlpModelState.Unsupported -> {
+                            state.reason.displayMessage
+                        }
+
+                        OfflineNlpModelState.NotDownloaded -> {
+                            SettingsStrings.nlpNotDownloaded
+                        }
+
+                        OfflineNlpModelState.Unloaded -> {
+                            SettingsStrings.nlpUnloaded
+                        }
+
+                        is OfflineNlpModelState.Downloading -> {
+                            SettingsStrings.nlpDownloadProgress(
+                                state.fileName,
+                                modelMegabytesText(state.downloadedBytes),
+                                modelMegabytesText(state.totalBytes),
+                            )
+                        }
+
+                        is OfflineNlpModelState.Verifying -> {
+                            SettingsStrings.nlpVerifying(state.fileName)
+                        }
+
+                        OfflineNlpModelState.Loading -> {
+                            WidgetsStrings.loading
+                        }
+
+                        OfflineNlpModelState.Ready -> {
+                            SettingsStrings.nlpReady
+                        }
+
+                        is OfflineNlpModelState.Error -> {
+                            SettingsStrings.nlpOperationFailed(state.failure.displayMessage)
+                        }
                     },
                     modifier = Modifier.testTag("nlpSettings:modelState"),
                 )

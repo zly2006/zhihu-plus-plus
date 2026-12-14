@@ -52,7 +52,6 @@ import com.github.zly2006.zhihu.data.encodeStoredNavDestination
 import com.github.zly2006.zhihu.i18n.CommentsStrings
 import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.platform.rememberImageGalleryOpener
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
@@ -74,6 +73,7 @@ import com.github.zly2006.zhihu.ui.components.emptyRefreshViewport
 import com.github.zly2006.zhihu.ui.components.pageTurnContentEndMarker
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
+import com.github.zly2006.zhihu.ui.platform.rememberImageGalleryOpener
 import com.github.zly2006.zhihu.viewmodel.CommentItem
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.comment.BaseCommentViewModel
@@ -243,7 +243,7 @@ internal fun CommentScreenList(
 
 @Composable
 private fun EmptyCommentListContent(viewModel: BaseCommentViewModel, emptyText: String, modifier: Modifier) {
-    /** 首帧和自动续读非终止空页之间，isLoading 都可能为 false。 */
+    // 首帧和自动续读非终止空页之间，isLoading 都可能为 false。
     if (viewModel.isEnd) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(viewModel.commentClosedMessage ?: emptyText)

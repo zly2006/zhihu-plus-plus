@@ -319,18 +319,26 @@ internal class MacosNativeSidebarController(
         viewForTableColumn: NSTableColumn?,
         item: Any,
     ): NSView = when (item) {
-        is SectionNode -> NSTextField.labelWithString(item.title)
-        is ItemNode -> NSTableCellView().apply {
-            val imageView = NSImageView().apply {
-                image = NSImage.imageWithSystemSymbolName(item.model.systemSymbolName, item.model.title)
-            }
-            val label = NSTextField.labelWithString(item.model.title)
-            this.imageView = imageView
-            textField = label
-            addSubview(imageView)
-            addSubview(label)
+        is SectionNode -> {
+            NSTextField.labelWithString(item.title)
         }
-        else -> error("Unsupported sidebar item")
+
+        is ItemNode -> {
+            NSTableCellView().apply {
+                val imageView = NSImageView().apply {
+                    image = NSImage.imageWithSystemSymbolName(item.model.systemSymbolName, item.model.title)
+                }
+                val label = NSTextField.labelWithString(item.model.title)
+                this.imageView = imageView
+                textField = label
+                addSubview(imageView)
+                addSubview(label)
+            }
+        }
+
+        else -> {
+            error("Unsupported sidebar item")
+        }
     }
 
     @ObjCAction

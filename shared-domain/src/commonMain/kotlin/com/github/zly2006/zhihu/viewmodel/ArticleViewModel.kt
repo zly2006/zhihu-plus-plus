@@ -129,8 +129,13 @@ class ArticleViewModel(
             }
     }
     var attachment by mutableStateOf<JsonElement?>(null)
-    var isLoading by mutableStateOf(false)
-        private set
+    val hasBody: Boolean get() = content.isNotBlank() || attachment != null
+
+    private enum class LoadState { Idle, Loading, Refreshing }
+
+    private var loadState by mutableStateOf(LoadState.Idle)
+    val isLoading: Boolean get() = loadState != LoadState.Idle
+    val isRefreshing: Boolean get() = loadState == LoadState.Refreshing
     private var loadErrorText by mutableStateOf<(() -> String)?>(null)
     val loadError: String? get() = loadErrorText?.invoke()
     var hasLoaded by mutableStateOf(httpClient == null)
@@ -330,11 +335,13 @@ class ArticleViewModel(
                 }
                 canLoadFullContent = fullContentAnchor != null
             }
+
             is DataHolder.Article -> {
                 topics = raw.topics.orEmpty()
                 voteUpState = VoteUpState.from(raw.reaction?.relation?.vote)
             }
-            else -> Unit
+
+            else -> {}
         }
         authorBadge = cached.authorBadge
         Snapshot.withMutableSnapshot {
@@ -356,9 +363,10 @@ class ArticleViewModel(
     val isFavorited: Boolean
         get() = collections.any { it.isFavorited }
 
-    fun loadArticle(environment: ArticleLoadEnvironment) {
+    fun loadArticle(environment: ArticleLoadEnvironment, manual: Boolean = false) {
         if (httpClient == null || isLoading || isLoadingFullContent) return
-        isLoading = true
+        // 只在发起时判断，避免首次加载写入正文后短暂显示刷新进度。
+        loadState = if (manual && hasBody) LoadState.Refreshing else LoadState.Loading
         loadErrorText = null
         viewModelScope.launch {
             try {
@@ -390,7 +398,7 @@ class ArticleViewModel(
                     DomainStrings::articleUnavailable
                 }
             } finally {
-                isLoading = false
+                loadState = LoadState.Idle
             }
         }
     }

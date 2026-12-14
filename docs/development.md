@@ -7,7 +7,7 @@
 - Android 仍由 D8/R8 转为 DEX，JDK 升级不改变 `minSdk`，也不表示 Android 提供全部 Java 25 API。
   JVM 桌面运行、JNI 编译和 Compose 打包使用 daemon 所在 JDK；JVM 包携带裁剪后的 Java 25 运行时，用户无需另装 Java。macOS 正式发布使用 Native 应用包。
 - 打包另需 Python 3.11+ 和 Git。Android 需项目指定 SDK，Full 另需 NDK 与 Rust；Web 使用 Node.js 24（含 npm），Apple 目标需 macOS 与兼容的 Xcode。
-- Kotlin 固定正式版 2.5.0；主工程、`build-logic`、`buildSrc`、Compose 编译插件及 serialization 编译插件共用版本目录。
+- Kotlin 固定正式版 2.5.0；主工程、`build-logic`、Compose 编译插件及 serialization 编译插件共用版本目录。
   当前使用 Compose Multiplatform 1.13.0、KSP 2.3.15、kotlinx.serialization 1.13.0；[Compose 兼容规则](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html#kotlin-compatibility)要求编译插件与 Kotlin 同版，不要求运行库跟随编号。
   KSP 2 使用独立分析实现，不能按编号推断兼容；升级仍须实际编译 Room 生成代码及各端 serialization 消费者。
 - [Kotlin 2.5.0 官方兼容表](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html#version-compatibility)列 Gradle 8.14–9.8.1、AGP 8.8.2–9.4.1、Xcode 27.0。
@@ -34,7 +34,7 @@ Android 静态协议取证可用 [H.d 字符串解码器](../tools/decode_zhihu_
 ## 依赖与所有权
 
 - 宿主或页面入口装配依赖，业务对象接收实际使用的能力；不在业务深处重新取得默认账号或存储。现有手动注入足以表达的依赖不再套容器或转发层。
-- 实现包体现模块所有权：`shared-runtime` 使用 `com.github.zly2006.zhihu.runtime` 下的 `account`、`data`、`environment`、`platform`、`storage.filter`、`storage.local`；`shared-export` 的实现统一在 `com.github.zly2006.zhihu.export`。领域契约、持久化模型及共享协议不跟随实现迁包，跨模块使用显式 import，不借同包省略依赖或保留旧包转发。序列化路由、Room 生成类型、JNI/反射绑定与资源路径保持稳定。
+- 实现包体现模块所有权：`shared-runtime` 使用 `com.github.zly2006.zhihu.runtime` 下的 `account`、`data`、`environment`、`platform`、`storage.filter`、`storage.local`；`shared-export` 的实现统一在 `com.github.zly2006.zhihu.export`，`shared-updater` 统一在 `com.github.zly2006.zhihu.updater`。领域契约、持久化模型及共享协议不跟随实现迁包，跨模块使用显式 import，不借同包省略依赖或保留旧包转发。序列化路由、Room 生成类型、JNI/反射绑定与资源路径保持稳定。
 - `shared-domain/platform` 保留平台事实、业务能力契约及设置存储实现；`UserMessageSink`、URL/剪贴板接口不依赖窗口装配。URL 打开和剪贴板的 Compose 工厂归 `shared-ui-components/ui/platform`，内嵌网页导航与系统浏览器仍走各自原入口。窗口消息、保留型消息绑定、底层剪贴板操作及设置与通知的 Compose 工厂归 `shared-runtime`，页面环境和 UI 共用，不能让 runtime 反向依赖 UI。非 Android 的两组消息 Compose actual 由 `nonAndroidMain` 共用；Android 的 Context、主线程 Toast 回退和关闭语义独立保留，各端设置与剪贴板的真实差异不强行合并。
 - 文件导入与各端选择器由 `shared-runtime` 整体持有，编辑器复用同一入口；数据源仍延迟打开，大小限制、后台读取/关闭与取消反馈保持一致。设置 Compose 入口调用原平台存储工厂，保留 Context、`remember` 键和实例寿命，不复制存储或迁移文件格式。
 - `shared-storage-api` 定义存储模型与 DAO，`shared-local-db` 的各端打开工厂只返回存储契约；Room、SQLite 驱动和 IndexedDB 实现不进入消费者 API。`shared-runtime` 持有默认路径、实例与页面环境装配，`shared-domain` 只依赖存储契约。原子操作依赖由使用它的模块及源集直接声明。
@@ -56,7 +56,7 @@ Android 静态协议取证可用 [H.d 字符串解码器](../tools/decode_zhihu_
 - Android MediaStore/缓存交付、Apple 文件宿主与临时目录、Web 文件运行时由 `shared-runtime` 提供，普通图片与文章导出复用；`shared-export` 持有文章渲染与导出编排，不反向依赖 UI 组件。Android 的 HTML 资源读取、权限及文件交付，和 WebView 准备、位图捕获及清理，均由 `shared-export/androidMain` 实现；domain 只声明高层导出动作。模板水平内边距与图片视口用同一个值，Web 打印明确用标准视口，不受图片宽度偏好影响。桌面图片交付及文本分享/配色 JNI 桥归 UI 组件，原生类名和符号保持稳定。图片站点的无凭据下载、文件类型/预算校验及各平台文件保留策略不因模块迁移改变；账号操作只借用传输与共享引擎。
 - 图片与语音上传直接共用 `shared-editor/commonMain` 协议实现，整条申请、OSS 上传与轮询属于发起时的账号操作范围；平台差异只留在选图、录音和传输层。想法的话题推荐、远端草稿保存与发布由绑定原 Client 的 `ZhihuPinApi` 持有，wire DTO 与解析不向页面公开；页面只负责编辑快照、本地草稿、查询节流、反馈及导航，不增加写请求重试。
 - 剪贴板导出等待平台确认写入，再反馈成功与关闭弹层；失败保留原界面，取消不作为导出失败。朗读宿主和文章操作共用 `ReadingPlayerController`，不维护单篇朗读状态；首次播放才初始化引擎。Apple 语音查询不占用主线程，播放器控制与回调仍串行执行。
-- macOS 正式及离屏宿主各自导出依赖清单，`buildSrc` 共用运行时资源复制与必备文件规则，统一保留 ORT/HanLP 原许可。打包使用携带生产任务依赖的目录，不跨宿主借用清单；入口、Info.plist 和签名校验仍按各宿主处理。
+- macOS 正式及离屏宿主各自导出依赖清单，`build-logic` 共用运行时资源复制与必备文件规则，统一保留 ORT/HanLP 原许可。打包使用携带生产任务依赖的目录，不跨宿主借用清单；入口、Info.plist 和签名校验仍按各宿主处理。
 
 ### 账号域职责
 
@@ -100,7 +100,8 @@ Android KMP 每次只编译一套版本专属 actual，从 APK、bundle、instal
 - 商店信息放在 `fastlane/metadata/android/<语言>/`，`en-US` 必须存在，缺图的语言回落到 `en-US`。每次发版按新的 `app.versionCode` 补 `changelogs/<versionCode>.txt`（每种语言 500 字以内）。
 - F-Droid 用 `gradle.properties` 的 `app.versionName` / `app.versionCode` 与纯数字标签检查更新，改版本号的方式不要偏离这两行。
 - Release APK 不写入签名块里的依赖清单（`dependenciesInfo`），否则第三方源无法复核。
-- 扫描器会报 `misc/chrome-open-on-pc/` 下的扩展压缩包，可在元数据中 `scandelete`；应用内更新检查会访问 GitHub Releases。
+- 扫描器会报 `misc/chrome-open-on-pc/` 下的扩展压缩包，可在元数据中 `scandelete`。
+- Android 默认关闭自动检查更新。正式版先向 `redenmc.com` 查询发布信息，失败时再查 GitHub Releases。Nightly 仅在手动检查时按设置查询 GitHub Releases。检查更新不会自动下载安装包。
 
 ## 比较发布包体积
 

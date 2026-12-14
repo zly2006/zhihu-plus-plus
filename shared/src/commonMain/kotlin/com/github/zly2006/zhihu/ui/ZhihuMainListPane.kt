@@ -89,7 +89,7 @@ internal fun ZhihuMainListEntryFrame(
     val stackState = if (inDetailStack) paneState.detailStack else paneState.mainStack
     val splitStack = if (inDetailStack) layout.showDetailStackListDetail else layout.showMainStackListDetail
     val listEntry = if (inDetailStack) layout.stacks.detailListEntry else layout.stacks.mainListEntry
-    val sourceEntry = remember(entry.id) { navHost.listEntryForMainDetail(detailEntryId = entry.id) }
+    val sourceEntry = remember(entry.id, listEntry?.id) { navHost.listEntryForMainDetail(detailEntryId = entry.id) }
     DisposableEffect(entry.id, sourceEntry?.id) {
         if (sourceEntry != null) {
             stackState.renderedListEntry = sourceEntry
@@ -153,6 +153,10 @@ internal fun ZhihuMainListEntryFrame(
                                 while (navHost.topEntryId != entry.id && navHost.back()) { }
                                 navHost.back()
                             },
+                            onReplace = { route ->
+                                val replacement = navHost.replace(entry, route)
+                                if (!inDetailStack && replacement != null) paneState.replaceDetailOwner(entry.id, replacement.id)
+                            },
                         )
                     } else {
                         parentNavigator
@@ -206,7 +210,7 @@ internal fun ZhihuMainTabsSurface(
             }
         },
     ) { mainPadding ->
-        /** 当前栏的朗读面板已计入 mainPadding，列表和浮动控件只预留一次。 */
+        // 当前栏的朗读面板已计入 mainPadding，列表和浮动控件只预留一次。
         CompositionLocalProvider(LocalReadingPlayerOverlayPadding provides 0.dp) {
             MainTabsPager(
                 pagerState = tabs.state.pagerState,

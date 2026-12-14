@@ -435,12 +435,14 @@ private fun decodeWebpSize(bytes: ByteArray): Pair<Int, Int>? {
                 val height = readUInt24LittleEndian(bytes, dataOffset + 7) + 1
                 return width to height
             }
+
             "VP8L" if chunkSize >= 5 && bytes[dataOffset] == 0x2f.toByte() -> {
                 val bits = readUInt32LittleEndian(bytes, dataOffset + 1)
                 val width = (bits and 0x3fff) + 1
                 val height = ((bits ushr 14) and 0x3fff) + 1
                 return width to height
             }
+
             "VP8 " if chunkSize >= 10 &&
                 bytes[dataOffset + 3] == 0x9d.toByte() &&
                 bytes[dataOffset + 4] == 0x01.toByte() &&
@@ -501,19 +503,35 @@ private fun guessExtension(mimeType: String, fileName: String?): String? {
         ?.takeIf { it.isNotBlank() }
         ?.lowercase()
     return when (extFromName) {
-        "png" -> "png"
-        "jpg", "jpeg" -> "jpg"
-        "gif" -> "gif"
-        "webp" -> "webp"
-        null -> when {
-            mimeType.equals("image/png", ignoreCase = true) -> "png"
-            mimeType.equals("image/jpeg", ignoreCase = true) -> "jpg"
-            mimeType.equals("image/gif", ignoreCase = true) -> "gif"
-            mimeType.equals("image/webp", ignoreCase = true) -> "webp"
-            else -> null
+        "png" -> {
+            "png"
         }
 
-        else -> null
+        "jpg", "jpeg" -> {
+            "jpg"
+        }
+
+        "gif" -> {
+            "gif"
+        }
+
+        "webp" -> {
+            "webp"
+        }
+
+        null -> {
+            when {
+                mimeType.equals("image/png", ignoreCase = true) -> "png"
+                mimeType.equals("image/jpeg", ignoreCase = true) -> "jpg"
+                mimeType.equals("image/gif", ignoreCase = true) -> "gif"
+                mimeType.equals("image/webp", ignoreCase = true) -> "webp"
+                else -> null
+            }
+        }
+
+        else -> {
+            null
+        }
     }
 }
 

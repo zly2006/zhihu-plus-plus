@@ -205,11 +205,16 @@ fun DraggableFloatingPlacement(
     fun position(max: Offset): Offset = Offset(
         x = when {
             onlyVertical -> max.x
+
             onRight == true -> max.x
+
             onRight == false -> minX(max)
+
             legacyX == Float.MAX_VALUE -> max.x
+
             !legacyX.isFinite() -> if (initiallyOnLeft) minX(max) else max.x
-            /** 旧值只有像素，未保存历史宽度和密度；保留有限坐标，不猜左右边。 */
+
+            // 旧值只有像素，未保存历史宽度和密度；保留有限坐标，不猜左右边。
             else -> legacyX.coerceIn(minX(max), max.x)
         },
         y = when {

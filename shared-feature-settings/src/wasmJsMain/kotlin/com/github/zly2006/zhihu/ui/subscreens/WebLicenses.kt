@@ -21,7 +21,7 @@ package com.github.zly2006.zhihu.ui.subscreens
 
 import androidx.compose.runtime.Composable
 import com.github.zly2006.zhihu.i18n.ReaderStrings
-import com.github.zly2006.zhihu.ui.ReaderDisplayFailure
+import com.github.zly2006.zhihu.util.DisplayFailure
 import kotlinx.browser.window
 import kotlinx.coroutines.await
 
@@ -29,7 +29,7 @@ import kotlinx.coroutines.await
 actual fun rememberLicenseManifestReader(): suspend () -> String = {
     val response = window.fetch(webLicenseManifestUrl()).await()
     if (!response.ok) {
-        throw ReaderDisplayFailure("$LICENSE_MANIFEST_MISSING_MESSAGE（HTTP ${response.status}）") {
+        throw DisplayFailure("$LICENSE_MANIFEST_MISSING_MESSAGE（HTTP ${response.status}）") {
             ReaderStrings.licenseHttpError(ReaderStrings.licenseManifestMissing, response.status)
         }
     }

@@ -197,7 +197,7 @@ class AndroidSystemNotifications internal constructor(
         if (device.accountId != null &&
             (device.accountId != currentAccountId() || owner !== client || !owner.isCurrent)
         ) {
-            /** 退出或换号撤销本机授权，不在切回时自动重新启用。 */
+            // 退出或换号撤销本机授权，不在切回时自动重新启用。
             try {
                 save(DeviceNotificationState())
             } finally {
@@ -212,7 +212,7 @@ class AndroidSystemNotifications internal constructor(
 
     private fun createChannels() {
         if (device.enabledTypes.isEmpty()) return
-        /** 分组只影响系统设置里的归类，把消息通道与朗读前台服务的通道分开列出。 */
+        // 分组只影响系统设置里的归类，把消息通道与朗读前台服务的通道分开列出。
         manager.createNotificationChannelGroup(NotificationChannelGroup(CHANNEL_GROUP_ID, NotificationsStrings.channelGroup))
         device.enabledTypes.forEach { type ->
             manager.createNotificationChannel(
@@ -298,7 +298,7 @@ class AndroidSystemNotifications internal constructor(
                 result.events.forEach { event ->
                     val receipt = UUID.randomUUID().toString()
                     device.reserve(event, receipt)?.let { next ->
-                        /** 先落盘投递凭据，进程重试不重复响铃；系统通知与文件无法原子提交。 */
+                        // 先落盘投递凭据，进程重试不重复响铃；系统通知与文件无法原子提交。
                         save(next)
                         post(event, receipt, checkNotNull(device.accountId))
                     }

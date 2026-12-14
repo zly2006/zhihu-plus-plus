@@ -63,28 +63,45 @@ fun String.decodeSearchText(onEmphasis: (Int, Int) -> Unit = { _, _ -> }): Strin
                     emphasisStart = length
                     cursor += 4
                 }
+
                 html.startsWith("</em>", cursor) -> {
                     if (emphasisStart in 0 until length) onEmphasis(emphasisStart, length)
                     emphasisStart = -1
                     cursor += 5
                 }
+
                 html[cursor] == '&' -> {
                     val end = html.indexOf(';', cursor + 1)
                     val decoded = if (end < 0) null else decodeSearchEntity(html.substring(cursor + 1, end))
                     append(decoded ?: "&")
                     cursor = if (decoded == null) cursor + 1 else end + 1
                 }
-                else -> append(html[cursor++])
+
+                else -> {
+                    append(html[cursor++])
+                }
             }
         }
     }
 }
 
 private fun decodeSearchEntity(entity: String): String? = when (entity) {
-    "lt" -> "<"
-    "gt" -> ">"
-    "quot" -> "\""
-    "amp" -> "&"
+    "lt" -> {
+        "<"
+    }
+
+    "gt" -> {
+        ">"
+    }
+
+    "quot" -> {
+        "\""
+    }
+
+    "amp" -> {
+        "&"
+    }
+
     else -> {
         val codePoint = when {
             entity.startsWith("#x", ignoreCase = true) -> entity.substring(2).toIntOrNull(16)
@@ -92,8 +109,14 @@ private fun decodeSearchEntity(entity: String): String? = when (entity) {
             else -> null
         }
         when {
-            codePoint == null || codePoint !in 0..0x10FFFF || codePoint in 0xD800..0xDFFF -> null
-            codePoint <= 0xFFFF -> codePoint.toChar().toString()
+            codePoint == null || codePoint !in 0..0x10FFFF || codePoint in 0xD800..0xDFFF -> {
+                null
+            }
+
+            codePoint <= 0xFFFF -> {
+                codePoint.toChar().toString()
+            }
+
             else -> {
                 val offset = codePoint - 0x10000
                 charArrayOf(((offset shr 10) + 0xD800).toChar(), ((offset and 0x3FF) + 0xDC00).toChar()).concatToString()

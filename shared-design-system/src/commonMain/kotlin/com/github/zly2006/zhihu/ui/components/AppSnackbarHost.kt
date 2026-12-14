@@ -103,7 +103,7 @@ fun AppSnackbarHost(
 ) {
     val currentMessage = host.currentMessage
     val accessibilityManager = LocalAccessibilityManager.current
-    /**
+    /*
      * 弹窗移除在 apply 阶段才释放层，下一帧接收方无法保住 movable content 的 LaunchedEffect。
      * 因而 owner 独占计时，呈现 Host 使用 Indefinite；时长沿用 Material SnackbarHost 的 4/10 秒，
      * 并保留其 AccessibilityManager 推荐时长契约（图标、文本以及可选操作控件）。
@@ -148,7 +148,7 @@ internal fun WindowUserMessageLayer() {
     val message = host.currentMessage
     val lastMessage = remember(host) { mutableStateOf<SnackbarData?>(null) }
     if (message != null && lastMessage.value !== message) SideEffect { lastMessage.value = message }
-    /**
+    /*
      * 每条消息新建 Popup：新窗口按实际内容尺寸定位后才显示。复用窗口时内容从空变大，
      * 会先在按零宽算出的旧位置（偏右）画出一帧。消息结束后保留最后一个窗口，让退场动画走完。
      */

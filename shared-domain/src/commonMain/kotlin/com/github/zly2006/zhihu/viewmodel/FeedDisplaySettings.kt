@@ -55,7 +55,7 @@ data class FeedDisplaySettings(
             isFiltered = if (item.isQualityFiltered) reason != null else item.isFiltered || reason != null,
             isQualityFiltered = reason != null,
             qualityFilterReason = reason,
-            /** 旧版本把规则写进 content；不能再将这段说明当作用户正文。 */
+            // 旧版本把规则写进 content；不能再将这段说明当作用户正文。
             content = item.content.takeUnless { item.isQualityFiltered && item.qualityFilterReason == null },
         )
     }

@@ -176,16 +176,24 @@ private class JvmReadingSpeechEngine(
                 availableLabels = listOf(label)
                 listener?.onReady()
             }
-            "start" -> listener?.onStarted(id)
+
+            "start" -> {
+                listener?.onStarted(id)
+            }
+
             "end" -> {
                 if (activeId == id) activeId = null
                 listener?.onFinished(id)
             }
+
             "error" -> {
                 val message = text("message").ifBlank { ReadingStrings.ttsInitFailed }
                 if (id.isBlank()) listener?.onInitializationFailed(message) else listener?.onFailed(id, ReadingSpeechFailure(ReadingSpeechFailureKind.Engine, message))
             }
-            "command" -> ReadingMediaCommand.entries.firstOrNull { it.name == text("action") }?.let { listener?.onCommand(it) }
+
+            "command" -> {
+                ReadingMediaCommand.entries.firstOrNull { it.name == text("action") }?.let { listener?.onCommand(it) }
+            }
         }
     }
 

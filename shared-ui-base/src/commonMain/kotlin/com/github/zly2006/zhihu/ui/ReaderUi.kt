@@ -30,12 +30,6 @@ import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 
-/** 技术诊断保留原文；持久错误的展示文案在读取时按当前语言计算。 */
-class ReaderDisplayFailure(
-    diagnosticMessage: String,
-    val displayMessage: () -> String,
-) : IllegalStateException(diagnosticMessage)
-
 /** 与文章、问题共用渲染设置，避免用户的 WebView/Markdown 选择仅对部分正文生效。 */
 @Composable
 fun PinHtmlContent(html: String, scrollState: ScrollState, searchState: MarkdownSearchState?) {
@@ -123,6 +117,7 @@ fun articleActionText(
             val link = if (parentId > 0) "https://www.zhihu.com/question/$parentId/answer/${article.id}" else articleWebUrl(article)
             "$link\n${ReaderStrings.answerAttribution(title, authorName)}"
         }
+
         ArticleType.Article -> {
             "https://zhuanlan.zhihu.com/p/${article.id}\n${ReaderStrings.articleAttribution(title, authorName)}"
         }

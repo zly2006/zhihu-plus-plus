@@ -122,25 +122,45 @@ object ContentDetailCache {
 }
 
 fun zhihuContentDetailUrl(destination: NavDestination): String? = when (destination) {
-    is Article -> when (destination.type) {
-        ArticleType.Article -> "https://www.zhihu.com/api/v4/articles/${destination.id}"
-        ArticleType.Answer -> "https://www.zhihu.com/api/v4/answers/${destination.id}"
+    is Article -> {
+        when (destination.type) {
+            ArticleType.Article -> "https://www.zhihu.com/api/v4/articles/${destination.id}"
+            ArticleType.Answer -> "https://www.zhihu.com/api/v4/answers/${destination.id}"
+        }
     }
 
-    is Question -> "https://www.zhihu.com/api/v4/questions/${destination.questionId}"
-    is Pin -> "https://www.zhihu.com/api/v4/pins/${destination.id}"
-    else -> null
+    is Question -> {
+        "https://www.zhihu.com/api/v4/questions/${destination.questionId}"
+    }
+
+    is Pin -> {
+        "https://www.zhihu.com/api/v4/pins/${destination.id}"
+    }
+
+    else -> {
+        null
+    }
 }
 
 fun zhihuContentDetailInclude(destination: NavDestination): String = when (destination) {
-    is Article -> when (destination.type) {
-        ArticleType.Article -> "content,topics,paid_info,can_comment,excerpt,thanks_count,voteup_count,comment_count,visited_count,relationship,ip_info,relationship.vote,author.badge_v2"
-        ArticleType.Answer -> ".settings,content,editable_content,paid_info,can_comment,excerpt,thanks_count,voteup_count,comment_count,visited_count,attachment,reaction,ip_info,pagination_info,endorsements,question.topics,question.author,reaction.relation.voting,author.badge_v2,settings.table_of_contents.enabled"
+    is Article -> {
+        when (destination.type) {
+            ArticleType.Article -> "content,topics,paid_info,can_comment,excerpt,thanks_count,voteup_count,comment_count,visited_count,relationship,ip_info,relationship.vote,author.badge_v2"
+            ArticleType.Answer -> ".settings,content,editable_content,paid_info,can_comment,excerpt,thanks_count,voteup_count,comment_count,visited_count,attachment,reaction,ip_info,pagination_info,endorsements,question.topics,question.author,reaction.relation.voting,author.badge_v2,settings.table_of_contents.enabled"
+        }
     }
 
-    is Question -> "read_count,visit_count,answer_count,voteup_count,comment_count,follower_count,detail,excerpt,author,relationship.is_following,topics"
-    is Pin -> "topics"
-    else -> ""
+    is Question -> {
+        "read_count,visit_count,answer_count,voteup_count,comment_count,follower_count,detail,excerpt,author,relationship.is_following,topics"
+    }
+
+    is Pin -> {
+        "topics"
+    }
+
+    else -> {
+        ""
+    }
 }
 
 suspend fun fetchZhihuContentDetail(

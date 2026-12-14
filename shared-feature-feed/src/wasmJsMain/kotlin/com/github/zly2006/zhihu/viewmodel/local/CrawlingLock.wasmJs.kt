@@ -30,8 +30,14 @@ internal actual suspend fun tryAcquireCrawlingLock(databasePath: String): AutoCl
                 val lease = AutoCloseable { request?.release() }
                 continuation.resume(lease) { _, value, _ -> value.close() }
             }
-            0 -> continuation.resume(null) { _, _, _ -> }
-            else -> continuation.resumeWithException(IllegalStateException("浏览器未能取得本地推荐锁，请使用支持 Web Locks 的安全页面"))
+
+            0 -> {
+                continuation.resume(null) { _, _, _ -> }
+            }
+
+            else -> {
+                continuation.resumeWithException(IllegalStateException("浏览器未能取得本地推荐锁，请使用支持 Web Locks 的安全页面"))
+            }
         }
     }
     continuation.invokeOnCancellation { request.release() }

@@ -64,8 +64,6 @@ import platform.CoreImage.CIQRCodeFeature
 import platform.Foundation.NSData
 import platform.Foundation.dataWithBytes
 
-actual val isAccountQrScanSupported: Boolean = true
-
 /** 扫描只交付可审核的登录页面，不根据二维码自动确认登录或提交凭据。 */
 @Composable
 actual fun rememberAccountQrScanAction(): () -> Unit {

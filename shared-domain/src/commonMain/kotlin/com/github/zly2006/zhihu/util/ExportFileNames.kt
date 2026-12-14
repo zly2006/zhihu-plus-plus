@@ -30,21 +30,29 @@ fun buildArticleExportFileName(
 ): String {
     val timestamp = formatArticleExportFileTimestamp()
     val (title, authorName, typeLabel, typeKey, articleId) = when (content) {
-        is DataHolder.Answer -> ExportFileMeta(
-            title = content.question.title,
-            authorName = content.author.name,
-            typeLabel = DomainStrings.exportAnswer,
-            typeKey = "answer",
-            articleId = content.id,
-        )
-        is DataHolder.Article -> ExportFileMeta(
-            title = content.title,
-            authorName = content.author.name,
-            typeLabel = DomainStrings.exportArticle,
-            typeKey = "article",
-            articleId = content.id,
-        )
-        else -> throw IllegalArgumentException("Unsupported export content type: ${content::class.simpleName}")
+        is DataHolder.Answer -> {
+            ExportFileMeta(
+                title = content.question.title,
+                authorName = content.author.name,
+                typeLabel = DomainStrings.exportAnswer,
+                typeKey = "answer",
+                articleId = content.id,
+            )
+        }
+
+        is DataHolder.Article -> {
+            ExportFileMeta(
+                title = content.title,
+                authorName = content.author.name,
+                typeLabel = DomainStrings.exportArticle,
+                typeKey = "article",
+                articleId = content.id,
+            )
+        }
+
+        else -> {
+            throw IllegalArgumentException("Unsupported export content type: ${content::class.simpleName}")
+        }
     }
     val safeTitle = sanitizeArticleExportFileNamePart(title).ifBlank { DomainStrings.untitled }
     val safeAuthorName = sanitizeArticleExportFileNamePart(authorName)

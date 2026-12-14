@@ -119,19 +119,25 @@ internal fun SearchScreenGeneralResults(
             key = SearchEntity::id,
         ) { result ->
             when (result) {
-                is SearchEntity.Content -> FeedCard(
-                    item = result.item,
-                    modifier = Modifier.testTag("search_general_content_${result.id}"),
-                    readingQueueSourceId = readingQueueSourceId,
-                    menuItems = { dismissMenu ->
-                        AppDropdownMenuItem(
-                            text = { Text(FeedStrings.blockUser) },
-                            onClick = { onBlockUser(result, dismissMenu) },
-                        )
-                    },
-                )
-                is SearchEntity.Person -> PersonSearchResultRow(result.person) { onNavigatePerson(result.person) }
-                is SearchEntity.Topic -> Unit
+                is SearchEntity.Content -> {
+                    FeedCard(
+                        item = result.item,
+                        modifier = Modifier.testTag("search_general_content_${result.id}"),
+                        readingQueueSourceId = readingQueueSourceId,
+                        menuItems = { dismissMenu ->
+                            AppDropdownMenuItem(
+                                text = { Text(FeedStrings.blockUser) },
+                                onClick = { onBlockUser(result, dismissMenu) },
+                            )
+                        },
+                    )
+                }
+
+                is SearchEntity.Person -> {
+                    PersonSearchResultRow(result.person) { onNavigatePerson(result.person) }
+                }
+
+                is SearchEntity.Topic -> {}
             }
         }
     }
@@ -211,8 +217,12 @@ internal fun SearchScreenEntityResults(
                         }
                     }
                 }
-                is SearchEntity.Person -> PersonSearchResultRow(result.person) { onNavigatePerson(result.person) }
-                is SearchEntity.Content -> Unit
+
+                is SearchEntity.Person -> {
+                    PersonSearchResultRow(result.person) { onNavigatePerson(result.person) }
+                }
+
+                is SearchEntity.Content -> {}
             }
         }
     }

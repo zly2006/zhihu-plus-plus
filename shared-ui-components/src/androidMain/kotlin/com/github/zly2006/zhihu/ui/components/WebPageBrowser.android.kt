@@ -72,7 +72,7 @@ private class AndroidWebPageBrowser(
                     settings.domStorageEnabled = true
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
-                    /** target=_blank 与用户点击触发的 window.open 在当前视图导航。 */
+                    // target=_blank 与用户点击触发的 window.open 在当前视图导航。
                     settings.setSupportMultipleWindows(false)
                     webChromeClient = object : WebChromeClient() {
                         override fun onReceivedTitle(view: WebView, title: String?) {

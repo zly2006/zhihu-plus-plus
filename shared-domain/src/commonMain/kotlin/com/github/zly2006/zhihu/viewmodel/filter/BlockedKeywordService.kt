@@ -41,7 +41,7 @@ class BlockedKeywordService(
     ): List<MatchedKeywordInfo> {
         val matchedInfos = mutableListOf<MatchedKeywordInfo>()
         for ((scope, phrases) in phrasesByScope) {
-            /** ALL 的匹配文本保留标题和摘要原文，仅将正文转为纯文本。 */
+            // ALL 的匹配文本保留标题和摘要原文，仅将正文转为纯文本。
             if (scope == KeywordScope.ALL && content.title.isBlank()) continue
             val texts = content.keywordTexts(scope).mapIndexed { index, text ->
                 if (scope != KeywordScope.ALL || index == 2) text?.let { Ksoup.parse(it).text() } else text

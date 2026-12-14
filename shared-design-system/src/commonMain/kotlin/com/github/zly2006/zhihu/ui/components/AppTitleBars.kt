@@ -163,7 +163,7 @@ fun AppPageTitleBar(
             scrollState = scrollState?.miuix,
             onBack = onBack,
             backTag = backTag,
-            /** 顶栏使用调用方页面底色，避免分组页与顶栏断层。 */
+            // 顶栏使用调用方页面底色，避免分组页与顶栏断层。
             containerColor = colors?.containerColor ?: LocalAppSkinTokens.current.surfaceContainer,
             multilineTitle = multilineTitle,
             onTitleClick = onTitleClick,
@@ -279,12 +279,18 @@ fun Modifier.appTitleClickActions(
     onDoubleClick: (() -> Unit)? = null,
 ): Modifier {
     val withTap = when {
-        onClick != null -> combinedClickable(onClick = onClick, onDoubleClick = onDoubleClick)
+        onClick != null -> {
+            combinedClickable(onClick = onClick, onDoubleClick = onDoubleClick)
+        }
+
         onDoubleClick != null -> {
             val latestDoubleClick = rememberUpdatedState(onDoubleClick)
             pointerInput(Unit) { detectTapGestures(onDoubleTap = { latestDoubleClick.value() }) }
         }
-        else -> this
+
+        else -> {
+            this
+        }
     }
     if (onDoubleClick == null) return withTap
     val backToTop = WidgetsStrings.backToTop
@@ -378,32 +384,38 @@ fun AppCompactTopBar(
             overflow = TextOverflow.Ellipsis,
         )
     }
-    /** 没有副标题时不用带副标题的重载：空的副标题槽会让标题偏离垂直居中。 */
+    // 没有副标题时不用带副标题的重载：空的副标题槽会让标题偏离垂直居中。
     when {
-        !subtitle.isNullOrEmpty() -> TopAppBar(
-            title = titleContent,
-            subtitle = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = barModifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            titleHorizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+        !subtitle.isNullOrEmpty() -> {
+            TopAppBar(
+                title = titleContent,
+                subtitle = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = barModifier,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                titleHorizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
+        }
 
-        centered -> CenterAlignedTopAppBar(
-            title = titleContent,
-            modifier = barModifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+        centered -> {
+            CenterAlignedTopAppBar(
+                title = titleContent,
+                modifier = barModifier,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
+        }
 
-        else -> TopAppBar(
-            title = titleContent,
-            modifier = barModifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+        else -> {
+            TopAppBar(
+                title = titleContent,
+                modifier = barModifier,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
+        }
     }
 }

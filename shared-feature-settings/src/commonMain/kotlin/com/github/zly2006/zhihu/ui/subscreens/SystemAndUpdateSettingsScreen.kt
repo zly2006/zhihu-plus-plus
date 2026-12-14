@@ -53,11 +53,13 @@ import com.github.zly2006.zhihu.data.AIGC_MARKING_ENABLED_PREFERENCE_KEY
 import com.github.zly2006.zhihu.i18n.SettingsStrings
 import com.github.zly2006.zhihu.markdown.RenderMarkdownText
 import com.github.zly2006.zhihu.navigation.LocalNavigator
+import com.github.zly2006.zhihu.platform.MACOS_QUIT_ON_WINDOW_CLOSE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.platform.isJvm
 import com.github.zly2006.zhihu.platform.isLiteVariant
 import com.github.zly2006.zhihu.platform.isNative
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
+import com.github.zly2006.zhihu.runtime.platform.rememberAppVersionInfo
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
@@ -75,11 +77,23 @@ import com.github.zly2006.zhihu.ui.components.SettingItemGroup
 import com.github.zly2006.zhihu.ui.components.SettingItemSelect
 import com.github.zly2006.zhihu.ui.components.SettingItemWithSwitch
 import com.github.zly2006.zhihu.ui.platform.rememberWebViewUrlOpener
-import com.github.zly2006.zhihu.ui.rememberAppVersionInfo
 import com.github.zly2006.zhihu.ui.rememberSetting
 import com.github.zly2006.zhihu.updater.AUTO_CHECK_UPDATES_PREFERENCE_KEY
+import com.github.zly2006.zhihu.updater.RELEASES_PAGE_URL
+import com.github.zly2006.zhihu.updater.SystemUpdateState
 import com.github.zly2006.zhihu.updater.UpdateStep
+import com.github.zly2006.zhihu.updater.WebAppCacheAction
 import com.github.zly2006.zhihu.updater.describeUpdateFailure
+import com.github.zly2006.zhihu.updater.isApkUpdateInstallSupported
+import com.github.zly2006.zhihu.updater.pendingUpdate
+import com.github.zly2006.zhihu.updater.rememberDownloadedSystemUpdateInstaller
+import com.github.zly2006.zhihu.updater.rememberSystemUpdateCanceller
+import com.github.zly2006.zhihu.updater.rememberSystemUpdateChecker
+import com.github.zly2006.zhihu.updater.rememberSystemUpdateDownloader
+import com.github.zly2006.zhihu.updater.rememberSystemUpdateState
+import com.github.zly2006.zhihu.updater.rememberSystemUpdateVersionSkipper
+import com.github.zly2006.zhihu.updater.rememberWebAppCacheAction
+import com.github.zly2006.zhihu.updater.setSystemUpdateError
 import com.github.zly2006.zhihu.util.ContinuousUsageReminderPolicy
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -94,20 +108,23 @@ const val SYSTEM_AND_UPDATE_SETTINGS_BACK_BUTTON_TAG = "system_and_update_settin
 internal const val CONTINUOUS_USAGE_REMINDER_INTERVAL_MINUTES_KEY = "continuousUsageReminderIntervalMinutes"
 const val SYSTEM_SETTINGS_AIGC_MARKING_TAG = "system_settings_aigc_marking"
 
+internal fun autoCheckUpdatesDescription(browserPlatform: Boolean): String =
+    if (browserPlatform) SettingsStrings.webAutoCheckUpdatesDescription else SettingsStrings.autoCheckUpdatesDescription
+
 @Composable
 fun SystemAndUpdateSettingsScreen(
     setting: String? = null,
 ) {
     val settings = rememberSettingsStore()
     val browserPlatform = rememberZhihuAccountStore().isBrowserPlatform
+    val openWebUrl = rememberWebViewUrlOpener()
     val updateState by rememberSystemUpdateState().collectAsState()
     val checkForUpdate = rememberSystemUpdateChecker()
     val skipUpdateVersion = rememberSystemUpdateVersionSkipper()
-    val downloadUpdate = rememberSystemUpdateDownloader()
+    val downloadUpdate = rememberSystemUpdateDownloader(openWebUrl::invoke)
     val installDownloadedUpdate = rememberDownloadedSystemUpdateInstaller()
     val cancelUpdateDownload = rememberSystemUpdateCanceller()
     val webCacheAction = rememberWebAppCacheAction()
-    val openWebUrl = rememberWebViewUrlOpener()
     val coroutineScope = rememberCoroutineScope()
     val githubToken = remember(settings) { TextFieldState(settings.getString("githubToken", "")) }
     var showGithubToken by remember(settings) { mutableStateOf(false) }
@@ -178,7 +195,7 @@ fun SystemAndUpdateSettingsScreen(
         SettingItemGroup(title = SettingsStrings.updateChannel) {
             SettingItemWithSwitch(
                 title = { Text(SettingsStrings.autoCheckUpdates) },
-                description = { Text(SettingsStrings.autoCheckUpdatesDescription) },
+                description = { Text(autoCheckUpdatesDescription(browserPlatform)) },
                 checked = !browserPlatform && autoCheckUpdates,
                 enabled = !browserPlatform,
                 onCheckedChange = { autoCheckUpdates = it },
@@ -322,41 +339,70 @@ internal fun SystemUpdateStatusCard(
     val pendingName = pending?.let { if (it.isNightly) SettingsStrings.nightlyVersion(it.version) else SettingsStrings.stableVersion(it.version) }
     val downloadLabel = if (pending?.opensExternally == true) SettingsStrings.openDownloadPage else SettingsStrings.downloadUpdate
     val (title, status) = when (state) {
-        SystemUpdateState.NoUpdate -> SettingsStrings.appName to null
-        SystemUpdateState.Checking -> SettingsStrings.checkingUpdates to null
-        SystemUpdateState.Latest -> SettingsStrings.alreadyLatest to null
-        is SystemUpdateState.Web -> when {
-            transferringResources -> SettingsStrings.webPreparingResources to null
-            web!!.phase == "starting" || web.phase == "checking" -> SettingsStrings.checkingUpdates to null
-            web.phase == "verifying" -> SettingsStrings.webVerifying to null
-            web.phase == "downloading" -> SettingsStrings.downloading to null
-            web.phase == "clearing" -> SettingsStrings.webCacheClearing to null
-            web.mode == "debug" -> SettingsStrings.webUnpublished to SettingsStrings.webDebugCacheDescription
-            web.error?.code == "worker-update-pending" -> SettingsStrings.webCacheWorkerPending to webError
-            web.error?.code == "cancelled" -> SettingsStrings.appName to webError
-            webError != null -> SettingsStrings.webCacheOperationFailed to webError
-            !web.available -> SettingsStrings.webCacheUnavailable to SettingsStrings.webCacheUnavailableDescription
-            candidate?.downloaded == true -> SettingsStrings.webCandidateReady to SettingsStrings.webUpdateReady(candidate.versionName)
-            candidate != null -> SettingsStrings.updateAvailable to SettingsStrings.webCandidateAvailable(candidate.versionName, cacheSize(candidate.coreBytes))
-            else -> SettingsStrings.appName to web.running?.let { SettingsStrings.webVersionActive(it.versionName) }
+        SystemUpdateState.NoUpdate -> {
+            SettingsStrings.appName to null
         }
-        is SystemUpdateState.UpdateAvailable -> SettingsStrings.updateAvailable to pendingName
-        is SystemUpdateState.Downloading -> SettingsStrings.downloading to pendingName
-        is SystemUpdateState.Downloaded -> SettingsStrings.downloaded to when {
-            installSupported -> SettingsStrings.updateReady(pendingName)
-            state.delivered -> SettingsStrings.updateFileDelivered
-            else -> SettingsStrings.updateFileReady(
-                if (isJvm) {
-                    state.filePath ?: state.update.asset
-                        ?.name
-                        .orEmpty()
-                } else {
-                    state.update.asset
-                        ?.name
-                        .orEmpty()
-                },
-            )
+
+        SystemUpdateState.Checking -> {
+            SettingsStrings.checkingUpdates to null
         }
+
+        SystemUpdateState.Latest -> {
+            SettingsStrings.alreadyLatest to null
+        }
+
+        is SystemUpdateState.Web -> {
+            when {
+                transferringResources -> SettingsStrings.webPreparingResources to null
+                web!!.phase == "starting" || web.phase == "checking" -> SettingsStrings.checkingUpdates to null
+                web.phase == "verifying" -> SettingsStrings.webVerifying to null
+                web.phase == "downloading" -> SettingsStrings.downloading to null
+                web.phase == "clearing" -> SettingsStrings.webCacheClearing to null
+                web.mode == "debug" -> SettingsStrings.webUnpublished to SettingsStrings.webDebugCacheDescription
+                web.error?.code == "worker-update-pending" -> SettingsStrings.webCacheWorkerPending to webError
+                web.error?.code == "cancelled" -> SettingsStrings.appName to webError
+                webError != null -> SettingsStrings.webCacheOperationFailed to webError
+                !web.available -> SettingsStrings.webCacheUnavailable to SettingsStrings.webCacheUnavailableDescription
+                candidate?.downloaded == true -> SettingsStrings.webCandidateReady to SettingsStrings.webUpdateReady(candidate.versionName)
+                candidate != null -> SettingsStrings.updateAvailable to SettingsStrings.webCandidateAvailable(candidate.versionName, cacheSize(candidate.coreBytes))
+                else -> SettingsStrings.appName to web.running?.let { SettingsStrings.webVersionActive(it.versionName) }
+            }
+        }
+
+        is SystemUpdateState.UpdateAvailable -> {
+            SettingsStrings.updateAvailable to pendingName
+        }
+
+        is SystemUpdateState.Downloading -> {
+            SettingsStrings.downloading to pendingName
+        }
+
+        is SystemUpdateState.Downloaded -> {
+            SettingsStrings.downloaded to when {
+                installSupported -> {
+                    SettingsStrings.updateReady(pendingName)
+                }
+
+                state.delivered -> {
+                    SettingsStrings.updateFileDelivered
+                }
+
+                else -> {
+                    SettingsStrings.updateFileReady(
+                        if (isJvm) {
+                            state.filePath ?: state.update.asset
+                                ?.name
+                                .orEmpty()
+                        } else {
+                            state.update.asset
+                                ?.name
+                                .orEmpty()
+                        },
+                    )
+                }
+            }
+        }
+
         is SystemUpdateState.Error -> {
             val failedStep = when (state.step) {
                 UpdateStep.Check -> SettingsStrings.updateCheckFailed
@@ -368,21 +414,42 @@ internal fun SystemUpdateStatusCard(
         }
     }
     val primaryAction: Pair<String, (() -> Unit)?> = when (state) {
-        SystemUpdateState.NoUpdate, SystemUpdateState.Latest -> SettingsStrings.checkUpdates to onCheck
-        SystemUpdateState.Checking -> SettingsStrings.checking to null
-        is SystemUpdateState.Web -> when {
-            web!!.busy -> title to null
-            web.mode == "debug" -> SettingsStrings.webDebugRefresh to { showReloadConfirmation = true }
-            web.error?.code == "worker-update-pending" -> SettingsStrings.webCacheWorkerPending to null
-            !web.available -> SettingsStrings.checkUpdates to onCheck
-            webCanApply -> SettingsStrings.webReloadUpdate to { showReloadConfirmation = true }
-            candidate != null -> SettingsStrings.downloadUpdate to onDownload
-            else -> SettingsStrings.checkUpdates to onCheck
+        SystemUpdateState.NoUpdate, SystemUpdateState.Latest -> {
+            SettingsStrings.checkUpdates to onCheck
         }
-        is SystemUpdateState.UpdateAvailable -> downloadLabel to onDownload
-        is SystemUpdateState.Downloading -> SettingsStrings.downloadInProgress to null
-        is SystemUpdateState.Downloaded if installSupported -> SettingsStrings.installUpdate to onInstall
-        is SystemUpdateState.Downloaded -> (if (isJvm) SettingsStrings.openUpdateFile else SettingsStrings.saveUpdateFile) to onInstall
+
+        SystemUpdateState.Checking -> {
+            SettingsStrings.checking to null
+        }
+
+        is SystemUpdateState.Web -> {
+            when {
+                web!!.busy -> title to null
+                web.mode == "debug" -> SettingsStrings.webDebugRefresh to { showReloadConfirmation = true }
+                web.error?.code == "worker-update-pending" -> SettingsStrings.webCacheWorkerPending to null
+                !web.available -> SettingsStrings.checkUpdates to onCheck
+                webCanApply -> SettingsStrings.webReloadUpdate to { showReloadConfirmation = true }
+                candidate != null -> SettingsStrings.downloadUpdate to onDownload
+                else -> SettingsStrings.checkUpdates to onCheck
+            }
+        }
+
+        is SystemUpdateState.UpdateAvailable -> {
+            downloadLabel to onDownload
+        }
+
+        is SystemUpdateState.Downloading -> {
+            SettingsStrings.downloadInProgress to null
+        }
+
+        is SystemUpdateState.Downloaded if installSupported -> {
+            SettingsStrings.installUpdate to onInstall
+        }
+
+        is SystemUpdateState.Downloaded -> {
+            (if (isJvm) SettingsStrings.openUpdateFile else SettingsStrings.saveUpdateFile) to onInstall
+        }
+
         is SystemUpdateState.Error -> {
             val retry = when {
                 state.update == null -> onCheck

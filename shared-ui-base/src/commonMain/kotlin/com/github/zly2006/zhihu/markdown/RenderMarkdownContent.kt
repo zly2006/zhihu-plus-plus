@@ -205,7 +205,7 @@ internal fun RenderMarkdownContent(
         externalScrollState = scrollState.takeUnless { enableScroll },
         enableSelection = selectable,
         textSearchState = searchState?.rendererState,
-        /** 默认 colors() 不投影当前 Material 色表，划线背景由装饰槽替代。 */
+        // 默认 colors() 不投影当前 Material 色表，划线背景由装饰槽替代。
         colors = MarkdownDefaults
             .material3Colors()
             .copy(highlight = Color.Transparent),

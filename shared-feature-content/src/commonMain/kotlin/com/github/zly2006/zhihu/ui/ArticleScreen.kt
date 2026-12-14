@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -80,9 +81,6 @@ import com.github.zly2006.zhihu.markdown.rememberMarkdownSearchState
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.LocalNavigator
-import com.github.zly2006.zhihu.platform.isArticleHtmlExportSupported
-import com.github.zly2006.zhihu.platform.isArticleImageExportSupported
-import com.github.zly2006.zhihu.platform.isArticlePdfExportSupported
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
@@ -103,6 +101,7 @@ import com.github.zly2006.zhihu.ui.components.AnswerHorizontalOverscroll
 import com.github.zly2006.zhihu.ui.components.AnswerVerticalOverscroll
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppIcon
+import com.github.zly2006.zhihu.ui.components.AppLinearProgressIndeterminate
 import com.github.zly2006.zhihu.ui.components.AppPullToRefreshBox
 import com.github.zly2006.zhihu.ui.components.AppSpinner
 import com.github.zly2006.zhihu.ui.components.CollectionDialogComponent
@@ -173,7 +172,7 @@ fun ArticleScreen(
     val articleEntryId = LocalAppNavEntry.current?.id
     val skin = LocalAppSkinTokens.current
     val displayTitle = viewModel.title.ifBlank { article.title.takeUnless { it == "loading..." }.orEmpty() }
-    val hasBody = viewModel.content.isNotBlank() || viewModel.attachment != null
+    val hasBody = viewModel.hasBody
     val awaitingDetail = viewModel.isLoading || (!viewModel.hasLoaded && viewModel.loadError == null)
 
     val visit = viewModel.visit
@@ -318,22 +317,36 @@ fun ArticleScreen(
 
     fun performAnswerDoubleTapAction(action: AnswerDoubleTapAction) {
         when (action) {
-            AnswerDoubleTapAction.None -> Unit
-            AnswerDoubleTapAction.Ask -> showDoubleTapActionDialog = true
-            AnswerDoubleTapAction.VoteUp -> upVoteFromDoubleTap()
+            AnswerDoubleTapAction.None -> {}
+
+            AnswerDoubleTapAction.Ask -> {
+                showDoubleTapActionDialog = true
+            }
+
+            AnswerDoubleTapAction.VoteUp -> {
+                upVoteFromDoubleTap()
+            }
+
             AnswerDoubleTapAction.OpenComments -> {
                 hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
                 showComments = true
             }
+
             AnswerDoubleTapAction.ToggleImmersive -> {
                 isImmersiveMode = !isImmersiveMode
             }
-            AnswerDoubleTapAction.JumpToTop -> coroutineScope.launch {
-                scrollState.scrollTo(0)
+
+            AnswerDoubleTapAction.JumpToTop -> {
+                coroutineScope.launch {
+                    scrollState.scrollTo(0)
+                }
             }
-            AnswerDoubleTapAction.JumpToBottom -> coroutineScope.launch {
-                if (latestEffectiveScrollMaxValue != Int.MAX_VALUE) {
-                    scrollState.scrollTo(latestEffectiveScrollMaxValue)
+
+            AnswerDoubleTapAction.JumpToBottom -> {
+                coroutineScope.launch {
+                    if (latestEffectiveScrollMaxValue != Int.MAX_VALUE) {
+                        scrollState.scrollTo(latestEffectiveScrollMaxValue)
+                    }
                 }
             }
         }
@@ -366,7 +379,7 @@ fun ArticleScreen(
         snapshotFlow { scrollState.value }.collectLatest { currentScroll ->
             viewModel.aigc.updateReadProgress(currentScroll, latestEffectiveScrollMaxValue)
             if (markingEnabled) viewModel.aigc.syncReadIfEligible(environment)
-            if (visit.scrollSynchronized && latestScrollContentReady && (viewModel.content.isNotBlank() || viewModel.attachment != null)) {
+            if (visit.scrollSynchronized && latestScrollContentReady && viewModel.hasBody) {
                 visit.scrollY = currentScroll
             }
         }
@@ -467,16 +480,7 @@ fun ArticleScreen(
     val nav = answerNavigationState.answerNavigator
     val canRefreshArticle = viewModel.httpClient != null && !legacyWebViewActive
     val refreshArticleEnabled = !viewModel.isLoading && !viewModel.isLoadingFullContent
-    var manualRefreshing by remember(viewModel) { mutableStateOf(false) }
-    LaunchedEffect(viewModel.isLoading) {
-        if (!viewModel.isLoading) manualRefreshing = false
-    }
-    val refreshArticle = {
-        if (!viewModel.isLoading && !viewModel.isLoadingFullContent) {
-            manualRefreshing = true
-            viewModel.loadArticle(environment)
-        }
-    }
+    val refreshArticle = { viewModel.loadArticle(environment, manual = true) }
     if (canRefreshArticle && !showActionsMenu) RegisterRefreshShortcut(refreshArticle)
 
     @Composable
@@ -486,7 +490,7 @@ fun ArticleScreen(
         } else {
             MainContent { padding, body ->
                 AppPullToRefreshBox(
-                    isRefreshing = manualRefreshing && viewModel.isLoading,
+                    isRefreshing = viewModel.isRefreshing,
                     refreshEnabled = refreshArticleEnabled,
                     onRefresh = refreshArticle,
                     showRefreshButton = false,
@@ -553,6 +557,9 @@ fun ArticleScreen(
                         onOverscrollOffsetChange = updateAnswerOverscroll,
                         content = body,
                     )
+                    if (viewModel.isRefreshing) {
+                        AppLinearProgressIndeterminate(Modifier.padding(padding).fillMaxWidth())
+                    }
                 }
             } else if (isAnswer && preferences.answerSwitchMode == "horizontal") {
                 AnswerHorizontalOverscroll(
@@ -738,9 +745,6 @@ fun ArticleScreen(
     }
     ExportDialogComponent(
         showDialog = panel == ArticlePanel.Export,
-        isHtmlExportSupported = isArticleHtmlExportSupported,
-        isImageExportSupported = isArticleImageExportSupported,
-        isPdfExportSupported = isArticlePdfExportSupported,
         onDismiss = { if (panel == ArticlePanel.Export) panel = null },
         onExportPdf = { includeAppAttribution, onComplete ->
             viewModel.exportToPdf(exportEnvironment, includeAppAttribution, onComplete)

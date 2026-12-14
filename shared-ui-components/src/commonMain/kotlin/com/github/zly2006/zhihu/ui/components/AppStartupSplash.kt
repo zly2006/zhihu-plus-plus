@@ -22,6 +22,7 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -44,7 +45,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
-import com.github.zly2006.zhihu.theme.currentSystemInDarkTheme
 import org.jetbrains.compose.resources.painterResource
 import zhihu.uicomponents.generated.resources.Res
 import zhihu.uicomponents.generated.resources.splash_accent
@@ -73,7 +73,7 @@ fun AppStartupSplash(enabled: Boolean = true, content: @Composable () -> Unit) {
         }
         finished = true
     }
-    val background = if (currentSystemInDarkTheme()) Color(0xFF121212) else Color(0xFFFAFAFA)
+    val background = if (isSystemInDarkTheme()) Color(0xFF121212) else Color(0xFFFAFAFA)
     Box(
         Modifier
             .fillMaxSize()

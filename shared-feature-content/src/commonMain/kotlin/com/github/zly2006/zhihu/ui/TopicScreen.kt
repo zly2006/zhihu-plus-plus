@@ -45,7 +45,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -163,6 +165,7 @@ fun TopicScreen(topic: Topic) {
         TopicViewModel(topic.id).apply { initializeSection(topic.section, visit.tab, visit.discussionSort, visit.ideasSort) }
     }
     val listState = rememberLazyListState()
+    val headerScrollState = rememberScrollState()
     val headerState = rememberTopAppBarState(initialHeightOffsetLimit = 0f)
     val headerScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = headerState)
     val pageTurnTarget = rememberPageTurnTarget(listState = listState, enabled = !showShareDialog)
@@ -189,9 +192,7 @@ fun TopicScreen(topic: Topic) {
     }
 
     AppScaffold(
-        modifier = Modifier
-            .testTag(TOPIC_SCREEN_TAG)
-            .nestedScroll(headerScroll.nestedScrollConnection),
+        modifier = Modifier.testTag(TOPIC_SCREEN_TAG),
         topBar = {
             val collapsed = headerState.heightOffset < headerState.heightOffsetLimit / 2f
             val bottomInset = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
@@ -224,7 +225,10 @@ fun TopicScreen(topic: Topic) {
                         backTag = TOPIC_SCREEN_BACK_BUTTON_TAG,
                         onTitleDoubleClick = {
                             headerState.heightOffset = 0f
-                            scope.launch { listState.animateScrollToItem(0) }
+                            scope.launch {
+                                headerScrollState.scrollTo(0)
+                                listState.animateScrollToItem(0)
+                            }
                         },
                         actions = {
                             AppIconButton(
@@ -264,7 +268,7 @@ fun TopicScreen(topic: Topic) {
                                     headerState.heightOffsetLimit = limit
                                     headerState.heightOffset = fraction * limit
                                 }
-                            },
+                            }.verticalScroll(headerScrollState),
                     ) {
                         TopicHeader(
                             detail = viewModel.detail,
@@ -315,7 +319,7 @@ fun TopicScreen(topic: Topic) {
                 viewModel.refresh(environment)
                 scope.launch(start = CoroutineStart.UNDISPATCHED) { viewModel.loadDetail(environment) }
             },
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding).nestedScroll(headerScroll.nestedScrollConnection),
             contentPadding = PaddingValues(bottom = AppDimens.Space24 + LocalReadingPlayerOverlayPadding.current),
             scrollState = listState,
         ) { listPadding ->
@@ -419,14 +423,16 @@ private fun TopicHeader(
                 )
                 Spacer(Modifier.height(4.dp))
                 when {
-                    detail != null -> Text(
-                        text = listOfNotNull(
-                            detail.totalPv.takeIf(String::isNotBlank)?.let { ContentStrings.topicViews(formatTopicCount(it)) },
-                            detail.discussCount.takeIf(String::isNotBlank)?.let { ContentStrings.topicDiscussions(formatTopicCount(it)) },
-                        ).joinToString(" · ").ifBlank { ContentStrings.topic },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    detail != null -> {
+                        Text(
+                            text = listOfNotNull(
+                                detail.totalPv.takeIf(String::isNotBlank)?.let { ContentStrings.topicViews(formatTopicCount(it)) },
+                                detail.discussCount.takeIf(String::isNotBlank)?.let { ContentStrings.topicDiscussions(formatTopicCount(it)) },
+                            ).joinToString(" · ").ifBlank { ContentStrings.topic },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

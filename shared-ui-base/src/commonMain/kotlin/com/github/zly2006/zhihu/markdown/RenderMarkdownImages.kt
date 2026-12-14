@@ -51,11 +51,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.i18n.ReaderStrings
-import com.github.zly2006.zhihu.platform.rememberImageGalleryOpener
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
 import com.github.zly2006.zhihu.ui.components.AppImageContextMenu
+import com.github.zly2006.zhihu.ui.platform.rememberImageGalleryOpener
 import com.github.zly2006.zhihu.ui.platform.rememberImageSaver
 import com.github.zly2006.zhihu.ui.platform.rememberImageSharer
 import com.github.zly2006.zhihu.ui.platform.rememberSystemUrlOpener
@@ -140,7 +140,7 @@ fun RenderImage(
                         Modifier
                     },
                 ).onGloballyPositioned { coordinates ->
-                    /** 只记坐标；位置在长按时换算，滚动的每帧不写状态、不触发重组。 */
+                    // 只记坐标；位置在长按时换算，滚动的每帧不写状态、不触发重组。
                     imageCoordinates = coordinates
                 }.pointerInput(data.url, hapticFeedback) {
                     detectTapGestures(
@@ -194,7 +194,7 @@ internal fun MarkdownImageMenu(
     val accountClient = rememberZhihuAccountStore().client
     val saveImage = rememberImageSaver(accountClient)
     val shareImage = rememberImageSharer(accountClient)
-    /** 弹窗文字不能注册到父级选区，否则跨窗口坐标排序会失败。 */
+    // 弹窗文字不能注册到父级选区，否则跨窗口坐标排序会失败。
     DisableSelection {
         AppImageContextMenu(
             expanded = expanded,

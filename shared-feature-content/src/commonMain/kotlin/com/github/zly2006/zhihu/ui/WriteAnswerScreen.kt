@@ -134,7 +134,7 @@ fun WriteAnswerScreen(
         settings.saveAnswerDraft(draftKey, content.text.toString(), richEditor.html, editor.richMode, editor.tocEnabled)
     }
 
-    /** 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。 */
+    // 退出或切换账号时仍写入原草稿键，不依赖下一次状态流调度。
     DisposableEffect(draftKey, accountClient) {
         onDispose { persistDraft() }
     }

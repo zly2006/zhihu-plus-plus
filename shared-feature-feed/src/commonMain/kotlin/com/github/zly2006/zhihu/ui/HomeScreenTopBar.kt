@@ -109,7 +109,7 @@ internal fun HomeScreenTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            /** 固定顶栏采样下方滚动内容以呈现磨砂效果。 */
+            // 固定顶栏采样下方滚动内容以呈现磨砂效果。
             .then(
                 Modifier.appGlassBlur(
                     shape = RectangleShape,

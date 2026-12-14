@@ -61,6 +61,8 @@ import com.github.zly2006.zhihu.platform.appPrivateTextFile
 import com.github.zly2006.zhihu.reading.RegisterReadingQueueSource
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
+import com.github.zly2006.zhihu.runtime.platform.rememberAppVersionInfo
+import com.github.zly2006.zhihu.runtime.platform.rememberHomeIsDebuggable
 import com.github.zly2006.zhihu.runtime.platform.rememberNotificationSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
@@ -87,8 +89,8 @@ import com.github.zly2006.zhihu.ui.state.rememberAccountUiState
 import com.github.zly2006.zhihu.ui.state.rememberVisitViewModelStoreOwner
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_OPACITY
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FAB_OPACITY
-import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
-import com.github.zly2006.zhihu.ui.subscreens.rememberSystemUpdateState
+import com.github.zly2006.zhihu.updater.SystemUpdateState
+import com.github.zly2006.zhihu.updater.rememberSystemUpdateState
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.ZhihuFetchSignature
 import com.github.zly2006.zhihu.util.json

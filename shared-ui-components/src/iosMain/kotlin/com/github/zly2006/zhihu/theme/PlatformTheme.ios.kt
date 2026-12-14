@@ -17,7 +17,6 @@
 
 package com.github.zly2006.zhihu.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
@@ -25,9 +24,6 @@ import androidx.compose.ui.uikit.LocalUIViewController
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.UIKit.UIUserInterfaceStyle
-
-@Composable
-actual fun currentSystemInDarkTheme(): Boolean = isSystemInDarkTheme()
 
 /** UIKit 的 tintColor 是视图继承/应用色，不是用户可选的系统强调色或壁纸色源。 */
 @Composable

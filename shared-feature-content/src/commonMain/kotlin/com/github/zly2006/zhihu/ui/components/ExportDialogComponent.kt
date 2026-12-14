@@ -65,9 +65,6 @@ import kotlin.math.roundToInt
 @Composable
 fun ExportDialogComponent(
     showDialog: Boolean,
-    isHtmlExportSupported: Boolean,
-    isImageExportSupported: Boolean,
-    isPdfExportSupported: Boolean,
     onDismiss: () -> Unit,
     onExportPdf: suspend (includeAppAttribution: Boolean, onComplete: (Boolean) -> Unit) -> Unit,
     onExportHtml: suspend (includeAppAttribution: Boolean, onComplete: (Boolean) -> Unit) -> Unit,
@@ -125,20 +122,20 @@ fun ExportDialogComponent(
                         title = ContentStrings.exportPdf,
                         description = ContentStrings.exportPdfHelp,
                         icon = Icons.Filled.PictureAsPdf,
-                        enabled = isPdfExportSupported && !isExporting,
+                        enabled = !isExporting,
                         onClick = { export { onExportPdf(includeAppAttribution, ::complete) } },
                     )
                     ExportOption(
                         title = ContentStrings.exportHtml,
                         description = ContentStrings.exportOfflineImagesHelp,
                         icon = Icons.Filled.GetApp,
-                        enabled = isHtmlExportSupported && !isExporting,
+                        enabled = !isExporting,
                         onClick = { export { onExportHtml(includeAppAttribution, ::complete) } },
                     )
                     ExportOption(
                         title = ContentStrings.exportImage,
                         icon = Icons.Filled.Image,
-                        enabled = isImageExportSupported && !isExporting,
+                        enabled = !isExporting,
                         onClick = { export { onExportImage(includeAppAttribution, imageWidth, ::complete) } },
                     )
                     ExportOption(
@@ -179,7 +176,7 @@ fun ExportDialogComponent(
                     ExportOption(
                         title = ContentStrings.exportImageWithComments,
                         icon = Icons.Filled.GetApp,
-                        enabled = isImageExportSupported && !isExporting,
+                        enabled = !isExporting,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         verticalPadding = 8.dp,
                         onClick = {
@@ -189,7 +186,7 @@ fun ExportDialogComponent(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    /** 两种图片导出共用；只改变每行字数，其余排版不变。 */
+                    // 两种图片导出共用；只改变每行字数，其余排版不变。
                     Text(
                         text = ContentStrings.exportImageWidth,
                         style = MaterialTheme.typography.bodyMedium,
@@ -207,7 +204,7 @@ fun ExportDialogComponent(
                             imageWidth = ArticleExportImageWidth.entries[index]
                             settings.putString(ARTICLE_EXPORT_IMAGE_WIDTH_KEY, imageWidth.name)
                         },
-                        enabled = isImageExportSupported && !isExporting,
+                        enabled = !isExporting,
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -215,7 +212,7 @@ fun ExportDialogComponent(
                     Row(
                         modifier = Modifier.fillMaxWidth().toggleable(
                             value = includeAppAttribution,
-                            enabled = (isHtmlExportSupported || isImageExportSupported || isPdfExportSupported) && !isExporting,
+                            enabled = !isExporting,
                             role = Role.Checkbox,
                             onValueChange = { includeAppAttribution = it },
                         ),
@@ -225,7 +222,7 @@ fun ExportDialogComponent(
                             checked = includeAppAttribution,
                             onCheckedChange = null,
                             modifier = Modifier.clearAndSetSemantics { },
-                            enabled = (isHtmlExportSupported || isImageExportSupported || isPdfExportSupported) && !isExporting,
+                            enabled = !isExporting,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(

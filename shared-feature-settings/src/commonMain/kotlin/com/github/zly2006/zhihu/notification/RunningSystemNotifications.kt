@@ -201,7 +201,7 @@ internal class RunningSystemNotifications(
             }
         }
         if (!shouldStart) return false
-        /** Web Locks 可挂起；绝不把账号的可重入锁跨越异步站点锁。 */
+        // Web Locks 可挂起；绝不把账号的可重入锁跨越异步站点锁。
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 withDeviceLock {
@@ -226,7 +226,7 @@ internal class RunningSystemNotifications(
             if (!ready.await()) return@launch
             accounts.accountsState.collect {
                 accounts.sessionLock.withLock {
-                    /** Cookie 刷新也会发出 accountsState；不能让每次网络响应重新启动一次轮询。 */
+                    // Cookie 刷新也会发出 accountsState；不能让每次网络响应重新启动一次轮询。
                     if (owner !== accounts.client || !owner.isCurrent || (device.accountId != null && device.accountId != currentAccountId())) {
                         refresh()
                     } else {
@@ -470,7 +470,7 @@ internal class RunningSystemNotifications(
                 val accountId = checkNotNull(expected.accountId)
                 adapter.publish(accountId, event, token) { error ->
                     accounts.sessionLock.withLock {
-                        /** 原生投递可晚于注销、标读或 close 完成；只能撤它自己的回执。 */
+                        // 原生投递可晚于注销、标读或 close 完成；只能撤它自己的回执。
                         if (error != null || !matchesSession(expected) || device.clicks[token] != event) {
                             withdraw(accountId, event, token)
                         }
@@ -522,7 +522,7 @@ internal class RunningSystemNotifications(
                     } catch (_: Exception) {
                         reportError { NotificationsStrings.readWithdrawFailed }
                     }
-                    /** 成功标读即使没有旧回执，也必须阻止请求开始前抓取的未读结果继续投递。 */
+                    // 成功标读即使没有旧回执，也必须阻止请求开始前抓取的未读结果继续投递。
                     invalidatePoll(cancel = adapter.sharedState)
                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
@@ -580,7 +580,7 @@ internal class RunningSystemNotifications(
         val client = accounts.client
         if (!adapter.accountStateKnown(accounts)) return
         val revoked = if (adapter.sharedState) {
-            /** 另一标签页切号后，旧标签页不能凭过期身份反向清空新账号的订阅。 */
+            // 另一标签页切号后，旧标签页不能凭过期身份反向清空新账号的订阅。
             ownerAccountId != null &&
                 device.accountId == ownerAccountId &&
                 (owner !== client || !owner.isCurrent) &&
@@ -669,7 +669,7 @@ internal class RunningSystemNotifications(
             adapter.saveState(next)
             device = next
         } catch (error: Exception) {
-            /** 不把内存改成“已保存”；关闭能力并保留错误，避免后续查询掩盖磁盘失败。 */
+            // 不把内存改成“已保存”；关闭能力并保留错误，避免后续查询掩盖磁盘失败。
             storageFailed = true
             errorMessage = { NotificationsStrings.storageFailedStopped }
             invalidatePoll()

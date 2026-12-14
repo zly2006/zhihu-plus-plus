@@ -435,16 +435,20 @@ private fun FilterOverviewRow(
     onRetry: () -> Unit,
 ) {
     when {
-        !filterEnabled -> SettingItem(
-            title = { Text(SettingsStrings.smartFilterOff) },
-            description = { Text(SettingsStrings.smartFilterOffDescription) },
-        )
+        !filterEnabled -> {
+            SettingItem(
+                title = { Text(SettingsStrings.smartFilterOff) },
+                description = { Text(SettingsStrings.smartFilterOffDescription) },
+            )
+        }
 
-        stats is LoadState.Failed -> SettingItem(
-            title = { Text(SettingsStrings.filterStatsFailed) },
-            description = { Text(stats.message, color = MaterialTheme.colorScheme.error) },
-            endAction = { AppTextButton(text = SettingsStrings.retry, onClick = onRetry) },
-        )
+        stats is LoadState.Failed -> {
+            SettingItem(
+                title = { Text(SettingsStrings.filterStatsFailed) },
+                description = { Text(stats.message, color = MaterialTheme.colorScheme.error) },
+                endAction = { AppTextButton(text = SettingsStrings.retry, onClick = onRetry) },
+            )
+        }
 
         stats is LoadState.Ready -> {
             val value = stats.value
@@ -457,16 +461,18 @@ private fun FilterOverviewRow(
             )
         }
 
-        else -> SettingItem(
-            title = { Text(SettingsStrings.filterStatistics) },
-            description = { Text(SettingsStrings.readingData) },
-            endAction = {
-                AppSpinner(
-                    size = AppDimens.InlineSpinnerSize,
-                    modifier = Modifier.padding(horizontal = AppDimens.Space16),
-                )
-            },
-        )
+        else -> {
+            SettingItem(
+                title = { Text(SettingsStrings.filterStatistics) },
+                description = { Text(SettingsStrings.readingData) },
+                endAction = {
+                    AppSpinner(
+                        size = AppDimens.InlineSpinnerSize,
+                        modifier = Modifier.padding(horizontal = AppDimens.Space16),
+                    )
+                },
+            )
+        }
     }
 }
 

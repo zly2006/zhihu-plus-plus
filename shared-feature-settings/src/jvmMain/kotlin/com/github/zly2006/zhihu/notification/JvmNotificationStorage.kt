@@ -64,7 +64,7 @@ object JvmNotificationFiles {
         try {
             Files.createDirectory(app, permissions(directory = true))
         } catch (_: FileAlreadyExistsException) {
-            /** 多进程同时启动时复用已创建的目录，但仍校验所有者与权限。 */
+            // 多进程同时启动时复用已创建的目录，但仍校验所有者与权限。
         }
         verifyPrivate(app, directory = true)
         val tag = app.resolve("CACHEDIR.TAG")

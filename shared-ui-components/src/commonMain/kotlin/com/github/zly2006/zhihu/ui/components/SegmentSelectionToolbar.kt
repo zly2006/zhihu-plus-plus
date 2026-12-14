@@ -90,7 +90,7 @@ fun SegmentSelectionToolbar(
 
     val containing = range?.let { containingSegmentOf?.invoke(it) }
     val selectedBlock = info.ranges.singleOrNull()
-    /** 仅在工具栏初次出现时对齐已有划线；拖动中再次 selectRange 会结束 HRM 正在处理的手柄手势。 */
+    // 仅在工具栏初次出现时对齐已有划线；拖动中再次 selectRange 会结束 HRM 正在处理的手柄手势。
     LaunchedEffect(actions) {
         val start = containing?.startOffset
         val end = containing?.endOffset

@@ -40,7 +40,7 @@ internal class DesktopNotificationInstance private constructor(
             try {
                 JvmNotificationFiles.createPrivateFile(lockFile).close()
             } catch (_: FileAlreadyExistsException) {
-                /** 锁文件保留，不能删除正在被另一进程锁定的 inode。 */
+                // 锁文件保留，不能删除正在被另一进程锁定的 inode。
             }
             JvmNotificationFiles.verifyPrivate(lockFile)
             val channel = FileChannel.open(lockFile, WRITE, NOFOLLOW_LINKS)

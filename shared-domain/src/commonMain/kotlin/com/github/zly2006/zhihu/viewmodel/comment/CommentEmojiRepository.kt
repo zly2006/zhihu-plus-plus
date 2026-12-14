@@ -167,7 +167,7 @@ suspend fun fetchGroupStickers(
 suspend fun collectCommentSticker(environment: ZhihuApiEnvironment, stickerId: String) {
     val body = buildJsonObject {
         putJsonArray("emoji_id") { add(JsonPrimitive(stickerId)) }
-        /** collect/remove 缺少 source 时服务端返回 40001。 */
+        // collect/remove 缺少 source 时服务端返回 40001。
         put("source", JsonPrimitive("comment"))
     }.toString()
     environment
@@ -232,7 +232,7 @@ suspend fun uploadCommentSticker(
     val code = json["code"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
     if (code != 0) {
         val message = json["message"]?.jsonPrimitive?.contentOrNull
-        /** 40001「已添加」要求调用方刷新收藏，而非宣告新增成功。 */
+        // 40001「已添加」要求调用方刷新收藏，而非宣告新增成功。
         if (message != null && message.contains("已添加")) throw StickerAlreadyCollectedException(message)
         throw DisplayFailure { DomainStrings.stickerUploadFailed(message ?: DomainStrings.unknownError) }
     }
@@ -260,7 +260,7 @@ fun commentStickerHtml(sticker: CommentSticker): String {
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
-    /** 官方贴纸占位宽高为零，折叠由内容视图处理。 */
+    // 官方贴纸占位宽高为零，折叠由内容视图处理。
     return "<a href=\"$url\" class=\"comment_sticker\" " +
         "data-width=\"0\" data-height=\"0\" data-sticker-id=\"$id\">$text</a>"
 }

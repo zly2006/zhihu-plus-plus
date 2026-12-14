@@ -35,8 +35,6 @@ import com.github.zly2006.zhihu.ui.components.rememberNavEntryOnTop
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-actual val isAccountQrScanSupported: Boolean = true
-
 @Composable
 actual fun rememberAccountQrScanAction(): () -> Unit {
     val open by rememberUpdatedState(LocalAccountQrConfirmationOpener.current)

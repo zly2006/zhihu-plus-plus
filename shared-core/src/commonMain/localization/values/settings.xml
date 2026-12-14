@@ -236,8 +236,6 @@
     <string name="show_feed_thumbnails">Show feed card thumbnails</string>
     <string name="auto_refresh_home">Refresh the home feed at startup</string>
     <string name="auto_refresh_home_description">When off, show previous recommendations first. Load new content if none are saved.</string>
-    <string name="page_turn_unsupported">E-reader page turning is unavailable on this platform</string>
-    <string name="page_turn_platform_unsupported">Page-turn controls are not available in this host. Scroll the content directly.</string>
     <string name="page_turn_buttons_summary">Page-turn buttons: %1$s</string>
     <string name="page_turning">Page turning</string>
     <string name="page_turn_scope">Works in scrollable content lists, Compose content, comments, and settings. WebView content and private messages are not supported.</string>
@@ -441,7 +439,8 @@
     <string name="install_failed">Installation failed</string>
     <string name="check_updates">Check for updates</string>
     <string name="auto_check_updates">Automatically check for updates</string>
-    <string name="auto_check_updates_description">Periodically check GitHub Releases on startup (notify only, no auto-download)</string>
+    <string name="auto_check_updates_description">Periodically check redenmc.com on startup, falling back to GitHub Releases. Notify me without downloading updates.</string>
+    <string name="web_auto_check_updates_description">The web app checks only this site for updates. This switch has no effect here.</string>
     <string name="checking">Checking…</string>
     <string name="download_in_progress">Downloading…</string>
     <string name="install_update">Install update</string>

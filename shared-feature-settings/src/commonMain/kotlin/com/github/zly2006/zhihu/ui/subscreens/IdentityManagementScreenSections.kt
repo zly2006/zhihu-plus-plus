@@ -125,13 +125,21 @@ internal fun IdentityManagementContent(
                     },
                     endAction = {
                         when {
-                            isSwitching -> AppSpinner(size = 20.dp)
-                            isCurrent -> Text(
-                                SettingsStrings.currentLogin,
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            else -> AppIcon(Icons.Default.SwitchAccount, contentDescription = SettingsStrings.switch)
+                            isSwitching -> {
+                                AppSpinner(size = 20.dp)
+                            }
+
+                            isCurrent -> {
+                                Text(
+                                    SettingsStrings.currentLogin,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+
+                            else -> {
+                                AppIcon(Icons.Default.SwitchAccount, contentDescription = SettingsStrings.switch)
+                            }
                         }
                     },
                     modifier = Modifier.testTag("identityManagement.account.$index"),

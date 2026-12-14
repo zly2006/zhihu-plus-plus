@@ -219,7 +219,7 @@ internal fun VideoPlayerView(
         try {
             val wasPlaying = p.isPlaying
             p.playbackParams = PlaybackParams().setSpeed(speed)
-            /** 设置 playbackParams 会启动已暂停的播放器。 */
+            // 设置 playbackParams 会启动已暂停的播放器。
             if (!wasPlaying && p.isPlaying) p.pause()
             playback = if (p.isPlaying) Playback.Playing else Playback.Paused
         } catch (_: Exception) {

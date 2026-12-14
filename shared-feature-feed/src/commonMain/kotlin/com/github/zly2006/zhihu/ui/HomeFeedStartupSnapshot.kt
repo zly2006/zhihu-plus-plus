@@ -106,7 +106,7 @@ fun decodeHomeFeedStartupSnapshot(serialized: String?, filterFingerprint: String
         if (snapshot.version != HOME_FEED_STARTUP_SNAPSHOT_VERSION || snapshot.filterFingerprint != filterFingerprint) {
             return@runCatching emptyList()
         }
-        /** 旧 RULES 卡片把过滤说明写进正文，不能把这份有损结果当成可复检内容。 */
+        // 旧 RULES 卡片把过滤说明写进正文，不能把这份有损结果当成可复检内容。
         if (snapshot.items.any { it.isQualityFiltered && it.qualityFilterReason == null }) return@runCatching emptyList()
         snapshot.items
     }.getOrDefault(emptyList())

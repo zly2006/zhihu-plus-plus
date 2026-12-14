@@ -139,7 +139,11 @@ class WebviewActivity : ComponentActivity() {
                                         if (uri.isAccountPage() && uri.host != "link.zhihu.com") return false
                                         startActivity(Intent(this@WebviewActivity, WebviewActivity::class.java).setData(destination.url.toUri()))
                                     }
-                                    null -> return true
+
+                                    null -> {
+                                        return true
+                                    }
+
                                     else -> {
                                         startActivity(Intent(Intent.ACTION_VIEW, uri, this@WebviewActivity, MainActivity::class.java))
                                         finish()

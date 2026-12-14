@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -51,11 +52,24 @@ import kotlin.reflect.KClass
 /** 当前正在组合的访问实例；退场条目仍保留自身身份，不能用实时栈顶反推。 */
 val LocalAppNavEntry = staticCompositionLocalOf<AppNavEntry?> { null }
 
-/** 导航条目级全屏覆盖层宿主；覆盖层随该条目进出导航栈，跳转新页时不销毁，返回无二次弹出。 */
-class NavEntryOverlayHost {
+/** 两栏共用展示顺序。被新页面遮住的条目保留面板，但不参与交互。 */
+class NavEntryOverlayStack {
+    internal val layers = mutableStateListOf<NavEntryOverlayHost.OverlayLayer>()
+
+    fun topEntryId(primary: String?, secondary: String?): String? =
+        layers.lastOrNull { it.entryId == primary || it.entryId == secondary }?.entryId
+}
+
+val LocalNavEntryOverlayStack = staticCompositionLocalOf<NavEntryOverlayStack?> { null }
+
+/** 面板随条目绘制，保留打开面板时的账号、播放器和导航上下文。 */
+class NavEntryOverlayHost internal constructor(
+    private val entryId: String,
+) {
     internal val layers = mutableStateListOf<OverlayLayer>()
 
     internal class OverlayLayer(
+        val entryId: String,
         val key: Any,
         content: @Composable () -> Unit,
     ) {
@@ -64,11 +78,18 @@ class NavEntryOverlayHost {
 
     @Composable
     fun Overlay(key: Any, content: @Composable () -> Unit) {
-        val layer = remember(this, key) { OverlayLayer(key, content) }
-        layer.content = content
-        DisposableEffect(this, layer) {
+        val stack = LocalNavEntryOverlayStack.current
+        val context = currentCompositionLocalContext
+        val body: @Composable () -> Unit = { CompositionLocalProvider(context, content) }
+        val layer = remember(this, key) { OverlayLayer(entryId, key, body) }
+        layer.content = body
+        DisposableEffect(stack, layer) {
             layers.add(layer)
-            onDispose { layers.remove(layer) }
+            stack?.layers?.add(layer)
+            onDispose {
+                stack?.layers?.remove(layer)
+                layers.remove(layer)
+            }
         }
     }
 }
@@ -147,7 +168,7 @@ fun AppNavDisplay(
                 onDispose { scopedEntries.remove(scope) }
             }
         }
-        val overlayHost = remember(entry.id) { NavEntryOverlayHost() }
+        val overlayHost = remember(entry.id) { NavEntryOverlayHost(entry.id) }
 
         /** 固定 Provider 调用点，窄宽切换不搬动内容；其他条目保留库的 owner（可为空）。 */
         val entryLocals = if (entry.id == activeEntryId) {

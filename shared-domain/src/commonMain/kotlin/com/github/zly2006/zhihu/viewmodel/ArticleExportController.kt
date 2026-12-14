@@ -25,9 +25,6 @@ import com.github.zly2006.zhihu.markdown.toMarkdown
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.platform.UserMessageSink
-import com.github.zly2006.zhihu.platform.isArticleHtmlExportSupported
-import com.github.zly2006.zhihu.platform.isArticleImageExportSupported
-import com.github.zly2006.zhihu.platform.isArticlePdfExportSupported
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.ArticleExportComment
 import com.github.zly2006.zhihu.util.ArticleExportImageWidth
@@ -99,10 +96,6 @@ internal class ArticleExportController(
         includeAppAttribution: Boolean,
         onComplete: (Boolean) -> Unit,
     ) {
-        if (!isArticlePdfExportSupported) {
-            withContext(Dispatchers.Main) { onComplete(false) }
-            return
-        }
         try {
             withExportAccount(environment, httpClient) {
                 val source = requireExportSourceContent()
@@ -127,10 +120,6 @@ internal class ArticleExportController(
         includeAppAttribution: Boolean,
         onComplete: (Boolean) -> Unit,
     ) {
-        if (!isArticleHtmlExportSupported) {
-            withContext(Dispatchers.Main) { onComplete(false) }
-            return
-        }
         runCatching {
             check(httpClient == null || environment.httpClient() === httpClient) { DomainStrings.accountChangedReopen }
             requireExportSourceContent()
@@ -170,10 +159,6 @@ internal class ArticleExportController(
         width: ArticleExportImageWidth,
         onComplete: (Boolean) -> Unit,
     ) {
-        if (!isArticleImageExportSupported) {
-            withContext(Dispatchers.Main) { onComplete(false) }
-            return
-        }
         runCatching {
             check(httpClient == null || environment.httpClient() === httpClient) { DomainStrings.accountChangedReopen }
             requireExportSourceContent()
@@ -246,7 +231,10 @@ internal class ArticleExportController(
                     userMessages.showLongMessage(result.completionMessage)
                     onComplete(true)
                 }
-                ArticleExportResult.Cancelled -> onComplete(false)
+
+                ArticleExportResult.Cancelled -> {
+                    onComplete(false)
+                }
             }
         }
     }

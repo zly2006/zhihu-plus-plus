@@ -217,15 +217,20 @@ internal fun CommentScreen(
     }
     val activeListState = if (sentenceMode) sentenceListState else listState
     val viewModel: BaseCommentViewModel = when (resolvedContent) {
-        is CommentHolder -> viewModel<ChildCommentViewModel>(key = "$viewModelKeyPrefix:$viewModelKey") {
-            ChildCommentViewModel(resolvedContent, initialComment)
-        }
-        else -> if (sentenceMode) {
-            viewModel(key = "$viewModelKey:sentences") {
-                RootCommentViewModel(resolvedContent, sentenceOnly = true, commentSegments = { currentCommentSegments })
+        is CommentHolder -> {
+            viewModel<ChildCommentViewModel>(key = "$viewModelKeyPrefix:$viewModelKey") {
+                ChildCommentViewModel(resolvedContent, initialComment)
             }
-        } else {
-            checkNotNull(normalComments)
+        }
+
+        else -> {
+            if (sentenceMode) {
+                viewModel(key = "$viewModelKey:sentences") {
+                    RootCommentViewModel(resolvedContent, sentenceOnly = true, commentSegments = { currentCommentSegments })
+                }
+            } else {
+                checkNotNull(normalComments)
+            }
         }
     }
     SideEffect {
@@ -252,7 +257,7 @@ internal fun CommentScreen(
     var restoredListPositionApplied by remember(viewModel, activeListState) { mutableStateOf(false) }
     LaunchedEffect(viewModel, activeListState, forwardMode, viewModel.isLoading, viewModel.allData.size, restoredListPosition, restoredListPositionApplied) {
         if (!forwardMode && !restoredListPositionApplied && !viewModel.isLoading && viewModel.allData.isNotEmpty()) {
-            /** 数据到达后恢复位置，避免按旧评论 ID 锚回。 */
+            // 数据到达后恢复位置，避免按旧评论 ID 锚回。
             activeListState.requestScrollToItem(
                 restoredListPosition.first.coerceAtMost(viewModel.allData.size),
                 restoredListPosition.second,
@@ -277,13 +282,24 @@ internal fun CommentScreen(
     val forwardPin = (editorRoot as? Pin)?.takeIf { forwardMode && currentReply != null }
     val pinComments: RootCommentViewModel? = forwardPin?.let { pin -> viewModel(key = pin.commentThreadKey()) { RootCommentViewModel(pin) } }
     val editorModel: BaseCommentViewModel = when {
-        editorContent == resolvedContent || resolvedContent is CommentHolder -> viewModel
-        editorContent is CommentHolder -> viewModel<ChildCommentViewModel>(key = "$viewModelKeyPrefix:$viewModelKey:editor:${editorContent.commentThreadKey()}") {
-            ChildCommentViewModel(editorContent)
+        editorContent == resolvedContent || resolvedContent is CommentHolder -> {
+            viewModel
         }
-        pinComments?.hasLoaded == true -> pinComments
+
+        editorContent is CommentHolder -> {
+            viewModel<ChildCommentViewModel>(key = "$viewModelKeyPrefix:$viewModelKey:editor:${editorContent.commentThreadKey()}") {
+                ChildCommentViewModel(editorContent)
+            }
+        }
+
+        pinComments?.hasLoaded == true -> {
+            pinComments
+        }
+
         // 发送专用模型不占列表 key，未浏览的想法不能因本地新增一行跳过首次加载。
-        else -> viewModel<RootCommentViewModel>(key = "$viewModelKeyPrefix:$viewModelKey:editor:${editorContent.commentThreadKey()}") { RootCommentViewModel(editorContent) }
+        else -> {
+            viewModel<RootCommentViewModel>(key = "$viewModelKeyPrefix:$viewModelKey:editor:${editorContent.commentThreadKey()}") { RootCommentViewModel(editorContent) }
+        }
     }
     if (!sentenceMode && !forwardMode && viewModel.hasLoaded && !viewModel.isLoading && viewModel.errorMessage == null) {
         val key = resolvedContent.commentThreadKey()
@@ -296,7 +312,7 @@ internal fun CommentScreen(
         ?: threads.closedMessage(resolvedContent) ?: threads.closedMessage(editorContent)
     val composerAllowed = !readOnly && (activeTab == CommentPanelTab.Normal || currentReply != null) && closedMessage == null && replyRestriction == null
     val initialChildComment = (viewModel as? RootCommentViewModel)?.initialChildComment
-    var initialChildCommentHandled by remember(viewModel) { mutableStateOf(false) }
+    var initialChildCommentHandled by rememberSaveable(viewModel) { mutableStateOf(false) }
     LaunchedEffect(viewModel, initialChildComment?.id, viewModel.allData.size) {
         if (!initialChildCommentHandled && initialChildComment != null) {
             val rootCommentId = initialChildComment.replyRootCommentId
@@ -606,7 +622,7 @@ internal fun CommentScreen(
             voice.uploadedVoiceId?.let { voiceId ->
                 voice.recordedVoice?.let { voice.submittedVoices[voiceId] = it }
             }
-            /** 转码响应可能暂缺 URL，保留本地录音供已发送气泡立即播放。 */
+            // 转码响应可能暂缺 URL，保留本地录音供已发送气泡立即播放。
             voice.recordedVoice = null
             voice.discardRecordedVoice()
             if (editorModel === viewModel) coroutineScope.launch { activeListState.animateScrollToItem(0) }
@@ -712,16 +728,23 @@ internal fun CommentScreen(
                             deleteCommentError = null
                         },
                         onCommentClick = when {
-                            resolvedContent !is CommentHolder -> { parent, commentItem ->
-                                val target = commentItem.clickTarget
-                                if (target != null) {
-                                    val restriction = closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) }
-                                    onChildCommentClick(commentItem, restriction)
+                            resolvedContent !is CommentHolder -> {
+                                { parent, commentItem ->
+                                    val target = commentItem.clickTarget
+                                    if (target != null) {
+                                        val restriction = closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) }
+                                        onChildCommentClick(commentItem, restriction)
+                                    }
                                 }
                             }
 
-                            composerAllowed -> ::replyToRow
-                            else -> null
+                            composerAllowed -> {
+                                ::replyToRow
+                            }
+
+                            else -> {
+                                null
+                            }
                         },
                         onQuickReply = if (closedMessage == null && replyRestriction == null) ::replyToRow else null,
                         onRefresh = {

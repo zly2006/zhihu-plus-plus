@@ -221,7 +221,10 @@ internal class OfflineBertTokenizer(
         for (character in text.codePointsAsStrings()) {
             val codePoint = character.codePointValue()
             when {
-                isBertWhitespace(codePoint) -> finishWord()
+                isBertWhitespace(codePoint) -> {
+                    finishWord()
+                }
+
                 codePoint in 0x21..0x2f ||
                     codePoint in 0x3a..0x40 ||
                     codePoint in 0x5b..0x60 ||
@@ -230,7 +233,10 @@ internal class OfflineBertTokenizer(
                     finishWord()
                     result.add(character)
                 }
-                else -> word.append(character)
+
+                else -> {
+                    word.append(character)
+                }
             }
         }
         finishWord()

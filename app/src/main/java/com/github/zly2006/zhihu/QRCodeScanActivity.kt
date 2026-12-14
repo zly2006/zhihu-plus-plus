@@ -82,7 +82,7 @@ class QRCodeScanActivity : ComponentActivity() {
 
         setContent {
             ZhihuTheme {
-                /** Miuix 结果弹窗使用同树 OverlayDialog，独立 Activity 也必须提供宿主。 */
+                // Miuix 结果弹窗使用同树 OverlayDialog，独立 Activity 也必须提供宿主。
                 AppOverlayHost {
                     QRCodeScanScreen(
                         onBack = { finish() },

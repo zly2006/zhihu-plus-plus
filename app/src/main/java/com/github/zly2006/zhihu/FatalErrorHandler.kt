@@ -82,7 +82,7 @@ internal fun replaceActivitiesWithFatalError(application: Application, error: Th
                 val root = info.baseActivity ?: base ?: return@forEach
                 if (root.packageName == application.packageName &&
                     root != errorPage &&
-                    (base == null || base.packageName == application.packageName && base != errorPage)
+                    (base == null || (base.packageName == application.packageName && base != errorPage))
                 ) {
                     task.finishAndRemoveTask()
                 }

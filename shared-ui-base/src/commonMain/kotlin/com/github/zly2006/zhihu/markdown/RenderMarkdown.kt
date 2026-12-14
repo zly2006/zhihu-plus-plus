@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import com.github.zly2006.zhihu.data.SegmentInfoMeta
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.navigation.SegmentCommentHolder
-import com.github.zly2006.zhihu.platform.rememberImageGalleryOpener
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.ui.comments.CommentPanel
@@ -68,6 +67,7 @@ import com.github.zly2006.zhihu.ui.components.threadKey
 import com.github.zly2006.zhihu.ui.components.toSegmentCommentHolder
 import com.github.zly2006.zhihu.ui.components.toSegmentHighlightSpan
 import com.github.zly2006.zhihu.ui.components.toggleSegmentLike
+import com.github.zly2006.zhihu.ui.platform.rememberImageGalleryOpener
 import com.github.zly2006.zhihu.ui.subscreens.rememberReadingTextPreferences
 import com.github.zly2006.zhihu.util.SegmentHighlightSpan
 import com.github.zly2006.zhihu.viewmodel.comment.SegmentCommentEvents
@@ -198,7 +198,7 @@ private fun RenderMarkdownDocument(
     val removedSegmentHighlights: SnapshotStateMap<String, Boolean> = remember(creationScope) { mutableStateMapOf() }
     LaunchedEffect(document, creationScope) {
         val activeMetas = renderMarkdownActiveSegmentMetas(document)
-        /** 服务端可能回传旧正文；取消标记保留到划线从响应消失。 */
+        // 服务端可能回传旧正文；取消标记保留到划线从响应消失。
         removedSegmentHighlights.keys.filter { it !in activeMetas }.forEach(removedSegmentHighlights::remove)
         segmentMetaStates.keys
             .filter { key ->
@@ -226,17 +226,39 @@ private fun RenderMarkdownDocument(
             ?.let { findContainingSegmentForSelection(it, document, segmentMetaStates, removedSegmentHighlights) }
             ?.takeIf { it.contentId == target?.contentId && it.contentType == target?.contentType }
         when {
-            processingSegment -> segmentError = { ReaderStrings.segmentBusy }
-            target == null -> segmentError = { ReaderStrings.segmentUnsupported }
-            sourceHtml == null -> segmentError = { ReaderStrings.segmentSourceMissing }
-            range == null || range.text.isBlank() -> segmentError = { ReaderStrings.segmentSelectionInvalid }
-            (existing == null || openCommentEditor) && range.text.length < 5 -> segmentError = { ReaderStrings.segmentSelectionTooShort }
-            !accountStore.session.login -> segmentError = { ReaderStrings.segmentSignInRequired }
+            processingSegment -> {
+                segmentError = { ReaderStrings.segmentBusy }
+            }
+
+            target == null -> {
+                segmentError = { ReaderStrings.segmentUnsupported }
+            }
+
+            sourceHtml == null -> {
+                segmentError = { ReaderStrings.segmentSourceMissing }
+            }
+
+            range == null || range.text.isBlank() -> {
+                segmentError = { ReaderStrings.segmentSelectionInvalid }
+            }
+
+            (existing == null || openCommentEditor) && range.text.length < 5 -> {
+                segmentError = { ReaderStrings.segmentSelectionTooShort }
+            }
+
+            !accountStore.session.login -> {
+                segmentError = { ReaderStrings.segmentSignInRequired }
+            }
+
             existing != null && openCommentEditor -> {
                 pendingCommentTarget = existing.toSegmentCommentHolder()
                 if (pendingCommentTarget == null) segmentError = { ReaderStrings.segmentLocationMissing }
             }
-            existing?.meta?.isLike == true -> segmentError = { ReaderStrings.segmentAlreadyLiked }
+
+            existing?.meta?.isLike == true -> {
+                segmentError = { ReaderStrings.segmentAlreadyLiked }
+            }
+
             else -> {
                 segmentError = null
                 processingSegment = true
@@ -285,10 +307,22 @@ private fun RenderMarkdownDocument(
     val onCancelSegmentLike: (SegmentCreationRange?) -> Unit = { range ->
         val liked = range?.let { findContainingSegmentForSelection(it, document, segmentMetaStates, removedSegmentHighlights) }?.takeIf { it.meta.isLike }
         when {
-            processingSegment -> segmentError = { ReaderStrings.segmentBusy }
-            !accountStore.session.login -> segmentError = { ReaderStrings.segmentSignInRequired }
-            range == null -> segmentError = { ReaderStrings.segmentNotFound }
-            liked == null -> segmentError = { ReaderStrings.segmentChanged }
+            processingSegment -> {
+                segmentError = { ReaderStrings.segmentBusy }
+            }
+
+            !accountStore.session.login -> {
+                segmentError = { ReaderStrings.segmentSignInRequired }
+            }
+
+            range == null -> {
+                segmentError = { ReaderStrings.segmentNotFound }
+            }
+
+            liked == null -> {
+                segmentError = { ReaderStrings.segmentChanged }
+            }
+
             else -> {
                 segmentError = null
                 processingSegment = true
@@ -356,7 +390,7 @@ private fun RenderMarkdownDocument(
                     val onSegmentClick = LocalOnSegmentHighlightClick.current
                     val onInlineElementClick: (MarkdownInlineElementClickEvent) -> Unit = { event ->
                         if (event.kind == InlineElementKinds.Highlight) {
-                            /** 非跨段划线缺少 display-text 属性，事件文本用于补全引文。 */
+                            // 非跨段划线缺少 display-text 属性，事件文本用于补全引文。
                             event.attributes
                                 .toSegmentHighlightSpan(fallbackText = event.text)
                                 ?.let { onSegmentClick?.invoke(it) }

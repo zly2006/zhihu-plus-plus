@@ -83,7 +83,7 @@ fun normalizeBottomBarSelection(
         .filterTo(linkedSetOf()) { it in allowedKeys }
         .ifEmpty { defaultBottomBarSelectionKeys(maximumSelection).toMutableSet() }
 
-    /** 主页头像是设置入口；没有主页时必须保留账号页出口。 */
+    // 主页头像是设置入口；没有主页时必须保留账号页出口。
     if (Home.name !in normalized && Account.name !in normalized) {
         normalized.add(Account.name)
     }

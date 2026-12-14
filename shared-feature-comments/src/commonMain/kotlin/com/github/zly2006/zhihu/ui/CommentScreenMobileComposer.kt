@@ -140,14 +140,20 @@ internal fun CommentScreenMobileComposer(
                     state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
                     isBackEnabled = true,
                     onBackCompleted = {
-                        /** 手动切表情已释放输入焦点，IME 可见状态可能晚于面板切换更新。 */
+                        // 手动切表情已释放输入焦点，IME 可见状态可能晚于面板切换更新。
                         when {
-                            showEmojiPicker -> onHideEmojiPicker()
+                            showEmojiPicker -> {
+                                onHideEmojiPicker()
+                            }
+
                             keyboardVisible -> {
                                 focus.clearFocus(force = true)
                                 keyboard?.hide()
                             }
-                            else -> closeSheet()
+
+                            else -> {
+                                closeSheet()
+                            }
                         }
                     },
                 )

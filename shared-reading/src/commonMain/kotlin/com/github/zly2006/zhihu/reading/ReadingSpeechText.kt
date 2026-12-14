@@ -57,41 +57,58 @@ fun buildReadingSpeechText(
         .filter { it in normalized.enabledFields }
         .mapNotNull { field ->
             when (field) {
-                ReadingTemplateField.ContentType -> when (content.contentType) {
-                    ReadingContentType.Answer -> ReadingStrings.introduceAnswer
-                    ReadingContentType.Article -> ReadingStrings.introduceArticle
-                    ReadingContentType.Pin -> ReadingStrings.introducePin
-                    ReadingContentType.Question -> ReadingStrings.introduceQuestion
+                ReadingTemplateField.ContentType -> {
+                    when (content.contentType) {
+                        ReadingContentType.Answer -> ReadingStrings.introduceAnswer
+                        ReadingContentType.Article -> ReadingStrings.introduceArticle
+                        ReadingContentType.Pin -> ReadingStrings.introducePin
+                        ReadingContentType.Question -> ReadingStrings.introduceQuestion
+                    }
                 }
-                ReadingTemplateField.Title ->
+
+                ReadingTemplateField.Title -> {
                     content.title
                         .cleanReadingMetadata()
                         .takeIf(String::isNotBlank)
                         ?.let { ReadingStrings.speakTitle(it) }
-                ReadingTemplateField.Author ->
+                }
+
+                ReadingTemplateField.Author -> {
                     content.author
                         .cleanReadingMetadata()
                         .takeIf(String::isNotBlank)
                         ?.let { ReadingStrings.speakAuthor(it) }
-                ReadingTemplateField.Body -> content.body.takeIf(String::isNotBlank)
-                ReadingTemplateField.PublishedAt ->
+                }
+
+                ReadingTemplateField.Body -> {
+                    content.body.takeIf(String::isNotBlank)
+                }
+
+                ReadingTemplateField.PublishedAt -> {
                     when (normalized.publishedTimeMode) {
-                        ReadingPublishedTimeMode.Absolute ->
+                        ReadingPublishedTimeMode.Absolute -> {
                             content.publishedAt
                                 .takeIf { it > 0 }
                                 ?.let { ReadingStrings.speakPublished(formatReadingDateTime(it)) }
-                        ReadingPublishedTimeMode.Relative ->
+                        }
+
+                        ReadingPublishedTimeMode.Relative -> {
                             content.updatedAt
                                 .takeIf { it > 0 }
                                 ?.let {
                                     ReadingStrings.speakLastEdited(formatReadingRelativeTime(it, nowEpochSeconds, normalized.relativeTimePrecision))
                                 }
+                        }
                     }
-                ReadingTemplateField.VoteUpCount ->
+                }
+
+                ReadingTemplateField.VoteUpCount -> {
                     content.voteUpCount
                         .takeIf { it >= 0 }
                         ?.let { ReadingStrings.speakVotes(it) }
-                ReadingTemplateField.Comments ->
+                }
+
+                ReadingTemplateField.Comments -> {
                     content.comments
                         .takeIf(List<ReadingComment>::isNotEmpty)
                         ?.mapIndexed { index, comment ->
@@ -102,6 +119,7 @@ fun buildReadingSpeechText(
                             }
                             ReadingStrings.speakCommentBody(ReadingStrings.speakComment(index + 1), body)
                         }?.joinToString("\n")
+                }
             }
         }.joinToString("\n")
         .trim()
@@ -119,17 +137,39 @@ fun buildReadingTemplatePreview(preferences: ReadingPreferences): String {
         .filter { it in normalized.enabledFields }
         .mapNotNull { field ->
             when (field) {
-                ReadingTemplateField.ContentType -> ReadingStrings.previewContentType
-                ReadingTemplateField.Title -> ReadingStrings.previewTitle
-                ReadingTemplateField.Author -> ReadingStrings.previewAuthor
-                ReadingTemplateField.Body -> ReadingStrings.previewBody
-                ReadingTemplateField.PublishedAt -> when (normalized.publishedTimeMode) {
-                    ReadingPublishedTimeMode.Absolute -> ReadingStrings.previewPublished
-                    ReadingPublishedTimeMode.Relative ->
-                        ReadingStrings.previewEdited(normalized.relativeTimePrecision.displayName)
+                ReadingTemplateField.ContentType -> {
+                    ReadingStrings.previewContentType
                 }
-                ReadingTemplateField.VoteUpCount -> ReadingStrings.previewVotes
-                ReadingTemplateField.Comments ->
+
+                ReadingTemplateField.Title -> {
+                    ReadingStrings.previewTitle
+                }
+
+                ReadingTemplateField.Author -> {
+                    ReadingStrings.previewAuthor
+                }
+
+                ReadingTemplateField.Body -> {
+                    ReadingStrings.previewBody
+                }
+
+                ReadingTemplateField.PublishedAt -> {
+                    when (normalized.publishedTimeMode) {
+                        ReadingPublishedTimeMode.Absolute -> {
+                            ReadingStrings.previewPublished
+                        }
+
+                        ReadingPublishedTimeMode.Relative -> {
+                            ReadingStrings.previewEdited(normalized.relativeTimePrecision.displayName)
+                        }
+                    }
+                }
+
+                ReadingTemplateField.VoteUpCount -> {
+                    ReadingStrings.previewVotes
+                }
+
+                ReadingTemplateField.Comments -> {
                     normalized.commentCount
                         .takeIf { it > 0 }
                         ?.let { count ->
@@ -140,6 +180,7 @@ fun buildReadingTemplatePreview(preferences: ReadingPreferences): String {
                             }
                             ReadingStrings.speakCommentBody(ReadingStrings.previewComment(count), body)
                         }
+                }
             }
         }.joinToString("\n")
         .trim()
@@ -175,16 +216,36 @@ fun ReadingQueueItem.hasReadableFields(preferences: ReadingPreferences): Boolean
     val normalized = preferences.normalized()
     return normalized.enabledFields.any { field ->
         when (field) {
-            ReadingTemplateField.ContentType -> true
-            ReadingTemplateField.Title -> title.cleanReadingMetadata().isNotBlank()
-            ReadingTemplateField.Author -> author.cleanReadingMetadata().isNotBlank()
-            ReadingTemplateField.Body -> !bodyHtml.isNullOrBlank()
-            ReadingTemplateField.PublishedAt -> when (normalized.publishedTimeMode) {
-                ReadingPublishedTimeMode.Absolute -> publishedAt > 0
-                ReadingPublishedTimeMode.Relative -> updatedAt > 0
+            ReadingTemplateField.ContentType -> {
+                true
             }
-            ReadingTemplateField.VoteUpCount -> voteUpCount >= 0
-            ReadingTemplateField.Comments -> normalized.shouldLoadComments
+
+            ReadingTemplateField.Title -> {
+                title.cleanReadingMetadata().isNotBlank()
+            }
+
+            ReadingTemplateField.Author -> {
+                author.cleanReadingMetadata().isNotBlank()
+            }
+
+            ReadingTemplateField.Body -> {
+                !bodyHtml.isNullOrBlank()
+            }
+
+            ReadingTemplateField.PublishedAt -> {
+                when (normalized.publishedTimeMode) {
+                    ReadingPublishedTimeMode.Absolute -> publishedAt > 0
+                    ReadingPublishedTimeMode.Relative -> updatedAt > 0
+                }
+            }
+
+            ReadingTemplateField.VoteUpCount -> {
+                voteUpCount >= 0
+            }
+
+            ReadingTemplateField.Comments -> {
+                normalized.shouldLoadComments
+            }
         }
     }
 }

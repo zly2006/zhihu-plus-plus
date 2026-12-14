@@ -127,10 +127,12 @@ class ConversationViewModel : NotificationPaginationViewModel<MobileNotification
                 if (!notification.canPinConversation) return false
                 info?.isTop == false
             }
+
             ConversationAction.Mute -> {
                 if (!notification.canMuteConversation) return false
                 info?.muteStatus == false
             }
+
             ConversationAction.Delete -> {
                 if (!notification.canDeleteConversation) return false
                 false
@@ -147,11 +149,15 @@ class ConversationViewModel : NotificationPaginationViewModel<MobileNotification
                     val form = Parameters.build { append("on_top", value.toString()) }.formUrlEncode()
                     Triple("https://api.zhihu.com/notifications/v3/object/$id/top", HttpMethod.Put, form)
                 }
+
                 ConversationAction.Mute -> {
                     val json = JsonObject(mapOf("value" to JsonPrimitive(value)))
                     Triple("https://api.zhihu.com/notifications/v3/message/mute/$id", HttpMethod.Post, json.toString())
                 }
-                ConversationAction.Delete -> Triple("https://api.zhihu.com/notifications/v3/object/$id", HttpMethod.Delete, null)
+
+                ConversationAction.Delete -> {
+                    Triple("https://api.zhihu.com/notifications/v3/object/$id", HttpMethod.Delete, null)
+                }
             }
             val cookies = environment.authenticatedCookies()
             val body = requestForAccount(environment, client, url, method) {
@@ -193,8 +199,14 @@ class ConversationViewModel : NotificationPaginationViewModel<MobileNotification
                                 mutableData[index] = pinned
                             }
                         }
-                        ConversationAction.Mute -> mutableData[index] = current.copy(actionInfo = checkNotNull(latestInfo).copy(muteStatus = enable))
-                        ConversationAction.Delete -> mutableData.removeAt(index)
+
+                        ConversationAction.Mute -> {
+                            mutableData[index] = current.copy(actionInfo = checkNotNull(latestInfo).copy(muteStatus = enable))
+                        }
+
+                        ConversationAction.Delete -> {
+                            mutableData.removeAt(index)
+                        }
                     }
                 }
             }

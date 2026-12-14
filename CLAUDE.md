@@ -27,7 +27,7 @@
 | `shared-storage-api`、`shared-local-db`、`shared-runtime` | 存储契约、Room/IndexedDB 实现、默认存储与页面环境装配 |
 | `shared-design-system`、`shared-ui-*` | 纯主题与基础控件、业务绑定组件及组合 UI |
 | `shared-export` | 文章与收藏夹导出、平台交付实现及导出资源 |
-| `shared-editor`、`shared-reading` | 共享编辑与阅读功能 |
+| `shared-editor`、`shared-reading`、`shared-updater` | 共享编辑、阅读与跨端应用更新 |
 | `shared-feature-*`、`shared` | 功能页面与应用装配 |
 | `desktopApp`、`macosApp`、`macosUiDebug` | JVM、macOS 原生宿主及离屏调试工具 |
 | `iosApp`、`webApp` | SwiftUI/Xcode、Kotlin/Wasm 宿主 |

@@ -214,8 +214,14 @@ fun SegmentHighlightInteractionHost(
                 },
                 onCommentClick = {
                     when {
-                        commentTarget == null -> onError(WidgetsStrings.missingParagraphLocation)
-                        onOpenQuotedComments != null -> onOpenQuotedComments(commentTarget)
+                        commentTarget == null -> {
+                            onError(WidgetsStrings.missingParagraphLocation)
+                        }
+
+                        onOpenQuotedComments != null -> {
+                            onOpenQuotedComments(commentTarget)
+                        }
+
                         else -> {
                             selectedHighlight = null
                             showSegmentActionSheet(null)

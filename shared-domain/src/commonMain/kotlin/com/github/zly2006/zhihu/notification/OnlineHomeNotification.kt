@@ -93,36 +93,50 @@ data class OnlineHomeNotificationAccept(
 ) {
     @Transient
     val action: HomeNotificationAction? = when (key) {
-        "open_url", "open_webview" -> (value as? JsonPrimitive)
-            ?.contentOrNull
-            ?.takeIf { it.startsWith("https://") }
-            ?.let(::resolveNavigationUrl)
-            ?.let(HomeNotificationAction::Navigate)
-        "open_update_settings" -> if (value == null) HomeNotificationAction.Navigate(Account.SystemAndUpdateSettings()) else null
-        "open_pin", "open_answer", "open_article" -> (value as? JsonPrimitive)?.contentOrNull?.toLongOrNull()?.let {
-            HomeNotificationAction.Navigate(
-                when (key) {
-                    "open_pin" -> Pin(it)
-                    "open_answer" -> Article(type = ArticleType.Answer, id = it)
-                    else -> Article(type = ArticleType.Article, id = it)
-                },
-            )
+        "open_url", "open_webview" -> {
+            (value as? JsonPrimitive)
+                ?.contentOrNull
+                ?.takeIf { it.startsWith("https://") }
+                ?.let(::resolveNavigationUrl)
+                ?.let(HomeNotificationAction::Navigate)
         }
-        "set_setting" -> (value as? JsonObject)?.let { setting ->
-            val name = (setting["setting_name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-            val settingValue = setting["value"] as? JsonPrimitive
-            if (name == null) {
-                null
-            } else {
-                when ((setting["value_type"] as? JsonPrimitive)?.contentOrNull) {
-                    "boolean" -> settingValue?.booleanOrNull?.let { HomeNotificationAction.SetBoolean(name, it) }
-                    "string" -> settingValue?.contentOrNull?.let { HomeNotificationAction.SetString(name, it) }
-                    "int" -> settingValue?.intOrNull?.let { HomeNotificationAction.SetInt(name, it) }
-                    else -> null
+
+        "open_update_settings" -> {
+            if (value == null) HomeNotificationAction.Navigate(Account.SystemAndUpdateSettings()) else null
+        }
+
+        "open_pin", "open_answer", "open_article" -> {
+            (value as? JsonPrimitive)?.contentOrNull?.toLongOrNull()?.let {
+                HomeNotificationAction.Navigate(
+                    when (key) {
+                        "open_pin" -> Pin(it)
+                        "open_answer" -> Article(type = ArticleType.Answer, id = it)
+                        else -> Article(type = ArticleType.Article, id = it)
+                    },
+                )
+            }
+        }
+
+        "set_setting" -> {
+            (value as? JsonObject)?.let { setting ->
+                val name = (setting["setting_name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                val settingValue = setting["value"] as? JsonPrimitive
+                if (name == null) {
+                    null
+                } else {
+                    when ((setting["value_type"] as? JsonPrimitive)?.contentOrNull) {
+                        "boolean" -> settingValue?.booleanOrNull?.let { HomeNotificationAction.SetBoolean(name, it) }
+                        "string" -> settingValue?.contentOrNull?.let { HomeNotificationAction.SetString(name, it) }
+                        "int" -> settingValue?.intOrNull?.let { HomeNotificationAction.SetInt(name, it) }
+                        else -> null
+                    }
                 }
             }
         }
-        else -> null
+
+        else -> {
+            null
+        }
     }
 }
 

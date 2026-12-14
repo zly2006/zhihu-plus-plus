@@ -54,7 +54,7 @@ class ZhihuArticleDraftApi(
         }
         client
             .post(url) {
-                /** /articles/write 对 Web UA 返回 403，草稿请求需保留统一 Android App 请求头。 */
+                // /articles/write 对 Web UA 返回 403，草稿请求需保留统一 Android App 请求头。
                 applyZhihuMobileHeaders()
                 contentType(ContentType.Application.FormUrlEncoded)
                 setBody(

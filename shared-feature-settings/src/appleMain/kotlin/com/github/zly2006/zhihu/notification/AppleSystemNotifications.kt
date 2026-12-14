@@ -156,7 +156,7 @@ private object AppleSystemNotificationAdapter : RunningSystemNotificationAdapter
         }
         val request = UNNotificationRequest.requestWithIdentifier(receipt, content, null)
         AppleNotificationCenter.requireCenter().addNotificationRequest(request) { error ->
-            /** completion 只表示系统接受请求，不能证明已经展示或送达。 */
+            // completion 只表示系统接受请求，不能证明已经展示或送达。
             dispatch_async(dispatch_get_main_queue()) {
                 onComplete(error?.let { IllegalStateException(NotificationsStrings.appleDeliveryError(it.code)) })
             }
@@ -211,7 +211,7 @@ private object AppleNotificationCenter {
         check(NSThread.isMainThread)
         if (center?.delegate !== delegate || onClick != null) return null
         onClick = listener
-        /** activate 返回后公共运行时才准备好会话和本机回执。 */
+        // activate 返回后公共运行时才准备好会话和本机回执。
         dispatch_async(dispatch_get_main_queue()) { drainClicks() }
         return AutoCloseable {
             check(NSThread.isMainThread)

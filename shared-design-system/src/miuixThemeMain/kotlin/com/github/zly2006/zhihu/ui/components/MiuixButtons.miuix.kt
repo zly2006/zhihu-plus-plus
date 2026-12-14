@@ -77,7 +77,7 @@ internal actual object MiuixButtons {
     @Composable
     actual fun iconButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, colors: IconButtonColors, compact: Boolean, content: @Composable () -> Unit) {
         val buttonModifier = if (compact) modifier.minimumInteractiveComponentSize() else modifier
-        /** 玻璃材质不能表达任意实色容器，显式配色及无 enabled API 的禁用态保留原生按钮。 */
+        // 玻璃材质不能表达任意实色容器，显式配色及无 enabled API 的禁用态保留原生按钮。
         if (enabled && useMiuixHyperOS4Style() && colors == IconButtonDefaults.iconButtonColors()) {
             val glassModifier = if (compact) buttonModifier else modifier.sizeIn(minWidth = AppDimens.TouchTarget, minHeight = AppDimens.TouchTarget)
             GlassIconButton(
@@ -226,7 +226,7 @@ internal actual object MiuixButtons {
 
     @Composable
     actual fun button(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean) {
-        /** 默认次级底色难以区分禁用态，主操作使用 primary。 */
+        // 默认次级底色难以区分禁用态，主操作使用 primary。
         MiuixButton(onClick, modifier, enabled, colors = ButtonDefaults.buttonColorsPrimary()) { MiuixText(text) }
     }
 
@@ -234,7 +234,7 @@ internal actual object MiuixButtons {
     actual fun button(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, containerColor: Color?, contentColor: Color?, shape: Shape?, contentPadding: PaddingValues?, content: @Composable RowScope.() -> Unit) {
         val container = containerColor ?: MiuixTheme.colorScheme.primary
         val foreground = contentColor ?: if (containerColor == null) MiuixTheme.colorScheme.onPrimary else contentColorFor(container)
-        /** 原生 Button 仅支持统一圆角，自定义 Shape 由外层裁切。 */
+        // 原生 Button 仅支持统一圆角，自定义 Shape 由外层裁切。
         MiuixButton(
             onClick = onClick,
             modifier = if (shape == null) modifier else modifier.clip(shape),

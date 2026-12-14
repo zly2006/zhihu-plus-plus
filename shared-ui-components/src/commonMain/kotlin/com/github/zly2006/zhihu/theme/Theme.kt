@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,7 +49,7 @@ fun ZhihuTheme(
 ) = AppLanguageHost(settings) {
     val preferences = snapshot ?: rememberThemeSnapshot(requireNotNull(settings)).value
     var styleOverride by remember(preferences) { mutableStateOf<ThemeStyle?>(null) }
-    val theme = preferences.resolve(currentSystemInDarkTheme(), styleOverride, platformDynamicThemeSeedColor())
+    val theme = preferences.resolve(isSystemInDarkTheme(), styleOverride, platformDynamicThemeSeedColor())
     PlatformSystemBarEffect(theme.isDarkTheme)
     CompositionLocalProvider(
         LocalAppThemeOverride provides { styleOverride = it },
@@ -66,9 +67,6 @@ fun ZhihuTheme(
         AppThemeContent(theme, content)
     }
 }
-
-@Composable
-expect fun currentSystemInDarkTheme(): Boolean
 
 /** 仅主题根订阅公开系统色源；返回强调色而非原始壁纸种子，无可用色源时返回 null。 */
 @Composable

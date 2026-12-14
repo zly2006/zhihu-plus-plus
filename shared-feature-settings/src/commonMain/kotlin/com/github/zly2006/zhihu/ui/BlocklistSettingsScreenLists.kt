@@ -97,50 +97,60 @@ internal fun BlocklistSettingsLists(
     onDeleteTopic: (BlockedTopic) -> Unit,
 ) {
     when (selectedTab) {
-        BlocklistTab.Keywords -> BlocklistSettingsKeywordList(
-            state = keywords,
-            onRetry = retry,
-            keywordScope = keywordScope,
-            onScopeSelect = onScopeSelect,
-            submitting = submitting,
-            onClearAll = onClearKeywords,
-            onDelete = onDeleteKeyword,
-            listState = listState,
-            contentPadding = listPadding,
-        )
-
-        BlocklistTab.Nlp -> Box(Modifier.fillMaxSize().padding(bottom = bottomPadding)) {
-            nlpContent(onBack)
+        BlocklistTab.Keywords -> {
+            BlocklistSettingsKeywordList(
+                state = keywords,
+                onRetry = retry,
+                keywordScope = keywordScope,
+                onScopeSelect = onScopeSelect,
+                submitting = submitting,
+                onClearAll = onClearKeywords,
+                onDelete = onDeleteKeyword,
+                listState = listState,
+                contentPadding = listPadding,
+            )
         }
 
-        BlocklistTab.Users -> BlocklistSettingsUserList(
-            state = users,
-            onRetry = retry,
-            onClearAll = onClearUsers,
-            onDelete = onDeleteUser,
-            onClick = onClickUser,
-            listState = listState,
-            contentPadding = listPadding,
-        )
+        BlocklistTab.Nlp -> {
+            Box(Modifier.fillMaxSize().padding(bottom = bottomPadding)) {
+                nlpContent(onBack)
+            }
+        }
 
-        BlocklistTab.QuestionAuthors -> BlocklistSettingsQuestionAuthorList(
-            state = questionAuthors,
-            onRetry = retry,
-            onClearAll = onClearQuestionAuthors,
-            onDelete = onDeleteQuestionAuthor,
-            onClick = onClickQuestionAuthor,
-            listState = listState,
-            contentPadding = listPadding,
-        )
+        BlocklistTab.Users -> {
+            BlocklistSettingsUserList(
+                state = users,
+                onRetry = retry,
+                onClearAll = onClearUsers,
+                onDelete = onDeleteUser,
+                onClick = onClickUser,
+                listState = listState,
+                contentPadding = listPadding,
+            )
+        }
 
-        BlocklistTab.Topics -> BlocklistSettingsTopicList(
-            state = topics,
-            onRetry = retry,
-            onClearAll = onClearTopics,
-            onDelete = onDeleteTopic,
-            listState = listState,
-            contentPadding = listPadding,
-        )
+        BlocklistTab.QuestionAuthors -> {
+            BlocklistSettingsQuestionAuthorList(
+                state = questionAuthors,
+                onRetry = retry,
+                onClearAll = onClearQuestionAuthors,
+                onDelete = onDeleteQuestionAuthor,
+                onClick = onClickQuestionAuthor,
+                listState = listState,
+                contentPadding = listPadding,
+            )
+        }
+
+        BlocklistTab.Topics -> {
+            BlocklistSettingsTopicList(
+                state = topics,
+                onRetry = retry,
+                onClearAll = onClearTopics,
+                onDelete = onDeleteTopic,
+                listState = listState,
+                contentPadding = listPadding,
+            )
+        }
     }
 }
 

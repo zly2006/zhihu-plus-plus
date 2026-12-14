@@ -369,7 +369,7 @@ class PrivateMessageViewModel(
                     val refreshData = page.data.toMutableList()
                     val visitedUrls = mutableSetOf(initialUrl)
                     var refreshPage = page
-                    /** 补齐到旧连续边界后，刷新首页才可作为轮询的同步边界。 */
+                    // 补齐到旧连续边界后，刷新首页才可作为轮询的同步边界。
                     while ((synchronizedIds.isNotEmpty() || retainedHistoryPaging != null) &&
                         !refreshPage.paging.isEnd &&
                         refreshPage.data.none { it.stableId in synchronizedIds }

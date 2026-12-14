@@ -62,21 +62,38 @@ data class FeedDisplayItem(
     /** 内容身份不含标题、来源或历史记录实例，混合推荐按它跨来源去重。 */
     val contentIdentity: FeedContentIdentity?
         get() = when (val target = feed?.target) {
-            is Feed.AnswerTarget -> FeedContentIdentity("answer", target.id.toString())
-            is Feed.ArticleTarget -> FeedContentIdentity("article", target.id.toString())
-            is Feed.QuestionTarget -> FeedContentIdentity("question", target.id.toString())
-            is Feed.PinTarget -> FeedContentIdentity("pin", target.id.toString())
-            is Feed.VideoTarget -> FeedContentIdentity("video", target.id.toString())
-            null -> when (val nav = destination) {
-                is Article -> FeedContentIdentity(nav.type.toString(), nav.id.toString())
-                is Question -> FeedContentIdentity("question", nav.questionId.toString())
-                is Pin -> FeedContentIdentity("pin", nav.id.toString())
-                is PersonDestination -> FeedContentIdentity("people", nav.id.takeUnless { it.isBlank() || it == PersonDestination.EMPTY_ID } ?: nav.urlToken)
-                is Topic -> FeedContentIdentity("topic", nav.id)
-                is Video -> FeedContentIdentity("video", nav.id.toString())
-                is CollectionContent -> FeedContentIdentity("collection", nav.collectionId)
-                is WebPage -> FeedContentIdentity("web", nav.url)
-                else -> null
+            is Feed.AnswerTarget -> {
+                FeedContentIdentity("answer", target.id.toString())
+            }
+
+            is Feed.ArticleTarget -> {
+                FeedContentIdentity("article", target.id.toString())
+            }
+
+            is Feed.QuestionTarget -> {
+                FeedContentIdentity("question", target.id.toString())
+            }
+
+            is Feed.PinTarget -> {
+                FeedContentIdentity("pin", target.id.toString())
+            }
+
+            is Feed.VideoTarget -> {
+                FeedContentIdentity("video", target.id.toString())
+            }
+
+            null -> {
+                when (val nav = destination) {
+                    is Article -> FeedContentIdentity(nav.type.toString(), nav.id.toString())
+                    is Question -> FeedContentIdentity("question", nav.questionId.toString())
+                    is Pin -> FeedContentIdentity("pin", nav.id.toString())
+                    is PersonDestination -> FeedContentIdentity("people", nav.id.takeUnless { it.isBlank() || it == PersonDestination.EMPTY_ID } ?: nav.urlToken)
+                    is Topic -> FeedContentIdentity("topic", nav.id)
+                    is Video -> FeedContentIdentity("video", nav.id.toString())
+                    is CollectionContent -> FeedContentIdentity("collection", nav.collectionId)
+                    is WebPage -> FeedContentIdentity("web", nav.url)
+                    else -> null
+                }
             }
         }
 
@@ -122,14 +139,28 @@ fun FeedDisplayItem.findQualityFilterReason(settings: QualityFilterSettings): St
     }
     val followers = filterFacts?.authorFollowers ?: target?.author?.followersCount
     return when (target) {
-        is Feed.AnswerTarget -> settings.answerReason(votes, following)
-        is Feed.ArticleTarget -> settings.articleReason(votes, followers, following)
-        is Feed.VideoTarget -> settings.videoReason(votes, followers, following)
-        is Feed.QuestionTarget -> target.filterReason(settings)
-        else -> when ((navDestination as? Article)?.type) {
-            ArticleType.Answer -> settings.answerReason(votes, following)
-            ArticleType.Article -> settings.articleReason(votes, followers, following)
-            null -> null
+        is Feed.AnswerTarget -> {
+            settings.answerReason(votes, following)
+        }
+
+        is Feed.ArticleTarget -> {
+            settings.articleReason(votes, followers, following)
+        }
+
+        is Feed.VideoTarget -> {
+            settings.videoReason(votes, followers, following)
+        }
+
+        is Feed.QuestionTarget -> {
+            target.filterReason(settings)
+        }
+
+        else -> {
+            when ((navDestination as? Article)?.type) {
+                ArticleType.Answer -> settings.answerReason(votes, following)
+                ArticleType.Article -> settings.articleReason(votes, followers, following)
+                null -> null
+            }
         }
     }
 }
@@ -149,36 +180,42 @@ fun Feed.toDisplayItem(
     reverseBlock: Boolean = false,
     qualityFilterSettings: QualityFilterSettings = QualityFilterSettings(),
 ): FeedDisplayItem = when (this) {
-    is CommonFeed, is FeedItemIndexGroup, is MomentsFeed, is HotListFeed, is TopicFeed, is QuestionFeedCard -> toTargetDisplayItem(
-        enableQualityFilter = enableQualityFilter,
-        reverseBlock = reverseBlock,
-        qualityFilterSettings = qualityFilterSettings,
-    )
+    is CommonFeed, is FeedItemIndexGroup, is MomentsFeed, is HotListFeed, is TopicFeed, is QuestionFeedCard -> {
+        toTargetDisplayItem(
+            enableQualityFilter = enableQualityFilter,
+            reverseBlock = reverseBlock,
+            qualityFilterSettings = qualityFilterSettings,
+        )
+    }
 
-    is AdvertisementFeed -> FeedDisplayItem(
-        title = if (reverseBlock) {
-            ad.creatives
+    is AdvertisementFeed -> {
+        FeedDisplayItem(
+            title = if (reverseBlock) {
+                ad.creatives
+                    .firstOrNull()
+                    ?.title ?: ""
+            } else {
+                ""
+            },
+            summary = if (reverseBlock) {
+                ad.creatives
+                    .firstOrNull()
+                    ?.description ?: actionText
+            } else {
+                actionText
+            },
+            details = CoreStrings.adWithAction(actionText).trim(),
+            feed = this,
+            isFiltered = !reverseBlock,
+            content = ad.creatives
                 .firstOrNull()
-                ?.title ?: ""
-        } else {
-            ""
-        },
-        summary = if (reverseBlock) {
-            ad.creatives
-                .firstOrNull()
-                ?.description ?: actionText
-        } else {
-            actionText
-        },
-        details = CoreStrings.adWithAction(actionText).trim(),
-        feed = this,
-        isFiltered = !reverseBlock,
-        content = ad.creatives
-            .firstOrNull()
-            ?.landingUrl,
-    )
+                ?.landingUrl,
+        )
+    }
 
-    is GroupFeed -> error("GroupFeed should be flattened before creating display items")
+    is GroupFeed -> {
+        error("GroupFeed should be flattened before creating display items")
+    }
 }
 
 private fun Feed.toTargetDisplayItem(
@@ -220,15 +257,17 @@ private fun Feed.toTargetDisplayItem(
         is Feed.AnswerTarget,
         is Feed.ArticleTarget,
         is Feed.QuestionTarget,
-        -> FeedDisplayItem(
-            title = target.title,
-            summary = target.cardExcerpt(),
-            details = listOfNotNull(target.detailsText, actionText).joinToString(" · "),
-            avatarSrc = target.author?.avatarUrl,
-            authorName = target.author?.name,
-            authorBadgeV2 = target.author?.badgeV2,
-            feed = this,
-        )
+        -> {
+            FeedDisplayItem(
+                title = target.title,
+                summary = target.cardExcerpt(),
+                details = listOfNotNull(target.detailsText, actionText).joinToString(" · "),
+                avatarSrc = target.author?.avatarUrl,
+                authorName = target.author?.name,
+                authorBadgeV2 = target.author?.badgeV2,
+                feed = this,
+            )
+        }
 
         is Feed.PinTarget -> {
             val textContent = target.content
@@ -252,11 +291,13 @@ private fun Feed.toTargetDisplayItem(
             )
         }
 
-        else -> FeedDisplayItem(
-            title = target?.description() ?: CoreStrings.adLabel,
-            summary = CoreStrings.unsupportedFeed,
-            details = target?.detailsText ?: CoreStrings.adLabel,
-            feed = this,
-        )
+        else -> {
+            FeedDisplayItem(
+                title = target?.description() ?: CoreStrings.adLabel,
+                summary = CoreStrings.unsupportedFeed,
+                details = target?.detailsText ?: CoreStrings.adLabel,
+                feed = this,
+            )
+        }
     }
 }

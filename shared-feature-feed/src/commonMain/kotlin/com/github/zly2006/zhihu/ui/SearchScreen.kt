@@ -232,7 +232,7 @@ fun SearchScreen(
 
     LaunchedEffect(shouldAutoFocusSearchInput) {
         if (shouldAutoFocusSearchInput) {
-            /** 导航切换先让出执行，再请求输入焦点。 */
+            // 导航切换先让出执行，再请求输入焦点。
             yield()
             searchInputFocusRequester.requestFocus()
             keyboardController?.show()

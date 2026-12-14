@@ -81,6 +81,7 @@ private fun TextFieldBuffer.toggleHeading(
                 replaceWith = "",
             )
         }
+
         text.startsWith(otherPrefix, startIndex = lineStart) -> {
             replaceAt(
                 replaceStart = lineStart,
@@ -88,6 +89,7 @@ private fun TextFieldBuffer.toggleHeading(
                 replaceWith = targetPrefix,
             )
         }
+
         else -> {
             replaceAt(
                 replaceStart = lineStart,

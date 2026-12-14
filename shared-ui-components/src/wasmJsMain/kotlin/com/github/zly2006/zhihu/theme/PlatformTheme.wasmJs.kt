@@ -19,15 +19,11 @@
 
 package com.github.zly2006.zhihu.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
 import kotlinx.browser.document
 import org.w3c.dom.HTMLElement
-
-@Composable
-actual fun currentSystemInDarkTheme(): Boolean = isSystemInDarkTheme()
 
 /** CSS AccentColor 可被浏览器隐私策略替换为固定色，不能据此声称取得用户的系统强调色。 */
 @Composable

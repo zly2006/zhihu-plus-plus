@@ -96,7 +96,16 @@ internal fun sendFailureText(error: Exception): () -> String = when (error) {
         }
         if (reason != null) ({ DomainStrings.httpFailed(status, reason) }) else zhihuFetchFailureText(error)
     }
-    is DisplayFailure -> error.displayMessage
-    is BrowserBusinessRequestRejected, is BrowserMutationUncertain, is ZhihuIdentityApiException, is ZhihuLoginRequiredException -> zhihuFetchFailureText(error)
-    else -> DomainStrings::networkFailed
+
+    is DisplayFailure -> {
+        error.displayMessage
+    }
+
+    is BrowserBusinessRequestRejected, is BrowserMutationUncertain, is ZhihuIdentityApiException, is ZhihuLoginRequiredException -> {
+        zhihuFetchFailureText(error)
+    }
+
+    else -> {
+        DomainStrings::networkFailed
+    }
 }

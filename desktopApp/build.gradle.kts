@@ -24,11 +24,16 @@ import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.ExecOperations
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.Serializable
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 
 val appVersionName = property("app.versionName").toString()
@@ -561,6 +566,14 @@ fun currentDesktopNativeExcludes(platform: String): List<String> {
             osName.contains("linux") && isArm64 -> "linux-arm64"
             else -> "linux-x64"
         }
+    val onnxTarget =
+        when {
+            osName.contains("mac") && isArm64 -> "osx-aarch64"
+            osName.contains("mac") -> "osx-x64"
+            osName.contains("win") -> "win-x64"
+            osName.contains("linux") && isArm64 -> "linux-aarch64"
+            else -> "linux-x64"
+        }
     val sqliteNatives =
         listOf(
             "natives/linux_arm64/**",
@@ -568,6 +581,14 @@ fun currentDesktopNativeExcludes(platform: String): List<String> {
             "natives/osx_arm64/**",
             "natives/osx_x64/**",
             "natives/windows_x64/**",
+        )
+    val onnxNatives =
+        listOf(
+            "ai/onnxruntime/native/linux-aarch64/**",
+            "ai/onnxruntime/native/linux-x64/**",
+            "ai/onnxruntime/native/osx-aarch64/**",
+            "ai/onnxruntime/native/osx-x64/**",
+            "ai/onnxruntime/native/win-x64/**",
         )
     val skikoNatives =
         listOf(
@@ -579,7 +600,100 @@ fun currentDesktopNativeExcludes(platform: String): List<String> {
         )
 
     return sqliteNatives.filterNot { it == "natives/$sqliteTarget/**" } +
+        onnxNatives.filterNot { it == "ai/onnxruntime/native/$onnxTarget/**" } +
+        listOf("ai/onnxruntime/native/**/*.dSYM/**") +
         skikoNatives.filterNot { it.contains(skikoTarget) }
+}
+
+/** 剥离全平台发行 JAR 中的非当前平台原生库与调试符号，减小 MSI/AppImage 体积。 */
+class StripCrossPlatformDesktopNatives(
+    private val platform: String,
+) : Action<Task>,
+    Serializable {
+    override fun execute(task: Task) {
+        val proguard = task as AbstractProguardTask
+        val osName = platform.substringBefore('-')
+        val isArm64 = platform.endsWith("-arm64")
+        val onnxPrefix =
+            when {
+                osName.contains("mac") && isArm64 -> "ai/onnxruntime/native/osx-aarch64/"
+                osName.contains("mac") -> "ai/onnxruntime/native/osx-x64/"
+                osName.contains("win") -> "ai/onnxruntime/native/win-x64/"
+                osName.contains("linux") && isArm64 -> "ai/onnxruntime/native/linux-aarch64/"
+                else -> "ai/onnxruntime/native/linux-x64/"
+            }
+        val sqlitePrefix =
+            when {
+                osName.contains("mac") && isArm64 -> "natives/osx_arm64/"
+                osName.contains("mac") -> "natives/osx_x64/"
+                osName.contains("win") -> "natives/windows_x64/"
+                osName.contains("linux") && isArm64 -> "natives/linux_arm64/"
+                else -> "natives/linux_x64/"
+            }
+        val jars =
+            proguard.destinationDir
+                .get()
+                .asFile
+                .listFiles { file -> file.isFile && file.extension == "jar" }
+                .orEmpty()
+        jars.forEach { jar ->
+            val name = jar.name
+            val filter: ((String) -> Boolean)? =
+                when {
+                    name.startsWith("onnxruntime-") -> {
+                        { entry ->
+                            !entry.startsWith("ai/onnxruntime/native/") ||
+                                (entry.startsWith(onnxPrefix) && !entry.contains(".dSYM/"))
+                        }
+                    }
+
+                    name.startsWith("sqlite-bundled-jvm-") -> {
+                        { entry ->
+                            !entry.startsWith("natives/") || entry.startsWith(sqlitePrefix)
+                        }
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            if (filter == null) return@forEach
+            val requiredPrefix = if (name.startsWith("onnxruntime-")) onnxPrefix else sqlitePrefix
+            val tempFile = Files.createTempFile(jar.parentFile.toPath(), jar.nameWithoutExtension, ".jar.tmp").toFile()
+            var keptTargetNatives = 0
+            try {
+                ZipFile(jar).use { source ->
+                    ZipOutputStream(tempFile.outputStream().buffered()).use { target ->
+                        val entries = source.entries()
+                        while (entries.hasMoreElements()) {
+                            val entry = entries.nextElement()
+                            if (!filter(entry.name)) continue
+                            if (!entry.isDirectory && entry.name.startsWith(requiredPrefix)) {
+                                keptTargetNatives++
+                            }
+                            val copy = ZipEntry(entry.name).apply { time = entry.time }
+                            target.putNextEntry(copy)
+                            if (!entry.isDirectory) {
+                                source.getInputStream(entry).use { it.copyTo(target) }
+                            }
+                            target.closeEntry()
+                        }
+                    }
+                }
+                check(keptTargetNatives > 0) {
+                    "Expected at least one native library under $requiredPrefix in ${jar.name} for platform $platform"
+                }
+                Files.move(tempFile.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                tempFile.delete()
+            }
+        }
+    }
+}
+
+tasks.withType<AbstractProguardTask>().configureEach {
+    inputs.property("stripNativesPlatform", desktopNativePlatform)
+    doLast(StripCrossPlatformDesktopNatives(desktopNativePlatform.get()))
 }
 
 tasks.withType<Jar>().configureEach {

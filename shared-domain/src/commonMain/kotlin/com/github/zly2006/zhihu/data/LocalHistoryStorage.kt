@@ -60,7 +60,9 @@ private fun HistoryEntries.removeVisit(destination: NavDestination): Boolean {
     when (destination) {
         // 旧人物路由可能只有 token，解析 ID 后仍相等但 hash 不同。
         is Person -> entries.removeAll { it.key == destination }
+
         is Topic -> entries.removeAll { (it.key as? Topic)?.id == destination.id }
+
         else -> remove(destination)
     }
     return size != before
@@ -98,14 +100,22 @@ class LocalHistoryStorage(
                 /** 只带 ID 的跳转不能覆盖详情页保存的标题和摘要。 */
                 val previous = entries[key]
                 val entry = when (key) {
-                    is Pin -> (previous as? Pin)?.let { saved ->
-                        if (key.excerpt.isBlank()) saved.copy(authorName = key.authorName.ifBlank { saved.authorName }) else key
-                    } ?: key
-                    is Article -> (previous as? Article)
-                        ?.excerpt
-                        ?.takeIf { key.excerpt.isNullOrBlank() }
-                        ?.let { key.copy(excerpt = it) } ?: key
-                    else -> key
+                    is Pin -> {
+                        (previous as? Pin)?.let { saved ->
+                            if (key.excerpt.isBlank()) saved.copy(authorName = key.authorName.ifBlank { saved.authorName }) else key
+                        } ?: key
+                    }
+
+                    is Article -> {
+                        (previous as? Article)
+                            ?.excerpt
+                            ?.takeIf { key.excerpt.isNullOrBlank() }
+                            ?.let { key.copy(excerpt = it) } ?: key
+                    }
+
+                    else -> {
+                        key
+                    }
                 }
                 entries.removeVisit(key)
                 entries[entry] = entry

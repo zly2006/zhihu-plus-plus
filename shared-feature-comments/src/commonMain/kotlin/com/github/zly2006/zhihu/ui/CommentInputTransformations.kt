@@ -237,11 +237,18 @@ private fun commentLinkCandidates(oldText: String, newText: String): List<String
     if (prefix + insertedLength > newText.length) return emptyList()
     val inserted = newText.substring(prefix, prefix + insertedLength)
     return when {
-        inserted == " " -> findPlainUrls(newText)
-            .filter { it.range.first + it.url.length == prefix }
-            .map { it.url }
+        inserted == " " -> {
+            findPlainUrls(newText)
+                .filter { it.range.first + it.url.length == prefix }
+                .map { it.url }
+        }
 
-        inserted.length > 1 -> findPlainUrls(inserted).map { it.url }
-        else -> emptyList()
+        inserted.length > 1 -> {
+            findPlainUrls(inserted).map { it.url }
+        }
+
+        else -> {
+            emptyList()
+        }
     }
 }

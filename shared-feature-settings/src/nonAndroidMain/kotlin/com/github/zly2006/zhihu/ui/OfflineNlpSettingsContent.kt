@@ -394,10 +394,14 @@ actual fun PlatformNlpSettingsContent() {
                                                     OfflineNlpModelState.Ready -> {
                                                         testResult = SemanticRuleTestResult(input, testScope, testThreshold, testPhrases, matches)
                                                     }
+
                                                     is OfflineNlpModelState.Error -> {
                                                         testError = { SettingsStrings.nlpOperationFailed(resultState.failure.displayMessage) }
                                                     }
-                                                    else -> testError = { SettingsStrings.nlpInactive }
+
+                                                    else -> {
+                                                        testError = { SettingsStrings.nlpInactive }
+                                                    }
                                                 }
                                             } catch (e: CancellationException) {
                                                 throw e

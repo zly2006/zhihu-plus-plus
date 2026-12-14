@@ -24,7 +24,17 @@ val envAndroidNDKPath = System.getenv("ANDROID_NDK_HOME")
 android {
     namespace = "com.ml.shubham0204.sentence_embeddings"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version =
+            release(
+                libs.versions.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel =
+                    libs.versions.compileSdkMinor
+                        .get()
+                        .toInt()
+            }
     }
 
     // JNI 构建显式固定 NDK 版本，避免本机默认工具链改变原生构件。

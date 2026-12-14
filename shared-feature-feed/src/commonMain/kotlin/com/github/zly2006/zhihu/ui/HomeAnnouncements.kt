@@ -40,7 +40,7 @@ import com.github.zly2006.zhihu.notification.HomeNotificationAction
 import com.github.zly2006.zhihu.notification.OnlineHomeNotificationRepository
 import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
-import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
+import com.github.zly2006.zhihu.updater.SystemUpdateState
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation

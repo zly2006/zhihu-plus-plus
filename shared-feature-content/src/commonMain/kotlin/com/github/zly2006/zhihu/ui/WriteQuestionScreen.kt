@@ -105,7 +105,7 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
 
     fun currentDraft() = LocalQuestionDraft(title.text.toString(), detail.text.toString())
 
-    /** 退出或换号时，仍按原草稿键补写状态流尚未看到的最后一次编辑。 */
+    // 退出或换号时，仍按原草稿键补写状态流尚未看到的最后一次编辑。
     DisposableEffect(draftKey, settings, coroutineScope) {
         var lastWritten = initialDraft
 
@@ -140,7 +140,7 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
             runCatching {
                 environment
                     .post("https://api.zhihu.com/questions") {
-                        /** 11.12.0 QuestionEditorService / p0 要求表单 detail 而非 JSON content，空话题省略。 */
+                        // 11.12.0 QuestionEditorService / p0 要求表单 detail 而非 JSON content，空话题省略。
                         contentType(ContentType.Application.FormUrlEncoded)
                         setBody(
                             Parameters

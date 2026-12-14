@@ -216,7 +216,7 @@ fun AppearanceSettingsScreen(
         SettingItemGroup(title = SettingsStrings.theme) {
             val themeStyles = ThemeStyle.entries
 
-            /** 弹层退出与换皮同帧会向已销毁的 NavigationEventDispatcher 注册 BackHandler，故不用弹层选择器。 */
+            // 弹层退出与换皮同帧会向已销毁的 NavigationEventDispatcher 注册 BackHandler，故不用弹层选择器。
             SettingItem(
                 title = { Text(SettingsStrings.interfaceSkin) },
                 description = { Text(if (isMiuixSkin) SettingsStrings.miuixSkinDescription else SettingsStrings.materialSkinDescription) },
@@ -316,7 +316,7 @@ fun AppearanceSettingsScreen(
                 )
             }
 
-            /** 分组只为直接子项留间距；包进同一 Column 会使行贴合，故逐行动画。 */
+            // 分组只为直接子项留间距；包进同一 Column 会使行贴合，故逐行动画。
             AnimatedVisibility(visible = !isMiuixSkin && !useDynamicColor) {
                 SettingItem(
                     title = { Text(SettingsStrings.customThemeColor) },

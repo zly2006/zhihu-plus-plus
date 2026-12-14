@@ -103,7 +103,6 @@ import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.parseEmphasizedHtmlText
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.components.usesFeedCards
-import com.github.zly2006.zhihu.util.smoothGradient
 import com.github.zly2006.zhihu.viewmodel.ArticleAnswerSwitchData
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
 import com.github.zly2006.zhihu.viewmodel.PageEnvironment
@@ -304,45 +303,56 @@ internal fun ArticleMainContent(
                                 val preview = viewModel.previewHtml
                                 val excerpt = article.excerpt
                                 when {
-                                    !legacyWebViewActive && !preview.isNullOrBlank() -> RenderMarkdown(
-                                        html = preview,
-                                        modifier = Modifier.testTag("article_preview").articleMarkdownSelectionWorkaround(),
-                                        scrollState = scrollState,
-                                        enableScroll = false,
-                                    )
-                                    !excerpt.isNullOrBlank() && !viewModel.hasLoaded -> Text(
-                                        text = parseEmphasizedHtmlText(excerpt, MaterialTheme.colorScheme.primary),
-                                        style = skin.body2,
-                                        modifier = Modifier.fillMaxWidth().testTag("article_preview"),
-                                    )
+                                    !legacyWebViewActive && !preview.isNullOrBlank() -> {
+                                        RenderMarkdown(
+                                            html = preview,
+                                            modifier = Modifier.testTag("article_preview").articleMarkdownSelectionWorkaround(),
+                                            scrollState = scrollState,
+                                            enableScroll = false,
+                                        )
+                                    }
+
+                                    !excerpt.isNullOrBlank() && !viewModel.hasLoaded -> {
+                                        Text(
+                                            text = parseEmphasizedHtmlText(excerpt, MaterialTheme.colorScheme.primary),
+                                            style = skin.body2,
+                                            modifier = Modifier.fillMaxWidth().testTag("article_preview"),
+                                        )
+                                    }
                                 }
                                 ArticleMainLoadState(viewModel, environment, skin, hasBody, awaitingDetail)
                             }
-                            legacyWebViewActive -> ArticleMainWebView(
-                                article = article,
-                                viewModel = viewModel,
-                                skin = skin,
-                                scrollState = scrollState,
-                                pinAnswerDate = pinAnswerDate,
-                                useCards = useCards,
-                                userMessages = userMessages,
-                                onWebViewLimitsVisibilityChange = onWebViewLimitsVisibilityChange,
-                                onRememberedScrollYSyncChange = onRememberedScrollYSyncChange,
-                                onAnswerDoubleTap = onAnswerDoubleTap,
-                            )
-                            else -> ArticleMainMarkdown(
-                                article = article,
-                                viewModel = viewModel,
-                                environment = environment,
-                                accountStore = accountStore,
-                                skin = skin,
-                                scrollState = scrollState,
-                                pinAnswerDate = pinAnswerDate,
-                                useCards = useCards,
-                                markdownSearch = markdownSearch,
-                                contentSearch = contentSearch,
-                                onContentReadyChange = onContentReadyChange,
-                            )
+
+                            legacyWebViewActive -> {
+                                ArticleMainWebView(
+                                    article = article,
+                                    viewModel = viewModel,
+                                    skin = skin,
+                                    scrollState = scrollState,
+                                    pinAnswerDate = pinAnswerDate,
+                                    useCards = useCards,
+                                    userMessages = userMessages,
+                                    onWebViewLimitsVisibilityChange = onWebViewLimitsVisibilityChange,
+                                    onRememberedScrollYSyncChange = onRememberedScrollYSyncChange,
+                                    onAnswerDoubleTap = onAnswerDoubleTap,
+                                )
+                            }
+
+                            else -> {
+                                ArticleMainMarkdown(
+                                    article = article,
+                                    viewModel = viewModel,
+                                    environment = environment,
+                                    accountStore = accountStore,
+                                    skin = skin,
+                                    scrollState = scrollState,
+                                    pinAnswerDate = pinAnswerDate,
+                                    useCards = useCards,
+                                    markdownSearch = markdownSearch,
+                                    contentSearch = contentSearch,
+                                    onContentReadyChange = onContentReadyChange,
+                                )
+                            }
                         }
                     }
                 }
@@ -533,7 +543,7 @@ private fun ArticleMainActionsMenu(
         },
         showMenu = showActionsMenu,
         onDismissRequest = { onActionsMenuVisibilityChange(false) },
-        onRefreshRequest = { viewModel.loadArticle(environment) },
+        onRefreshRequest = { viewModel.loadArticle(environment, manual = true) },
         onSummaryRequest = {
             onShowSummaryDialog()
             viewModel.summary.request(environment)
@@ -573,7 +583,7 @@ private fun ArticleMainLoadState(
                 )
                 AppTextButton(
                     text = ContentStrings.retry,
-                    onClick = { viewModel.loadArticle(environment) },
+                    onClick = { viewModel.loadArticle(environment, manual = true) },
                     enabled = !viewModel.isLoading,
                     modifier = Modifier.testTag(ARTICLE_LOAD_RETRY_TAG),
                 )
@@ -586,7 +596,7 @@ private fun ArticleMainLoadState(
                 action = {
                     AppButton(
                         text = ContentStrings.retry,
-                        onClick = { viewModel.loadArticle(environment) },
+                        onClick = { viewModel.loadArticle(environment, manual = true) },
                         enabled = !viewModel.isLoading,
                         modifier = Modifier.testTag(ARTICLE_LOAD_RETRY_TAG),
                     )

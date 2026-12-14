@@ -51,14 +51,34 @@ class HistoryViewModel(
             val entries = storage.read().map { destination ->
                 val type = HistoryType.from(destination)
                 val title = when (destination) {
-                    is Article -> destination.title
-                    is Question -> destination.title
-                    is Person -> destination.name
-                    is Topic -> destination.name
-                    is Video -> DomainStrings.videoId(destination.id)
-                    is Pin -> destination.authorName.takeIf(String::isNotBlank)?.let(ReadingStrings::pinByAuthor)
-                        ?: HistoryType.displayName(type)
-                    else -> HistoryType.displayName(type)
+                    is Article -> {
+                        destination.title
+                    }
+
+                    is Question -> {
+                        destination.title
+                    }
+
+                    is Person -> {
+                        destination.name
+                    }
+
+                    is Topic -> {
+                        destination.name
+                    }
+
+                    is Video -> {
+                        DomainStrings.videoId(destination.id)
+                    }
+
+                    is Pin -> {
+                        destination.authorName.takeIf(String::isNotBlank)?.let(ReadingStrings::pinByAuthor)
+                            ?: HistoryType.displayName(type)
+                    }
+
+                    else -> {
+                        HistoryType.displayName(type)
+                    }
                 }
                 FeedDisplayItem(
                     title = title.takeUnless { it.isBlank() || it == "loading..." } ?: HistoryType.displayName(type),

@@ -121,12 +121,12 @@ internal val SystemStyleNavTransition: NavTransition = navGraphicsTransition(
     val depth = scope.relativeDepth
     val commit = scope.settle?.takeIf { it.phase == NavSettlePhase.Commit }
     val outgoing = scope.role == NavRole.Outgoing
-    if (depth > 1f || outgoing && commit == null) {
+    if (depth > 1f || (outgoing && commit == null)) {
         alpha = 0f
         return@navGraphicsTransition
     }
 
-    val closing = depth < 0f || outgoing || commit == null && depth == 0f
+    val closing = depth < 0f || outgoing || (commit == null && depth == 0f)
     val progress = commit?.let { gesture.progress } ?: if (closing) -depth else 1f - depth
     val follow = BackGestureEasing.transform(progress.coerceIn(0f, 1f))
     val closingScale = 1f - (1f - CLOSING_SCALE) * follow

@@ -76,7 +76,7 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.SettingItem
 import com.github.zly2006.zhihu.ui.components.SettingItemGroup
 import com.github.zly2006.zhihu.ui.state.AccountUiState
-import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
+import com.github.zly2006.zhihu.updater.SystemUpdateState
 
 @Composable
 internal fun AccountSettingSecuritySection(
@@ -209,7 +209,7 @@ internal fun AccountSettingQuickAccessSection(
                         label = ReaderStrings.browsingHistory,
                         icon = Icons.Default.History,
                         testTag = ACCOUNT_SETTINGS_SHORTCUT_HISTORY_TAG,
-                        /** 历史不在底栏时走普通页面，避免顶层导航回退到主页。 */
+                        // 历史不在底栏时走普通页面，避免顶层导航回退到主页。
                         onClick = onOpenHistory,
                     ),
                 )
@@ -370,10 +370,13 @@ internal fun AccountSettingSystemSection(
 @Composable
 private fun SystemUpdateSummary(state: SystemUpdateState) {
     when (state) {
-        is SystemUpdateState.UpdateAvailable -> Text(
-            ReaderStrings.updateAvailable(state.version),
-            color = MaterialTheme.colorScheme.primary,
-        )
+        is SystemUpdateState.UpdateAvailable -> {
+            Text(
+                ReaderStrings.updateAvailable(state.version),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
         is SystemUpdateState.Web -> {
             val candidate = state.snapshot.candidate
             if (candidate == null) {
@@ -385,18 +388,30 @@ private fun SystemUpdateSummary(state: SystemUpdateState) {
                 )
             }
         }
-        is SystemUpdateState.Downloading -> Text(ReaderStrings.updateDownloading(state.update.version))
-        is SystemUpdateState.Downloaded -> Text(
-            ReaderStrings.updateReady(state.update.version),
-            color = MaterialTheme.colorScheme.primary,
-        )
-        is SystemUpdateState.Error -> Text(
-            ReaderStrings.updateFailed(state.message),
-            color = MaterialTheme.colorScheme.error,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        else -> Text(ReaderStrings.systemUpdatesDescription)
+
+        is SystemUpdateState.Downloading -> {
+            Text(ReaderStrings.updateDownloading(state.update.version))
+        }
+
+        is SystemUpdateState.Downloaded -> {
+            Text(
+                ReaderStrings.updateReady(state.update.version),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        is SystemUpdateState.Error -> {
+            Text(
+                ReaderStrings.updateFailed(state.message),
+                color = MaterialTheme.colorScheme.error,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        else -> {
+            Text(ReaderStrings.systemUpdatesDescription)
+        }
     }
 }
 

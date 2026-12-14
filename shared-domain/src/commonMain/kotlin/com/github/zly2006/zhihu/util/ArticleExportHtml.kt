@@ -147,39 +147,45 @@ fun buildArticleExportData(
     includeAppAttribution: Boolean,
     exportEpochMillis: Long = Clock.System.now().toEpochMilliseconds(),
 ): ArticleExportData = when (content) {
-    is DataHolder.Answer -> ArticleExportData(
-        title = content.question.title,
-        authorName = content.author.name,
-        authorBio = content.author.headline,
-        authorAvatarSrc = content.author.avatarUrl,
-        voteUpCount = content.voteupCount,
-        commentCount = content.commentCount,
-        content = content.content,
-        footerData = ArticleExportFooterData(
-            exportEpochMillis = exportEpochMillis,
-            createdEpochSeconds = content.createdTime,
-            updatedEpochSeconds = content.updatedTime,
-            includeAppAttribution = includeAppAttribution,
-        ),
-    )
+    is DataHolder.Answer -> {
+        ArticleExportData(
+            title = content.question.title,
+            authorName = content.author.name,
+            authorBio = content.author.headline,
+            authorAvatarSrc = content.author.avatarUrl,
+            voteUpCount = content.voteupCount,
+            commentCount = content.commentCount,
+            content = content.content,
+            footerData = ArticleExportFooterData(
+                exportEpochMillis = exportEpochMillis,
+                createdEpochSeconds = content.createdTime,
+                updatedEpochSeconds = content.updatedTime,
+                includeAppAttribution = includeAppAttribution,
+            ),
+        )
+    }
 
-    is DataHolder.Article -> ArticleExportData(
-        title = content.title,
-        authorName = content.author.name,
-        authorBio = content.author.headline,
-        authorAvatarSrc = content.author.avatarUrl,
-        voteUpCount = content.voteupCount,
-        commentCount = content.commentCount,
-        content = content.content,
-        footerData = ArticleExportFooterData(
-            exportEpochMillis = exportEpochMillis,
-            createdEpochSeconds = content.created,
-            updatedEpochSeconds = content.updated,
-            includeAppAttribution = includeAppAttribution,
-        ),
-    )
+    is DataHolder.Article -> {
+        ArticleExportData(
+            title = content.title,
+            authorName = content.author.name,
+            authorBio = content.author.headline,
+            authorAvatarSrc = content.author.avatarUrl,
+            voteUpCount = content.voteupCount,
+            commentCount = content.commentCount,
+            content = content.content,
+            footerData = ArticleExportFooterData(
+                exportEpochMillis = exportEpochMillis,
+                createdEpochSeconds = content.created,
+                updatedEpochSeconds = content.updated,
+                includeAppAttribution = includeAppAttribution,
+            ),
+        )
+    }
 
-    else -> throw IllegalArgumentException("Unsupported export content type: ${content::class.simpleName}")
+    else -> {
+        throw IllegalArgumentException("Unsupported export content type: ${content::class.simpleName}")
+    }
 }
 
 fun buildArticleExportHtml(

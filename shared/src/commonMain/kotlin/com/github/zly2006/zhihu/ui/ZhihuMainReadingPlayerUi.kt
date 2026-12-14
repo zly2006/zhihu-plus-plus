@@ -76,7 +76,7 @@ internal fun ZhihuMainReadingPlayerEffects(
         val currentItem = readingPlayerState.currentItem
         val currentItemKey = currentItem?.key
         if (currentItem != null && ui.previousItemKey != null && ui.previousItemKey != currentItemKey) {
-            /** 第一帧回调先于重组和约束测量；跨完该帧后再用最新导航回调，避免改宽与切队列同时发生时按旧窄屏清栈。 */
+            // 第一帧回调先于重组和约束测量；跨完该帧后再用最新导航回调，避免改宽与切队列同时发生时按旧窄屏清栈。
             withFrameNanos { }
             withFrameNanos { }
         }

@@ -23,6 +23,7 @@ import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CollectionContent
 import com.github.zly2006.zhihu.navigation.CommentHolder
+import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
 import com.github.zly2006.zhihu.navigation.HistoryRoute
 import com.github.zly2006.zhihu.navigation.Home
 import com.github.zly2006.zhihu.navigation.MainTabs
@@ -69,11 +70,17 @@ class ZhihuMainNavigationCoordinator(
         onRouteAccepted(route)
         if (route is Video) {
             val (contentId, contentType) = when (val current = targetHost.top) {
-                is Article -> current.id.toString() to when (current.type) {
-                    ArticleType.Answer -> "answer"
-                    ArticleType.Article -> "article"
+                is Article -> {
+                    current.id.toString() to when (current.type) {
+                        ArticleType.Answer -> "answer"
+                        ArticleType.Article -> "article"
+                    }
                 }
-                is Question -> current.questionId.toString() to "question"
+
+                is Question -> {
+                    current.questionId.toString() to "question"
+                }
+
                 else -> {
                     showMessage(AppStrings.videoUnknownType)
                     return

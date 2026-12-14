@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import com.github.zly2006.zhihu.data.AIGC_MARKING_ENABLED_PREFERENCE_KEY
 import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.defaultAnswerSwitchMode
-import com.github.zly2006.zhihu.platform.isAnswerSwipeSupported
 import com.github.zly2006.zhihu.ui.components.ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.DEFAULT_ANSWER_SWITCH_SENSITIVITY
 import com.github.zly2006.zhihu.ui.components.normalizedAnswerSwitchSensitivity
@@ -61,7 +60,7 @@ internal fun rememberArticlePreferences(settings: SettingsStore) = rememberObser
     ArticlePreferences(
         titleAutoHide = getBoolean("titleAutoHide", false),
         autoHideArticleBottomBar = getBoolean("autoHideArticleBottomBar", true),
-        answerSwitchMode = if (isAnswerSwipeSupported) getString("answerSwitchMode", defaultAnswerSwitchMode) else "off",
+        answerSwitchMode = getString("answerSwitchMode", defaultAnswerSwitchMode),
         answerSwitchSensitivity = normalizedAnswerSwitchSensitivity(getFloat(ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY, DEFAULT_ANSWER_SWITCH_SENSITIVITY)),
         pinAnswerDate = getBoolean("pinAnswerDate", false),
         buttonSkipAnswer = getBoolean("buttonSkipAnswer", true),

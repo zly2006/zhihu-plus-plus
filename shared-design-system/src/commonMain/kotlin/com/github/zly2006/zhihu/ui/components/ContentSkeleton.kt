@@ -67,11 +67,18 @@ fun ContentSkeleton(
     val fill = LocalAppSkinTokens.current.onSurface.copy(alpha = alpha)
     val strongFill = LocalAppSkinTokens.current.onSurface.copy(alpha = alpha + 0.04f)
     val inset = when (layout) {
-        SkeletonLayout.Comment -> AppDimens.PageHorizontalPadding
-        SkeletonLayout.Feed, SkeletonLayout.HotList ->
+        SkeletonLayout.Comment -> {
+            AppDimens.PageHorizontalPadding
+        }
+
+        SkeletonLayout.Feed, SkeletonLayout.HotList -> {
             AppDimens.FeedCardContentHorizontalPadding +
                 if (settingSkinIsMiuix()) AppDimens.FeedCardHorizontalPaddingMiuix else AppDimens.FeedCardHorizontalPaddingM3e
-        SkeletonLayout.Paragraph -> 0.dp
+        }
+
+        SkeletonLayout.Paragraph -> {
+            0.dp
+        }
     }
     Column(
         modifier

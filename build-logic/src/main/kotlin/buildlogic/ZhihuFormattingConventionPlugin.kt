@@ -20,6 +20,7 @@ package buildlogic
 import com.android.build.api.dsl.CommonExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.file.ConfigurableFileTree
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
@@ -30,7 +31,9 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
 class ZhihuFormattingConventionPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         project.pluginManager.apply("org.jlleitschuh.gradle.ktlint")
+        val versions = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
         val ktlint = project.extensions.getByType(KtlintExtension::class.java)
+        ktlint.version.set(versions.findVersion("ktlintCli").get().requiredVersion)
         ktlint.outputToConsole.set(true)
         // Web 沿用原先的默认规则；其余模块保留已有的 experimental 设置。
         ktlint.enableExperimentalRules.set(project.name != "webApp")
@@ -95,9 +98,7 @@ class ZhihuFormattingConventionPlugin : Plugin<Project> {
     private fun configureRootSources(project: Project) {
         val sources = project.fileTree(project.projectDir)
         sources.include("*.kts", "src/**/*.kt", "src/**/*.kts", "gradle/**/*.kts")
-        for (build in listOf("build-logic", "buildSrc")) {
-            sources.include("$build/*.kts", "$build/src/**/*.kt", "$build/src/**/*.kts")
-        }
+        sources.include("build-logic/*.kts", "build-logic/src/**/*.kt", "build-logic/src/**/*.kts")
         // 非 Mac 不注册原生宿主项目，但手写源码和构建脚本仍必须检查。
         for (host in listOf("macosApp", "macosUiDebug")) {
             if (project.findProject(":$host") == null) {

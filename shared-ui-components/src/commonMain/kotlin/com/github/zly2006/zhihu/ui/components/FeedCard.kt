@@ -135,7 +135,7 @@ fun FeedCard(
                 .Builder(imageContext)
                 .data(it)
                 .apply {
-                    /** 部分缩略图拒绝非浏览器 UA；Web 由浏览器设置该请求头。 */
+                    // 部分缩略图拒绝非浏览器 UA；Web 由浏览器设置该请求头。
                     if (!PlatformUtils.IS_BROWSER) httpHeaders(NetworkHeaders.Builder().set("User-Agent", "Mozilla/5.0").build())
                 }.build()
         }
@@ -214,14 +214,12 @@ fun FeedCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = cardLabel
                 selected = isSelected
-                if (menuItems != null || item.feed != null) {
-                    customActions = listOf(
-                        CustomAccessibilityAction(WidgetsStrings.moreOptions) {
-                            showMenu = true
-                            true
-                        },
-                    )
-                }
+                customActions = listOf(
+                    CustomAccessibilityAction(WidgetsStrings.moreOptions) {
+                        showMenu = true
+                        true
+                    },
+                )
             },
         horizontalPadding = horizontalPadding,
         onClick = { performClick(item) },

@@ -55,7 +55,7 @@ suspend fun uploadVoiceComment(
     val response = client
         .post(LENS_VIDEOS_URL) {
             contentType(ContentType.Application.Json)
-            /** 服务端使用官方拼写 Conent。 */
+            // 服务端使用官方拼写 Conent。
             header("X-Upload-Conent-Type", mimeType)
             setBody(body)
             signZhihuFetchRequest(cookies, body)
@@ -87,7 +87,7 @@ suspend fun uploadVoiceComment(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            /** 统计上报失败不取消 OSS 上传。 */
+            // 统计上报失败不取消 OSS 上传。
         }
         putZhihuOssObject(
             client = client,
@@ -115,7 +115,7 @@ suspend fun uploadVoiceComment(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            /** 上传结果不依赖统计上报，播放列表和转写由服务端异步生成。 */
+            // 上传结果不依赖统计上报，播放列表和转写由服务端异步生成。
         }
     }
 

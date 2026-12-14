@@ -138,21 +138,29 @@ internal fun PeopleScreenRegisterReadingQueueSource(
     viewModel: PersonViewModel,
 ) {
     when (page) {
-        PEOPLE_ANSWERS_PAGE -> RegisterReadingQueueSource(
-            sourceId = requireNotNull(readingQueueSourceId),
-            items = viewModel.answersFeedModel.allData,
-            displayItem = DataHolder.Answer::toPeopleAnswerDisplayItem,
-        )
-        PEOPLE_ARTICLES_PAGE -> RegisterReadingQueueSource(
-            sourceId = requireNotNull(readingQueueSourceId),
-            items = viewModel.articlesFeedModel.allData,
-            displayItem = DataHolder.Article::toPeopleArticleDisplayItem,
-        )
-        5 -> RegisterReadingQueueSource(
-            sourceId = requireNotNull(readingQueueSourceId),
-            items = viewModel.pinsFeedModel.allData,
-            displayItem = DataHolder.Pin::toPeoplePinDisplayItem,
-        )
+        PEOPLE_ANSWERS_PAGE -> {
+            RegisterReadingQueueSource(
+                sourceId = requireNotNull(readingQueueSourceId),
+                items = viewModel.answersFeedModel.allData,
+                displayItem = DataHolder.Answer::toPeopleAnswerDisplayItem,
+            )
+        }
+
+        PEOPLE_ARTICLES_PAGE -> {
+            RegisterReadingQueueSource(
+                sourceId = requireNotNull(readingQueueSourceId),
+                items = viewModel.articlesFeedModel.allData,
+                displayItem = DataHolder.Article::toPeopleArticleDisplayItem,
+            )
+        }
+
+        5 -> {
+            RegisterReadingQueueSource(
+                sourceId = requireNotNull(readingQueueSourceId),
+                items = viewModel.pinsFeedModel.allData,
+                displayItem = DataHolder.Pin::toPeoplePinDisplayItem,
+            )
+        }
     }
 }
 

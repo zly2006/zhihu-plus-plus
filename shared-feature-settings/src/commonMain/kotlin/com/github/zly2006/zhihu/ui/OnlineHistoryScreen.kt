@@ -251,95 +251,103 @@ fun OnlineHistoryScreen(
                 bottom = maxOf(scaffoldPadding.calculateBottomPadding(), innerPadding.calculateBottomPadding()),
             )
             when {
-                !account.login -> OnlineHistoryGuestContent(::requestLoginNavigation, openLocalHistory, Modifier.padding(padding))
-                !model.recordingEnabled -> AppEmptyState(
-                    title = AccountStrings.historyDisabled,
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    icon = Icons.Default.History,
-                    action = {
-                        AppButton(text = AccountStrings.historyEnableAction, enabled = !busy, onClick = {
-                            scope.launch {
-                                try {
-                                    model.setRecordingEnabled(environment, true)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    userMessages.showShortMessage(AccountStrings.historyEnableFailed(e.message))
+                !account.login -> {
+                    OnlineHistoryGuestContent(::requestLoginNavigation, openLocalHistory, Modifier.padding(padding))
+                }
+
+                !model.recordingEnabled -> {
+                    AppEmptyState(
+                        title = AccountStrings.historyDisabled,
+                        modifier = Modifier.fillMaxSize().padding(padding),
+                        icon = Icons.Default.History,
+                        action = {
+                            AppButton(text = AccountStrings.historyEnableAction, enabled = !busy, onClick = {
+                                scope.launch {
+                                    try {
+                                        model.setRecordingEnabled(environment, true)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        userMessages.showShortMessage(AccountStrings.historyEnableFailed(e.message))
+                                    }
                                 }
-                            }
-                        })
-                    },
-                )
-                else -> FeedPullToRefresh(model, environment, padding = padding, scrollState = listState) { contentPadding ->
-                    /** 底部留白交给列表，末卡可滚出底栏和刷新按钮的遮挡。 */
-                    Column(
-                        Modifier.fillMaxSize().padding(
-                            start = contentPadding.calculateStartPadding(layoutDirection),
-                            top = contentPadding.calculateTopPadding(),
-                            end = contentPadding.calculateEndPadding(layoutDirection),
-                        ),
-                    ) {
-                        if (clearing) OnlineHistoryClearingRow()
-                        HistoryTypeFilterRow(selectedType, model.displayItems.mapNotNullTo(linkedSetOf()) { it.historyType }, {
-                            selectedType = it
-                            listState.requestScrollToItem(0)
-                        }, enabled = !busy)
-                        PaginatedList(
-                            items = items,
-                            listState = listState,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .pageTurnViewportWithGuide(pageTurnTarget, PaddingValues(bottom = padding.calculateBottomPadding()))
-                                .testTag("online_history_list"),
-                            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                            onLoadMore = { if (!busy) model.loadMore(environment) },
-                            isEnd = { model.isEnd },
-                            isLoading = { model.isLoading },
-                            loadError = { model.errorMessage },
-                            onRetry = { if (!busy) model.retry(environment) },
-                            key = { it.stableKey },
-                        ) { item ->
-                            val selected = item.stableKey in selectedKeys
-                            val toggle = { selectedKeys = if (item.stableKey in selectedKeys) selectedKeys - item.stableKey else selectedKeys + item.stableKey }
-                            val card: @Composable () -> Unit = {
-                                FeedCard(
-                                    item,
-                                    readingQueueSourceId = "history:online".takeIf { isActive && !selectionMode },
-                                    titleTrailingContent = { HistoryTypeBadge(item.historyType, item.titleBadges) },
-                                    previewActionLabel = (if (selected) AccountStrings.historyDeselectItem else AccountStrings.historySelectItem).takeIf { selectionMode },
-                                    previewActionEnabled = !selectionMode || !busy,
-                                    onClick = if (selectionMode) ({ _, _ -> if (!busy) toggle() }) else null,
-                                    menuItems = { dismiss ->
-                                        AppDropdownMenuItem(text = { Text(AccountStrings.historyDeleteItem) }, enabled = !busy, onClick = {
-                                            dismiss()
-                                            scope.launch {
-                                                deleting = true
-                                                try {
-                                                    if (model.deleteItems(environment, setOf(item.stableKey))) userMessages.showShortMessage(AccountStrings.deleted)
-                                                } catch (e: CancellationException) {
-                                                    throw e
-                                                } catch (e: Exception) {
-                                                    userMessages.showShortMessage(AccountStrings.deleteFailedDetail(e.message))
-                                                } finally {
-                                                    if (environment.httpClient() === accountClient && model.accountId == account.id) deleting = false
+                            })
+                        },
+                    )
+                }
+
+                else -> {
+                    FeedPullToRefresh(model, environment, padding = padding, scrollState = listState) { contentPadding ->
+                        // 底部留白交给列表，末卡可滚出底栏和刷新按钮的遮挡。
+                        Column(
+                            Modifier.fillMaxSize().padding(
+                                start = contentPadding.calculateStartPadding(layoutDirection),
+                                top = contentPadding.calculateTopPadding(),
+                                end = contentPadding.calculateEndPadding(layoutDirection),
+                            ),
+                        ) {
+                            if (clearing) OnlineHistoryClearingRow()
+                            HistoryTypeFilterRow(selectedType, model.displayItems.mapNotNullTo(linkedSetOf()) { it.historyType }, {
+                                selectedType = it
+                                listState.requestScrollToItem(0)
+                            }, enabled = !busy)
+                            PaginatedList(
+                                items = items,
+                                listState = listState,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .pageTurnViewportWithGuide(pageTurnTarget, PaddingValues(bottom = padding.calculateBottomPadding()))
+                                    .testTag("online_history_list"),
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                onLoadMore = { if (!busy) model.loadMore(environment) },
+                                isEnd = { model.isEnd },
+                                isLoading = { model.isLoading },
+                                loadError = { model.errorMessage },
+                                onRetry = { if (!busy) model.retry(environment) },
+                                key = { it.stableKey },
+                            ) { item ->
+                                val selected = item.stableKey in selectedKeys
+                                val toggle = { selectedKeys = if (item.stableKey in selectedKeys) selectedKeys - item.stableKey else selectedKeys + item.stableKey }
+                                val card: @Composable () -> Unit = {
+                                    FeedCard(
+                                        item,
+                                        readingQueueSourceId = "history:online".takeIf { isActive && !selectionMode },
+                                        titleTrailingContent = { HistoryTypeBadge(item.historyType, item.titleBadges) },
+                                        previewActionLabel = (if (selected) AccountStrings.historyDeselectItem else AccountStrings.historySelectItem).takeIf { selectionMode },
+                                        previewActionEnabled = !selectionMode || !busy,
+                                        onClick = if (selectionMode) ({ _, _ -> if (!busy) toggle() }) else null,
+                                        menuItems = { dismiss ->
+                                            AppDropdownMenuItem(text = { Text(AccountStrings.historyDeleteItem) }, enabled = !busy, onClick = {
+                                                dismiss()
+                                                scope.launch {
+                                                    deleting = true
+                                                    try {
+                                                        if (model.deleteItems(environment, setOf(item.stableKey))) userMessages.showShortMessage(AccountStrings.deleted)
+                                                    } catch (e: CancellationException) {
+                                                        throw e
+                                                    } catch (e: Exception) {
+                                                        userMessages.showShortMessage(AccountStrings.deleteFailedDetail(e.message))
+                                                    } finally {
+                                                        if (environment.httpClient() === accountClient && model.accountId == account.id) deleting = false
+                                                    }
                                                 }
-                                            }
-                                        })
-                                    },
-                                )
-                            }
-                            if (selectionMode) {
-                                HistorySelectableRow(
-                                    selected,
-                                    { if (!busy) toggle() },
-                                    card,
-                                    itemTitle = item.title,
-                                    itemSummary = item.summary.takeIf { item.historyType == HistoryType.PIN },
-                                    enabled = !busy,
-                                )
-                            } else {
-                                card()
+                                            })
+                                        },
+                                    )
+                                }
+                                if (selectionMode) {
+                                    HistorySelectableRow(
+                                        selected,
+                                        { if (!busy) toggle() },
+                                        card,
+                                        itemTitle = item.title,
+                                        itemSummary = item.summary.takeIf { item.historyType == HistoryType.PIN },
+                                        enabled = !busy,
+                                    )
+                                } else {
+                                    card()
+                                }
                             }
                         }
                     }

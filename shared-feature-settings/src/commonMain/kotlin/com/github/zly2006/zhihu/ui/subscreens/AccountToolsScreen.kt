@@ -132,7 +132,7 @@ fun AccountToolsScreen() {
                 } catch (e: Exception) {
                     currentCoroutineContext().ensureActive()
                     if (tool == AccountTool.ImportCookie && accountStore.accountsState.value === accountsBefore && toolState.owner === owner) {
-                        /** 持久化失败与重建客户端同步完成；仅原账号快照未发布变化时保留草稿及失败反馈。 */
+                        // 持久化失败与重建客户端同步完成；仅原账号快照未发布变化时保留草稿及失败反馈。
                         resultOwner = accountStore.client
                         toolState = toolState.copy(owner = resultOwner)
                         if (cookieDialogOwner === owner) cookieDialogOwner = resultOwner
@@ -170,13 +170,20 @@ fun AccountToolsScreen() {
                 description = {
                     Text(
                         when {
-                            verification.blocksSessionChange -> SettingsStrings.finishVerificationFirst
-                            session.login ->
+                            verification.blocksSessionChange -> {
+                                SettingsStrings.finishVerificationFirst
+                            }
+
+                            session.login -> {
                                 session.profile
                                     ?.urlToken
                                     ?.takeIf { it.isNotBlank() }
                                     ?.let { SettingsStrings.loggedInAs(it) } ?: SettingsStrings.loggedIn
-                            else -> SettingsStrings.loginForMaintenance
+                            }
+
+                            else -> {
+                                SettingsStrings.loginForMaintenance
+                            }
                         },
                     )
                 },
@@ -322,7 +329,7 @@ fun AccountToolsScreen() {
                                 if (accountStore.login(owner, cookies.toMutableMap())) {
                                     currentCoroutineContext().ensureActive()
                                     val result = AccountToolResult({ SettingsStrings.cookieImported }, failed = false)
-                                    /** 仅成功提交的候选可以把导入结果交给新客户端；旧验证、刷新结果不再适用。 */
+                                    // 仅成功提交的候选可以把导入结果交给新客户端；旧验证、刷新结果不再适用。
                                     toolState = AccountToolsState(accountStore.client, results = mapOf(AccountTool.ImportCookie to result))
                                     closeDialog()
                                     result
@@ -356,12 +363,20 @@ private fun AccountToolRow(
         title = { Text(title) },
         description = {
             when {
-                running -> Text(runningSummary)
-                result != null -> Text(
-                    result.message,
-                    color = if (result.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                )
-                else -> Text(idleSummary)
+                running -> {
+                    Text(runningSummary)
+                }
+
+                result != null -> {
+                    Text(
+                        result.message,
+                        color = if (result.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                else -> {
+                    Text(idleSummary)
+                }
             }
         },
         icon = { AppIcon(icon, null) },

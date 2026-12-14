@@ -27,12 +27,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.i18n.AccountStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
-import com.github.zly2006.zhihu.markdown.CUSTOM_MATH_FONTS_KEY
-import com.github.zly2006.zhihu.markdown.SELECTED_MATH_FONT_KEY
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.notification.NotificationType
 import com.github.zly2006.zhihu.platform.SettingValue
 import com.github.zly2006.zhihu.platform.SettingsStore
+import com.github.zly2006.zhihu.ui.subscreens.CUSTOM_MATH_FONTS_KEY
+import com.github.zly2006.zhihu.ui.subscreens.SELECTED_MATH_FONT_KEY
 import com.github.zly2006.zhihu.viewmodel.filter.ContentFilterDatabase
 import com.github.zly2006.zhihu.viewmodel.filter.encodeBlocklistBackup
 import com.github.zly2006.zhihu.viewmodel.filter.importBlocklistBackupFromJsonText
@@ -169,7 +169,7 @@ class WebDavSyncViewModel(
             if (!url.text.contentEquals(raw)) return@withMutableSnapshot
             url.edit { replace(0, length, parsed.url) }
             if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
-                /** 撤销不能把已拆分的凭据恢复到明文地址栏。 */
+                // 撤销不能把已拆分的凭据恢复到明文地址栏。
                 url.undoState.clearHistory()
             }
             if (parsed.username.isNotEmpty() && !username.text.contentEquals(parsed.username)) {

@@ -139,7 +139,7 @@ fun IdentityManagementScreen() {
         }
         currentCoroutineContext().ensureActive()
         if (accountStore.client === owner) {
-            /** 列表加载可以与本地账号操作并行，不能用请求前的快照覆盖操作状态。 */
+            // 列表加载可以与本地账号操作并行，不能用请求前的快照覆盖操作状态。
             state = state.copy(accounts = accounts, currentAccountId = session.profile?.id.orEmpty(), loading = false)
         }
     }

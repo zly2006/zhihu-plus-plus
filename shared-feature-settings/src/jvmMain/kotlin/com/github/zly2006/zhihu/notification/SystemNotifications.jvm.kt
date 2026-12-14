@@ -35,9 +35,6 @@ import kotlinx.coroutines.withContext
 /** 由唯一桌面窗口提供；缺省不宣称具备点击导航能力。 */
 val LocalJvmNotificationWindow = staticCompositionLocalOf<(() -> Boolean)?> { null }
 
-@Composable
-actual fun rememberSystemNotificationControl(): SystemNotificationControl = rememberRunningSystemNotificationControl()
-
 /** 通知只借用现有账号与导航；只有实际窗口提供唤醒入口时才申请运行租约。 */
 @Composable
 fun JvmSystemNotificationHost(
@@ -55,15 +52,29 @@ fun JvmSystemNotificationHost(
             withContext(Dispatchers.IO) {
                 val os = System.getProperty("os.name")
                 prepared = when {
-                    wakeWindow == null -> UnavailableJvmNotifications { NotificationsStrings.jvmWindowMissing }
-                    os.startsWith("Linux", ignoreCase = true) -> runCatching { LinuxSystemNotifications.connect() }
-                        .getOrElse { UnavailableJvmNotifications { NotificationsStrings.jvmLinuxUnavailable } }
-                    os.startsWith("Windows", ignoreCase = true) -> runCatching {
-                        if (WindowsNotificationBridge.available()) WindowsSystemNotifications.connect() else PortableSystemNotifications.connect()
-                    }.getOrElse { UnavailableJvmNotifications { NotificationsStrings.jvmWindowsUnavailable } }
-                    os.startsWith("Mac", ignoreCase = true) -> runCatching { PortableSystemNotifications.connect() }
-                        .getOrElse { UnavailableJvmNotifications { NotificationsStrings.appleUnavailable } }
-                    else -> UnavailableJvmNotifications { NotificationsStrings.jvmUnsupported }
+                    wakeWindow == null -> {
+                        UnavailableJvmNotifications { NotificationsStrings.jvmWindowMissing }
+                    }
+
+                    os.startsWith("Linux", ignoreCase = true) -> {
+                        runCatching { LinuxSystemNotifications.connect() }
+                            .getOrElse { UnavailableJvmNotifications { NotificationsStrings.jvmLinuxUnavailable } }
+                    }
+
+                    os.startsWith("Windows", ignoreCase = true) -> {
+                        runCatching {
+                            if (WindowsNotificationBridge.available()) WindowsSystemNotifications.connect() else PortableSystemNotifications.connect()
+                        }.getOrElse { UnavailableJvmNotifications { NotificationsStrings.jvmWindowsUnavailable } }
+                    }
+
+                    os.startsWith("Mac", ignoreCase = true) -> {
+                        runCatching { PortableSystemNotifications.connect() }
+                            .getOrElse { UnavailableJvmNotifications { NotificationsStrings.appleUnavailable } }
+                    }
+
+                    else -> {
+                        UnavailableJvmNotifications { NotificationsStrings.jvmUnsupported }
+                    }
                 }
             }
             adapter = checkNotNull(prepared)

@@ -51,7 +51,7 @@ fun DesktopWebviewComp(
     val sessionRef = remember(panel) { AtomicReference<DesktopWebviewSession?>() }
     val disposed = remember(panel) { AtomicBoolean(false) }
     DisposableEffect(panel) {
-        /** JavaFX 工具包退出后无法重新打开登录窗口。 */
+        // JavaFX 工具包退出后无法重新打开登录窗口。
         Platform.setImplicitExit(false)
         onDispose {
             disposed.set(true)

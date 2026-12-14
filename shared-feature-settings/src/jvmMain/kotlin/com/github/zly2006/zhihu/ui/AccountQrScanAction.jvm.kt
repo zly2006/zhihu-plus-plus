@@ -40,8 +40,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.imageio.ImageIO
 
-actual val isAccountQrScanSupported: Boolean = true
-
 @Composable
 actual fun rememberAccountQrScanAction(): () -> Unit {
     val messages = rememberUserMessageSink()

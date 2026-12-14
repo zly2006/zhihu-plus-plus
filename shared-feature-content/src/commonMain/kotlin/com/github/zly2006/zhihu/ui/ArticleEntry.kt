@@ -64,7 +64,7 @@ internal fun ArticleEntry(article: Article) {
         val binding = sink.bind(messages)
         onStopOrDispose { binding.close() }
     }
-    ReadingPageTurnKeyboardScope(model.content.isNotBlank() || model.attachment != null) {
+    ReadingPageTurnKeyboardScope(model.hasBody) {
         ArticleScreen(article, model, scrollState)
     }
 }

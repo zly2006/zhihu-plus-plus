@@ -27,7 +27,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
-import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 /** Android 未指定包型时使用 Lite。 */
 val Project.zhihuAndroidVariant: String
@@ -132,21 +131,7 @@ class ZhihuKmpConventionPlugin : Plugin<Project> {
                     task.systemProperty("java.util.prefs.userRoot", home.resolve("prefs").absolutePath)
                     task.systemProperty("java.util.prefs.systemRoot", home.resolve("system-prefs").absolutePath)
                     task.maxParallelForks = 1
-                    if (project.name in setOf("shared-domain", "shared-ui-base", "shared-feature-settings", "shared")) {
-                        task.maxHeapSize = "1g"
-                    }
-                }
-                if (project.name in setOf("shared-ui-base", "shared-feature-settings")) {
-                    val resourcePath = "misc/emoji_mapping.json"
-                    val emojiMapping = project.rootProject.file(resourcePath)
-                    project.tasks.withType(KotlinNativeTest::class.java).matching { it.name == "macosArm64Test" }.configureEach { test ->
-                        test.inputs.file(emojiMapping)
-                        // 未打包的 test.kexe 以自身所在目录作为 NSBundle 的资源根。
-                        test.doFirst { task ->
-                            val resourceRoot = (task as KotlinNativeTest).executable.parentFile
-                            emojiMapping.copyTo(resourceRoot.resolve(resourcePath), overwrite = true)
-                        }
-                    }
+                    task.maxHeapSize = "1g"
                 }
                 project.plugins.withId("com.android.kotlin.multiplatform.library") {
                     kmp.targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach { target ->

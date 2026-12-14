@@ -88,7 +88,7 @@ abstract class BaseCommentViewModel(
         val status = json["comment_status"] as? JsonObject ?: return {}
         if (status["type"]?.jsonPrimitive?.intOrNull != 1) return {}
         val reason = status["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        /** 关闭评论仍返回非终止空页，必须停止跟随 next；https://github.com/zly2006/zhihu-plus-plus/issues/758 */
+        // 关闭评论仍返回非终止空页，必须停止跟随 next；https://github.com/zly2006/zhihu-plus-plus/issues/758
         return { closedReason = reason }
     }
 
@@ -176,7 +176,7 @@ abstract class BaseCommentViewModel(
                     accepted = true
                     check(sender == null || model.author.id == sender.profile.id) { DomainStrings.commentAuthorMismatch }
                     if (sender == null || (!model.isVisibleOnlyToMyself && !model.reviewing)) {
-                        /** 别的发送身份拥有的操作权限不能带入当前阅读账号。 */
+                        // 别的发送身份拥有的操作权限不能带入当前阅读账号。
                         mutableData.add(0, if (sender == null) model else model.copy(canDelete = false, canCollapse = false, liked = false, disliked = false))
                         if (target is SegmentCommentHolder) {
                             SegmentCommentEvents.notifyChanged(viewer ?: client, target, 1, ownComment = sender == null)

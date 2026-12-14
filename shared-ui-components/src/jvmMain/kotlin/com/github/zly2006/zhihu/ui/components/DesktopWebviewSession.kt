@@ -68,8 +68,12 @@ internal class DesktopWebviewSession(
                     onPageFinished(engine.location)
                     publishCookies()
                 }
-                Worker.State.FAILED -> engine.loadWorker.exception?.printStackTrace()
-                else -> Unit
+
+                Worker.State.FAILED -> {
+                    engine.loadWorker.exception?.printStackTrace()
+                }
+
+                else -> {}
             }
         }
     }

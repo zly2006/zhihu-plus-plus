@@ -213,6 +213,7 @@ object IosAudioSessions {
                 lease.isActive = false
                 notifyInterrupted(lease, IosAudioInterruption.System)
             }
+
             AVAudioSessionInterruptionTypeEnded -> {
                 systemInterrupted = false
                 val options = (notification.userInfo?.get(AVAudioSessionInterruptionOptionKey) as? NSNumber)?.unsignedLongLongValue ?: 0uL

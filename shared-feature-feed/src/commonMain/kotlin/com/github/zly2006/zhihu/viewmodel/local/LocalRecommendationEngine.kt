@@ -262,14 +262,26 @@ internal suspend fun ensurePendingTasks(dao: LocalContentDao) {
         if (pendingCount + inProgressCount < 2) {
             val count = 3 - pendingCount - inProgressCount
             val (url, priority) = when (reason) {
-                CrawlingReason.Following -> zhihuFollowingRecommendUrl() to 8
-                CrawlingReason.Trending -> zhihuTopstoryRecommendUrl(limit = 20) to 7
+                CrawlingReason.Following -> {
+                    zhihuFollowingRecommendUrl() to 8
+                }
+
+                CrawlingReason.Trending -> {
+                    zhihuTopstoryRecommendUrl(limit = 20) to 7
+                }
+
                 CrawlingReason.UpvotedQuestion -> {
                     tasks += questionTasks(dao.getMostLikedContent(3).map { it.contentId }, count)
                     return@forEach
                 }
-                CrawlingReason.FollowingUpvote -> zhihuFollowingUpvoteRecommendUrl(limit = 15) to 5
-                CrawlingReason.CollaborativeFiltering -> zhihuTopstoryRecommendUrl(limit = 10) to 4
+
+                CrawlingReason.FollowingUpvote -> {
+                    zhihuFollowingUpvoteRecommendUrl(limit = 15) to 5
+                }
+
+                CrawlingReason.CollaborativeFiltering -> {
+                    zhihuTopstoryRecommendUrl(limit = 10) to 4
+                }
             }
             repeat(count) {
                 tasks.add(

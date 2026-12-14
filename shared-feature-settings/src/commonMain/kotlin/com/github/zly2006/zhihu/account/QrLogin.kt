@@ -151,7 +151,7 @@ private suspend fun HttpResponse.checkQrLoginResponse(): JsonElement? {
     }
     val challengeUrl = redirectedUrl?.takeIf { it.isZhihuLoginRiskControl() }
         ?: requestUrl.takeIf { it.isZhihuLoginRiskControl() }
-    /** Ktor 默认跟随 302；unhuman 的最终 200 HTML 仍是风控，不是登录成功。 */
+    // Ktor 默认跟随 302；unhuman 的最终 200 HTML 仍是风控，不是登录成功。
     if (challengeUrl != null) {
         throw QrLoginRiskControlException({ AccountStrings.qrNetworkVerification }, challengeUrl.toString())
     }
@@ -207,7 +207,7 @@ suspend fun prefetchQrLoginContext(
         } catch (e: QrLoginRequestException) {
             throw e
         } catch (_: Exception) {
-            /** 预热网络失败可继续；服务端拒绝和协程取消必须中止。 */
+            // 预热网络失败可继续；服务端拒绝和协程取消必须中止。
         }
     }
 }
@@ -293,7 +293,7 @@ suspend fun pollQrCodeLogin(
         } catch (e: SerializationException) {
             throw e
         } catch (_: Exception) {
-            /** 临时网络抖动可继续轮询。 */
+            // 临时网络抖动可继续轮询。
         }
 
         delay(500)
@@ -392,7 +392,7 @@ fun normalizeDeadline(expiresAt: Long?): Long {
     }
     val nowSeconds = now / 1000
     return if (expiresAt < nowSeconds) {
-        /** expires_at 小值表示 TTL 而非绝对时间；秒与毫秒分别限于一天。 */
+        // expires_at 小值表示 TTL 而非绝对时间；秒与毫秒分别限于一天。
         when {
             expiresAt <= MAX_QR_LOGIN_TTL_SECONDS -> now + expiresAt * 1000
             expiresAt <= MAX_QR_LOGIN_TTL_MILLIS -> now + expiresAt

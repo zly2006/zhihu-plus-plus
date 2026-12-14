@@ -46,12 +46,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnPreDraw
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
+import com.github.zly2006.zhihu.navigation.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.nlp.KeywordAnalyzerCore
 import com.github.zly2006.zhihu.nlp.KeywordWithWeight
 import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
 import com.github.zly2006.zhihu.theme.ZhihuTheme
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.ui.platform.rememberSystemUrlOpener
 import com.github.zly2006.zhihu.util.clipboardManager
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordWeightExtractor
@@ -96,7 +96,7 @@ class OpenImageDialog(
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         setCanceledOnTouchOutside(true)
         setContentView(
-            /** 使用 Dialog 的主题 Context，避免主题的系统栏副作用触及宿主 Activity。 */
+            // 使用 Dialog 的主题 Context，避免主题的系统栏副作用触及宿主 Activity。
             ComposeView(this.context).apply {
                 setContent {
                     ZhihuTheme {
@@ -144,7 +144,7 @@ class OpenImageDialog(
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 attributes = attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
             }
-            /** 先完整铺满窗口再隐藏系统栏，避免宿主页在预览尚未遮挡时重排。 */
+            // 先完整铺满窗口再隐藏系统栏，避免宿主页在预览尚未遮挡时重排。
             setWindowAnimations(0)
             statusBarColor = TRANSPARENT
             navigationBarColor = TRANSPARENT
@@ -177,7 +177,7 @@ class OpenImageDialog(
             super.dismiss()
             return
         }
-        /** 先在仍不透明的预览后恢复宿主布局，再移除窗口。 */
+        // 先在仍不透明的预览后恢复宿主布局，再移除窗口。
         WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         systemBarsHidden = false
         dismissPosted = true

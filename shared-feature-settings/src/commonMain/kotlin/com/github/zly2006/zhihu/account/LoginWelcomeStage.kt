@@ -75,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import com.github.zly2006.zhihu.i18n.AccountStrings
+import com.github.zly2006.zhihu.runtime.platform.rememberHomeIsDebuggable
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.theme.LocalAppTheme
 import com.github.zly2006.zhihu.theme.LocalAppThemeOverride
@@ -91,7 +92,6 @@ import com.github.zly2006.zhihu.ui.components.SettingItem
 import com.github.zly2006.zhihu.ui.components.SettingItemGroup
 import com.github.zly2006.zhihu.ui.components.appGroupedPageBackground
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
-import com.github.zly2006.zhihu.ui.rememberHomeIsDebuggable
 
 @Composable
 internal fun LoginWelcomeStage(
@@ -108,7 +108,7 @@ internal fun LoginWelcomeStage(
     val allNoticesRead = readNoticesMask == (1 shl loginNotices.size) - 1
     val readNoticeCount = loginNotices.indices.count { readNoticesMask and (1 shl it) != 0 }
     val onToggleNotice: (Int) -> Unit = { index ->
-        /** 已读标记不随收起回退，避免强迫用户同时展开全部说明。 */
+        // 已读标记不随收起回退，避免强迫用户同时展开全部说明。
         if (expandedNoticeIndex != index) {
             readNoticesMask = readNoticesMask or (1 shl index)
         }
@@ -264,7 +264,7 @@ private fun LoginNoticeRow(
         true
     }
     val body: @Composable () -> Unit = {
-        /** Miuix 原生行已为底部内容留出 8dp 间距。 */
+        // Miuix 原生行已为底部内容留出 8dp 间距。
         Column(modifier = Modifier.padding(top = if (miuix) AppDimens.ElevationNone else AppDimens.Space10)) {
             LinkifiedNotice(
                 message = notice.message,
@@ -321,7 +321,7 @@ private fun LoginNoticeRow(
                 tint = secondaryTextColor(),
             )
         },
-        /** Miuix 收起时省略底部内容以免留空；M3E 保持内容宿主以执行展开动画。 */
+        // Miuix 收起时省略底部内容以免留空；M3E 保持内容宿主以执行展开动画。
         bottomAction = when {
             !miuix -> animatedBody
             expanded -> body

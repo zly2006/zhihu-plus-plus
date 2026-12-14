@@ -357,6 +357,7 @@ internal class ContinuousReadingPlayer(
                 status = ReadingPlaybackStatus.Idle
                 publish()
             }
+
             playWhenReady -> {
                 if (chunks.isEmpty()) {
                     loadCurrent(includeTransition)
@@ -365,6 +366,7 @@ internal class ContinuousReadingPlayer(
                     if (acquireAudio()) speakCurrent()
                 }
             }
+
             else -> {
                 status = ReadingPlaybackStatus.Paused
                 publish()
@@ -422,12 +424,14 @@ internal class ContinuousReadingPlayer(
                 skipFailedItem(IllegalStateException(failure.message))
                 return
             }
+
             ReadingSpeechFailureKind.Synthesis -> {
                 if (synthesisRecoveryAttempts++ >= 1) {
                     skipFailedItem(IllegalStateException(failure.message))
                     return
                 }
             }
+
             ReadingSpeechFailureKind.Engine -> {
                 if (engineRecoveryAttempts++ >= 1) {
                     onInitializationFailed(failure.message)

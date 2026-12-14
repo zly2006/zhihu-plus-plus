@@ -86,14 +86,18 @@ private class DesktopWebPageBrowser(
         web.loadWorker.stateProperty().addListener { _, _, state ->
             if (engine !== web) return@addListener
             when (state) {
-                Worker.State.RUNNING -> if (isWebPageUrl(web.location)) errorMessage = null else web.loadWorker.cancel()
+                Worker.State.RUNNING -> {
+                    if (isWebPageUrl(web.location)) errorMessage = null else web.loadWorker.cancel()
+                }
+
                 Worker.State.FAILED -> {
                     val detail = web.loadWorker.exception
                         ?.localizedMessage
                         .orEmpty()
                     errorMessage = { WidgetsStrings.webLoadFailed(detail) }
                 }
-                else -> Unit
+
+                else -> {}
             }
         }
         engine = web

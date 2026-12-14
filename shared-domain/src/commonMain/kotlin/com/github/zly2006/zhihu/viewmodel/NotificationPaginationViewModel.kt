@@ -36,10 +36,10 @@ abstract class NotificationPaginationViewModel<T : Any> : PaginationViewModel<T>
     protected fun resolvePageUrl(): String = lastPaging?.next ?: initialUrl
 
     private var accountClient: HttpClient? = null
-    private var requestingFirstPage by mutableStateOf(false)
+    private var manualRefresh by mutableStateOf(false)
 
-    /** 列表提交后还可能等待已读回执或会话资料；同一任务不能中途变成追加指示。 */
-    val isLoadingFirstPage: Boolean get() = isLoading && requestingFirstPage
+    /** 列表提交后还可能等待已读回执或会话资料，不能从列表是否为空推断刷新来源。 */
+    val isRefreshingByUser: Boolean get() = isLoading && manualRefresh
 
     protected fun useAccount(environment: MobileHomeFeedEnvironment): HttpClient {
         val client = environment.httpClient(ZhihuRequestProfile.Mobile)
@@ -96,7 +96,7 @@ abstract class NotificationPaginationViewModel<T : Any> : PaginationViewModel<T>
 
     override fun loadMore(environment: PaginationEnvironment) {
         useAccount(environment)
-        if (!isLoading) requestingFirstPage = lastPaging == null
+        if (!isLoading) manualRefresh = false
         super.loadMore(environment)
     }
 
@@ -105,10 +105,16 @@ abstract class NotificationPaginationViewModel<T : Any> : PaginationViewModel<T>
         super.refresh(environment)
     }
 
+    fun refreshByUser(environment: PaginationEnvironment) {
+        if (isLoading || !environment.accountClient.isCurrent) return
+        refresh(environment)
+        manualRefresh = true
+    }
+
     /** 空页也有游标；恢复页面不能因列表为空重新启动正在进行的首屏。 */
     fun loadFor(environment: PaginationEnvironment) {
         useAccount(environment)
-        if (!isLoadingFirstPage && lastPaging == null && errorText == null) {
+        if (!isLoading && lastPaging == null && errorText == null) {
             refresh(environment)
         }
     }

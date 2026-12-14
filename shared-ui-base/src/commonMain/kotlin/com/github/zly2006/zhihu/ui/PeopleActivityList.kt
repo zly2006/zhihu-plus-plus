@@ -73,7 +73,6 @@ import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.withReadingQueueSource
-import com.github.zly2006.zhihu.platform.rememberImagePreviewOpener
 import com.github.zly2006.zhihu.reading.RegisterReadingQueueSource
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
@@ -87,6 +86,7 @@ import com.github.zly2006.zhihu.ui.components.AuthorBadge
 import com.github.zly2006.zhihu.ui.components.FeedCard
 import com.github.zly2006.zhihu.ui.components.PaginatedList
 import com.github.zly2006.zhihu.ui.components.contentClickable
+import com.github.zly2006.zhihu.ui.platform.rememberImagePreviewOpener
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_LINE_HEIGHT
 import com.github.zly2006.zhihu.util.formatRelativeTime
@@ -147,7 +147,7 @@ fun PeopleActivityList(
                     ?.target
                     ?.author
                     ?.id == DataHolder.ZH_PLUS_AUTHOR_USER_ID &&
-                    (destination is Pin || destination is Article && destination.type == ArticleType.Answer)
+                    (destination is Pin || (destination is Article && destination.type == ArticleType.Answer))
                 showComments = true
             }
         }

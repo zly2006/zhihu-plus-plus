@@ -448,7 +448,7 @@ class CommentForwardList private constructor(
                             query["cursor"]?.size == 1 &&
                             query["delivered_count"]?.size == 1
                     if (!validPage) throw DisplayFailure { DomainStrings.forwardInvalidNext }
-                    /** 游标是不透明的；参数换序不是前进，也不能从 delivered_count 推断数量关系。 */
+                    // 游标是不透明的；参数换序不是前进，也不能从 delivered_count 推断数量关系。
                     if (!pageVisited.add(query)) throw DisplayFailure { DomainStrings.forwardStalled }
                 }
                 val added = page.data.filter { pageIds.add(it.id) }

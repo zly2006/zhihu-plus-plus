@@ -116,15 +116,23 @@ internal class AppleQrCapture(
         errorMessage = null
         starting = true
         when (AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) {
-            AVAuthorizationStatusAuthorized -> configure(ticket)
-            AVAuthorizationStatusNotDetermined -> AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
-                dispatch_async(dispatch_get_main_queue()) {
-                    if (!disposed.value && ticket == generation.value) {
-                        if (granted) configure(ticket) else fail(ticket, PlatformStrings.cameraPermissionRequired)
+            AVAuthorizationStatusAuthorized -> {
+                configure(ticket)
+            }
+
+            AVAuthorizationStatusNotDetermined -> {
+                AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
+                    dispatch_async(dispatch_get_main_queue()) {
+                        if (!disposed.value && ticket == generation.value) {
+                            if (granted) configure(ticket) else fail(ticket, PlatformStrings.cameraPermissionRequired)
+                        }
                     }
                 }
             }
-            else -> fail(ticket, PlatformStrings.cameraPermissionRequired)
+
+            else -> {
+                fail(ticket, PlatformStrings.cameraPermissionRequired)
+            }
         }
     }
 

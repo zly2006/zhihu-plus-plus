@@ -51,7 +51,6 @@ import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CollectionAnswerNavigator
 import com.github.zly2006.zhihu.navigation.LocalNavigator
-import com.github.zly2006.zhihu.platform.isArticleHtmlExportSupported
 import com.github.zly2006.zhihu.reading.RegisterReadingQueueSource
 import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
@@ -127,26 +126,24 @@ fun CollectionContentScreen(
                 backTag = COLLECTION_CONTENT_BACK_BUTTON_TAG,
                 scrollState = titleBarScrollState,
                 actions = {
-                    if (isArticleHtmlExportSupported) {
-                        AppMoreMenu(
-                            expanded = showActionsMenu,
-                            onExpand = { showActionsMenu = true },
-                            onDismissRequest = { showActionsMenu = false },
-                            contentDescription = ContentStrings.more,
+                    AppMoreMenu(
+                        expanded = showActionsMenu,
+                        onExpand = { showActionsMenu = true },
+                        onDismissRequest = { showActionsMenu = false },
+                        contentDescription = ContentStrings.more,
+                        enabled = screenViewModel.exportDialogState?.isCompleted != false,
+                        modifier = Modifier.testTag("collection_content_more_button"),
+                        menuModifier = Modifier.testTag("collection_content_more_menu"),
+                    ) {
+                        AppDropdownMenuItem(
+                            modifier = Modifier.testTag("collection_content_export_action"),
+                            text = ContentStrings.exportAllHtml,
                             enabled = screenViewModel.exportDialogState?.isCompleted != false,
-                            modifier = Modifier.testTag("collection_content_more_button"),
-                            menuModifier = Modifier.testTag("collection_content_more_menu"),
-                        ) {
-                            AppDropdownMenuItem(
-                                modifier = Modifier.testTag("collection_content_export_action"),
-                                text = ContentStrings.exportAllHtml,
-                                enabled = screenViewModel.exportDialogState?.isCompleted != false,
-                                onClick = {
-                                    showActionsMenu = false
-                                    showExportOptionsDialog = true
-                                },
-                            )
-                        }
+                            onClick = {
+                                showActionsMenu = false
+                                showExportOptionsDialog = true
+                            },
+                        )
                     }
                 },
             )

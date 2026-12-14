@@ -139,15 +139,23 @@ private fun PinScreenReadingButton(
                 readingStatus in setOf(
                     ReadingPlaybackStatus.Initializing,
                     ReadingPlaybackStatus.Loading,
-                ) -> AppSpinner(modifier = Modifier, size = 22.dp)
-            isCurrentReadingItem && isActivelyPlaying -> AppIcon(
-                Icons.Default.Pause,
-                contentDescription = ContentStrings.pauseReading,
-            )
-            else -> AppIcon(
-                Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = if (isCurrentReadingItem) ContentStrings.resumeReading else ContentStrings.startContinuousReading,
-            )
+                ) -> {
+                AppSpinner(modifier = Modifier, size = 22.dp)
+            }
+
+            isCurrentReadingItem && isActivelyPlaying -> {
+                AppIcon(
+                    Icons.Default.Pause,
+                    contentDescription = ContentStrings.pauseReading,
+                )
+            }
+
+            else -> {
+                AppIcon(
+                    Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = if (isCurrentReadingItem) ContentStrings.resumeReading else ContentStrings.startContinuousReading,
+                )
+            }
         }
     }
 }

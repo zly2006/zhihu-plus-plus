@@ -17,9 +17,12 @@
 
 package com.github.zly2006.zhihu.util
 
-/** 异步失败仅保留展示所需的参数；切换语言时不重发请求。 */
+/** 异步失败仅保留展示所需的参数；提供诊断文本时保留原文，展示时按当前语言求值。 */
 open class DisplayFailure(
+    diagnosticMessage: String?,
     val displayMessage: () -> String,
-) : IllegalStateException() {
-    override val message: String get() = displayMessage()
+) : IllegalStateException(diagnosticMessage) {
+    constructor(displayMessage: () -> String) : this(null, displayMessage)
+
+    override val message: String get() = super.message ?: displayMessage()
 }

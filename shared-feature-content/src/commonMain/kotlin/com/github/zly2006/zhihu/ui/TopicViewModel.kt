@@ -209,7 +209,7 @@ class TopicViewModel(
                 throw CancellationException("加载已失效")
             }
             detail = loadedDetail
-            /** 下拉刷新和关注操作也会更新详情，只在首次成功显示时记一次访问。 */
+            // 下拉刷新和关注操作也会更新详情，只在首次成功显示时记一次访问。
             if (!visitRecorded) {
                 visitRecorded = true
                 environment.recordHistoryVisit(Topic(id = topicId, name = loadedDetail.name, section = section))
@@ -405,13 +405,21 @@ fun topicFeedUrl(
     discussionSort: TopicDiscussionSort = TopicDiscussionSort.Hot,
     ideasSort: TopicIdeasSort = TopicIdeasSort.Hot,
 ): String = when (tab) {
-    TopicFeedTab.Discussion -> when (discussionSort) {
-        TopicDiscussionSort.Essence -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/top_activity/v2?limit=20&offset=0"
-        TopicDiscussionSort.Hot -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/essence/v2?limit=20&offset=0"
-        TopicDiscussionSort.Timeline -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/timeline_activity/v2?limit=20&offset=0"
+    TopicFeedTab.Discussion -> {
+        when (discussionSort) {
+            TopicDiscussionSort.Essence -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/top_activity/v2?limit=20&offset=0"
+            TopicDiscussionSort.Hot -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/essence/v2?limit=20&offset=0"
+            TopicDiscussionSort.Timeline -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/timeline_activity/v2?limit=20&offset=0"
+        }
     }
-    TopicFeedTab.Ideas -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/${ideasSort.endpoint}?offset=0&limit=10"
-    TopicFeedTab.Unanswered -> "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/top_question/v2?limit=20&offset=0"
+
+    TopicFeedTab.Ideas -> {
+        "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/${ideasSort.endpoint}?offset=0&limit=10"
+    }
+
+    TopicFeedTab.Unanswered -> {
+        "https://www.zhihu.com/api/v5.1/topics/$topicId/feeds/top_question/v2?limit=20&offset=0"
+    }
 }
 
 fun decodeTopicPinFeeds(

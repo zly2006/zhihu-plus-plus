@@ -435,9 +435,18 @@ private fun ksoupToW3cDocument(source: Document): W3cDocument {
                 for (child in node.childNodes()) appendNode(element, child)
                 namespaces.removeLast()
             }
-            is TextNode -> parent.appendChild(target.createTextNode(node.getWholeText()))
-            is DataNode -> parent.appendChild(target.createTextNode(node.getWholeData()))
-            is Comment -> parent.appendChild(target.createComment(node.getData()))
+
+            is TextNode -> {
+                parent.appendChild(target.createTextNode(node.getWholeText()))
+            }
+
+            is DataNode -> {
+                parent.appendChild(target.createTextNode(node.getWholeData()))
+            }
+
+            is Comment -> {
+                parent.appendChild(target.createComment(node.getData()))
+            }
         }
     }
 

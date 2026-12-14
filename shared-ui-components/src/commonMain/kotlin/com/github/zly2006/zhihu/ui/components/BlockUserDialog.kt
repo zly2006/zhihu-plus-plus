@@ -77,14 +77,21 @@ fun FeedAuthorBlockConfirmDialogContent(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = when {
-                            isQuestionAuthorStatsLoading -> WidgetsStrings.questionAuthorStatsLoading
-                            questionAuthorStats != null ->
+                            isQuestionAuthorStatsLoading -> {
+                                WidgetsStrings.questionAuthorStatsLoading
+                            }
+
+                            questionAuthorStats != null -> {
                                 WidgetsStrings.questionAuthorStats(
                                     questionAuthorStats.questionCount,
                                     questionAuthorStats.answerCount,
                                     questionAnswerRatioText(questionAuthorStats),
                                 )
-                            else -> WidgetsStrings.questionAuthorStatsUnavailable
+                            }
+
+                            else -> {
+                                WidgetsStrings.questionAuthorStatsUnavailable
+                            }
                         },
                         modifier = Modifier.testTag("feed_question_author_activity_stats"),
                         style = MaterialTheme.typography.bodyMedium,

@@ -95,10 +95,22 @@ fun formatRelativeTime(
     val diff = nowEpochSeconds - epochSeconds
 
     return when {
-        diff < 60 -> CoreStrings.justNow
-        diff < 3_600 -> CoreStrings.minutesAgo(diff / 60)
-        diff < 86_400 -> CoreStrings.hoursAgo(diff / 3_600)
-        diff < 604_800 -> CoreStrings.daysAgo(diff / 86_400)
+        diff < 60 -> {
+            CoreStrings.justNow
+        }
+
+        diff < 3_600 -> {
+            CoreStrings.minutesAgo(diff / 60)
+        }
+
+        diff < 86_400 -> {
+            CoreStrings.hoursAgo(diff / 3_600)
+        }
+
+        diff < 604_800 -> {
+            CoreStrings.daysAgo(diff / 86_400)
+        }
+
         else -> {
             val dateTime = Instant
                 .fromEpochSeconds(epochSeconds)

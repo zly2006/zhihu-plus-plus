@@ -131,7 +131,7 @@ fun ReadingPageTurnKeyboardScope(enabled: Boolean, content: @Composable () -> Un
     val textToolbar = LocalTextToolbar.current
     CompositionLocalProvider(
         LocalPageTurnKeyboardEnabled provides {
-            /** 缓存回答可同步换栈；分发和出队均实时核对访问 ID，不等待生命周期或重组。 */
+            // 缓存回答可同步换栈；分发和出队均实时核对访问 ID，不等待生命周期或重组。
             entryId != null &&
                 navHost?.topEntryId == entryId &&
                 enabled &&

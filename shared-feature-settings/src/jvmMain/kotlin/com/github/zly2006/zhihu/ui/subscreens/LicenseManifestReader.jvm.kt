@@ -20,20 +20,22 @@ package com.github.zly2006.zhihu.ui.subscreens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.github.zly2006.zhihu.i18n.ReaderStrings
-import com.github.zly2006.zhihu.ui.ReaderDisplayFailure
+import com.github.zly2006.zhihu.util.DisplayFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private object LicenseManifestResourceAnchor
 
 @Composable
 actual fun rememberLicenseManifestReader(): suspend () -> String = remember {
     {
         withContext(Dispatchers.IO) {
-            SystemUpdateState::class.java
+            LicenseManifestResourceAnchor::class.java
                 .getResourceAsStream("/aboutlibraries.json")
                 ?.bufferedReader(Charsets.UTF_8)
                 ?.use { it.readText() }
                 ?.takeIf { it.isNotBlank() }
-                ?: throw ReaderDisplayFailure(LICENSE_MANIFEST_MISSING_MESSAGE) { ReaderStrings.licenseManifestMissing }
+                ?: throw DisplayFailure(LICENSE_MANIFEST_MISSING_MESSAGE) { ReaderStrings.licenseManifestMissing }
         }
     }
 }

@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     id("zhihu.kmp-conventions")
-    id("zhihu.javafx")
     alias(libs.plugins.kotlin.plugin.compose)
     alias(libs.plugins.kotlin.plugin.serialization)
     alias(libs.plugins.android.kmp.library)
@@ -58,6 +57,7 @@ kotlin {
             api(project(":shared-ui-base"))
             implementation(project(":shared-reading"))
             implementation(project(":shared-runtime"))
+            implementation(project(":shared-updater"))
             implementation(project(":shared-feature-settings"))
             implementation(project(":shared-feature-content"))
             implementation(project(":shared-feature-comments"))

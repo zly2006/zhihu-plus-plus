@@ -122,17 +122,43 @@ private fun safeArticleExportStyle(style: String): String = style
         val property = declaration.substringBefore(':').trim().lowercase()
         val value = declaration.substringAfter(':', "").trim().lowercase()
         val allowed = when (property) {
-            "color", "background-color" -> Regex("(?:#[0-9a-f]{3}|#[0-9a-f]{4}|#[0-9a-f]{6}|#[0-9a-f]{8}|[a-z]+|rgba?\\([0-9.,% ]+\\))").matches(value)
-            "text-align" -> value in setOf("left", "right", "center", "justify", "start", "end")
-            "font-weight" -> value in setOf("normal", "bold", "bolder", "lighter") || Regex("[1-9]00").matches(value)
-            "font-style" -> value in setOf("normal", "italic", "oblique")
-            "text-decoration" -> value in setOf("none", "underline", "overline", "line-through")
-            "white-space" -> value in setOf("normal", "pre", "pre-wrap", "pre-line", "break-spaces")
-            "vertical-align" -> value in setOf("baseline", "sub", "super", "middle", "top", "bottom", "text-top", "text-bottom") ||
-                Regex("-?[0-9]+(?:\\.[0-9]+)?(?:px|em|ex|rem|%)?").matches(value)
-            "font-size", "line-height", "width", "height", "max-width" -> value in setOf("auto", "normal") ||
-                Regex("[0-9]+(?:\\.[0-9]+)?(?:px|em|ex|rem|%)?").matches(value)
-            else -> false
+            "color", "background-color" -> {
+                Regex("(?:#[0-9a-f]{3}|#[0-9a-f]{4}|#[0-9a-f]{6}|#[0-9a-f]{8}|[a-z]+|rgba?\\([0-9.,% ]+\\))").matches(value)
+            }
+
+            "text-align" -> {
+                value in setOf("left", "right", "center", "justify", "start", "end")
+            }
+
+            "font-weight" -> {
+                value in setOf("normal", "bold", "bolder", "lighter") || Regex("[1-9]00").matches(value)
+            }
+
+            "font-style" -> {
+                value in setOf("normal", "italic", "oblique")
+            }
+
+            "text-decoration" -> {
+                value in setOf("none", "underline", "overline", "line-through")
+            }
+
+            "white-space" -> {
+                value in setOf("normal", "pre", "pre-wrap", "pre-line", "break-spaces")
+            }
+
+            "vertical-align" -> {
+                value in setOf("baseline", "sub", "super", "middle", "top", "bottom", "text-top", "text-bottom") ||
+                    Regex("-?[0-9]+(?:\\.[0-9]+)?(?:px|em|ex|rem|%)?").matches(value)
+            }
+
+            "font-size", "line-height", "width", "height", "max-width" -> {
+                value in setOf("auto", "normal") ||
+                    Regex("[0-9]+(?:\\.[0-9]+)?(?:px|em|ex|rem|%)?").matches(value)
+            }
+
+            else -> {
+                false
+            }
         }
         if (allowed) "$property:$value" else null
     }.joinToString(";")

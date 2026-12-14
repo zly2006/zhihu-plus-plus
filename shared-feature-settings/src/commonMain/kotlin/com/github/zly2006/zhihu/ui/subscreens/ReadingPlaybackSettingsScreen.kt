@@ -229,7 +229,7 @@ fun ReadingPlaybackSettingsScreen(setting: String = "") {
         val lastReadableField = enabledInOrder
             .takeIf { preferences.commentCount == 0 && it.size == 2 && ReadingTemplateField.Comments in it }
             ?.first { it != ReadingTemplateField.Comments }
-        /** 列表行不接收 settingKey，故深链定位到组。 */
+        // 列表行不接收 settingKey，故深链定位到组。
         SettingItemGroup(
             title = SettingsStrings.readingContent,
             header = {
@@ -376,7 +376,7 @@ fun ReadingPlaybackSettingsScreen(setting: String = "") {
                             NumberSettingField(
                                 value = preferences.queueLimit,
                                 onCommit = { limit ->
-                                    /** 收起前可能再提交；已选预设时不得被旧输入覆盖。 */
+                                    // 收起前可能再提交；已选预设时不得被旧输入覆盖。
                                     if (preferences.queueLimit !in queueLimitPresets) {
                                         persist(preferences.copy(queueLimit = limit))
                                     }
@@ -524,7 +524,7 @@ private fun NumberSettingField(
         if (text != lastCommitted.toString()) input.setTextAndPlaceCursorAtEnd(lastCommitted.toString())
     }
 
-    /** 离页不保证先失焦，故在退场时补交输入。 */
+    // 离页不保证先失焦，故在退场时补交输入。
     DisposableEffect(Unit) {
         onDispose { commit() }
     }

@@ -49,7 +49,7 @@ import platform.posix.stat
 internal actual suspend fun tryAcquireCrawlingLock(databasePath: String): AutoCloseable? = memScoped {
     val canonicalPath = checkNotNull(realpath(databasePath, allocArray<ByteVar>(PATH_MAX))) { "抓取数据库不存在" }.toKString()
     val info = alloc<stat>()
-    /** 硬链接别名会分裂 sidecar 身份，不能安全恢复另一别名的任务。 */
+    // 硬链接别名会分裂 sidecar 身份，不能安全恢复另一别名的任务。
     check(lstat(canonicalPath, info.ptr) == 0 && info.st_nlink.toInt() == 1) { "抓取数据库不支持硬链接" }
     val specification = alloc<flock>().apply {
         l_type = F_WRLCK.toShort()
@@ -62,7 +62,7 @@ internal actual suspend fun tryAcquireCrawlingLock(databasePath: String): AutoCl
     check(fd >= 0) { "无法打开抓取锁" }
     val code = try {
         if (fcntl(fd, F_SETLK, specification.ptr) == 0) {
-            /** 与 JVM 共用 fcntl 字节区间；保留 inode，进程死亡由 OS 释放锁。 */
+            // 与 JVM 共用 fcntl 字节区间；保留 inode，进程死亡由 OS 释放锁。
             return@memScoped AutoCloseable { check(close(fd) == 0) { "关闭抓取锁失败" } }
         }
         checkNotNull(__error()).pointed.value

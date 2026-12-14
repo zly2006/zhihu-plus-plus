@@ -147,7 +147,7 @@ fun AppSegmentedControl(
                             ToggleButtonDefaults.colors()
                         },
                     ) {
-                        /** String 快速路径的语义重建可能扩大段宽；标签测量、绘制和选项语义须共用真实段落布局。 */
+                        // String 快速路径的语义重建可能扩大段宽；标签测量、绘制和选项语义须共用真实段落布局。
                         Text(
                             text = AnnotatedString(option),
                             style = style,
@@ -160,7 +160,7 @@ fun AppSegmentedControl(
         return
     }
 
-    /** Miuix 胶囊固定单行且溢出省略，需测量后回退列表以保留完整选项。 */
+    // Miuix 胶囊固定单行且溢出省略，需测量后回退列表以保留完整选项。
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val measurer = rememberTextMeasurer()
         val style = LocalAppSkinTokens.current.body2.copy(fontWeight = FontWeight.Bold)
@@ -406,7 +406,7 @@ fun AppSearchBar(
         modifier = modifier
             .fillMaxWidth()
             .height(AppDimens.SearchBarHeightM3e)
-            /** clip 在 clickable 前，避免方形水波纹。 */
+            // clip 在 clickable 前，避免方形水波纹。
             .clip(RoundedCornerShape(AppDimens.SheetCornerRadius))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(role = Role.Button, onClickLabel = hint, onClick = onClick)

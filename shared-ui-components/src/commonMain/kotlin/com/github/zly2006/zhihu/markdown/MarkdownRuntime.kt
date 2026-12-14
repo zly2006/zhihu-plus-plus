@@ -44,7 +44,7 @@ fun rememberMarkdownImageModel(url: String): Any {
         NetworkHeaders
             .Builder()
             .apply {
-                /** Coil 显式请求头不经过 Ktor 的域名校验。 */
+                // Coil 显式请求头不经过 Ktor 的域名校验。
                 cookieHeader?.let { set("Cookie", it) }
                 set("User-Agent", session.userAgent)
             }.build()

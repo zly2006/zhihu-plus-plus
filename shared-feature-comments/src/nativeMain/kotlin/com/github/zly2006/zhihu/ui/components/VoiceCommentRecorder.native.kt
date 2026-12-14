@@ -87,15 +87,24 @@ internal actual fun rememberVoiceRecordPermissionRequester(onLaunched: () -> Uni
     return remember {
         {
             when {
-                !hasMicrophoneUsageDescription() -> result(false)
-                AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeAudio) == AVAuthorizationStatusAuthorized -> result(true)
+                !hasMicrophoneUsageDescription() -> {
+                    result(false)
+                }
+
+                AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeAudio) == AVAuthorizationStatusAuthorized -> {
+                    result(true)
+                }
+
                 AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeAudio) == AVAuthorizationStatusNotDetermined -> {
                     launched()
                     AVCaptureDevice.requestAccessForMediaType(AVMediaTypeAudio) { granted ->
                         dispatch_async(dispatch_get_main_queue()) { if (active) result(granted) }
                     }
                 }
-                else -> result(false)
+
+                else -> {
+                    result(false)
+                }
             }
         }
     }

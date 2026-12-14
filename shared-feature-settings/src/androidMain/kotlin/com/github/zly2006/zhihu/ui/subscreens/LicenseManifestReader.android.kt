@@ -22,7 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.github.zly2006.zhihu.i18n.ReaderStrings
-import com.github.zly2006.zhihu.ui.ReaderDisplayFailure
+import com.github.zly2006.zhihu.util.DisplayFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -35,7 +35,7 @@ actual fun rememberLicenseManifestReader(): suspend () -> String {
                 /** 清单属于 app 变体资源，此模块没有其 R 类，需按资源名查找。 */
                 @SuppressLint("DiscouragedApi")
                 val id = context.resources.getIdentifier("aboutlibraries", "raw", context.packageName)
-                if (id == 0) throw ReaderDisplayFailure(LICENSE_MANIFEST_MISSING_MESSAGE) { ReaderStrings.licenseManifestMissing }
+                if (id == 0) throw DisplayFailure(LICENSE_MANIFEST_MISSING_MESSAGE) { ReaderStrings.licenseManifestMissing }
                 context.resources
                     .openRawResource(id)
                     .bufferedReader()

@@ -194,11 +194,15 @@ open class SearchViewModel(
                 val content = entry["object"] as? JsonObject ?: continue
                 try {
                     when (tab) {
-                        SearchTab.General -> error("General 搜索已在保序分支解码")
+                        SearchTab.General -> {
+                            error("General 搜索已在保序分支解码")
+                        }
+
                         SearchTab.People -> {
                             val person = ZhihuJson.decodeJson<DataHolder.People>(content)
                             if (existingIds.add(person.id)) decodedEntities += SearchEntity.Person(person)
                         }
+
                         SearchTab.Topic -> {
                             val topic = ZhihuJson.decodeJson<TopicSearchObject>(content)
                             if (topic.type != "topic") continue

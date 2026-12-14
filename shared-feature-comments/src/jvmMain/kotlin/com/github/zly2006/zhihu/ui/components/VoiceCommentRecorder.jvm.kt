@@ -27,7 +27,7 @@ import androidx.compose.runtime.setValue
 import com.github.zly2006.zhihu.i18n.CommentsStrings
 import com.github.zly2006.zhihu.platform.AudioActivityCoordinator
 import com.github.zly2006.zhihu.platform.AudioActivityLease
-import com.github.zly2006.zhihu.ui.ReaderDisplayFailure
+import com.github.zly2006.zhihu.util.DisplayFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -117,7 +117,7 @@ private class DesktopVoiceCommentRecorder : VoiceCommentRecorder {
             val result = session.completed.await()
             if (capture === session && !isBusy && result.isFailure) {
                 val failure = result.exceptionOrNull()
-                errorText = { CommentsStrings.recordingFailed((failure as? ReaderDisplayFailure)?.displayMessage?.invoke() ?: failure?.message.orEmpty()) }
+                errorText = { CommentsStrings.recordingFailed((failure as? DisplayFailure)?.displayMessage?.invoke() ?: failure?.message.orEmpty()) }
                 cancel()
             }
         }
@@ -126,7 +126,7 @@ private class DesktopVoiceCommentRecorder : VoiceCommentRecorder {
             if (capture !== session || !started) {
                 if (capture === session) {
                     val failure = session.completed.await().exceptionOrNull()
-                    if (failure != null) errorText = { CommentsStrings.recordingFailed((failure as? ReaderDisplayFailure)?.displayMessage?.invoke() ?: failure.message.orEmpty()) }
+                    if (failure != null) errorText = { CommentsStrings.recordingFailed((failure as? DisplayFailure)?.displayMessage?.invoke() ?: failure.message.orEmpty()) }
                     cancel()
                 }
                 return false
@@ -150,7 +150,7 @@ private class DesktopVoiceCommentRecorder : VoiceCommentRecorder {
         try {
             withContext(Dispatchers.IO) { session.requestStop() }
             val result = session.completed.await().getOrElse { failure ->
-                errorText = { CommentsStrings.recordingFailed((failure as? ReaderDisplayFailure)?.displayMessage?.invoke() ?: failure.message.orEmpty()) }
+                errorText = { CommentsStrings.recordingFailed((failure as? DisplayFailure)?.displayMessage?.invoke() ?: failure.message.orEmpty()) }
                 return null
             }
             if (capture !== session) {
@@ -248,7 +248,7 @@ private class DesktopVoiceCapture {
                 AudioFormat(48_000f, 16, 2, true, false),
             )
             val format = formats.firstOrNull { AudioSystem.isLineSupported(DataLine.Info(TargetDataLine::class.java, it)) }
-                ?: throw ReaderDisplayFailure("No supported microphone input") { CommentsStrings.microphoneInputUnsupported }
+                ?: throw DisplayFailure("No supported microphone input") { CommentsStrings.microphoneInputUnsupported }
             val input = AudioSystem.getLine(DataLine.Info(TargetDataLine::class.java, format)) as TargetDataLine
             line = input
             input.open(format)
@@ -270,7 +270,7 @@ private class DesktopVoiceCapture {
             while (!stopping.get()) {
                 val count = input.read(bytes, 0, bytes.size)
                 if (count <= 0) {
-                    if (!stopping.get()) throw ReaderDisplayFailure("Microphone input disconnected") { CommentsStrings.microphoneInputDisconnected }
+                    if (!stopping.get()) throw DisplayFailure("Microphone input disconnected") { CommentsStrings.microphoneInputDisconnected }
                     break
                 }
                 check(count % format.frameSize == 0)

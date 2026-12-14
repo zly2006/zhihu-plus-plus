@@ -74,12 +74,16 @@ private fun MutableList<String>.consumeHtml(literal: String): Boolean {
     val tag = HtmlTagParser.parse(literal) ?: return false
     val name = tag.name ?: return true
     when (tag.kind) {
-        HtmlTagKind.OPENING -> if (!HtmlTagCategories.isVoidTag(name)) add(name)
+        HtmlTagKind.OPENING -> {
+            if (!HtmlTagCategories.isVoidTag(name)) add(name)
+        }
+
         HtmlTagKind.CLOSING -> {
             if (lastOrNull() != name) return false
             removeAt(lastIndex)
         }
-        else -> Unit
+
+        else -> {}
     }
     return true
 }
@@ -117,13 +121,23 @@ private fun locatePinLinks(
             tags += node.literal
             html.consumeHtml(node.literal)
         }
+
         is Link -> {
             if (html.isEmpty()) node.topic()?.let { links += node to it }
             true
         }
-        is Image, is Text, is InlineCode, is EscapedChar, is HtmlEntity -> true
-        is LeafNode -> "]($TOPIC_URL" !in node.literal
-        is ContainerNode -> node.children.all(::collect)
+
+        is Image, is Text, is InlineCode, is EscapedChar, is HtmlEntity -> {
+            true
+        }
+
+        is LeafNode -> {
+            "]($TOPIC_URL" !in node.literal
+        }
+
+        is ContainerNode -> {
+            node.children.all(::collect)
+        }
     }
     if (!collect(block) || html.isNotEmpty() || links.isEmpty()) return
 
@@ -188,11 +202,15 @@ private fun locatePinLinks(
                 continue
             }
             when (ch) {
-                '!' -> imageStart = i + 1
+                '!' -> {
+                    imageStart = i + 1
+                }
+
                 '[' -> {
                     brackets++
                     hasOtherLabel = true
                 }
+
                 ']' -> {
                     if (brackets > 0) brackets--
                     if (brackets == 0 && raw.getOrNull(i + 1) == '(') {
@@ -230,7 +248,7 @@ internal fun pinTopicLinks(markdown: String, document: Document? = null): Map<Li
     val lines = buildList {
         add(0)
         for (i in markdown.indices) {
-            if (markdown[i] == '\n' || markdown[i] == '\r' && markdown.getOrNull(i + 1) != '\n') add(i + 1)
+            if (markdown[i] == '\n' || (markdown[i] == '\r' && markdown.getOrNull(i + 1) != '\n')) add(i + 1)
         }
         add(markdown.length)
     }
@@ -240,11 +258,26 @@ internal fun pinTopicLinks(markdown: String, document: Document? = null): Map<Li
         fun visit(node: Node) {
             if (node !is ContainerNode) return
             val raw = when (node) {
-                is Paragraph -> node.rawContent
-                is Heading -> node.rawContent
-                is SetextHeading -> node.rawContent
-                is TableCell -> node.rawContent
-                is DefinitionTerm -> null
+                is Paragraph -> {
+                    node.rawContent
+                }
+
+                is Heading -> {
+                    node.rawContent
+                }
+
+                is SetextHeading -> {
+                    node.rawContent
+                }
+
+                is TableCell -> {
+                    node.rawContent
+                }
+
+                is DefinitionTerm -> {
+                    null
+                }
+
                 else -> {
                     node.children.forEach(::visit)
                     return

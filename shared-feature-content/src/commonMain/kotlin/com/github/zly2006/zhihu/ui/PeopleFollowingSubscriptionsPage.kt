@@ -93,70 +93,78 @@ internal fun FollowingSubscriptionsPage(
             scrollState = listState,
         ) { listPadding ->
             when (selectedPage) {
-                0 -> PaginatedList(
-                    items = viewModel.followingColumnsFeedModel.allData,
-                    listState = listState,
-                    contentPadding = listPadding,
-                    onLoadMore = { viewModel.followingColumnsFeedModel.loadMore(paginationEnvironment) },
-                    isEnd = { viewModel.followingColumnsFeedModel.isEnd },
-                    isLoading = { viewModel.followingColumnsFeedModel.isLoading },
-                    loadError = { viewModel.followingColumnsFeedModel.errorMessage },
-                    onRetry = { viewModel.followingColumnsFeedModel.retry(paginationEnvironment) },
-                    modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
-                    key = { it.id },
-                ) { column ->
-                    ColumnListItem(
-                        column = column,
-                        itemTag = "people_screen_column_item_${column.id}",
-                    )
+                0 -> {
+                    PaginatedList(
+                        items = viewModel.followingColumnsFeedModel.allData,
+                        listState = listState,
+                        contentPadding = listPadding,
+                        onLoadMore = { viewModel.followingColumnsFeedModel.loadMore(paginationEnvironment) },
+                        isEnd = { viewModel.followingColumnsFeedModel.isEnd },
+                        isLoading = { viewModel.followingColumnsFeedModel.isLoading },
+                        loadError = { viewModel.followingColumnsFeedModel.errorMessage },
+                        onRetry = { viewModel.followingColumnsFeedModel.retry(paginationEnvironment) },
+                        modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
+                        key = { it.id },
+                    ) { column ->
+                        ColumnListItem(
+                            column = column,
+                            itemTag = "people_screen_column_item_${column.id}",
+                        )
+                    }
                 }
 
-                1 -> PaginatedList(
-                    items = viewModel.followingTopicsFeedModel.allData,
-                    listState = listState,
-                    contentPadding = listPadding,
-                    onLoadMore = { viewModel.followingTopicsFeedModel.loadMore(paginationEnvironment) },
-                    isEnd = { viewModel.followingTopicsFeedModel.isEnd },
-                    isLoading = { viewModel.followingTopicsFeedModel.isLoading },
-                    loadError = { viewModel.followingTopicsFeedModel.errorMessage },
-                    onRetry = { viewModel.followingTopicsFeedModel.retry(paginationEnvironment) },
-                    modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
-                    key = { it.displayId },
-                ) { topic ->
-                    FollowedTopicListItem(topic)
+                1 -> {
+                    PaginatedList(
+                        items = viewModel.followingTopicsFeedModel.allData,
+                        listState = listState,
+                        contentPadding = listPadding,
+                        onLoadMore = { viewModel.followingTopicsFeedModel.loadMore(paginationEnvironment) },
+                        isEnd = { viewModel.followingTopicsFeedModel.isEnd },
+                        isLoading = { viewModel.followingTopicsFeedModel.isLoading },
+                        loadError = { viewModel.followingTopicsFeedModel.errorMessage },
+                        onRetry = { viewModel.followingTopicsFeedModel.retry(paginationEnvironment) },
+                        modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
+                        key = { it.displayId },
+                    ) { topic ->
+                        FollowedTopicListItem(topic)
+                    }
                 }
 
-                2 -> PaginatedList(
-                    items = viewModel.followingQuestionsFeedModel.allData,
-                    listState = listState,
-                    contentPadding = listPadding,
-                    onLoadMore = { viewModel.followingQuestionsFeedModel.loadMore(paginationEnvironment) },
-                    isEnd = { viewModel.followingQuestionsFeedModel.isEnd },
-                    isLoading = { viewModel.followingQuestionsFeedModel.isLoading },
-                    loadError = { viewModel.followingQuestionsFeedModel.errorMessage },
-                    onRetry = { viewModel.followingQuestionsFeedModel.retry(paginationEnvironment) },
-                    modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
-                    key = { it.id },
-                ) { question ->
-                    FollowedQuestionListItem(question)
+                2 -> {
+                    PaginatedList(
+                        items = viewModel.followingQuestionsFeedModel.allData,
+                        listState = listState,
+                        contentPadding = listPadding,
+                        onLoadMore = { viewModel.followingQuestionsFeedModel.loadMore(paginationEnvironment) },
+                        isEnd = { viewModel.followingQuestionsFeedModel.isEnd },
+                        isLoading = { viewModel.followingQuestionsFeedModel.isLoading },
+                        loadError = { viewModel.followingQuestionsFeedModel.errorMessage },
+                        onRetry = { viewModel.followingQuestionsFeedModel.retry(paginationEnvironment) },
+                        modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
+                        key = { it.id },
+                    ) { question ->
+                        FollowedQuestionListItem(question)
+                    }
                 }
 
-                3 -> PaginatedList(
-                    items = viewModel.followingCollectionsFeedModel.allData,
-                    listState = listState,
-                    contentPadding = listPadding,
-                    onLoadMore = { viewModel.followingCollectionsFeedModel.loadMore(paginationEnvironment) },
-                    isEnd = { viewModel.followingCollectionsFeedModel.isEnd },
-                    isLoading = { viewModel.followingCollectionsFeedModel.isLoading },
-                    loadError = { viewModel.followingCollectionsFeedModel.errorMessage },
-                    onRetry = { viewModel.followingCollectionsFeedModel.retry(paginationEnvironment) },
-                    modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
-                    key = { it.id },
-                ) { collection ->
-                    CollectionListItem(
-                        collection = collection,
-                        itemTag = "people_screen_collection_item_${collection.id}",
-                    )
+                3 -> {
+                    PaginatedList(
+                        items = viewModel.followingCollectionsFeedModel.allData,
+                        listState = listState,
+                        contentPadding = listPadding,
+                        onLoadMore = { viewModel.followingCollectionsFeedModel.loadMore(paginationEnvironment) },
+                        isEnd = { viewModel.followingCollectionsFeedModel.isEnd },
+                        isLoading = { viewModel.followingCollectionsFeedModel.isLoading },
+                        loadError = { viewModel.followingCollectionsFeedModel.errorMessage },
+                        onRetry = { viewModel.followingCollectionsFeedModel.retry(paginationEnvironment) },
+                        modifier = viewportModifier.testTag(PEOPLE_SCREEN_SUBSCRIPTIONS_LIST_TAG),
+                        key = { it.id },
+                    ) { collection ->
+                        CollectionListItem(
+                            collection = collection,
+                            itemTag = "people_screen_collection_item_${collection.id}",
+                        )
+                    }
                 }
             }
         }

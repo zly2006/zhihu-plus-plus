@@ -35,17 +35,26 @@ suspend fun fetchPinLinkCardPreview(
     return when (destination) {
         is Article -> {
             when (val detail = env.getOrFetchContentDetail(destination)) {
-                is DataHolder.Article -> PinLinkCardPreview(
-                    title = compactTitle(detail.title),
-                    preview = compactPreview(detail.excerpt.ifBlank { detail.content }),
-                )
-                is DataHolder.Answer -> PinLinkCardPreview(
-                    title = compactTitle(detail.question.title),
-                    preview = compactPreview(detail.excerpt.ifBlank { detail.content }),
-                )
-                else -> null
+                is DataHolder.Article -> {
+                    PinLinkCardPreview(
+                        title = compactTitle(detail.title),
+                        preview = compactPreview(detail.excerpt.ifBlank { detail.content }),
+                    )
+                }
+
+                is DataHolder.Answer -> {
+                    PinLinkCardPreview(
+                        title = compactTitle(detail.question.title),
+                        preview = compactPreview(detail.excerpt.ifBlank { detail.content }),
+                    )
+                }
+
+                else -> {
+                    null
+                }
             }
         }
+
         is Question -> {
             (env.getOrFetchContentDetail(destination) as? DataHolder.Question)?.let { detail ->
                 PinLinkCardPreview(
@@ -54,6 +63,7 @@ suspend fun fetchPinLinkCardPreview(
                 )
             }
         }
+
         is Pin -> {
             (env.getOrFetchContentDetail(destination) as? DataHolder.Pin)?.let { detail ->
                 PinLinkCardPreview(
@@ -63,7 +73,10 @@ suspend fun fetchPinLinkCardPreview(
                 )
             }
         }
-        else -> null
+
+        else -> {
+            null
+        }
     }
 }
 

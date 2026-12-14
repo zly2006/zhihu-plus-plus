@@ -236,8 +236,6 @@
     <string name="show_feed_thumbnails">显示 Feed 卡片缩略图</string>
     <string name="auto_refresh_home">启动时自动刷新首页</string>
     <string name="auto_refresh_home_description">关闭后先显示上次的推荐；没有旧推荐时加载新内容。</string>
-    <string name="page_turn_unsupported">当前平台不支持电纸书翻页</string>
-    <string name="page_turn_platform_unsupported">当前宿主未提供翻页控件，请直接滚动阅读内容。</string>
     <string name="page_turn_buttons_summary">翻页按钮：%1$s</string>
     <string name="page_turning">翻页</string>
     <string name="page_turn_scope">在内容列表、Compose 正文、评论区和设置等可滚动页面生效；WebView 正文和私聊不支持。</string>
@@ -441,7 +439,8 @@
     <string name="install_failed">安装失败</string>
     <string name="check_updates">检查更新</string>
     <string name="auto_check_updates">自动检查更新</string>
-    <string name="auto_check_updates_description">启动时定期检查 GitHub Releases 新版本（仅提示，不自动下载）</string>
+    <string name="auto_check_updates_description">启动时定期向 redenmc.com 查询新版本，失败时再查 GitHub Releases。仅提醒，不自动下载。</string>
+    <string name="web_auto_check_updates_description">网页版只检查本站更新，不受此开关控制。</string>
     <string name="checking">检查中...</string>
     <string name="download_in_progress">下载中...</string>
     <string name="install_update">安装更新</string>

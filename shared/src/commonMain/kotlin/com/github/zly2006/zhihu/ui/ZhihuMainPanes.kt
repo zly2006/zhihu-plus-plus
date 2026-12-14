@@ -258,7 +258,7 @@ internal fun Modifier.afterEachGesture(onGestureEnd: suspend () -> Unit): Modifi
                     .changes
                     .any { it.pressed }
             ) {
-                /** 等手势完成后再重组，避免取消同一次背景点击或滚动。 */
+                // 等手势完成后再重组，避免取消同一次背景点击或滚动。
             }
         }
         onGestureEnd()

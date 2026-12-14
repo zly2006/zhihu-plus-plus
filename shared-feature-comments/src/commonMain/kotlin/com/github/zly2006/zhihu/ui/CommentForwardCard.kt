@@ -250,9 +250,18 @@ private fun ForwardHtml(html: String, style: TextStyle, maxLines: Int) {
             val value = buildAnnotatedString {
                 fun appendNode(node: Node) {
                     when (if (node is Element) node.tagName() else null) {
-                        null, "a", "br" -> dfsSimple(node, openLink, linkColor, keys)
-                        "b", "strong" -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { node.childNodes().forEach(::appendNode) }
-                        "i", "em" -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { node.childNodes().forEach(::appendNode) }
+                        null, "a", "br" -> {
+                            dfsSimple(node, openLink, linkColor, keys)
+                        }
+
+                        "b", "strong" -> {
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { node.childNodes().forEach(::appendNode) }
+                        }
+
+                        "i", "em" -> {
+                            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { node.childNodes().forEach(::appendNode) }
+                        }
+
                         else -> {
                             if (node is Element && node.tagName() in listOf("p", "div", "li") && length > 0) append("\n")
                             node.childNodes().forEach(::appendNode)

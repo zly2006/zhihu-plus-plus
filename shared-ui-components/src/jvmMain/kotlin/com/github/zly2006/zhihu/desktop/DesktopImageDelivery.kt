@@ -71,15 +71,34 @@ internal suspend fun ZhihuAccountClient.downloadDesktopImage(
 private fun desktopImageHasSignature(bytes: ByteArray, extension: String): Boolean {
     fun starts(vararg signature: Int) = bytes.size >= signature.size && signature.indices.all { (bytes[it].toInt() and 255) == signature[it] }
     return when (extension) {
-        "jpg" -> starts(0xff, 0xd8, 0xff)
-        "png" -> starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
-        "gif" -> starts(0x47, 0x49, 0x46, 0x38) && bytes.size >= 6
-        "bmp" -> starts(0x42, 0x4d)
-        "webp" -> starts(0x52, 0x49, 0x46, 0x46) && bytes.size >= 12 && bytes.copyOfRange(8, 12).toString(Charsets.US_ASCII) == "WEBP"
-        "avif", "heic", "heif" ->
+        "jpg" -> {
+            starts(0xff, 0xd8, 0xff)
+        }
+
+        "png" -> {
+            starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        }
+
+        "gif" -> {
+            starts(0x47, 0x49, 0x46, 0x38) && bytes.size >= 6
+        }
+
+        "bmp" -> {
+            starts(0x42, 0x4d)
+        }
+
+        "webp" -> {
+            starts(0x52, 0x49, 0x46, 0x46) && bytes.size >= 12 && bytes.copyOfRange(8, 12).toString(Charsets.US_ASCII) == "WEBP"
+        }
+
+        "avif", "heic", "heif" -> {
             bytes.size >= 12 &&
                 bytes.copyOfRange(4, 8).toString(Charsets.US_ASCII) == "ftyp" &&
                 bytes.copyOfRange(8, 12).toString(Charsets.US_ASCII) in setOf("avif", "avis", "heic", "heix", "hevc", "hevx", "mif1", "msf1")
-        else -> false
+        }
+
+        else -> {
+            false
+        }
     }
 }

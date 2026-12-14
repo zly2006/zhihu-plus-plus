@@ -185,22 +185,21 @@ fun <T> PaginatedList(
         }
     }
     val a11yScrollScope = rememberCoroutineScope()
+
+    fun scrollPage(forward: Boolean): Boolean {
+        val canScroll = if (forward) listState.canScrollForward else listState.canScrollBackward
+        if (!canScroll) return false
+        val step = (listState.layoutInfo.viewportSize.height * 0.85f).coerceAtLeast(1f)
+        a11yScrollScope.launch { listState.animateScrollBy(if (forward) step else -step) }
+        return true
+    }
+
     LazyColumn(
         state = listState,
         modifier = modifier.semantics {
             collectionInfo = CollectionInfo(rowCount = displayedItems.size, columnCount = 1)
-            pageDown {
-                if (!listState.canScrollForward) return@pageDown false
-                val step = (listState.layoutInfo.viewportSize.height * 0.85f).coerceAtLeast(1f)
-                a11yScrollScope.launch { listState.animateScrollBy(step) }
-                true
-            }
-            pageUp {
-                if (!listState.canScrollBackward) return@pageUp false
-                val step = (listState.layoutInfo.viewportSize.height * 0.85f).coerceAtLeast(1f)
-                a11yScrollScope.launch { listState.animateScrollBy(-step) }
-                true
-            }
+            pageDown { scrollPage(forward = !reverseLayout) }
+            pageUp { scrollPage(forward = reverseLayout) }
         },
         contentPadding = contentPadding,
         reverseLayout = reverseLayout,
@@ -229,18 +228,24 @@ fun <T> PaginatedList(
                         action = { AppTextButton(WidgetsStrings.retry, onRetry) },
                     )
                 }
+
                 loading && displayedItems.isEmpty() && initialLoadingContent != null -> {
                     if (LocalPullToRefreshViewModel.current?.isPullToRefresh != true && !LocalPullToRefreshIndicatorVisible.current) {
                         initialLoadingContent()
                     }
                 }
-                loading -> (footer ?: ProgressIndicatorFooter).invoke(listState)
+
+                loading -> {
+                    (footer ?: ProgressIndicatorFooter).invoke(listState)
+                }
+
                 ended && displayedItems.isEmpty() -> {
                     AppEmptyState(
                         title = emptyTitle,
                         modifier = Modifier.padding(top = AppDimens.Space24),
                     )
                 }
+
                 ended && showEndOfList && !showContentEndMarker -> {
                     Box(
                         modifier = Modifier

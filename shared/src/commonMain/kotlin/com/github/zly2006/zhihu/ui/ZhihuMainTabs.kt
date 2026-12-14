@@ -115,48 +115,68 @@ internal fun MainTabsPager(
         RefreshShortcutScope(active = { isActive && !pagerState.isScrollInProgress && pagerState.currentPage == pageIndex }) {
             val active = isActive && pagerState.currentPage == pageIndex
             when (page) {
-                MainTabPage.HomePage -> HomeScreen(
-                    scrollToTopTrigger = scrollToTopTrigger,
-                    innerPadding = innerPadding,
-                    showTopActions = showHomeTopActions,
-                    isActive = active,
-                    onUnreadCountChange = { sharedUnreadCount = it },
-                    accountSheet = { visible, dismiss, unreadCount, showBadge ->
-                        AccountSettingSheet(visible, dismiss, unreadCount, showBadge)
-                    },
-                )
-                MainTabPage.FollowPage -> FollowScreen(
-                    scrollToTopTrigger = scrollToTopTrigger,
-                    innerPadding = innerPadding,
-                    parentPagerState = pagerState,
-                    isActive = active,
-                )
-                MainTabPage.HotListPage -> HotListScreen(
-                    innerPadding = innerPadding,
-                    scrollToTopTrigger = scrollToTopTrigger,
-                    isActive = active,
-                )
-                MainTabPage.DailyPage -> DailyScreen(
-                    scrollToTopTrigger = scrollToTopTrigger,
-                    innerPadding = innerPadding,
-                    isActive = active,
-                )
-                MainTabPage.HistoryPage -> OnlineHistoryScreen(
-                    isActive = active,
-                    scrollToTopTrigger = scrollToTopTrigger,
-                    innerPadding = innerPadding,
-                )
-                MainTabPage.MyCollectionsPage -> MyCollectionsTopLevelPage(
-                    scrollToTopTrigger = scrollToTopTrigger,
-                    innerPadding = innerPadding,
-                    isActive = active,
-                )
-                MainTabPage.AccountPage -> AccountSettingScreen(
-                    innerPadding = innerPadding,
-                    unreadCount = sharedUnreadCount,
-                    showUnreadBadge = showUnreadBadge,
-                    isActive = active,
-                )
+                MainTabPage.HomePage -> {
+                    HomeScreen(
+                        scrollToTopTrigger = scrollToTopTrigger,
+                        innerPadding = innerPadding,
+                        showTopActions = showHomeTopActions,
+                        isActive = active,
+                        onUnreadCountChange = { sharedUnreadCount = it },
+                        accountSheet = { visible, dismiss, unreadCount, showBadge ->
+                            AccountSettingSheet(visible, dismiss, unreadCount, showBadge)
+                        },
+                    )
+                }
+
+                MainTabPage.FollowPage -> {
+                    FollowScreen(
+                        scrollToTopTrigger = scrollToTopTrigger,
+                        innerPadding = innerPadding,
+                        parentPagerState = pagerState,
+                        isActive = active,
+                    )
+                }
+
+                MainTabPage.HotListPage -> {
+                    HotListScreen(
+                        innerPadding = innerPadding,
+                        scrollToTopTrigger = scrollToTopTrigger,
+                        isActive = active,
+                    )
+                }
+
+                MainTabPage.DailyPage -> {
+                    DailyScreen(
+                        scrollToTopTrigger = scrollToTopTrigger,
+                        innerPadding = innerPadding,
+                        isActive = active,
+                    )
+                }
+
+                MainTabPage.HistoryPage -> {
+                    OnlineHistoryScreen(
+                        isActive = active,
+                        scrollToTopTrigger = scrollToTopTrigger,
+                        innerPadding = innerPadding,
+                    )
+                }
+
+                MainTabPage.MyCollectionsPage -> {
+                    MyCollectionsTopLevelPage(
+                        scrollToTopTrigger = scrollToTopTrigger,
+                        innerPadding = innerPadding,
+                        isActive = active,
+                    )
+                }
+
+                MainTabPage.AccountPage -> {
+                    AccountSettingScreen(
+                        innerPadding = innerPadding,
+                        unreadCount = sharedUnreadCount,
+                        showUnreadBadge = showUnreadBadge,
+                        isActive = active,
+                    )
+                }
             }
         }
     }

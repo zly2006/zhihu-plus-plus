@@ -198,7 +198,7 @@ internal fun CommentScreenTabs(
         }
         when {
             tab == CommentPanelTab.Sentence && sentenceLowerBound > (count ?: 0) -> "${tab.label} ≥$sentenceLowerBound"
-            count != null && (count > 0 || count == 0 && tab == CommentPanelTab.Sentence) -> "${tab.label} $count"
+            count != null && (count > 0 || (count == 0 && tab == CommentPanelTab.Sentence)) -> "${tab.label} $count"
             else -> tab.label
         }
     }

@@ -21,6 +21,7 @@ import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
 import com.github.zly2006.zhihu.i18n.AndroidNlpStrings
+import com.github.zly2006.zhihu.util.DisplayFailure
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.request.head
@@ -37,13 +38,8 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 
 /** 自有模型错误保留诊断原文，展示时按当前语言解析；不翻译第三方异常。 */
-internal class NlpDisplayFailure(
-    diagnosticMessage: String,
-    val displayMessage: () -> String,
-) : IllegalStateException(diagnosticMessage)
-
 internal fun Throwable.nlpDisplayMessage(fallback: () -> String): String =
-    if (this is NlpDisplayFailure) displayMessage() else message ?: fallback()
+    if (this is DisplayFailure) displayMessage() else message ?: fallback()
 
 object ModelManager {
     private const val TAG = "ModelManager"
@@ -124,7 +120,7 @@ object ModelManager {
                         Log.w(TAG, "Using existing file ${file.localFileName} (network check failed)")
                         result[file.localFileName] = destFile
                     } else {
-                        throw NlpDisplayFailure("Local file ${file.localFileName} is corrupted and cannot verify remote version") {
+                        throw DisplayFailure("Local file ${file.localFileName} is corrupted and cannot verify remote version") {
                             AndroidNlpStrings.localModelCorrupted(file.localFileName)
                         }
                     }
@@ -172,7 +168,7 @@ object ModelManager {
                     val actualSize = tempFile.length()
                     if (expectedSize > 0 && actualSize != expectedSize) {
                         tempFile.delete()
-                        throw NlpDisplayFailure(
+                        throw DisplayFailure(
                             "Downloaded file size mismatch for ${file.localFileName}: expected=$expectedSize, actual=$actualSize",
                         ) {
                             AndroidNlpStrings.downloadSizeMismatch(file.localFileName, expectedSize, actualSize)

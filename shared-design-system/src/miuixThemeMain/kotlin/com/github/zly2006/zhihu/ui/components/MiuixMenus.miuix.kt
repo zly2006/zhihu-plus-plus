@@ -275,7 +275,7 @@ internal actual object MiuixMenus {
     actual fun dropdownMenuItem(text: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier, leadingIcon: (@Composable () -> Unit)?, trailingIcon: (@Composable () -> Unit)?, enabled: Boolean) {
         val foreground = if (enabled) MiuixTheme.colorScheme.onSurfaceContainer else MiuixTheme.colorScheme.disabledOnSecondaryVariant
         CompositionLocalProvider(LocalContentColor provides foreground, MiuixContentColor provides foreground) {
-            /** content slot 保留独立尾部动作，同时支持 ListPopupColumn 的 intrinsic 宽度测量。 */
+            // content slot 保留独立尾部动作，同时支持 ListPopupColumn 的 intrinsic 宽度测量。
             BasicComponent(
                 modifier = modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() },
                 insideMargin = PaddingValues(

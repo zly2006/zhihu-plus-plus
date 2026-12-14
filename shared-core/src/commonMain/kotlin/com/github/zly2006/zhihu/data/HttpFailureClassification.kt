@@ -39,6 +39,14 @@ private data class FailureBody(
 
 const val ZHIHU_LOGIN_REQUIRED_MESSAGE = "请您登录后查看更多专业优质内容"
 
+/** 普通 403 只展示短消息，专属提示和诊断记录不使用此文案。 */
+fun HttpFailureRecord.forbiddenDisplayMessage(): String? {
+    if (status != 403 || kind != HttpFailureKind.FORBIDDEN) return null
+    val message = errorMessage?.trim()?.takeIf { it.isNotEmpty() && it.length <= 1024 } ?: return null
+    if (message.startsWith("{") || message.startsWith("[") || message.startsWith("<")) return null
+    return redactDiagnosticText(message).filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }.trim().ifEmpty { null }
+}
+
 /** 诊断仅接受知乎非空子域，不接受裸域名或相似后缀。 */
 fun isZhihuRequestHost(host: String): Boolean = host.length > ".zhihu.com".length && host.endsWith(".zhihu.com", ignoreCase = true)
 
@@ -93,6 +101,7 @@ fun classifyHttpFailure(
     } == true
     val kind = when {
         code == 100 && message in setOf("ERR_TICKET_NOT_EXIST", "ERR_LOGIN_TICKET_EXPIRED") -> HttpFailureKind.SESSION_EXPIRED
+
         error?.needLogin == true ||
             name == "need_login" ||
             message == "need_login" ||
@@ -100,8 +109,11 @@ fun classifyHttpFailure(
             redirectedLogin ||
             (url.isZhihuLoginRiskControl() && url.parameters["need_login"] == "true") ||
             htmlRequiresLogin -> HttpFailureKind.LOGIN_REQUIRED
+
         verificationUrl != null || url.isZhihuLoginRiskControl() -> HttpFailureKind.HUMAN_VERIFICATION
-        name == "unhuman" || message == "unhuman" -> HttpFailureKind.HUMAN_VERIFICATION
+
+        record.status != 403 && (name == "unhuman" || message == "unhuman") -> HttpFailureKind.HUMAN_VERIFICATION
+
         else -> HttpFailureKind.FORBIDDEN
     }
     return record.copy(

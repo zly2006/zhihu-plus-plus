@@ -150,13 +150,15 @@ private data class ActivityFields(
 private fun Feed.Target?.activityImages(cover: String?): List<String> {
     fun Sequence<String>.visible() = filter { it.startsWith("https://") || it.startsWith("http://") }.distinct().take(2).toList()
     val explicit = when (this) {
-        is Feed.PinTarget ->
+        is Feed.PinTarget -> {
             return content
                 .asSequence()
                 .filterIsInstance<DataHolder.Pin.ContentImage>()
                 .map { it.url.ifBlank { it.thumbnail } }
                 .visible()
-        is Feed.AnswerTarget ->
+        }
+
+        is Feed.AnswerTarget -> {
             thumbnailInfo
                 ?.thumbnails
                 .orEmpty()
@@ -165,7 +167,11 @@ private fun Feed.Target?.activityImages(cover: String?): List<String> {
                 .map { it.url }
                 .visible()
                 .ifEmpty { thumbnails.asSequence().visible() }
-        else -> emptyList()
+        }
+
+        else -> {
+            emptyList()
+        }
     }
     if (explicit.isNotEmpty()) return explicit
     val html = when (this) {

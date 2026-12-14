@@ -164,7 +164,7 @@ internal actual object MiuixTextFields {
         val background = if (containerColor == Color.Unspecified) MiuixTheme.colorScheme.surfaceContainerHigh else containerColor
         MiuixTextField(
             state = state,
-            /** 固定外层底色，避免输入框焦点动画改变搜索栏背景。 */
+            // 固定外层底色，避免输入框焦点动画改变搜索栏背景。
             modifier = modifier.squircleBackground(background, AppDimens.SearchBarHeightMiuix),
             label = placeholder,
             useLabelAsPlaceholder = true,

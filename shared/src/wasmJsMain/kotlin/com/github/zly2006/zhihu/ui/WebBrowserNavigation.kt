@@ -296,7 +296,7 @@ internal class WebNavigationHistory(
             } finally {
                 dispatching = false
             }
-            /** 弹层、iframe 等消耗了返回时不重放下层页面，也不截断它的前进分支。 */
+            // 弹层、iframe 等消耗了返回时不重放下层页面，也不截断它的前进分支。
             if (before == position && !usedFallback && at < index) {
                 go(index)
                 return

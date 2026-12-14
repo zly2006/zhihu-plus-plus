@@ -58,12 +58,15 @@ private class JvmOfflineNlpPlatform : OfflineNlpPlatform {
         Character.CONTROL.toInt(), Character.FORMAT.toInt(), Character.UNASSIGNED.toInt(),
         Character.PRIVATE_USE.toInt(), Character.SURROGATE.toInt(),
         -> OfflineNlpUnicodeCategory.CONTROL_OR_UNASSIGNED
+
         Character.NON_SPACING_MARK.toInt() -> OfflineNlpUnicodeCategory.NON_SPACING_MARK
+
         Character.CONNECTOR_PUNCTUATION.toInt(), Character.DASH_PUNCTUATION.toInt(),
         Character.START_PUNCTUATION.toInt(), Character.END_PUNCTUATION.toInt(),
         Character.INITIAL_QUOTE_PUNCTUATION.toInt(), Character.FINAL_QUOTE_PUNCTUATION.toInt(),
         Character.OTHER_PUNCTUATION.toInt(),
         -> OfflineNlpUnicodeCategory.PUNCTUATION
+
         else -> OfflineNlpUnicodeCategory.OTHER
     }
 
@@ -242,12 +245,28 @@ private fun jvmOfflineNlpUnsupportedReason(): OfflineNlpFailure? {
         macOsMinor >= 0 &&
         (macOsMajor > 13 || (macOsMajor == 13 && macOsMinor >= 4))
     return when {
-        os.contains("win") && !x64 -> OfflineNlpFailure(OfflineNlpErrorCode.WINDOWS_ARCH)
-        os.contains("linux") && !x64 && !arm64 -> OfflineNlpFailure(OfflineNlpErrorCode.LINUX_ARCH)
-        os.contains("mac") && !x64 && !arm64 -> OfflineNlpFailure(OfflineNlpErrorCode.MACOS_ARCH)
-        os.contains("mac") && !supportsMacOsRuntime ->
+        os.contains("win") && !x64 -> {
+            OfflineNlpFailure(OfflineNlpErrorCode.WINDOWS_ARCH)
+        }
+
+        os.contains("linux") && !x64 && !arm64 -> {
+            OfflineNlpFailure(OfflineNlpErrorCode.LINUX_ARCH)
+        }
+
+        os.contains("mac") && !x64 && !arm64 -> {
+            OfflineNlpFailure(OfflineNlpErrorCode.MACOS_ARCH)
+        }
+
+        os.contains("mac") && !supportsMacOsRuntime -> {
             OfflineNlpFailure(OfflineNlpErrorCode.MACOS_VERSION, currentVersion = osVersion.take(64))
-        !os.contains("win") && !os.contains("linux") && !os.contains("mac") -> OfflineNlpFailure(OfflineNlpErrorCode.JVM_OS)
-        else -> null
+        }
+
+        !os.contains("win") && !os.contains("linux") && !os.contains("mac") -> {
+            OfflineNlpFailure(OfflineNlpErrorCode.JVM_OS)
+        }
+
+        else -> {
+            null
+        }
     }
 }

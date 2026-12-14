@@ -58,7 +58,7 @@ fun WebUserMessageHost(
             override fun openUri(uri: String) {
                 val value = uri.substringAfter(':', "")
                 if (isSystemContactUri(uri) && value.isNotBlank() && !value.startsWith("//") && uri.none(Char::isISOControl)) {
-                    /** 通信协议交给浏览器已注册的处理器，不打开网页标签。 */
+                    // 通信协议交给浏览器已注册的处理器，不打开网页标签。
                     runCatching { window.location.assign(uri) }.onFailure { messages.showShortMessage(AppStrings.linkNoApp) }
                 } else {
                     invoke(uri)

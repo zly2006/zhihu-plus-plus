@@ -192,13 +192,23 @@ fun getShareText(content: NavDestination, title: String = "", authorName: String
         val caption = articleShareTitle(content.type, title.ifBlank { content.title }, authorName.ifBlank { content.authorName })
         "$url\n${WidgetsStrings.shareCaption(caption)}"
     }
-    is Question -> "https://www.zhihu.com/question/${content.questionId}\n${WidgetsStrings.shareCaption(title.ifBlank { content.title })}"
-    is Pin -> "https://www.zhihu.com/pin/${content.id}"
+
+    is Question -> {
+        "https://www.zhihu.com/question/${content.questionId}\n${WidgetsStrings.shareCaption(title.ifBlank { content.title })}"
+    }
+
+    is Pin -> {
+        "https://www.zhihu.com/pin/${content.id}"
+    }
+
     is Topic -> {
         val caption = content.name.ifBlank { title.ifBlank { WidgetsStrings.zhihuTopic } }
         "https://www.zhihu.com/topic/${content.id}\n${WidgetsStrings.shareCaption(caption)}"
     }
-    else -> null
+
+    else -> {
+        null
+    }
 }
 
 private fun articleShareTitle(type: ArticleType, title: String, author: String): String = when (type) {

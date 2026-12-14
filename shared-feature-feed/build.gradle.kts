@@ -40,6 +40,7 @@ kotlin {
             implementation(project(":shared-ui-base"))
             implementation(project(":shared-reading"))
             implementation(project(":shared-runtime"))
+            implementation(project(":shared-updater"))
             implementation(libs.jb.compose.runtime)
             implementation(libs.jb.compose.foundation)
             implementation(libs.material3)

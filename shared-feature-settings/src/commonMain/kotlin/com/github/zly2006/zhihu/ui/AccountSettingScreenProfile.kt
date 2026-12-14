@@ -75,7 +75,7 @@ internal enum class ProfileRefresh { Idle, Silent, Retrying, Failed }
 /** 资料卡与快捷入口的底色，与下方设置分组的卡片一致。 */
 @Composable
 private fun accountCardColor(): Color = if (settingSkinIsMiuix()) {
-    /** Miuix 暗色下 surfaceContainer 与页面同色，与设置分组一样抬高一级。 */
+    // Miuix 暗色下 surfaceContainer 与页面同色，与设置分组一样抬高一级。
     if (LocalAppTheme.current.isDarkTheme) MaterialTheme.colorScheme.surfaceContainerHighest else LocalAppSkinTokens.current.surfaceContainer
 } else {
     appGroupedCardColor()

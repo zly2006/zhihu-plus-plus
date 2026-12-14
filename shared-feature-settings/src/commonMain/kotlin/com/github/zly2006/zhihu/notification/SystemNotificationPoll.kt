@@ -158,10 +158,12 @@ internal fun systemNotificationEvent(entry: String, item: MobileNotificationTime
             val target = item.target?.takeIf { it.type == "question" && item.targetSource?.isDeleted != true } ?: return null
             Question(target.id.toLongOrNull()?.takeIf { it > 0 } ?: return null)
         }
+
         NotificationType.LIKE_ANSWER -> {
             val answer = item.bodyDestination as? Article ?: return null
             answer.takeIf { it.type == ArticleType.Answer }?.notificationContent() ?: return null
         }
+
         NotificationType.LIKE_COMMENT, NotificationType.REPLY_COMMENT -> {
             val comment = item.bodyDestination as? CommentHolder ?: return null
             if (comment.commentId.toLongOrNull()?.let { it > 0 } != true) return null

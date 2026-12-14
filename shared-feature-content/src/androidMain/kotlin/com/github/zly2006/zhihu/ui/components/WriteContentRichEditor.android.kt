@@ -182,7 +182,7 @@ private fun AndroidRichEditor(state: RichEditorState, placeholder: String, enabl
                                     )
                                 }
                                 if (uri.scheme == "https" && uri.host == "pic-private.zhihu.com") {
-                                    /** 评论/草稿私有图片的签名 URL 仍需当前账号 Cookie；认证仅限已验证的 pic-private.zhihu.com。 */
+                                    // 评论/草稿私有图片的签名 URL 仍需当前账号 Cookie；认证仅限已验证的 pic-private.zhihu.com。
                                     return runCatching {
                                         runBlocking {
                                             val response = account.httpClient().get(uri.toString())
@@ -249,8 +249,14 @@ private fun AndroidRichEditor(state: RichEditorState, placeholder: String, enabl
         state.commands.collect { command ->
             withContext(Dispatchers.Main.immediate) {
                 when (command) {
-                    is RichEditorCommand.Load -> view.value?.evaluateJavascript("editorLoad(${Json.encodeToString(command.html)})", null)
-                    is RichEditorCommand.Image -> view.value?.evaluateJavascript("editorImage(${Json.encodeToString(command.url)},${command.width},${command.height})", null)
+                    is RichEditorCommand.Load -> {
+                        view.value?.evaluateJavascript("editorLoad(${Json.encodeToString(command.html)})", null)
+                    }
+
+                    is RichEditorCommand.Image -> {
+                        view.value?.evaluateJavascript("editorImage(${Json.encodeToString(command.url)},${command.width},${command.height})", null)
+                    }
+
                     is RichEditorCommand.Snapshot -> {
                         view.value?.evaluateJavascript("JSON.stringify({html:quill.getSemanticHTML(),text:quill.getText()})") { value ->
                             runCatching {

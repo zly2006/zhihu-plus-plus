@@ -48,17 +48,15 @@ import com.github.zly2006.zhihu.i18n.AppLocale
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.i18n.SettingsSearchStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
-import com.github.zly2006.zhihu.markdown.SELECTED_MATH_FONT_KEY
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.notification.NotificationType
+import com.github.zly2006.zhihu.platform.MACOS_QUIT_ON_WINDOW_CLOSE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.defaultAnswerSwitchMode
-import com.github.zly2006.zhihu.platform.isAnswerSwipeSupported
 import com.github.zly2006.zhihu.platform.isBlocklistNlpSupported
-import com.github.zly2006.zhihu.platform.isPageTurnSupported
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.reading.READING_PREFERENCES_KEY
 import com.github.zly2006.zhihu.reading.ReadingPublishedTimeMode
@@ -95,6 +93,7 @@ import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.isLegacyWebViewSupported
 import com.github.zly2006.zhihu.ui.rememberObservedSetting
+import com.github.zly2006.zhihu.updater.AUTO_CHECK_UPDATES_PREFERENCE_KEY
 import com.github.zly2006.zhihu.viewmodel.ANSWER_VOTEUP_THRESHOLD_PREFERENCE_KEY
 import com.github.zly2006.zhihu.viewmodel.ARTICLE_FOLLOWERS_THRESHOLD_PREFERENCE_KEY
 import com.github.zly2006.zhihu.viewmodel.ARTICLE_VOTEUP_THRESHOLD_PREFERENCE_KEY
@@ -278,19 +277,15 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
     add(SettingsSearchEntry("appearance.autoHideArticleBottomBar", SettingsStrings.autoHideAnswerToolbar, SettingsSearchSection.Reading, SettingsStrings.searchHideToolbarDescription, Account.ReadingSettings(setting = "autoHideArticleBottomBar"), searchAliases(SettingsSearchStrings::appearanceAutoHideArticleBottomBar)))
     add(SettingsSearchEntry("appearance.buttonSkipAnswer", SettingsStrings.nextAnswerButton, SettingsSearchSection.Reading, SettingsStrings.nextAnswerButtonDescription, Account.ReadingSettings(setting = "buttonSkipAnswer"), searchAliases(SettingsSearchStrings::appearanceButtonSkipAnswer)))
     add(SettingsSearchEntry("appearance.pinAnswerDate", SettingsStrings.pinAnswerDate, SettingsSearchSection.Reading, SettingsStrings.searchPinDateDescription, Account.ReadingSettings(setting = "pinAnswerDate"), searchAliases(SettingsSearchStrings::appearancePinAnswerDate)))
-    if (isAnswerSwipeSupported) {
-        add(SettingsSearchEntry("appearance.answerSwitchMode", SettingsStrings.answerSwitchGesture, SettingsSearchSection.Reading, SettingsStrings.searchAnswerSwitchDescription, Account.ReadingSettings(setting = "answerSwitchMode"), searchAliases(SettingsSearchStrings::appearanceAnswerSwitchMode)))
+    add(SettingsSearchEntry("appearance.answerSwitchMode", SettingsStrings.answerSwitchGesture, SettingsSearchSection.Reading, SettingsStrings.searchAnswerSwitchDescription, Account.ReadingSettings(setting = "answerSwitchMode"), searchAliases(SettingsSearchStrings::appearanceAnswerSwitchMode)))
+    if (platformName == "Android") {
+        add(SettingsSearchEntry("appearance.pageTurnVolume", SettingsStrings.volumeKeyPageTurn, SettingsSearchSection.PageTurning, SettingsStrings.searchVolumePageTurnDescription, Account.PageTurnSettings(setting = PREF_VOLUME_KEY_PAGE_TURN), searchAliases(SettingsSearchStrings::appearancePageTurnVolume)))
     }
-    if (isPageTurnSupported) {
-        if (platformName == "Android") {
-            add(SettingsSearchEntry("appearance.pageTurnVolume", SettingsStrings.volumeKeyPageTurn, SettingsSearchSection.PageTurning, SettingsStrings.searchVolumePageTurnDescription, Account.PageTurnSettings(setting = PREF_VOLUME_KEY_PAGE_TURN), searchAliases(SettingsSearchStrings::appearancePageTurnVolume)))
-        }
-        add(SettingsSearchEntry("appearance.pageTurnSwitchAnswer", SettingsStrings.pageTurnSwitchAnswer, SettingsSearchSection.PageTurning, SettingsStrings.searchPageTurnAnswerDescription, Account.PageTurnSettings(setting = PREF_PAGE_TURN_SWITCH_ANSWER), searchAliases(SettingsSearchStrings::appearancePageTurnSwitchAnswer)))
-        add(SettingsSearchEntry("appearance.pageTurnFab", SettingsStrings.showPageTurnButton, SettingsSearchSection.PageTurning, SettingsStrings.showPageTurnButtonDescription, Account.PageTurnSettings(setting = PREF_SHOW_PAGE_TURN_FAB), searchAliases(SettingsSearchStrings::appearancePageTurnFab)))
-        add(SettingsSearchEntry("appearance.pageTurnDistance", SettingsStrings.pageTurnDistance, SettingsSearchSection.PageTurning, SettingsStrings.searchPageTurnDistanceDescription, Account.PageTurnSettings(setting = PREF_PAGE_TURN_PERCENT), searchAliases(SettingsSearchStrings::appearancePageTurnDistance)))
-        add(SettingsSearchEntry("appearance.pageTurnGuide", SettingsStrings.showPageTurnGuide, SettingsSearchSection.PageTurning, SettingsStrings.searchPageTurnGuideDescription, Account.PageTurnSettings(setting = PREF_SHOW_PAGE_TURN_GUIDE), searchAliases(SettingsSearchStrings::appearancePageTurnGuide)))
-        add(SettingsSearchEntry("appearance.contentEndMarker", SettingsStrings.showContentEndMarker, SettingsSearchSection.PageTurning, SettingsStrings.searchContentEndDescription, Account.PageTurnSettings(setting = PREF_SHOW_CONTENT_END_MARKER), searchAliases(SettingsSearchStrings::appearanceContentEndMarker)))
-    }
+    add(SettingsSearchEntry("appearance.pageTurnSwitchAnswer", SettingsStrings.pageTurnSwitchAnswer, SettingsSearchSection.PageTurning, SettingsStrings.searchPageTurnAnswerDescription, Account.PageTurnSettings(setting = PREF_PAGE_TURN_SWITCH_ANSWER), searchAliases(SettingsSearchStrings::appearancePageTurnSwitchAnswer)))
+    add(SettingsSearchEntry("appearance.pageTurnFab", SettingsStrings.showPageTurnButton, SettingsSearchSection.PageTurning, SettingsStrings.showPageTurnButtonDescription, Account.PageTurnSettings(setting = PREF_SHOW_PAGE_TURN_FAB), searchAliases(SettingsSearchStrings::appearancePageTurnFab)))
+    add(SettingsSearchEntry("appearance.pageTurnDistance", SettingsStrings.pageTurnDistance, SettingsSearchSection.PageTurning, SettingsStrings.searchPageTurnDistanceDescription, Account.PageTurnSettings(setting = PREF_PAGE_TURN_PERCENT), searchAliases(SettingsSearchStrings::appearancePageTurnDistance)))
+    add(SettingsSearchEntry("appearance.pageTurnGuide", SettingsStrings.showPageTurnGuide, SettingsSearchSection.PageTurning, SettingsStrings.searchPageTurnGuideDescription, Account.PageTurnSettings(setting = PREF_SHOW_PAGE_TURN_GUIDE), searchAliases(SettingsSearchStrings::appearancePageTurnGuide)))
+    add(SettingsSearchEntry("appearance.contentEndMarker", SettingsStrings.showContentEndMarker, SettingsSearchSection.PageTurning, SettingsStrings.searchContentEndDescription, Account.PageTurnSettings(setting = PREF_SHOW_CONTENT_END_MARKER), searchAliases(SettingsSearchStrings::appearanceContentEndMarker)))
     add(SettingsSearchEntry("appearance.answerDoubleTapAction", SettingsStrings.answerDoubleTap, SettingsSearchSection.Reading, SettingsStrings.searchDoubleTapDescription, Account.ReadingSettings(setting = ANSWER_DOUBLE_TAP_ACTION_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::appearanceAnswerDoubleTapAction)))
     add(
         SettingsSearchEntry(
@@ -378,6 +373,7 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
         add(SettingsSearchEntry("system.webDeleteApp", SettingsStrings.webDeleteTitle, SettingsSearchSection.System, SettingsStrings.webDeleteDescription, Account.SystemAndUpdateSettings(setting = "webDeleteApp"), searchAliases(SettingsSearchStrings::systemWebDeleteApp)))
     }
     add(SettingsSearchEntry("system.githubToken", "GitHub Token", SettingsSearchSection.System, SettingsStrings.searchGithubTokenDescription, Account.SystemAndUpdateSettings(setting = "githubToken"), searchAliases(SettingsSearchStrings::systemGithubToken)))
+    add(SettingsSearchEntry("system.autoCheckUpdates", SettingsStrings.autoCheckUpdates, SettingsSearchSection.System, autoCheckUpdatesDescription(browserPlatform = platformName == "Web"), Account.SystemAndUpdateSettings(setting = AUTO_CHECK_UPDATES_PREFERENCE_KEY)))
     add(SettingsSearchEntry("system.checkNightlyUpdates", SettingsStrings.checkNightlyUpdates, SettingsSearchSection.System, SettingsStrings.searchNightlyDescription, Account.SystemAndUpdateSettings(setting = "checkNightlyUpdates"), searchAliases(SettingsSearchStrings::systemCheckNightlyUpdates)))
     add(SettingsSearchEntry("system.allowTelemetry", SettingsStrings.allowTelemetry, SettingsSearchSection.System, SettingsStrings.searchTelemetryDescription, Account.SystemAndUpdateSettings(setting = "allowTelemetry"), searchAliases(SettingsSearchStrings::systemAllowTelemetry)))
     add(SettingsSearchEntry("system.aigcMarking", SettingsStrings.aigcMarking, SettingsSearchSection.System, SettingsStrings.searchAigcDescription, Account.SystemAndUpdateSettings(setting = AIGC_MARKING_ENABLED_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::systemAigcMarking)))
@@ -419,9 +415,7 @@ private fun buildSettingsSearchEntries(sharedMainNavigationBarAvailable: Boolean
     }
     add(SettingsSearchEntry("reading.lineHeight", SettingsStrings.lineHeight, SettingsSearchSection.Reading, SettingsStrings.searchLineHeightDescription, Account.ReadingSettings(setting = PREF_LINE_HEIGHT), searchAliases(SettingsSearchStrings::readingLineHeight)))
     add(SettingsSearchEntry("reading.blockSpacing", SettingsStrings.paragraphSpacing, SettingsSearchSection.Reading, SettingsStrings.searchParagraphSpacingDescription, Account.ReadingSettings(setting = PREF_BLOCK_SPACING), searchAliases(SettingsSearchStrings::readingBlockSpacing)))
-    if (isAnswerSwipeSupported) {
-        add(SettingsSearchEntry("reading.answerSwitchSensitivity", SettingsStrings.answerSwitchSensitivity, SettingsSearchSection.Reading, SettingsStrings.searchAnswerSensitivityDescription, Account.ReadingSettings(setting = ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::readingAnswerSwitchSensitivity), requiresAnswerSwitch))
-    }
+    add(SettingsSearchEntry("reading.answerSwitchSensitivity", SettingsStrings.answerSwitchSensitivity, SettingsSearchSection.Reading, SettingsStrings.searchAnswerSensitivityDescription, Account.ReadingSettings(setting = ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::readingAnswerSwitchSensitivity), requiresAnswerSwitch))
     add(SettingsSearchEntry("recommend.autoRefreshHomeOnStartup", SettingsStrings.autoRefreshHome, SettingsSearchSection.Feed, SettingsStrings.searchAutoRefreshDescription, Account.FeedSettings(setting = AUTO_REFRESH_HOME_ON_STARTUP_PREFERENCE_KEY), searchAliases(SettingsSearchStrings::recommendAutoRefreshHomeOnStartup)))
     listOf(
         ANSWER_VOTEUP_THRESHOLD_PREFERENCE_KEY to SettingsStrings.answerMinimumVotes,

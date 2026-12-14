@@ -62,30 +62,41 @@ data class ReadingQueueItem(
     fun withoutBody(): ReadingQueueItem = if (bodyHtml == null) this else copy(bodyHtml = null)
 
     fun toDestination(sourceId: String? = null): NavDestination = when (contentType) {
-        ReadingContentType.Answer -> Article(
-            title = title,
-            type = ArticleType.Answer,
-            id = id,
-            authorName = author,
-            readingQueueSourceId = sourceId,
-        )
-        ReadingContentType.Article -> Article(
-            title = title,
-            type = ArticleType.Article,
-            id = id,
-            authorName = author,
-            readingQueueSourceId = sourceId,
-        )
-        ReadingContentType.Pin -> Pin(
-            id = id,
-            authorName = author,
-            readingQueueSourceId = sourceId,
-        )
-        ReadingContentType.Question -> Question(
-            questionId = id,
-            title = title,
-            readingQueueSourceId = sourceId,
-        )
+        ReadingContentType.Answer -> {
+            Article(
+                title = title,
+                type = ArticleType.Answer,
+                id = id,
+                authorName = author,
+                readingQueueSourceId = sourceId,
+            )
+        }
+
+        ReadingContentType.Article -> {
+            Article(
+                title = title,
+                type = ArticleType.Article,
+                id = id,
+                authorName = author,
+                readingQueueSourceId = sourceId,
+            )
+        }
+
+        ReadingContentType.Pin -> {
+            Pin(
+                id = id,
+                authorName = author,
+                readingQueueSourceId = sourceId,
+            )
+        }
+
+        ReadingContentType.Question -> {
+            Question(
+                questionId = id,
+                title = title,
+                readingQueueSourceId = sourceId,
+            )
+        }
     }
 }
 
@@ -205,123 +216,162 @@ fun FeedDisplayItem.toReadingQueueItem(): ReadingQueueItem? {
     return raw?.toReadingQueueItem(destination)
         ?: feed?.target?.toReadingQueueItem()
         ?: when (destination) {
-            is Article -> ReadingQueueItem(
-                contentType = when (destination.type) {
-                    ArticleType.Answer -> ReadingContentType.Answer
-                    ArticleType.Article -> ReadingContentType.Article
-                },
-                id = destination.id,
-                title = title.cleanReadingMetadata().ifBlank { destination.title.cleanReadingMetadata() },
-                author = authorName.cleanReadingMetadata().ifBlank { destination.authorName.cleanReadingMetadata() },
-            )
-            is Pin -> ReadingQueueItem(
-                contentType = ReadingContentType.Pin,
-                id = destination.id,
-                author = authorName.cleanReadingMetadata().ifBlank { destination.authorName.cleanReadingMetadata() },
-            )
-            is Question -> ReadingQueueItem(
-                contentType = ReadingContentType.Question,
-                id = destination.questionId,
-                title = title.cleanReadingMetadata().ifBlank { destination.title.cleanReadingMetadata() },
-            )
-            else -> null
+            is Article -> {
+                ReadingQueueItem(
+                    contentType = when (destination.type) {
+                        ArticleType.Answer -> ReadingContentType.Answer
+                        ArticleType.Article -> ReadingContentType.Article
+                    },
+                    id = destination.id,
+                    title = title.cleanReadingMetadata().ifBlank { destination.title.cleanReadingMetadata() },
+                    author = authorName.cleanReadingMetadata().ifBlank { destination.authorName.cleanReadingMetadata() },
+                )
+            }
+
+            is Pin -> {
+                ReadingQueueItem(
+                    contentType = ReadingContentType.Pin,
+                    id = destination.id,
+                    author = authorName.cleanReadingMetadata().ifBlank { destination.authorName.cleanReadingMetadata() },
+                )
+            }
+
+            is Question -> {
+                ReadingQueueItem(
+                    contentType = ReadingContentType.Question,
+                    id = destination.questionId,
+                    title = title.cleanReadingMetadata().ifBlank { destination.title.cleanReadingMetadata() },
+                )
+            }
+
+            else -> {
+                null
+            }
         }
 }
 
 private fun Feed.Target.toReadingQueueItem(): ReadingQueueItem? = when (this) {
-    is Feed.AnswerTarget -> ReadingQueueItem(
-        contentType = ReadingContentType.Answer,
-        id = id,
-        title = question.title,
-        author = author?.name.orEmpty(),
-        questionId = question.id,
-        bodyHtml = content.takeIf(String::isNotBlank),
-        publishedAt = createdTime,
-        updatedAt = updatedTime,
-        voteUpCount = voteupCount,
-        commentCount = commentCount,
-    )
-    is Feed.ArticleTarget -> ReadingQueueItem(
-        contentType = ReadingContentType.Article,
-        id = id,
-        title = title,
-        author = author.name,
-        bodyHtml = content.takeIf(String::isNotBlank),
-        publishedAt = created,
-        updatedAt = updated,
-        voteUpCount = voteupCount,
-        commentCount = commentCount,
-    )
-    is Feed.PinTarget -> ReadingQueueItem(
-        contentType = ReadingContentType.Pin,
-        id = id,
-        author = author.name,
-        bodyHtml = contentHtml.takeIf(String::isNotBlank),
-        publishedAt = created,
-        updatedAt = updated,
-        voteUpCount = likeCount,
-        commentCount = commentCount,
-    )
-    is Feed.QuestionTarget -> ReadingQueueItem(
-        contentType = ReadingContentType.Question,
-        id = id,
-        title = title,
-        bodyHtml = detail.takeIf(String::isNotBlank),
-        publishedAt = created,
-        updatedAt = updatedTime,
-        commentCount = commentCount,
-    )
-    else -> null
+    is Feed.AnswerTarget -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Answer,
+            id = id,
+            title = question.title,
+            author = author?.name.orEmpty(),
+            questionId = question.id,
+            bodyHtml = content.takeIf(String::isNotBlank),
+            publishedAt = createdTime,
+            updatedAt = updatedTime,
+            voteUpCount = voteupCount,
+            commentCount = commentCount,
+        )
+    }
+
+    is Feed.ArticleTarget -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Article,
+            id = id,
+            title = title,
+            author = author.name,
+            bodyHtml = content.takeIf(String::isNotBlank),
+            publishedAt = created,
+            updatedAt = updated,
+            voteUpCount = voteupCount,
+            commentCount = commentCount,
+        )
+    }
+
+    is Feed.PinTarget -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Pin,
+            id = id,
+            author = author.name,
+            bodyHtml = contentHtml.takeIf(String::isNotBlank),
+            publishedAt = created,
+            updatedAt = updated,
+            voteUpCount = likeCount,
+            commentCount = commentCount,
+        )
+    }
+
+    is Feed.QuestionTarget -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Question,
+            id = id,
+            title = title,
+            bodyHtml = detail.takeIf(String::isNotBlank),
+            publishedAt = created,
+            updatedAt = updatedTime,
+            commentCount = commentCount,
+        )
+    }
+
+    else -> {
+        null
+    }
 }
 
 fun DataHolder.Content.toReadingQueueItem(destination: NavDestination): ReadingQueueItem? = when (this) {
-    is DataHolder.Answer -> ReadingQueueItem(
-        contentType = ReadingContentType.Answer,
-        id = id,
-        title = question.title,
-        author = author.name,
-        questionId = question.id,
-        bodyHtml = content,
-        publishedAt = createdTime,
-        updatedAt = updatedTime,
-        voteUpCount = voteupCount,
-        commentCount = commentCount,
-    )
-    is DataHolder.Article -> ReadingQueueItem(
-        contentType = ReadingContentType.Article,
-        id = id,
-        title = title,
-        author = author.name,
-        bodyHtml = content,
-        publishedAt = created,
-        updatedAt = updated,
-        voteUpCount = voteupCount,
-        commentCount = commentCount,
-    )
-    is DataHolder.Pin -> ReadingQueueItem(
-        contentType = ReadingContentType.Pin,
-        id = id.toLongOrNull() ?: (destination as? Pin)?.id ?: return null,
-        author = author.name,
-        bodyHtml = contentHtml.ifBlank {
-            content
-                .filterIsInstance<DataHolder.Pin.ContentText>()
-                .joinToString("\n") { item -> item.content }
-        },
-        publishedAt = created,
-        updatedAt = updated,
-        voteUpCount = likeCount,
-        commentCount = commentCount,
-    )
-    is DataHolder.Question -> ReadingQueueItem(
-        contentType = ReadingContentType.Question,
-        id = id,
-        title = title,
-        author = author.name,
-        bodyHtml = detail,
-        publishedAt = created,
-        updatedAt = updatedTime,
-        voteUpCount = voteupCount,
-        commentCount = commentCount,
-    )
-    else -> null
+    is DataHolder.Answer -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Answer,
+            id = id,
+            title = question.title,
+            author = author.name,
+            questionId = question.id,
+            bodyHtml = content,
+            publishedAt = createdTime,
+            updatedAt = updatedTime,
+            voteUpCount = voteupCount,
+            commentCount = commentCount,
+        )
+    }
+
+    is DataHolder.Article -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Article,
+            id = id,
+            title = title,
+            author = author.name,
+            bodyHtml = content,
+            publishedAt = created,
+            updatedAt = updated,
+            voteUpCount = voteupCount,
+            commentCount = commentCount,
+        )
+    }
+
+    is DataHolder.Pin -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Pin,
+            id = id.toLongOrNull() ?: (destination as? Pin)?.id ?: return null,
+            author = author.name,
+            bodyHtml = contentHtml.ifBlank {
+                content
+                    .filterIsInstance<DataHolder.Pin.ContentText>()
+                    .joinToString("\n") { item -> item.content }
+            },
+            publishedAt = created,
+            updatedAt = updated,
+            voteUpCount = likeCount,
+            commentCount = commentCount,
+        )
+    }
+
+    is DataHolder.Question -> {
+        ReadingQueueItem(
+            contentType = ReadingContentType.Question,
+            id = id,
+            title = title,
+            author = author.name,
+            bodyHtml = detail,
+            publishedAt = created,
+            updatedAt = updatedTime,
+            voteUpCount = voteupCount,
+            commentCount = commentCount,
+        )
+    }
+
+    else -> {
+        null
+    }
 }

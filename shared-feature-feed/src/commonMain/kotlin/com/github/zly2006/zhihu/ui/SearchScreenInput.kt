@@ -148,7 +148,7 @@ internal fun SearchScreenSuggestions(
             .testTag("search_suggest_list"),
         contentPadding = PaddingValues(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space4),
     ) {
-        /** 响应可能包含重复建议词，以索引区分 key。 */
+        // 响应可能包含重复建议词，以索引区分 key。
         itemsIndexed(suggestItems, key = { index, item -> "$index:${item.query}" }) { _, item ->
             SearchQueryRow(
                 query = item.query,

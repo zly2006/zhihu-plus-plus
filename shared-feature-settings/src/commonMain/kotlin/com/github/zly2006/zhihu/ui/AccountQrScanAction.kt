@@ -38,7 +38,5 @@ internal fun isOfficialAccountQrUrl(value: String): Boolean {
         Regex("/account/scan/login/[A-Za-z0-9_-]{1,256}/?").matches(url.encodedPath)
 }
 
-expect val isAccountQrScanSupported: Boolean
-
 @Composable
 expect fun rememberAccountQrScanAction(): () -> Unit

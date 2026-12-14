@@ -68,7 +68,9 @@ class Http403Log(
                     if (existing == null) {
                         val first = record.redacted()
                         writeLocked(file, first)
-                        feedback.value = first
+                        if (record.kind == HttpFailureKind.FORBIDDEN) {
+                            feedback.value = first.copy(errorMessage = record.forbiddenDisplayMessage())
+                        }
                         changes.update { it + 1 }
                     }
                     failed.value = false

@@ -44,28 +44,33 @@ fun AppMetadataLoadState(
 ) {
     val tokens = LocalAppSkinTokens.current
     when {
-        errorMessage != null -> Column(
-            modifier = Modifier.fillMaxWidth().padding(AppDimens.Space12),
-        ) {
-            androidx.compose.material3.Text(
-                text = if (hasContent) WidgetsStrings.updateFailedWithContent(errorMessage) else WidgetsStrings.loadFailedDetail(errorMessage),
-                color = tokens.error,
-                style = tokens.body2,
-                modifier = Modifier.testTag(errorTag),
-            )
-            AppTextButton(WidgetsStrings.retry, onRetry, modifier = Modifier.testTag(retryTag))
+        errorMessage != null -> {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(AppDimens.Space12),
+            ) {
+                androidx.compose.material3.Text(
+                    text = if (hasContent) WidgetsStrings.updateFailedWithContent(errorMessage) else WidgetsStrings.loadFailedDetail(errorMessage),
+                    color = tokens.error,
+                    style = tokens.body2,
+                    modifier = Modifier.testTag(errorTag),
+                )
+                AppTextButton(WidgetsStrings.retry, onRetry, modifier = Modifier.testTag(retryTag))
+            }
         }
-        isLoading -> Row(
-            modifier = Modifier.fillMaxWidth().padding(AppDimens.Space12).testTag(loadingTag),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppSpinner(size = AppDimens.InlineSpinnerSize)
-            androidx.compose.material3.Text(
-                text = if (hasContent) WidgetsStrings.updating else WidgetsStrings.loading,
-                color = tokens.onSurfaceVariantSummary,
-                style = tokens.body2,
-            )
+
+        isLoading -> {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(AppDimens.Space12).testTag(loadingTag),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppSpinner(size = AppDimens.InlineSpinnerSize)
+                androidx.compose.material3.Text(
+                    text = if (hasContent) WidgetsStrings.updating else WidgetsStrings.loading,
+                    color = tokens.onSurfaceVariantSummary,
+                    style = tokens.body2,
+                )
+            }
         }
     }
 }
@@ -85,37 +90,43 @@ fun <T> AppLoadStateContent(
     content: @Composable (T) -> Unit,
 ) {
     when (state) {
-        LoadState.Loading -> Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(vertical = AppDimens.Space32)
-                .testTag(APP_LOAD_STATE_LOADING_TAG),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppSpinner()
+        LoadState.Loading -> {
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(vertical = AppDimens.Space32)
+                    .testTag(APP_LOAD_STATE_LOADING_TAG),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppSpinner()
+            }
         }
 
-        is LoadState.Failed -> AppEmptyState(
-            title = failedTitle,
-            description = state.message,
-            modifier = modifier.testTag(APP_LOAD_STATE_FAILED_TAG),
-            action = if (state.retryable) {
-                {
-                    AppTextButton(
-                        text = WidgetsStrings.retry,
-                        onClick = onRetry,
-                        contentColor = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.onSurface else Color.Unspecified,
-                    )
-                }
-            } else {
-                null
-            },
-        )
+        is LoadState.Failed -> {
+            AppEmptyState(
+                title = failedTitle,
+                description = state.message,
+                modifier = modifier.testTag(APP_LOAD_STATE_FAILED_TAG),
+                action = if (state.retryable) {
+                    {
+                        AppTextButton(
+                            text = WidgetsStrings.retry,
+                            onClick = onRetry,
+                            contentColor = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.onSurface else Color.Unspecified,
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
+        }
 
-        is LoadState.Ready -> if (isEmpty(state.value)) {
-            Box(modifier = modifier.testTag(APP_LOAD_STATE_EMPTY_TAG)) { empty() }
-        } else {
-            content(state.value)
+        is LoadState.Ready -> {
+            if (isEmpty(state.value)) {
+                Box(modifier = modifier.testTag(APP_LOAD_STATE_EMPTY_TAG)) { empty() }
+            } else {
+                content(state.value)
+            }
         }
     }
 }

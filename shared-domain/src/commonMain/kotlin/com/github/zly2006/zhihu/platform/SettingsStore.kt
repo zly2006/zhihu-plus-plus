@@ -226,10 +226,13 @@ private val legacySettingTypes: Map<String, SettingType> = buildMap {
 
 private fun legacySettingType(key: String): SettingType? = legacySettingTypes[key] ?: when {
     key.startsWith("system_notification_") || key.startsWith("display_in_app_") || key.startsWith("readHomePinAnnouncement_") -> SettingType.Boolean
+
     key.startsWith("creation.") && (key.endsWith(".rich") || key.endsWith(".toc")) -> SettingType.Boolean
+
     listOf("buttonSkipAnswer", "collectionRandomRefresh", "homeUtilityFabs", "hotListRefresh", "searchRefresh", "fabPageTurn", "fabPageTurnComment", "readingPlayerCompact")
         .any { key.startsWith("$it-") } &&
         (key.endsWith("-x") || key.endsWith("-y") || key.endsWith("-yFraction")) -> SettingType.Float
+
     else -> null
 }
 

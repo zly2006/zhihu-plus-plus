@@ -11,6 +11,7 @@ composeBom = "2026.12.00"
 materialIconsExtended = "1.7.3"
 ksp = "2.3.15"
 ktlint = "15.0.1"
+ktlintCli = "2.0.0"
 aboutlibraries = "15.3.0"
 miuix = "0.9.5-rc06"
 kotlinxCoroutines = "1.11.0"
@@ -155,6 +156,7 @@ openjfx-base = { group = "org.openjfx", name = "javafx-base", version.ref = "ope
 openjfx-graphics = { group = "org.openjfx", name = "javafx-graphics", version.ref = "openjfx" }
 openjfx-controls = { group = "org.openjfx", name = "javafx-controls", version.ref = "openjfx" }
 openjfx-web = { group = "org.openjfx", name = "javafx-web", version.ref = "openjfx" }
+openjfx-jsobject = { group = "org.openjfx", name = "jdk-jsobject", version.ref = "openjfx" }
 openjfx-swing = { group = "org.openjfx", name = "javafx-swing", version.ref = "openjfx" }
 openjfx-media = { group = "org.openjfx", name = "javafx-media", version.ref = "openjfx" }
 javacv = { group = "org.bytedeco", name = "javacv", version.ref = "javacv" }

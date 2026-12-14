@@ -18,11 +18,11 @@
 package com.github.zly2006.zhihu.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.github.zly2006.zhihu.markdown.SELECTED_MATH_FONT_KEY
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.notification.NotificationType
 import com.github.zly2006.zhihu.platform.SettingValue
 import com.github.zly2006.zhihu.platform.SettingsStore
+import com.github.zly2006.zhihu.ui.subscreens.SELECTED_MATH_FONT_KEY
 import com.github.zly2006.zhihu.viewmodel.filter.BlockedKeyword
 import com.github.zly2006.zhihu.viewmodel.filter.ContentFilterDatabase
 import com.github.zly2006.zhihu.viewmodel.filter.openContentFilterDatabase
@@ -87,14 +87,26 @@ class BackupDataSafetyTest {
             engine {
                 addHandler { request ->
                     when (request.method.value to request.url.encodedPath) {
-                        "MKCOL" to "/zhihu-plus-plus/", "PUT" to BLOCKLIST_PATH -> respond("", HttpStatusCode.Created)
+                        "MKCOL" to "/zhihu-plus-plus/", "PUT" to BLOCKLIST_PATH -> {
+                            respond("", HttpStatusCode.Created)
+                        }
+
                         "PUT" to SETTINGS_PATH -> {
                             upload = request.body.toByteArray().decodeToString()
                             respond("", HttpStatusCode.Created)
                         }
-                        "GET" to BLOCKLIST_PATH -> respond("", HttpStatusCode.NotFound)
-                        "GET" to SETTINGS_PATH -> respond(remoteSettings)
-                        else -> error("Unexpected backup request: ${request.method} ${request.url}")
+
+                        "GET" to BLOCKLIST_PATH -> {
+                            respond("", HttpStatusCode.NotFound)
+                        }
+
+                        "GET" to SETTINGS_PATH -> {
+                            respond(remoteSettings)
+                        }
+
+                        else -> {
+                            error("Unexpected backup request: ${request.method} ${request.url}")
+                        }
                     }
                 }
             }
@@ -129,12 +141,18 @@ class BackupDataSafetyTest {
             engine {
                 addHandler { request ->
                     when (request.method.value to request.url.encodedPath) {
-                        "GET" to BLOCKLIST_PATH -> respond("""{"version":4,"keywords":[{"keyword":"remote rule"}]}""")
+                        "GET" to BLOCKLIST_PATH -> {
+                            respond("""{"version":4,"keywords":[{"keyword":"remote rule"}]}""")
+                        }
+
                         "GET" to SETTINGS_PATH -> {
                             servedSettings = true
                             respond("""{"version":99,"exportTime":0,"entries":{"contentFontSize":{"type":"int","value":120}}}""")
                         }
-                        else -> error("Unexpected restore request: ${request.method} ${request.url}")
+
+                        else -> {
+                            error("Unexpected restore request: ${request.method} ${request.url}")
+                        }
                     }
                 }
             }

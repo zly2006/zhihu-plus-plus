@@ -149,10 +149,14 @@ internal actual object MiuixSettingsRenderer {
                 endAction != null -> {
                     { endAction() }
                 }
+
                 onClick != null -> {
                     { settingChevron(enabled) }
                 }
-                else -> null
+
+                else -> {
+                    null
+                }
             },
             bottomAction = bottomAction?.let { action ->
                 { Box(Modifier.fillMaxWidth()) { action() } }

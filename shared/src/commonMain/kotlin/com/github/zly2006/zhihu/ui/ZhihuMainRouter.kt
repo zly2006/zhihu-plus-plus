@@ -75,7 +75,7 @@ internal class ZhihuMainRouter(
         if (panes.hasMainReadingListContext && destination.isDetailPaneDestination()) {
             navigateFromDetailPane(destination)
         } else if (panes.hasOpenDetail) {
-            /** 队列切换只替换当前阅读，不清掉下方的问题、设置或收藏夹。 */
+            // 队列切换只替换当前阅读，不清掉下方的问题、设置或收藏夹。
             replaceFromDetailPane(destination)
         } else if (current != null) {
             replaceFromMainPane(destination)

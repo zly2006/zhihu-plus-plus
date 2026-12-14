@@ -161,14 +161,38 @@ class ContentReadingService : Service() {
                     active.player.start(pending.request)
                 }
             }
-            ACTION_TOGGLE -> session?.player?.togglePlayPause()
-            ACTION_PLAY -> session?.player?.play()
-            ACTION_PAUSE -> session?.player?.pause()
-            ACTION_PREVIOUS -> session?.player?.playPrevious()
-            ACTION_NEXT -> session?.player?.playNext()
-            ACTION_PLAY_AT -> session?.player?.playAt(intent.getIntExtra(EXTRA_INDEX, -1))
-            ACTION_SET_PLAYBACK_SPEED -> session?.player?.setPlaybackSpeed(intent.getFloatExtra(EXTRA_PLAYBACK_SPEED, DEFAULT_READING_PLAYBACK_SPEED))
-            ACTION_STOP -> session?.player?.stop()
+
+            ACTION_TOGGLE -> {
+                session?.player?.togglePlayPause()
+            }
+
+            ACTION_PLAY -> {
+                session?.player?.play()
+            }
+
+            ACTION_PAUSE -> {
+                session?.player?.pause()
+            }
+
+            ACTION_PREVIOUS -> {
+                session?.player?.playPrevious()
+            }
+
+            ACTION_NEXT -> {
+                session?.player?.playNext()
+            }
+
+            ACTION_PLAY_AT -> {
+                session?.player?.playAt(intent.getIntExtra(EXTRA_INDEX, -1))
+            }
+
+            ACTION_SET_PLAYBACK_SPEED -> {
+                session?.player?.setPlaybackSpeed(intent.getFloatExtra(EXTRA_PLAYBACK_SPEED, DEFAULT_READING_PLAYBACK_SPEED))
+            }
+
+            ACTION_STOP -> {
+                session?.player?.stop()
+            }
         }
         if (session
                 ?.player

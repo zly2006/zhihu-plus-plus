@@ -98,20 +98,32 @@ private class WebReadingSpeechEngine(
                 if (closed) return@launch
                 if (type in setOf("pause", "end", "error", "cancel")) suspension?.takeIf { it.first == id }?.second?.complete(Unit)
                 when (type) {
-                    "start" -> listener?.onStarted(id)
+                    "start" -> {
+                        listener?.onStarted(id)
+                    }
+
                     "end" -> {
                         if (activeId == id) activeId = null
                         listener?.onFinished(id)
                     }
-                    "error" -> listener?.onFailed(
-                        id,
-                        ReadingSpeechFailure(
-                            if (detail == "invalid-argument" || detail == "text-too-long" || detail == "not-allowed") ReadingSpeechFailureKind.Request else ReadingSpeechFailureKind.Engine,
-                            detail,
-                        ),
-                    )
-                    "command" -> ReadingMediaCommand.entries.firstOrNull { it.name == detail }?.let { listener?.onCommand(it) }
-                    "pagehide" -> listener?.onInterrupted(false)
+
+                    "error" -> {
+                        listener?.onFailed(
+                            id,
+                            ReadingSpeechFailure(
+                                if (detail == "invalid-argument" || detail == "text-too-long" || detail == "not-allowed") ReadingSpeechFailureKind.Request else ReadingSpeechFailureKind.Engine,
+                                detail,
+                            ),
+                        )
+                    }
+
+                    "command" -> {
+                        ReadingMediaCommand.entries.firstOrNull { it.name == detail }?.let { listener?.onCommand(it) }
+                    }
+
+                    "pagehide" -> {
+                        listener?.onInterrupted(false)
+                    }
                 }
             }
         }

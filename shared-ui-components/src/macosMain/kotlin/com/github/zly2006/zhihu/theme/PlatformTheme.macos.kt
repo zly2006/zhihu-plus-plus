@@ -17,7 +17,6 @@
 
 package com.github.zly2006.zhihu.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +30,6 @@ import platform.AppKit.NSColorSpace
 import platform.AppKit.NSSystemColorsDidChangeNotification
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
-
-@Composable
-actual fun currentSystemInDarkTheme(): Boolean = isSystemInDarkTheme()
 
 @Composable
 @OptIn(ExperimentalForeignApi::class)

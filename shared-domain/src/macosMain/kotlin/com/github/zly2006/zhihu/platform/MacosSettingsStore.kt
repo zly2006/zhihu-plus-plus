@@ -180,10 +180,22 @@ private class MacosFileSettingsStore(
             }
             index += 1
             when (val escaped = value[index]) {
-                't' -> append('\t')
-                'n' -> append('\n')
-                'r' -> append('\r')
-                'f' -> append('\u000C')
+                't' -> {
+                    append('\t')
+                }
+
+                'n' -> {
+                    append('\n')
+                }
+
+                'r' -> {
+                    append('\r')
+                }
+
+                'f' -> {
+                    append('\u000C')
+                }
+
                 'u' -> {
                     val endIndex = (index + 5).coerceAtMost(value.length)
                     val codePoint = value.substring(index + 1, endIndex).toIntOrNull(16)
@@ -194,7 +206,10 @@ private class MacosFileSettingsStore(
                         append(escaped)
                     }
                 }
-                else -> append(escaped)
+
+                else -> {
+                    append(escaped)
+                }
             }
             index += 1
         }

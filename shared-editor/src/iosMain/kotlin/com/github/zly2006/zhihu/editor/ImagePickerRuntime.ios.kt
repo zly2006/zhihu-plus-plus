@@ -178,15 +178,23 @@ internal actual fun rememberNativeImagePicker(onPicked: (PickedImage) -> Unit): 
                                     }
                                 }
                                 when (AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) {
-                                    AVAuthorizationStatusAuthorized -> presentCamera()
-                                    AVAuthorizationStatusNotDetermined -> AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
-                                        NSOperationQueue.mainQueue.addOperationWithBlock {
-                                            if (!owner.disposed) {
-                                                if (granted) presentCamera() else messages.showShortMessage(PlatformStrings.cameraPermissionRequired)
+                                    AVAuthorizationStatusAuthorized -> {
+                                        presentCamera()
+                                    }
+
+                                    AVAuthorizationStatusNotDetermined -> {
+                                        AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
+                                            NSOperationQueue.mainQueue.addOperationWithBlock {
+                                                if (!owner.disposed) {
+                                                    if (granted) presentCamera() else messages.showShortMessage(PlatformStrings.cameraPermissionRequired)
+                                                }
                                             }
                                         }
                                     }
-                                    else -> messages.showShortMessage(PlatformStrings.cameraPermissionRequired)
+
+                                    else -> {
+                                        messages.showShortMessage(PlatformStrings.cameraPermissionRequired)
+                                    }
                                 }
                             }
                         },

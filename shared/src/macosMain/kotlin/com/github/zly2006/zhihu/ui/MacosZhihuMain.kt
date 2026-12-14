@@ -49,8 +49,8 @@ import com.github.zly2006.zhihu.ui.components.LocalPageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
 import com.github.zly2006.zhihu.ui.navigation.rememberAppNavHost
-import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateAutoCheck
 import com.github.zly2006.zhihu.ui.subscreens.navDestinationFromName
+import com.github.zly2006.zhihu.updater.SystemUpdateAutoCheck
 
 @Composable
 fun MacosZhihuMain(
@@ -145,35 +145,58 @@ private fun MacosMainContent(
                 }
             }
             when (destination) {
-                Home -> MacosWindowNavigationItem(Home.name, AppStrings.home, "house", AppStrings.contentSection, Home == selectedMainTabDestination, action)
-                Follow -> MacosWindowNavigationItem(Follow.name, AppStrings.following, "person.2", AppStrings.contentSection, Follow == selectedMainTabDestination, action)
-                HotList -> MacosWindowNavigationItem(HotList.name, AppStrings.trending, "flame", AppStrings.contentSection, HotList == selectedMainTabDestination, action)
-                Daily -> MacosWindowNavigationItem(Daily.name, AppStrings.daily, "newspaper", AppStrings.contentSection, Daily == selectedMainTabDestination, action)
-                OnlineHistory -> MacosWindowNavigationItem(
-                    OnlineHistory.name,
-                    AppStrings.history,
-                    "clock.arrow.circlepath",
-                    AppStrings.librarySection,
-                    OnlineHistory == selectedMainTabDestination,
-                    action,
-                )
-                MyCollections -> MacosWindowNavigationItem(
-                    MyCollections.name,
-                    AppStrings.collections,
-                    "bookmark",
-                    AppStrings.librarySection,
-                    MyCollections == selectedMainTabDestination,
-                    action,
-                )
-                Account -> MacosWindowNavigationItem(
-                    Account.name,
-                    AppStrings.account,
-                    "person.crop.circle",
-                    AppStrings.account,
-                    Account == selectedMainTabDestination,
-                    action,
-                )
-                else -> null
+                Home -> {
+                    MacosWindowNavigationItem(Home.name, AppStrings.home, "house", AppStrings.contentSection, Home == selectedMainTabDestination, action)
+                }
+
+                Follow -> {
+                    MacosWindowNavigationItem(Follow.name, AppStrings.following, "person.2", AppStrings.contentSection, Follow == selectedMainTabDestination, action)
+                }
+
+                HotList -> {
+                    MacosWindowNavigationItem(HotList.name, AppStrings.trending, "flame", AppStrings.contentSection, HotList == selectedMainTabDestination, action)
+                }
+
+                Daily -> {
+                    MacosWindowNavigationItem(Daily.name, AppStrings.daily, "newspaper", AppStrings.contentSection, Daily == selectedMainTabDestination, action)
+                }
+
+                OnlineHistory -> {
+                    MacosWindowNavigationItem(
+                        OnlineHistory.name,
+                        AppStrings.history,
+                        "clock.arrow.circlepath",
+                        AppStrings.librarySection,
+                        OnlineHistory == selectedMainTabDestination,
+                        action,
+                    )
+                }
+
+                MyCollections -> {
+                    MacosWindowNavigationItem(
+                        MyCollections.name,
+                        AppStrings.collections,
+                        "bookmark",
+                        AppStrings.librarySection,
+                        MyCollections == selectedMainTabDestination,
+                        action,
+                    )
+                }
+
+                Account -> {
+                    MacosWindowNavigationItem(
+                        Account.name,
+                        AppStrings.account,
+                        "person.crop.circle",
+                        AppStrings.account,
+                        Account == selectedMainTabDestination,
+                        action,
+                    )
+                }
+
+                else -> {
+                    null
+                }
             }
         }
         windowChrome(
