@@ -27,6 +27,7 @@ import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.navigation.Question
+import com.github.zly2006.zhihu.navigation.isHttpsUrlWithoutUserInfo
 import com.github.zly2006.zhihu.navigation.withReadingQueueSource
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -61,9 +62,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 const val ZHIHU_ME_URL = "https://www.zhihu.com/api/v4/me"
 
@@ -274,39 +272,32 @@ suspend fun fetchHighestQualityZhihuVideoUrl(
         configureRequest()
     }
 
-    return selectHighestQualityZhihuVideoUrl(
-        ZhihuJson.json
-            .parseToJsonElement(response.bodyAsText())
-            .jsonObject,
-    )
+    if (response.status != HttpStatusCode.OK) return null
+    val body = ZhihuJson.json.parseToJsonElement(response.bodyAsText()) as? JsonObject ?: return null
+    return selectHighestQualityZhihuVideoUrl(body)
 }
 
 fun selectHighestQualityZhihuVideoUrl(jsonResponse: JsonObject): String? {
-    val mp4List = jsonResponse["video_play"]
-        ?.jsonObject
-        ?.get("playlist")
-        ?.jsonObject
-        ?.get("mp4")
-        ?.jsonArray
+    if (jsonResponse.hasZhihuError) return null
+    val video = jsonResponse["video_play"] as? JsonObject ?: return null
+    val playlist = video["playlist"] as? JsonObject ?: return null
+    val mp4List = playlist["mp4"] as? JsonArray ?: return null
 
-    var bestVideo: JsonObject? = null
+    var bestUrl: String? = null
     var maxBitrate = -1
-
-    mp4List?.forEach { videoElement ->
-        val video = videoElement.jsonObject
-        val bitrate = video["bitrate"]?.jsonPrimitive?.intOrNull ?: 0
-        if (bitrate > maxBitrate) {
-            maxBitrate = bitrate
-            bestVideo = video
-        }
+    for (item in mp4List) {
+        val stream = item as? JsonObject ?: continue
+        val bitrate = (stream["bitrate"] as? JsonPrimitive)?.intOrNull ?: 0
+        if (bitrate <= maxBitrate) continue
+        // 先找到这一档可用的地址，避免空地址或坏条目遮住其他清晰度。
+        val urls = stream["url"] as? JsonArray ?: continue
+        val url = urls.firstNotNullOfOrNull { value ->
+            (value as? JsonPrimitive)?.content?.takeIf(::isHttpsUrlWithoutUserInfo)
+        } ?: continue
+        bestUrl = url
+        maxBitrate = bitrate
     }
-
-    return bestVideo
-        ?.get("url")
-        ?.jsonArray
-        ?.firstOrNull()
-        ?.jsonPrimitive
-        ?.content
+    return bestUrl
 }
 
 object ZhihuJson {

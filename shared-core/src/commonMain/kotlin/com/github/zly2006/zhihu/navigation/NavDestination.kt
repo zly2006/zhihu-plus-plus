@@ -50,6 +50,9 @@ data class WebPage(
 
 fun isWebPageUrl(url: String): Boolean = parseLink(url, allowAppLink = false, allowUserInfo = !PlatformUtils.IS_BROWSER) != null
 
+/** 直接交给播放器或下载入口的地址不允许携带用户信息。 */
+fun isHttpsUrlWithoutUserInfo(url: String): Boolean = parseLink(url, allowAppLink = false, allowUserInfo = false)?.protocol?.name == "https"
+
 private val contactSchemes = setOf("mailto", "tel", "sms")
 
 fun isSystemContactUri(uri: String): Boolean = uri.substringBefore(':').lowercase() in contactSchemes

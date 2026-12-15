@@ -20,7 +20,7 @@ package com.github.zly2006.zhihu.updater
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
-import com.github.zly2006.zhihu.navigation.isWebPageUrl
+import com.github.zly2006.zhihu.navigation.isHttpsUrlWithoutUserInfo
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.raiseForStatus
 import io.ktor.client.HttpClient
@@ -109,7 +109,7 @@ private fun isReleaseUrl(value: String, assetName: String? = null, expectedTag: 
 private fun GithubAsset.isOfficialDownload(expectedTag: String? = null): Boolean = isReleaseUrl(browserDownloadUrl, name, expectedTag)
 
 internal val GithubAsset.httpsMirrorUrl: String?
-    get() = cnDownloadUrl?.takeIf { it.startsWith("https://", ignoreCase = true) && isWebPageUrl(it) && Url(it).user == null }
+    get() = cnDownloadUrl?.takeIf(::isHttpsUrlWithoutUserInfo)
 
 internal fun GithubAsset.hasValidDownloadMetadata(): Boolean =
     isOfficialDownload() &&
