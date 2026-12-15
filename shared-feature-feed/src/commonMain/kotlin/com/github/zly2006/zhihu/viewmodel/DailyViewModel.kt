@@ -22,12 +22,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.github.zly2006.zhihu.data.DailySection
-import com.github.zly2006.zhihu.data.DailyStoriesResponse
 import com.github.zly2006.zhihu.data.fetchDailyStoriesBefore
 import com.github.zly2006.zhihu.data.fetchLatestDailyStories
 import com.github.zly2006.zhihu.util.AppLog
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
@@ -53,54 +54,44 @@ class DailyViewModel(
     var isEnd by mutableStateOf(false)
         private set
     private var nextDate: String? = null
+    private var generation = 0
 
-    suspend fun loadLatest(httpClient: HttpClient) {
-        visit.requestedDate = null
-        isLoading = true
-        loadFailure = null
-        try {
-            val data: DailyStoriesResponse = httpClient.fetchLatestDailyStories()
-            sections = if (data.stories.isEmpty()) emptyList() else listOf(DailySection(data.date, data.stories))
-            nextDate = data.date
-            earlierFailure = null
-            isEnd = data.stories.isEmpty()
-            loadFailure = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            loadFailure = zhihuFetchFailureText(e)
-        } finally {
-            isLoading = false
-        }
-    }
-
-    suspend fun loadDate(httpClient: HttpClient, date: String) {
+    /** 刷新或选日使之前的首屏和追加请求同时失效；仅本次替换成功时允许页面滚回顶部。 */
+    suspend fun loadFirstPage(httpClient: HttpClient, date: String? = null): Boolean {
+        val request = ++generation
         visit.requestedDate = date
         isLoading = true
+        isLoadingMore = false
         loadFailure = null
-        try {
-            val nextApiDate = LocalDate
-                .parse(date, LocalDate.Formats.ISO_BASIC)
-                .plus(1, DateTimeUnit.DAY)
-                .format(LocalDate.Formats.ISO_BASIC)
-            val data: DailyStoriesResponse = httpClient.fetchDailyStoriesBefore(nextApiDate)
+        return try {
+            val data = if (date == null) {
+                httpClient.fetchLatestDailyStories()
+            } else {
+                val nextApiDate = LocalDate
+                    .parse(date, LocalDate.Formats.ISO_BASIC)
+                    .plus(1, DateTimeUnit.DAY)
+                    .format(LocalDate.Formats.ISO_BASIC)
+                httpClient.fetchDailyStoriesBefore(nextApiDate)
+            }
+            currentCoroutineContext().ensureActive()
+            if (request != generation) return false
             sections = if (data.stories.isEmpty()) emptyList() else listOf(DailySection(data.date, data.stories))
             nextDate = data.date
             earlierFailure = null
             isEnd = data.stories.isEmpty()
-            loadFailure = null
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            loadFailure = zhihuFetchFailureText(e)
+            if (request == generation) loadFailure = zhihuFetchFailureText(e)
+            false
         } finally {
-            isLoading = false
+            if (request == generation) isLoading = false
         }
     }
 
     suspend fun retry(httpClient: HttpClient) {
-        val date = visit.requestedDate
-        if (date == null) loadLatest(httpClient) else loadDate(httpClient, date)
+        loadFirstPage(httpClient, visit.requestedDate)
     }
 
     suspend fun retryLoadMore(httpClient: HttpClient) {
@@ -110,10 +101,13 @@ class DailyViewModel(
 
     suspend fun loadMore(httpClient: HttpClient) {
         val date = nextDate ?: return
-        if (isLoading || isLoadingMore || isEnd || loadMoreError != null || error != null) return
+        if (isLoading || isLoadingMore || isEnd || earlierFailure != null || loadFailure != null) return
+        val request = generation
         isLoadingMore = true
         try {
-            val data: DailyStoriesResponse = httpClient.fetchDailyStoriesBefore(date)
+            val data = httpClient.fetchDailyStoriesBefore(date)
+            currentCoroutineContext().ensureActive()
+            if (request != generation) return
             if (data.stories.isNotEmpty() && sections.none { it.date == data.date }) {
                 sections = sections + DailySection(data.date, data.stories)
             }
@@ -123,10 +117,11 @@ class DailyViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (request != generation) return
             AppLog.e("DailyViewModel", "Failed to load more daily stories", e)
             earlierFailure = zhihuFetchFailureText(e)
         } finally {
-            isLoadingMore = false
+            if (request == generation) isLoadingMore = false
         }
     }
 }

@@ -179,8 +179,7 @@ fun DailyScreen(
         val selectedDate = pendingDateSelection ?: return@AccountLaunchedEffect
         // 平台日期弹窗关闭后等一帧归还焦点与测量，再替换页面。
         withFrameNanos { }
-        viewModel.loadDate(httpClient, selectedDate)
-        if (viewModel.error == null) listState.scrollToItem(0)
+        if (viewModel.loadFirstPage(httpClient, selectedDate)) listState.scrollToItem(0)
         if (pendingDateSelection == selectedDate) {
             pendingDateSelection = null
         }
@@ -189,8 +188,7 @@ fun DailyScreen(
     val doRefresh: () -> Unit = {
         scope.launch {
             if (viewModel.isLoading) return@launch
-            viewModel.loadLatest(httpClient)
-            if (viewModel.error == null) listState.scrollToItem(0)
+            if (viewModel.loadFirstPage(httpClient)) listState.scrollToItem(0)
         }
     }
 
