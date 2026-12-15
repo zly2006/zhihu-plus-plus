@@ -201,6 +201,7 @@
     <string name="insert_topic">Insert topic</string>
     <string name="link_text">Link text</string>
     <string name="no_voters">No voters to display</string>
+    <string name="view_voters">View voters</string>
     <string name="loading">Loading</string>
     <string name="load_more">Load more</string>
     <string name="content_preview">Content preview</string>

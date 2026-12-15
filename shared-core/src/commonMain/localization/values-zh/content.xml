@@ -201,6 +201,7 @@
     <string name="insert_topic">插入话题</string>
     <string name="link_text">链接文字</string>
     <string name="no_voters">暂无可查看的赞同者</string>
+    <string name="view_voters">查看赞同者</string>
     <string name="loading">加载中</string>
     <string name="load_more">加载更多</string>
     <string name="content_preview">内容预览</string>

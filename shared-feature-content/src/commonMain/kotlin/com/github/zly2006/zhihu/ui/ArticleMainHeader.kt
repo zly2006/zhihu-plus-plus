@@ -66,6 +66,7 @@ import com.github.zly2006.zhihu.ui.components.AppChip
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.AuthorBadge
+import com.github.zly2006.zhihu.ui.components.VotersSummary
 import com.github.zly2006.zhihu.ui.components.appTitleClickActions
 import com.github.zly2006.zhihu.ui.components.contentClickable
 import com.github.zly2006.zhihu.util.formatCompactCount
@@ -239,32 +240,24 @@ private fun ArticleVotersSocialCredit(
     environment: PaginationEnvironment,
     onShowVoters: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
-        val text = viewModel.votersSocialText.ifBlank {
-            when (article.type) {
-                ArticleType.Answer -> ContentStrings.answerUpvotes(viewModel.votersTotal, formatCompactCount(viewModel.votersTotal))
-                ArticleType.Article -> ContentStrings.articleUpvotes(viewModel.votersTotal, formatCompactCount(viewModel.votersTotal))
-            }
+    val skin = LocalAppSkinTokens.current
+    val text = viewModel.votersSocialText.ifBlank {
+        when (article.type) {
+            ArticleType.Answer -> ContentStrings.answerUpvotes(viewModel.votersTotal, formatCompactCount(viewModel.votersTotal))
+            ArticleType.Article -> ContentStrings.articleUpvotes(viewModel.votersTotal, formatCompactCount(viewModel.votersTotal))
         }
-        val votersTextModifier = if (article.type == ArticleType.Answer && viewModel.httpClient != null) {
-            Modifier.contentClickable {
-                onShowVoters()
-                if (viewModel.voters.items.isEmpty()) {
-                    viewModel.loadMoreVoters(environment, reset = true)
-                }
-            }
-        } else {
-            Modifier
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = votersTextModifier,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
+    val onVotersClick: (() -> Unit)? = if (article.type == ArticleType.Answer && viewModel.httpClient != null) {
+        {
+            onShowVoters()
+            if (viewModel.voters.items.isEmpty()) {
+                viewModel.loadMoreVoters(environment, reset = true)
+            }
+        }
+    } else {
+        null
+    }
+    VotersSummary(text = text, onClick = onVotersClick, maxLines = 1)
     if (viewModel.aigc.supportVoterCount > 0) {
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -272,8 +265,8 @@ private fun ArticleVotersSocialCredit(
                 ArticleType.Answer -> ContentStrings.answerAiVotes(viewModel.aigc.supportVoterCount, formatCompactCount(viewModel.aigc.supportVoterCount))
                 ArticleType.Article -> ContentStrings.articleAiVotes(viewModel.aigc.supportVoterCount, formatCompactCount(viewModel.aigc.supportVoterCount))
             },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
+            style = skin.footnote2,
+            color = skin.error,
         )
     }
 }
