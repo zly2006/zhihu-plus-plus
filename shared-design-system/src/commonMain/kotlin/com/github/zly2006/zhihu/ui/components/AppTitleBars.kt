@@ -163,8 +163,8 @@ fun AppPageTitleBar(
             scrollState = scrollState?.miuix,
             onBack = onBack,
             backTag = backTag,
-            // 顶栏使用调用方页面底色，避免分组页与顶栏断层。
-            containerColor = colors?.containerColor ?: LocalAppSkinTokens.current.surfaceContainer,
+            // 默认与 AppScaffold 的页面底色一致，保留调用方指定的背景。
+            containerColor = colors?.containerColor ?: LocalAppSkinTokens.current.surface,
             multilineTitle = multilineTitle,
             onTitleClick = onTitleClick,
             onExpandedTitleClick = onExpandedTitleClick,
