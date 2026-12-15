@@ -24,7 +24,6 @@ import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.confirmedZhihuJson
-import com.github.zly2006.zhihu.util.json
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
 import io.ktor.client.call.body
@@ -103,8 +102,8 @@ class ZhihuAnswerDraftApi(
         tocEnabled: Boolean,
     ): Long = accountClient.withAuthenticatedClient { client, cookies ->
         check(cookies["_xsrf"] != null) { ContentStrings.answerDraftXsrfMissing }
-        val response = client
-            .post("https://www.zhihu.com/api/v4/content/publish") {
+        client
+            .post(CONTENT_PUBLISH_URL) {
                 contentType(ContentType.Application.Json)
                 setBody(
                     PublishAnswerRequest(
@@ -124,15 +123,6 @@ class ZhihuAnswerDraftApi(
                     ),
                 )
                 signZhihuFetchRequest(cookies)
-            }.raiseForStatus()
-            .json<DataHolder.ContentPublishResponse>()
-        if (response.message != "success") {
-            if (response.code == 103003) {
-                error(response.message ?: ContentStrings.alreadyAnswered)
-            }
-            error(ContentStrings.publishErrorResponse(response.message ?: "unknown", response))
-        }
-        parsePublishContentId(response.data?.result ?: error(ContentStrings.publishResultMissing))
-            ?: error(ContentStrings.publishIdMissing)
+            }.publishedContentId()
     }
 }

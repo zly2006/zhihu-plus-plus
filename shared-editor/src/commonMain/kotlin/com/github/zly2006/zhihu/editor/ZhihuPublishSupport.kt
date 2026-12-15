@@ -19,18 +19,33 @@ package com.github.zly2006.zhihu.editor
 
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpMethod
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-/** publish 的 data.result 是 JSON 字符串，须再解码才能取得内容 id。 */
-fun parsePublishContentId(resultText: String): Long? =
-    runCatching {
+internal const val CONTENT_PUBLISH_URL = "https://www.zhihu.com/api/v4/content/publish"
+
+/** 回答和想法的 data.result 是嵌套的 JSON 字符串。仅在发布成功且取得有效内容 id 后清理本机草稿。 */
+internal suspend fun HttpResponse.publishedContentId(): Long {
+    val json = confirmedZhihuJson(CONTENT_PUBLISH_URL, HttpMethod.Post, ContentStrings::publishFailed)
+        ?: error(ContentStrings.publishResultMissing)
+    val response = ZhihuJson.decodeJson<DataHolder.ContentPublishResponse>(json)
+    if (response.message != "success") {
+        if (response.code == 103003) error(response.message ?: ContentStrings.alreadyAnswered)
+        error(ContentStrings.publishErrorResponse(response.message ?: "unknown", response))
+    }
+    val resultText = response.data?.result ?: error(ContentStrings.publishResultMissing)
+    val result = runCatching {
         ZhihuJson.decodeJson(DataHolder.PublishResult.serializer(), ZhihuJson.json.parseToJsonElement(resultText))
     }.getOrNull()
-        ?.let { result -> result.publish?.id ?: result.id }
-        ?.toLongOrNull()
+    return (result?.publish?.id ?: result?.id)?.toLongOrNull()?.takeIf { it > 0 }
+        ?: error(ContentStrings.publishIdMissing)
+}
 
 @Serializable
 data class PublishTrace(
