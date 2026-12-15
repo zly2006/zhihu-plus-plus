@@ -109,6 +109,7 @@ import com.github.zly2006.zhihu.viewmodel.comment.loadRecentCommentEmojis
 import com.github.zly2006.zhihu.viewmodel.comment.recordRecentCommentEmoji
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private class QuickCommentReply(
@@ -153,8 +154,6 @@ internal fun CommentScreen(
     val resolvedContent = content()
     var selectedTab by tabState
     val currentCommentSegments by rememberUpdatedState(commentSegments)
-    val isSendingState = remember(resolvedContent, commentClient) { mutableStateOf(false) }
-    var isSending by isSendingState
     var showEmojiPicker by emojiPickerState
     var commentPendingDeletion by remember(resolvedContent, commentClient) { mutableStateOf<CommentItem?>(null) }
     var isDeletingComment by remember(resolvedContent, commentClient) { mutableStateOf(false) }
@@ -279,6 +278,8 @@ internal fun CommentScreen(
     val editorContent = currentReply?.thread ?: resolvedContent
     val editorRoot = (editorContent as? CommentHolder)?.article ?: editorContent
     val commentFieldState = threads.draftFor(editorContent)
+    val isSendingState = threads.sendingFor(commentFieldState)
+    var isSending by isSendingState
     val forwardPin = (editorRoot as? Pin)?.takeIf { forwardMode && currentReply != null }
     val pinComments: RootCommentViewModel? = forwardPin?.let { pin -> viewModel(key = pin.commentThreadKey()) { RootCommentViewModel(pin) } }
     val editorModel: BaseCommentViewModel = when {
@@ -598,13 +599,15 @@ internal fun CommentScreen(
     fun submitComment(onSent: () -> Unit) {
         if (commentAccount.client !== commentClient || !composerAllowed || currentReply !== quickReply || !canSendComment()) return
 
+        val submittedText = commentFieldState.text.toString()
+        val submittedStickers = attachments.stickers
         isSending = true
         editorModel.submitComment(
             content = editorContent,
-            commentText = commentFieldState.text.toString(),
+            commentText = submittedText,
             environment = paginationEnvironment,
             images = attachments.images,
-            stickers = attachments.stickers,
+            stickers = submittedStickers,
             mentions = attachments.mentions,
             syncToPin = syncToPin == true,
             sender = attachments.sender,
@@ -614,18 +617,24 @@ internal fun CommentScreen(
                 editorModel.errorMessage?.let(userMessages::showShortMessage)
             },
         ) {
-            onSent()
-            commentFieldState.clearText()
-            attachments.clearAfterSend(resetSender = mobileComposer)
-            quickReply = null
-            showEmojiPicker = false
+            // 等待确认时仍可编辑，也可能关闭后重新打开同一份草稿。
+            val textChanged = !commentFieldState.text.contentEquals(submittedText)
+            if (!textChanged) commentFieldState.clearText()
+            attachments.clearAfterSend(submittedStickers, commentFieldState.text)
             voice.uploadedVoiceId?.let { voiceId ->
                 voice.recordedVoice?.let { voice.submittedVoices[voiceId] = it }
+                // 转码响应可能暂缺 URL，保留本地录音供已发送气泡立即播放。
+                voice.recordedVoice = null
+                voice.discardRecordedVoice()
             }
-            // 转码响应可能暂缺 URL，保留本地录音供已发送气泡立即播放。
-            voice.recordedVoice = null
-            voice.discardRecordedVoice()
-            if (editorModel === viewModel) coroutineScope.launch { activeListState.animateScrollToItem(0) }
+            val keepEditing = textChanged || attachments.stickers.isNotEmpty() || voice.recordedVoice != null
+            if (!keepEditing && coroutineScope.isActive && currentReply === quickReply) {
+                if (mobileComposer) attachments.sender = null
+                onSent()
+                quickReply = null
+                showEmojiPicker = false
+                if (editorModel === viewModel) coroutineScope.launch { activeListState.animateScrollToItem(0) }
+            }
         }
     }
 

@@ -379,13 +379,16 @@ internal const val ZH_PLUS_AUTHOR_COMMENT_POLICY_ACKNOWLEDGED_KEY = "zhPlusAutho
 internal const val ZH_PLUS_AUTHOR_COMMENT_POLICY_DIALOG_TAG = "zh_plus_author_comment_policy_dialog"
 internal const val ZH_PLUS_AUTHOR_COMMENT_POLICY_CONFIRM_TAG = "zh_plus_author_comment_policy_confirm"
 
-/** 按线程共享草稿；只在当前账号会话沿用实际浏览时读到的禁评状态。 */
+/** 按线程共享草稿，发送中和禁评状态仅在当前账号会话内有效。 */
 internal class CommentThreadState internal constructor(
     private val drafts: MutableMap<String, TextFieldState>,
 ) {
+    private val sendingByDraft = mutableMapOf<TextFieldState, MutableState<Boolean>>()
     internal val closedThreads = mutableStateMapOf<String, String>()
 
     internal fun draftFor(thread: NavDestination): TextFieldState = drafts.getOrPut(thread.commentThreadKey()) { TextFieldState() }
+
+    internal fun sendingFor(draft: TextFieldState): MutableState<Boolean> = sendingByDraft.getOrPut(draft) { mutableStateOf(false) }
 
     internal fun closedMessage(thread: NavDestination): String? = closedThreads[thread.commentThreadKey()]
         ?: (thread as? CommentHolder)?.let { closedThreads[it.article.commentThreadKey()] }
