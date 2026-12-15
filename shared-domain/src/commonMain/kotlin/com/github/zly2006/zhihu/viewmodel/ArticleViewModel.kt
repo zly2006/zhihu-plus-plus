@@ -443,13 +443,6 @@ class ArticleViewModel(
             if (!account.isCurrent || environment.accountClient !== account || environment.httpClient() !== client) {
                 throw CancellationException("加载期间账户已切换")
             }
-            check(
-                when (detail) {
-                    is DataHolder.Answer -> article.type == ArticleType.Answer && detail.id == article.id
-                    is DataHolder.Article -> article.type == ArticleType.Article && detail.id == article.id
-                    else -> false
-                },
-            ) { DomainStrings.articleUnavailable }
             detail to snapshot
         }
     }
