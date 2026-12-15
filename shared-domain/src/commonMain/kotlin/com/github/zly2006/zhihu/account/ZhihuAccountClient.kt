@@ -290,8 +290,7 @@ class ZhihuAccountClient internal constructor(
         return sessionLock.withLock {
             if (!isCurrent) return@withLock null
             val latest = load()
-            val latestProfileId = latest.profile?.id
-            if (latestProfileId != null && latestProfileId != refreshed.profile?.id) return@withLock null
+            if (!latest.hasSameIdentityAs(refreshed)) return@withLock null
             latest.copy(username = refreshed.username, profile = refreshed.profile, self = refreshed.self).also(::persistSession)
         }
     }
