@@ -55,11 +55,13 @@ internal sealed interface AnswerDraftSync {
 
     data class Ready(
         val baseline: AnswerDraft,
+        // 失败或取消后，同一版本只接受用户手动重试，不由防抖任务再次提交。
+        val lastAttempt: AnswerDraft? = null,
     ) : AnswerDraftSync
 
     val canSubmit: Boolean get() = this is Ready || this == Conflict
 
-    fun shouldAutoSave(draft: AnswerDraft): Boolean = this is Ready && draft != baseline && draft.body.isNotBlank()
+    fun shouldAutoSave(draft: AnswerDraft): Boolean = this is Ready && draft != baseline && draft != lastAttempt && draft.body.isNotBlank()
 
     companion object {
         fun loaded(current: AnswerDraft, remote: AnswerDraft): AnswerDraftSync =

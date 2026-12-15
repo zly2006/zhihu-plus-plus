@@ -71,6 +71,7 @@ import com.github.zly2006.zhihu.viewmodel.fetchContentDetail
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
@@ -117,7 +118,7 @@ fun WriteAnswerScreen(
     var draftLoadAttempt by remember(draftKey, accountClient) { mutableStateOf(0) }
     var remoteSettings by remember(draftKey, accountClient) { mutableStateOf<JsonObject?>(null) }
     var draftSaveStatus by remember(draftKey, accountClient) { mutableStateOf<() -> String>({ "" }) }
-    var isSubmitting by remember(accountClient) { mutableStateOf(false) }
+    var submission by remember(draftKey, accountClient) { mutableStateOf<AnswerSubmission?>(null) }
     var existingAnswerId by remember(draftKey, accountClient) { mutableStateOf<Long?>(null) }
     var isUploadingImage by remember(accountClient) { mutableStateOf(false) }
     var errorDialogMessage by remember(accountClient) { mutableStateOf<String?>(null) }
@@ -151,7 +152,7 @@ fun WriteAnswerScreen(
     }
 
     fun showPreview() {
-        if (isSubmitting || !hasContent) return
+        if (submission != null || !hasContent) return
         if (editor.richMode) {
             coroutineScope.launch {
                 try {
@@ -198,7 +199,7 @@ fun WriteAnswerScreen(
     }
 
     fun submitAnswer(action: AnswerSubmission, overwriteConfirmed: Boolean = false) {
-        if (account.client !== accountClient || draftPublished || isSubmitting || isUploadingImage || !editorAvailable || !draftSync.canSubmit) return
+        if (account.client !== accountClient || draftPublished || submission != null || isUploadingImage || !editorAvailable || !draftSync.canSubmit) return
         val publish = action == AnswerSubmission.Publish
         val silent = action == AnswerSubmission.AutoSave
         if (!hasContent) {
@@ -212,10 +213,13 @@ fun WriteAnswerScreen(
             return
         }
         persistDraft()
-        isSubmitting = true
+        (draftSync as? AnswerDraftSync.Ready)?.let { draftSync = it.copy(lastAttempt = snapshot) }
+        submission = action
         coroutineScope.launch {
-            runCatching {
+            val submitted: AnswerDraft
+            val publishedId = try {
                 val html = if (editor.richMode) richEditor.snapshotHtml() else compileMdToZhihuHtml(markdown = snapshot.body)
+                submitted = if (editor.richMode) snapshot.copy(body = html) else snapshot
                 currentCoroutineContext().ensureActive()
                 if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
                 require(html.isNotBlank() && (!editor.richMode || hasEditorBody(html))) { ContentStrings.contentEmpty }
@@ -233,23 +237,10 @@ fun WriteAnswerScreen(
                 } else {
                     null
                 }
-            }.onSuccess { answerId ->
-                currentCoroutineContext().ensureActive()
-                if (account.client !== accountClient) return@onSuccess
-                draftSync = AnswerDraftSync.Ready(snapshot)
-                draftSaveStatus = { ContentStrings.draftSaved }
-                if (publish) {
-                    draftPublished = true
-                    settings.clearAnswerDraft(draftKey)
-                    userMessages.showShortMessage(ContentStrings.published)
-                    navigator.onNavigateBack()
-                    navigator.onNavigate(Article(type = ArticleType.Answer, id = answerId ?: return@onSuccess))
-                } else if (!silent) {
-                    userMessages.showShortMessage(ContentStrings.draftSavedConfirmation)
-                }
-            }.onFailure { e ->
-                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                if (account.client !== accountClient) return@onFailure
+            } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                throw error
+            } catch (e: Exception) {
+                if (account.client !== accountClient) return@launch
                 draftSaveStatus = if (draftSync == AnswerDraftSync.Unavailable && e is DisplayFailure) {
                     e.displayMessage
                 } else {
@@ -261,13 +252,28 @@ fun WriteAnswerScreen(
                         throwable = e,
                     )
                 }
+                return@launch
+            } finally {
+                submission = null
             }
-            isSubmitting = false
+            currentCoroutineContext().ensureActive()
+            if (account.client !== accountClient) return@launch
+            draftSync = AnswerDraftSync.Ready(submitted)
+            draftSaveStatus = if (editor.draft() == submitted) ContentStrings::draftSaved else ContentStrings::draftSavedLocally
+            if (publish) {
+                draftPublished = true
+                settings.clearAnswerDraft(draftKey)
+                userMessages.showShortMessage(ContentStrings.published)
+                navigator.onNavigateBack()
+                navigator.onNavigate(Article(type = ArticleType.Answer, id = publishedId ?: return@launch))
+            } else if (!silent) {
+                userMessages.showShortMessage(ContentStrings.draftSavedConfirmation)
+            }
         }
     }
 
     val launchImagePicker = rememberImagePickerLauncher { picked ->
-        if (account.client !== accountClient || isSubmitting || isUploadingImage) return@rememberImagePickerLauncher
+        if (account.client !== accountClient || submission != null || isUploadingImage) return@rememberImagePickerLauncher
         isUploadingImage = true
         coroutineScope.launch {
             runCatching {
@@ -383,7 +389,10 @@ fun WriteAnswerScreen(
         snapshotFlow {
             if (draftSync is AnswerDraftSync.Ready && editorAvailable && !isUploadingImage && hasContent) editor.draft() else null
         }.debounce(8_000).collect { draft ->
-            if (draft != null && draft == editor.draft()) submitAnswer(AnswerSubmission.AutoSave)
+            if (draft == null) return@collect
+            // 慢请求期间允许继续输入。等上次写入结束，仍是当前版本才接着保存。
+            snapshotFlow { submission }.first { it == null }
+            if (draft == editor.draft()) submitAnswer(AnswerSubmission.AutoSave)
         }
     }
 
@@ -392,13 +401,15 @@ fun WriteAnswerScreen(
             .collect { if (account.client === accountClient) persistDraft() }
     }
 
+    val isSubmitting = submission != null
+    val blockEditing = isSubmitting && submission != AnswerSubmission.AutoSave
     AppScaffold(
         sampleContent = !editor.richMode,
         topBar = {
             WriteAnswerTopBar(
                 isDetecting = draftSync == AnswerDraftSync.Loading,
                 existingAnswerId = existingAnswerId,
-                isSubmitting = isSubmitting,
+                isSubmitting = blockEditing,
                 publishEnabled = draftSync.canSubmit && !isSubmitting && !isUploadingImage && editorAvailable && hasContent,
                 onBack = {
                     persistDraft()
@@ -448,13 +459,13 @@ fun WriteAnswerScreen(
                 enabled = !isSubmitting && !isUploadingImage && editorAvailable,
             )
             WriteAnswerEditorSection(
-                draftSaveStatus = draftSaveStatus(),
+                draftSaveStatus = if (submission == AnswerSubmission.AutoSave) ContentStrings.savingDraft else draftSaveStatus(),
                 initialContentLoaded = draftSync.canSubmit,
                 isDetecting = draftSync == AnswerDraftSync.Loading,
                 richMode = editor.richMode,
                 richEditor = richEditor,
                 content = content,
-                isSubmitting = isSubmitting,
+                isSubmitting = blockEditing,
                 isEditorConverting = isEditorConverting,
                 onRetryDraftLoad = { draftLoadAttempt++ },
             )
