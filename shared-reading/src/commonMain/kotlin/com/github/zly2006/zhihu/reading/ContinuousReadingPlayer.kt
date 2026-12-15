@@ -64,6 +64,7 @@ internal class ContinuousReadingPlayer(
     private var engineState = EngineState.New
     private var intent = PlaybackIntent.Pause
     private val closed get() = engineState == EngineState.Closed
+    private val isCurrent get() = !closed && resolver.owner.isCurrent
     private val ready get() = engineState == EngineState.Ready
     private val playWhenReady get() = intent == PlaybackIntent.Play
     private var retainedUtterance = false
@@ -76,7 +77,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun start(request: ReadingStartRequest) {
-        if (closed || !resolver.owner.isCurrent || request.queue.isEmpty()) return
+        if (!isCurrent || request.queue.isEmpty()) return
         invalidateSpeech()
         intent = PlaybackIntent.Play
         engineRecoveryAttempts = 0
@@ -109,7 +110,7 @@ internal class ContinuousReadingPlayer(
     }
 
     fun play() {
-        if (closed || !resolver.owner.isCurrent || index !in queue.indices || (playWhenReady && state.value.isActivelyPlaying)) return
+        if (!isCurrent || index !in queue.indices || (playWhenReady && state.value.isActivelyPlaying)) return
         if (engineState == EngineState.Failed) {
             engineRecoveryAttempts = 0
             synthesisRecoveryAttempts = 0
@@ -146,7 +147,7 @@ internal class ContinuousReadingPlayer(
     }
 
     fun pause(releaseAudio: Boolean = true, resumeAutomatically: Boolean = false) {
-        if (closed || queue.isEmpty()) return
+        if (!isCurrent || queue.isEmpty()) return
         generation++
         intent = if (resumeAutomatically) PlaybackIntent.ResumeAfterInterruption else PlaybackIntent.Pause
         loading?.cancel()
@@ -170,7 +171,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun playAt(index: Int) {
-        if (closed || !resolver.owner.isCurrent || index !in queue.indices) return
+        if (!isCurrent || index !in queue.indices) return
         invalidateSpeech()
         this.index = index
         chunks = emptyList()
@@ -190,7 +191,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun setPlaybackSpeed(speed: Float) {
-        if (closed) return
+        if (!isCurrent) return
         val normalized = normalizeReadingPlaybackSpeed(speed)
         if (normalized == this.speed) return
         this.speed = normalized
@@ -229,7 +230,7 @@ internal class ContinuousReadingPlayer(
         loading = scope.launch {
             try {
                 val (resolvedItem, content) = withContext(Dispatchers.Default) { resolver.resolve(item, preferences) }
-                if (closed || !resolver.owner.isCurrent || loadGeneration != generation) return@launch
+                if (!isCurrent || loadGeneration != generation) return@launch
                 queue = queue.toMutableList().also { it[index] = resolvedItem.withoutBody() }
                 if (languageTag != AppLocale.languageTag) {
                     restartEngine()
@@ -248,7 +249,7 @@ internal class ContinuousReadingPlayer(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if (!closed && resolver.owner.isCurrent && loadGeneration == generation && playWhenReady) skipFailedItem(failure)
+                if (isCurrent && loadGeneration == generation && playWhenReady) skipFailedItem(failure)
             }
         }
     }
@@ -264,7 +265,7 @@ internal class ContinuousReadingPlayer(
     }
 
     private fun speakCurrent() {
-        if (closed || !resolver.owner.isCurrent || !playWhenReady) return
+        if (!isCurrent || !playWhenReady) return
         if (chunkIndex !in chunks.indices || index !in queue.indices) {
             finishItem()
             return
@@ -279,7 +280,7 @@ internal class ContinuousReadingPlayer(
     }
 
     private fun finishItem() {
-        if (closed || !playWhenReady) return
+        if (!isCurrent || !playWhenReady) return
         if (index < queue.lastIndex) {
             index++
             engineRecoveryAttempts = 0
@@ -291,7 +292,7 @@ internal class ContinuousReadingPlayer(
     }
 
     private fun skipFailedItem(failure: Exception) {
-        if (closed || !playWhenReady) return
+        if (!isCurrent || !playWhenReady) return
         AppLog.e("ReadingPlayer", "Failed to read ${queue.getOrNull(index)?.key}", failure)
         showMessage(ReadingStrings.skippedItem(failure.message ?: WidgetsStrings.unknownError))
         if (index < queue.lastIndex) {
@@ -351,7 +352,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun onReady() {
-        if (closed || !resolver.owner.isCurrent) return
+        if (!isCurrent) return
         engineState = EngineState.Ready
         // 初始化期间可能切换队列或调整倍速，首句也应使用最新选择。
         if (queue.isNotEmpty() && speed != initializingSpeed) engine.setSpeed(speed)
@@ -379,7 +380,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun onInitializationFailed(message: String) {
-        if (closed) return
+        if (!isCurrent) return
         engineState = EngineState.Failed
         if (playWhenReady) intent = PlaybackIntent.Pause
         status = if (queue.isEmpty()) ReadingPlaybackStatus.Idle else ReadingPlaybackStatus.Error
@@ -389,16 +390,14 @@ internal class ContinuousReadingPlayer(
         publish()
     }
 
-    private fun isCurrent(id: String): Boolean = !closed && playWhenReady && activeUtterance == id
-
     override fun onStarted(id: String) {
-        if (!isCurrent(id)) return
+        if (!isCurrent || !playWhenReady || activeUtterance != id) return
         status = ReadingPlaybackStatus.Playing
         publish()
     }
 
     override fun onFinished(id: String) {
-        if (closed || activeUtterance != id) return
+        if (!isCurrent || activeUtterance != id) return
         activeUtterance = null
         retainedUtterance = false
         engineRecoveryAttempts = 0
@@ -413,7 +412,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun onFailed(id: String, failure: ReadingSpeechFailure) {
-        if (closed || activeUtterance != id) return
+        if (!isCurrent || activeUtterance != id) return
         activeUtterance = null
         retainedUtterance = false
         if (!playWhenReady) {
@@ -454,6 +453,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun onInterrupted(resumeAutomatically: Boolean) {
+        if (!isCurrent) return
         val shouldResume = resumeAutomatically && intent != PlaybackIntent.Pause
         if (!resumeAutomatically) {
             // 系统对象失效或路由变化后不能继续旧 utterance，保留分块供用户重新开始。
@@ -465,7 +465,7 @@ internal class ContinuousReadingPlayer(
     }
 
     override fun onInterruptionEnded() {
-        if (intent == PlaybackIntent.ResumeAfterInterruption && !closed) {
+        if (intent == PlaybackIntent.ResumeAfterInterruption && isCurrent) {
             intent = PlaybackIntent.Pause
             play()
         }
@@ -482,7 +482,8 @@ internal class ContinuousReadingPlayer(
     }
 
     fun publish() {
-        if (closed) return
+        // 切号后仍允许 stop 清空播放器和系统媒体状态，不能再发布旧队列。
+        if (closed || (queue.isNotEmpty() && !resolver.owner.isCurrent)) return
         val next = ReadingPlayerState(
             status = status,
             queue = queue.map(ReadingQueueItem::withoutBody),
