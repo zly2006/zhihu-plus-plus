@@ -50,13 +50,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.data.CommentSortOrder
 import com.github.zly2006.zhihu.i18n.CommentsStrings
 import com.github.zly2006.zhihu.navigation.SegmentCommentHolder
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.AppSkinTokens
+import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppDimens
@@ -281,7 +281,7 @@ internal fun CommentScreenRow(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 40.dp, top = 8.dp),
+                    .padding(start = CommentContentStart, top = AppDimens.Space8),
             ) {
                 if (commentItem.item.childComments.isNotEmpty()) {
                     commentItem.item.childComments.forEach { childComment ->
@@ -305,7 +305,7 @@ internal fun CommentScreenRow(
                     AppIcon(
                         Icons.AutoMirrored.Outlined.Comment,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(AppDimens.IconSizeSmall),
                         tint = actionChipIconColor,
                     )
                     Text(
@@ -313,8 +313,8 @@ internal fun CommentScreenRow(
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(vertical = 1.dp, horizontal = 4.dp),
+                        style = LocalAppSkinTokens.current.footnote2,
+                        modifier = Modifier.padding(vertical = 1.dp, horizontal = AppDimens.Space4),
                     )
                 }
             }
