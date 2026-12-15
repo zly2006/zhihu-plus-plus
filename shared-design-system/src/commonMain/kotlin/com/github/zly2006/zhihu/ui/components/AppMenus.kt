@@ -155,6 +155,7 @@ data class AppSelectionOption(
     val summary: String? = null,
 )
 
+/** 选中时由 [onSelect] 收起菜单并应用选项，点外部或返回时才调用 [onDismissRequest]。 */
 @Composable
 fun AppSelectionDropdownMenu(
     expanded: Boolean,
