@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.ui.components
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -72,33 +73,41 @@ private class AndroidVoiceCommentPlayer(
             if (url.startsWith("/") || url.startsWith("file:")) {
                 player.setDataSource(url.removePrefix("file:"))
             } else {
-                player.setDataSource(context, android.net.Uri.parse(url))
+                player.setDataSource(context, Uri.parse(url))
             }
-            player.setOnPreparedListener {
-                it.start()
-                playingUrl = url
+            player.setOnPreparedListener { prepared ->
+                if (mediaPlayer !== prepared) return@setOnPreparedListener
+                try {
+                    prepared.start()
+                } catch (_: IllegalStateException) {
+                    playbackFailed()
+                }
             }
-            player.setOnCompletionListener { stop() }
-            player.setOnErrorListener { _, _, _ ->
-                stop()
-                userMessages.showShortMessage(CommentsStrings.voicePlaybackFailed)
+            player.setOnCompletionListener { if (mediaPlayer === it) stop() }
+            player.setOnErrorListener { failed, _, _ ->
+                if (mediaPlayer === failed) playbackFailed()
                 true
             }
+            // 缓冲时再次点击同一条语音也应取消播放。
+            playingUrl = url
             player.prepareAsync()
         } catch (_: Exception) {
-            stop()
-            userMessages.showShortMessage(CommentsStrings.voicePlaybackFailed)
+            playbackFailed()
         }
     }
 
+    private fun playbackFailed() {
+        stop()
+        userMessages.showShortMessage(CommentsStrings.voicePlaybackFailed)
+    }
+
     override fun stop() {
-        mediaPlayer?.let { player ->
-            player.setOnPreparedListener(null)
-            player.setOnCompletionListener(null)
-            player.setOnErrorListener(null)
-            player.release()
-        }
+        val player = mediaPlayer ?: return
         mediaPlayer = null
         playingUrl = null
+        player.setOnPreparedListener(null)
+        player.setOnCompletionListener(null)
+        player.setOnErrorListener(null)
+        player.release()
     }
 }
