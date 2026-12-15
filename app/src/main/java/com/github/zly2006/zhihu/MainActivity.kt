@@ -442,7 +442,7 @@ class MainActivity : ComponentActivity() {
             // 系统限制后台或跨配置文件读取时，跳过这次被动识别。
             return
         }
-        if (text == AndroidArticleNavigationHandoff.ownClipboardText) return
+        if (AndroidArticleNavigationHandoff.isOwnClipboardText(text)) return
         val destination = clipboardUrl.findAll(text).firstNotNullOfOrNull { resolveContent(it.value) } ?: return
         if (destination == AndroidArticleNavigationHandoff.clipboardDestination) return
         AndroidArticleNavigationHandoff.markClipboardDestination(destination)

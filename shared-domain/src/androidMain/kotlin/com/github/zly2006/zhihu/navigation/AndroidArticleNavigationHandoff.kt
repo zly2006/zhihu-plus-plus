@@ -17,6 +17,8 @@
 
 package com.github.zly2006.zhihu.navigation
 
+import java.security.MessageDigest
+
 object AndroidArticleNavigationHandoff {
     var clipboardDestination: NavDestination? = null
         private set
@@ -25,11 +27,23 @@ object AndroidArticleNavigationHandoff {
         clipboardDestination = destination
     }
 
-    /** 应用自己复制或交给系统分享的文本；在分享面板里复制后原样回到剪贴板，不能再当作外部链接打开。 */
-    var ownClipboardText: String? = null
-        private set
+    // 分享面板也能把原文复制回来。只保留比对所需的摘要，避免在进程里长期持有私信、文章或诊断正文。
+    private var ownClipboard: ClipboardFingerprint? = null
 
     fun markOwnClipboardText(text: String) {
-        ownClipboardText = text
+        ownClipboard = ClipboardFingerprint(text)
+    }
+
+    fun isOwnClipboardText(text: String): Boolean = ownClipboard?.matches(text) == true
+
+    private class ClipboardFingerprint(
+        text: String,
+    ) {
+        private val length = text.length
+        private val hash = digest(text)
+
+        fun matches(text: String): Boolean = text.length == length && hash.contentEquals(digest(text))
+
+        private fun digest(text: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray())
     }
 }
