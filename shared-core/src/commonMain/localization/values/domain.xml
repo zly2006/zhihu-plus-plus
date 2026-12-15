@@ -310,5 +310,4 @@ Time for a break.</string>
     <string name="video_label">Video</string>
     <string name="vote_failed">Could not upvote: %1$s</string>
     <string name="voters_empty_response">No voter information was returned.</string>
-    <string name="voters_failed">Could not load the list of voters.</string>
 </resources>

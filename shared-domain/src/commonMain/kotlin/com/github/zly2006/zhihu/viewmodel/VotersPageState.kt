@@ -44,8 +44,8 @@ class VotersPageState(
     var firstPage by mutableStateOf(true)
         private set
     val refreshing: Boolean get() = loading && firstPage && authors.isNotEmpty()
-    private var failure by mutableStateOf<Exception?>(null)
-    val error: String? get() = failure?.let { it.message?.takeIf(String::isNotBlank) ?: DomainStrings.votersFailed }
+    private var failure by mutableStateOf<(() -> String)?>(null)
+    val error: String? get() = failure?.invoke()
 
     fun load(
         environment: ZhihuApiEnvironment,
@@ -72,7 +72,7 @@ class VotersPageState(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (owner.isCurrent && owner === environment.accountClient) failure = e
+                if (owner.isCurrent && owner === environment.accountClient) failure = zhihuFetchFailureText(e)
             } finally {
                 loading = false
             }

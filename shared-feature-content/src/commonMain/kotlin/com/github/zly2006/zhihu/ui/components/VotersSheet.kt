@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +99,7 @@ fun VotersSheet(
         val isLoading = state.loading
         val isRefreshing = state.refreshing
         val errorMessage = state.error
+        val refreshError = errorMessage?.takeIf { state.firstPage && voters.isNotEmpty() }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -125,10 +126,21 @@ fun VotersSheet(
                     contentPadding = listPadding,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = voters,
-                        key = { it.id },
-                    ) { voter ->
+                        key = { _, voter -> voter.id },
+                    ) { index, voter ->
+                        if (index == 0 && refreshError != null) {
+                            AppMetadataLoadState(
+                                isLoading = false,
+                                errorMessage = refreshError,
+                                hasContent = true,
+                                onRetry = { onLoad(true) },
+                                loadingTag = "voters_refresh_loading",
+                                errorTag = "voters_refresh_failed",
+                                retryTag = "voters_refresh_retry",
+                            )
+                        }
                         VoterRow(
                             voter = voter,
                             onClick = {
@@ -142,6 +154,7 @@ fun VotersSheet(
                             },
                         )
                     }
+                    if (refreshError != null) return@LazyColumn
                     if (errorMessage != null) {
                         item("error") {
                             Column(

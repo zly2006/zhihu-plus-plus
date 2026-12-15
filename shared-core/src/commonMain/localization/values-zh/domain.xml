@@ -305,5 +305,4 @@
     <string name="video_label">视频</string>
     <string name="vote_failed">点赞失败: %1$s</string>
     <string name="voters_empty_response">赞同者信息为空</string>
-    <string name="voters_failed">加载赞同者失败</string>
 </resources>
