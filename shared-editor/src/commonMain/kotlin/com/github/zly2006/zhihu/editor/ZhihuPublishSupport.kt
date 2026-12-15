@@ -20,6 +20,9 @@ package com.github.zly2006.zhihu.editor
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.i18n.CoreStrings
+import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpMethod
@@ -36,8 +39,15 @@ internal suspend fun HttpResponse.publishedContentId(): Long {
         ?: error(ContentStrings.publishResultMissing)
     val response = ZhihuJson.decodeJson<DataHolder.ContentPublishResponse>(json)
     if (response.message != "success") {
-        if (response.code == 103003) error(response.message ?: ContentStrings.alreadyAnswered)
-        error(ContentStrings.publishErrorResponse(response.message ?: "unknown", response))
+        // 发布结果可能回显正文，错误弹窗只接收可公开的错误码和本地提示。
+        val code = response.code
+        throw DisplayFailure {
+            when (code) {
+                103003 -> ContentStrings.alreadyAnswered
+                null -> DomainStrings.invalidResponse
+                else -> CoreStrings.httpErrorCode(code)
+            }
+        }
     }
     val resultText = response.data?.result ?: error(ContentStrings.publishResultMissing)
     val result = runCatching {

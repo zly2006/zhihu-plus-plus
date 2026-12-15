@@ -337,7 +337,7 @@
     <string name="article_create_uncertain_keep_paused">保留暂停</string>
     <string name="checking_existing_answer">正在检测已有回答...</string>
     <string name="operation_failed">操作失败</string>
-    <string name="headers_credentials_hidden">\n请求头已省略；认证字段已隐藏。</string>
+    <string name="headers_credentials_hidden">\n已省略请求头和响应正文，已隐藏网址参数值。</string>
     <string name="local_draft_unreadable">此本机草稿无法读取，原草稿不会被覆盖。</string>
     <string name="pin_empty">想法内容为空</string>
     <string name="image_added">图片已添加</string>
@@ -459,7 +459,6 @@
     <string name="topic_content_decode_error">话题内容解码失败：服务端返回 %1$s 项，但没有可显示内容</string>
     <string name="topic_views">%1$s 浏览</string>
     <string name="topic_discussions">%1$s 讨论</string>
-    <string name="publish_error_response">发布失败: %1$s\n%2$s</string>
     <plurals name="image_limit">
         <item quantity="other">图片最多添加 %1$d 张</item>
     </plurals>
@@ -486,7 +485,6 @@
     <string name="http_status">HTTP 状态: %1$s %2$s</string>
     <string name="request_method">请求方法: %1$s</string>
     <string name="request_url">请求地址: %1$s</string>
-    <string name="response_body">响应体:\n%1$s</string>
     <string name="redacted">[已隐藏]</string>
     <string name="headers_omitted">[请求头已省略]</string>
     <plurals name="article_upvotes">

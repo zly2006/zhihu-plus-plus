@@ -337,7 +337,7 @@
     <string name="article_create_uncertain_keep_paused">Keep paused</string>
     <string name="checking_existing_answer">Checking for an existing answer…</string>
     <string name="operation_failed">Operation failed</string>
-    <string name="headers_credentials_hidden">\nRequest headers omitted; credentials hidden.</string>
+    <string name="headers_credentials_hidden">\nRequest headers and response bodies omitted. Address parameters hidden.</string>
     <string name="local_draft_unreadable">This local draft cannot be read. The original draft will not be overwritten.</string>
     <string name="pin_empty">Post content is empty</string>
     <string name="image_added">Image added</string>
@@ -478,7 +478,6 @@
     <string name="topic_content_decode_error">Could not decode topic content: the server returned %1$s items, but none can be displayed</string>
     <string name="topic_views">Views: %1$s</string>
     <string name="topic_discussions">Discussions: %1$s</string>
-    <string name="publish_error_response">Could not publish: %1$s\n%2$s</string>
     <plurals name="image_limit">
         <item quantity="one">You can add up to %1$d image</item>
         <item quantity="other">You can add up to %1$d images</item>
@@ -506,7 +505,6 @@
     <string name="http_status">HTTP status: %1$s %2$s</string>
     <string name="request_method">Request method: %1$s</string>
     <string name="request_url">Request URL: %1$s</string>
-    <string name="response_body">Response body:\n%1$s</string>
     <string name="redacted">[redacted]</string>
     <string name="headers_omitted">[request headers omitted]</string>
     <plurals name="article_upvotes">
