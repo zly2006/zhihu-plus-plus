@@ -32,7 +32,7 @@ import com.github.zly2006.zhihu.i18n.NotificationsStrings
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.ZhihuMessageBodyEncryptor
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import com.github.zly2006.zhihu.util.signZhihuMobileRequest
 import com.github.zly2006.zhihu.viewmodel.MobileHomeFeedEnvironment
 import com.github.zly2006.zhihu.viewmodel.NotificationPaginationViewModel
@@ -40,7 +40,6 @@ import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.confirmedSend
 import com.github.zly2006.zhihu.viewmodel.sendFailureText
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.header
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -49,13 +48,11 @@ import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.formUrlEncode
-import io.ktor.http.isSuccess
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlin.coroutines.cancellation.CancellationException
@@ -165,18 +162,19 @@ class PrivateMessageViewModel(
                 null
             }
             val cookies = environment.authenticatedCookies()
-            val response = requestForAccount(environment, client, url, if (form == null) HttpMethod.Delete else HttpMethod.Post) {
+            val method = if (form == null) HttpMethod.Delete else HttpMethod.Post
+            val response = requestForAccount(environment, client, url, method) {
                 signZhihuMobileRequest(url, cookies, body = form.orEmpty())
                 headers["X-Zse-93"] = "101_1_1.0"
                 if (form != null) {
                     contentType(ContentType.Application.FormUrlEncoded)
                     setBody(form)
                 }
-            }.raiseForStatus().also { check(it.status.isSuccess()) }.body<JsonObject>()
+            }.confirmedZhihuJson(url, method) { failure } ?: throw DisplayFailure { failure }
             val result = ZhihuJson.decodeJson<ZhihuPrivateMessageDeleteResponse>(response)
             currentCoroutineContext().ensureActive()
             if (!isCurrentAccount(environment, client)) return@performMessageMutation
-            check(result.isDeleted && (response["error"] == null || response["error"] == JsonNull))
+            check(result.isDeleted)
             deletedMessageIds += ids
             withdrawnMessages.keys.removeAll(ids)
             mutableData.removeAll { it.id in ids }
@@ -201,11 +199,12 @@ class PrivateMessageViewModel(
                 signZhihuMobileRequest(url, cookies, body = form)
                 headers["X-Zse-93"] = "101_1_1.0"
                 setBody(form)
-            }.raiseForStatus().also { check(it.status.isSuccess()) }.body<JsonObject>()
+            }.confirmedZhihuJson(url, HttpMethod.Post, NotificationsStrings::privateWithdrawFailed)
+                ?: throw DisplayFailure { NotificationsStrings.privateWithdrawFailed }
             val result = ZhihuJson.decodeJson<ZhihuPrivateMessageWithdrawResponse>(response)
             currentCoroutineContext().ensureActive()
             if (!isCurrentAccount(environment, client)) return@performMessageMutation
-            check(result.success == true && (response["error"] == null || response["error"] == JsonNull))
+            check(result.success == true)
             withdrawnMessages[message.id] = result.content ?: NotificationsStrings.privateWithdrawn
             allData.indices.forEach { index ->
                 val current = allData[index]
@@ -265,6 +264,18 @@ class PrivateMessageViewModel(
         }
     }
 
+    private suspend fun loadMessagePage(
+        environment: MobileHomeFeedEnvironment,
+        client: HttpClient,
+        url: String,
+    ): JsonObject {
+        val endpoint = url.replace("http://", "https://")
+        val page = requestForAccount(environment, client, endpoint)
+            .confirmedZhihuJson(endpoint, HttpMethod.Get, DomainStrings::networkFailed)
+        if (page?.get("data") !is JsonArray) throw DisplayFailure { DomainStrings.invalidResponse }
+        return page
+    }
+
     /** 轮询保留历史分页，失败不打断当前会话。 */
     suspend fun refreshLatest(environment: MobileHomeFeedEnvironment) {
         val client = useAccount(environment)
@@ -280,8 +291,7 @@ class PrivateMessageViewModel(
             var firstPagePaging: ZhihuPaging? = null
 
             while (true) {
-                val json = requestForAccount(environment, client, pageUrl.replace("http://", "https://"))
-                    .body<JsonObject>()
+                val json = loadMessagePage(environment, client, pageUrl)
                 currentCoroutineContext().ensureActive()
                 if (generation != refreshGeneration || !isCurrentAccount(environment, client)) return
                 val page = ZhihuJson.decodeJson<ZhihuPrivateMessagePage>(json)
@@ -346,7 +356,11 @@ class PrivateMessageViewModel(
                     async {
                         // 辅助资料失败交回 await 处理，不能取消同级的消息请求。
                         try {
-                            Result.success(requestForAccount(environment, client, "$MOBILE_PRIVATE_MESSAGE_USER_URL/$peerId").body<JsonObject>())
+                            val url = "$MOBILE_PRIVATE_MESSAGE_USER_URL/$peerId"
+                            val peerInfo = requestForAccount(environment, client, url)
+                                .confirmedZhihuJson(url, HttpMethod.Get, DomainStrings::networkFailed)
+                                ?: throw DisplayFailure { DomainStrings.invalidResponse }
+                            Result.success(peerInfo)
                         } catch (error: Exception) {
                             if (error is CancellationException) throw error
                             Result.failure(error)
@@ -356,15 +370,14 @@ class PrivateMessageViewModel(
                     null
                 }
                 val pageRequest = async {
-                    requestForAccount(environment, client, (lastPaging?.next ?: initialUrl).replace("http://", "https://"))
-                        .body<JsonObject>()
+                    loadMessagePage(environment, client, resolvePageUrl())
                 }
 
                 val json = pageRequest.await()
                 currentCoroutineContext().ensureActive()
                 if (generation != pagingGeneration || !isCurrentAccount(environment, client)) return@coroutineScope
                 val page = ZhihuJson.decodeJson<ZhihuPrivateMessagePage>(json)
-                val rawData = json["data"]?.jsonArray ?: JsonArray(emptyList())
+                val rawData = json.getValue("data").jsonArray
                 if (refreshingFirstPage) {
                     val refreshData = page.data.toMutableList()
                     val visitedUrls = mutableSetOf(initialUrl)
@@ -376,7 +389,7 @@ class PrivateMessageViewModel(
                     ) {
                         val nextUrl = refreshPage.paging.next
                         if (nextUrl.isBlank() || !visitedUrls.add(nextUrl)) throw DisplayFailure { DomainStrings.messageMissingPage }
-                        val nextJson = requestForAccount(environment, client, nextUrl.replace("http://", "https://")).body<JsonObject>()
+                        val nextJson = loadMessagePage(environment, client, nextUrl)
                         currentCoroutineContext().ensureActive()
                         if (generation != pagingGeneration || !isCurrentAccount(environment, client)) return@coroutineScope
                         refreshPage = ZhihuJson.decodeJson<ZhihuPrivateMessagePage>(nextJson)
