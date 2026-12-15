@@ -87,9 +87,11 @@ internal fun PinContent(
     pollVotingOptionId: String?,
     pollErrorMessage: String?,
     loadError: String?,
-    operationError: String?,
+    likeFailure: PinLikeFailure?,
+    isRefreshing: Boolean,
+    refreshEnabled: Boolean,
     onRetry: () -> Unit,
-    onRetryLike: () -> Unit,
+    onRetryLike: (Boolean) -> Unit,
     onSocialCreditClick: () -> Unit,
     onPollVote: (pollId: String, optionId: String) -> Unit,
 ) {
@@ -108,7 +110,7 @@ internal fun PinContent(
             .padding(contentPadding)
             .padding(top = AppDimens.Space4, bottom = AppDimens.Space24),
     ) {
-        if (loadError != null || operationError != null) {
+        if (loadError != null || likeFailure != null) {
             Column(gutter, verticalArrangement = Arrangement.spacedBy(AppDimens.Space4)) {
                 if (loadError != null) {
                     Text(
@@ -117,16 +119,25 @@ internal fun PinContent(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag(PIN_SCREEN_ERROR_TAG),
                     )
-                    AppTextButton(text = ContentStrings.retry, onClick = onRetry, modifier = Modifier.testTag(PIN_SCREEN_RETRY_TAG))
+                    AppTextButton(
+                        text = ContentStrings.retry,
+                        onClick = onRetry,
+                        enabled = refreshEnabled,
+                        modifier = Modifier.testTag(PIN_SCREEN_RETRY_TAG),
+                    )
                 }
-                if (operationError != null) {
+                if (likeFailure != null) {
                     Text(
-                        text = ContentStrings.operationError(operationError),
+                        text = ContentStrings.operationError(likeFailure.message()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag(PIN_SCREEN_OPERATION_ERROR_TAG),
                     )
-                    AppTextButton(text = ContentStrings.retryLike, onClick = onRetryLike)
+                    AppTextButton(
+                        text = if (likeFailure.targetLiked) ContentStrings.retryLike else ContentStrings.retryUnlike,
+                        onClick = { onRetryLike(likeFailure.targetLiked) },
+                        enabled = !isRefreshing,
+                    )
                 }
             }
         }
@@ -198,6 +209,7 @@ internal fun PinContent(
                 Spacer(Modifier.height(AppDimens.Space16))
                 PinPollCard(
                     poll = votingPoll,
+                    enabled = !isRefreshing,
                     votingOptionId = pollVotingOptionId,
                     errorMessage = pollErrorMessage,
                     onPollVote = onPollVote,

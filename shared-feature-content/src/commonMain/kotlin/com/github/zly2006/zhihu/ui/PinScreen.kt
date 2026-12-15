@@ -71,9 +71,6 @@ import com.github.zly2006.zhihu.ui.components.rememberShareActionExecutor
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
-import com.github.zly2006.zhihu.viewmodel.setPinLiked
-import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 const val PIN_SCREEN_BACK_BUTTON_TAG = "pin_screen_back_button"
@@ -135,10 +132,8 @@ fun PinScreen(
     val isLoading by screenData.isLoading
     val errorMessage = screenData.loadError
     val pinContent by screenData.content
-    var isLiked by screenData.isLiked
-    var likeCount by screenData.likeCount
-    var likeChanging by remember(screenData, pin.id) { mutableStateOf(false) }
-    var operationErrorText by remember(screenData, pin.id) { mutableStateOf<(() -> String)?>(null) }
+    val isLiked = screenData.isLiked.value
+    val likeCount by screenData.likeCount
 
     AccountLaunchedEffect(pin.id, screenData, client) {
         if (screenData.contentClient !== client) {
@@ -180,26 +175,11 @@ fun PinScreen(
         showFabInViewport = true,
     )
 
-    val toggleLike: () -> Unit = {
-        if (!likeChanging) {
-            likeChanging = true
-            operationErrorText = null
-            coroutineScope.launch {
-                try {
-                    val wasLiked = isLiked
-                    val count = paginationEnvironment.setPinLiked(pin, liked = !wasLiked)
-                    isLiked = !wasLiked
-                    likeCount = count
-                        ?: (likeCount + if (wasLiked) -1 else 1).coerceAtLeast(0)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    operationErrorText = zhihuFetchFailureText(error)
-                } finally {
-                    likeChanging = false
-                }
-            }
-        }
+    val setLiked: (Boolean) -> Unit = { liked ->
+        coroutineScope.launch { screenData.setLiked(paginationEnvironment, liked) }
+    }
+    val reload: () -> Unit = {
+        coroutineScope.launch { screenData.load(paginationEnvironment) }
     }
 
     AccountLaunchedEffect(screenData, showVoters) {
@@ -256,8 +236,9 @@ fun PinScreen(
                     isLiked = isLiked,
                     likeCount = likeCount,
                     commentCount = pinContent?.commentCount ?: 0,
-                    onLikeClick = toggleLike,
-                    likeChanging = likeChanging,
+                    onLikeClick = { setLiked(!isLiked) },
+                    likeChanging = screenData.likeChanging,
+                    isRefreshing = isLoading,
                     onCommentClick = { showComments = true },
                 )
             }
@@ -273,7 +254,7 @@ fun PinScreen(
                 PinScreenErrorContent(
                     errorMessage = errorMessage,
                     scrollState = rememberScrollState(),
-                    onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment) } },
+                    onRetry = reload,
                 )
             },
         ) {
@@ -283,11 +264,8 @@ fun PinScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = innerPadding,
                 scrollState = scrollState,
-                onRefresh = {
-                    if (!isLoading && !likeChanging && screenData.pollVotingOptionId == null) {
-                        coroutineScope.launch { screenData.load(paginationEnvironment) }
-                    }
-                },
+                refreshEnabled = screenData.refreshEnabled,
+                onRefresh = reload,
             ) { contentPadding ->
                 val searchState = markdownSearch.takeIf { searchSupported && contentSearch.visible }
                 val fallback = LocalBringIntoViewSpec.current
@@ -324,9 +302,11 @@ fun PinScreen(
                         pollVotingOptionId = screenData.pollVotingOptionId,
                         pollErrorMessage = screenData.pollError,
                         loadError = errorMessage,
-                        operationError = operationErrorText?.invoke(),
-                        onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment) } },
-                        onRetryLike = toggleLike,
+                        likeFailure = screenData.likeFailure,
+                        isRefreshing = isLoading,
+                        refreshEnabled = screenData.refreshEnabled,
+                        onRetry = reload,
+                        onRetryLike = setLiked,
                         onSocialCreditClick = { showVoters = true },
                         onPollVote = { pollId, optionId ->
                             coroutineScope.launch {

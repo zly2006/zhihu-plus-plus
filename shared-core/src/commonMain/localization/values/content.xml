@@ -179,6 +179,7 @@
     <string name="release_to_switch_answer">Release to switch</string>
     <string name="swipe_further">Keep swiping to view</string>
     <string name="retry_like">Retry like</string>
+    <string name="retry_unlike">Retry unlike</string>
     <string name="no_visible_body">No content to display</string>
     <string name="pin_no_body_help">View the author's profile or comments, or pull down to refresh.</string>
     <string name="related_content">Related content</string>

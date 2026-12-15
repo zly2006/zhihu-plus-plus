@@ -51,6 +51,7 @@ import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
 @Composable
 internal fun PinPollCard(
     poll: DataHolder.Pin.Poll,
+    enabled: Boolean,
     votingOptionId: String?,
     errorMessage: String?,
     onPollVote: (pollId: String, optionId: String) -> Unit,
@@ -89,7 +90,7 @@ internal fun PinPollCard(
                 } else {
                     AppOutlinedButton(
                         onClick = { onPollVote(poll.id, option.id) },
-                        enabled = votingOptionId == null,
+                        enabled = enabled && votingOptionId == null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag(pinScreenPollOptionTag(option.id)),

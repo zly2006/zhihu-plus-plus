@@ -179,6 +179,7 @@
     <string name="release_to_switch_answer">松开切换</string>
     <string name="swipe_further">继续滑动查看</string>
     <string name="retry_like">重试点赞</string>
+    <string name="retry_unlike">重试取消点赞</string>
     <string name="no_visible_body">暂无可显示的正文</string>
     <string name="pin_no_body_help">可以查看作者主页或评论，也可以下拉刷新</string>
     <string name="related_content">关联内容</string>

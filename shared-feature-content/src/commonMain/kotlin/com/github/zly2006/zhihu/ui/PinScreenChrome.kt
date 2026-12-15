@@ -167,6 +167,7 @@ internal fun PinActionBar(
     commentCount: Int,
     onLikeClick: () -> Unit,
     likeChanging: Boolean,
+    isRefreshing: Boolean,
     onCommentClick: () -> Unit,
 ) {
     ContentActionDock(
@@ -174,7 +175,7 @@ internal fun PinActionBar(
         reactionTag = PIN_SCREEN_LIKE_BUTTON_TAG,
         reactionCount = likeCount,
         reactionSelected = isLiked,
-        reactionEnabled = !likeChanging,
+        reactionEnabled = !isRefreshing && !likeChanging,
         reactionLabel = if (isLiked) ContentStrings.unlike else ContentStrings.like,
         reactionStateDescription = if (isLiked) ContentStrings.liked else ContentStrings.notLiked,
         onReaction = onLikeClick,
