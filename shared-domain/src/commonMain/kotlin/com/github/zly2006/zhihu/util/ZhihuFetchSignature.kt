@@ -102,12 +102,14 @@ object ZhihuFetchSignature {
 
     fun md5Hex(message: ByteArray): String {
         val bitLength = message.size.toLong() * 8
-        val paddedLength = (((message.size + 8) / 64) + 1) * 64
-        val padded = ByteArray(paddedLength)
-        message.copyInto(padded)
-        padded[message.size] = 0x80.toByte()
+        // 图片和语音可能很大，直接读取完整分组，仅复制需要填充的末尾一到两个分组。
+        val fullBlocks = message.size / 64
+        val remainder = message.size % 64
+        val tail = ByteArray(if (remainder < 56) 64 else 128)
+        message.copyInto(tail, startIndex = fullBlocks * 64)
+        tail[remainder] = 0x80.toByte()
         for (i in 0 until 8) {
-            padded[paddedLength - 8 + i] = (bitLength ushr (8 * i)).toByte()
+            tail[tail.size - 8 + i] = (bitLength ushr (8 * i)).toByte()
         }
 
         var a0 = 0x67452301
@@ -116,14 +118,16 @@ object ZhihuFetchSignature {
         var d0 = 0x10325476
 
         val words = IntArray(16)
-        var chunkOffset = 0
-        while (chunkOffset < padded.size) {
+        for (block in 0 until fullBlocks + tail.size / 64) {
+            val complete = block < fullBlocks
+            val bytes = if (complete) message else tail
+            val chunkOffset = (if (complete) block else block - fullBlocks) * 64
             for (i in 0 until 16) {
                 val offset = chunkOffset + i * 4
-                words[i] = (padded[offset].toInt() and 0xff) or
-                    ((padded[offset + 1].toInt() and 0xff) shl 8) or
-                    ((padded[offset + 2].toInt() and 0xff) shl 16) or
-                    ((padded[offset + 3].toInt() and 0xff) shl 24)
+                words[i] = (bytes[offset].toInt() and 0xff) or
+                    ((bytes[offset + 1].toInt() and 0xff) shl 8) or
+                    ((bytes[offset + 2].toInt() and 0xff) shl 16) or
+                    ((bytes[offset + 3].toInt() and 0xff) shl 24)
             }
 
             var a = a0
@@ -167,7 +171,6 @@ object ZhihuFetchSignature {
             b0 += b
             c0 += c
             d0 += d
-            chunkOffset += 64
         }
 
         return buildString(32) {
