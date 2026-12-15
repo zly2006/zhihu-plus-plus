@@ -18,7 +18,6 @@
 package com.github.zly2006.zhihu
 
 import android.content.res.Configuration
-import android.media.MediaPlayer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,15 +44,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.theme.ZhihuTheme
 import com.github.zly2006.zhihu.ui.components.AppOverlayHost
 import com.github.zly2006.zhihu.util.enableEdgeToEdgeCompat
 
 class VideoPlayerActivity : ComponentActivity() {
-    private var player: MediaPlayer? = null
-    private var videoId: Long = 0
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -62,13 +56,7 @@ class VideoPlayerActivity : ComponentActivity() {
             finish()
             return
         }
-        videoId = intent.getLongExtra("video_id", 0)
-        val settingsStore = androidSettingsStore(this)
-        val savedPosition = if (videoId != 0L) {
-            settingsStore.getLong("video_progress_$videoId", 0)
-        } else {
-            0
-        }
+        val videoId = intent.getLongExtra("video_id", 0)
 
         enableEdgeToEdgeCompat()
         setContent {
@@ -90,11 +78,10 @@ class VideoPlayerActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().background(Color.Black)) {
                         VideoPlayerView(
                             videoUrl = videoUrl,
-                            savedPosition = savedPosition,
+                            videoId = videoId,
                             isFastForwardingState = isFastForwardingState,
                             isLandscape = isLandscape,
                             onBack = { finish() },
-                            onPlayerReady = { p -> player = p },
                         )
 
                         AnimatedVisibility(
@@ -118,40 +105,8 @@ class VideoPlayerActivity : ComponentActivity() {
                             }
                         }
                     }
-
-                    DisposableEffect(Unit) { onDispose { saveCurrentProgress() } }
                 }
             }
-        }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        saveCurrentProgress()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        saveCurrentProgress()
-        player?.release()
-        player = null
-    }
-
-    private fun saveCurrentProgress() {
-        val p = player ?: return
-        if (videoId == 0L) return
-        try {
-            val pos = p.currentPosition.toLong()
-            val d = p.duration.toLong()
-            if (pos > 1000 && d > 0) {
-                val store = androidSettingsStore(this)
-                if (d - pos > 3000) {
-                    store.putLong("video_progress_$videoId", pos)
-                } else {
-                    store.remove("video_progress_$videoId")
-                }
-            }
-        } catch (_: IllegalStateException) {
         }
     }
 }

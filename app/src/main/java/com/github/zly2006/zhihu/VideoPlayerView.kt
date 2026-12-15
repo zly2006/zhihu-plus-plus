@@ -18,15 +18,11 @@
 package com.github.zly2006.zhihu
 
 import android.content.ContentValues
-import android.graphics.SurfaceTexture
 import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
-import android.media.PlaybackParams
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.view.Surface
 import android.view.TextureView
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
@@ -65,7 +61,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.HostStrings
 import com.github.zly2006.zhihu.ui.components.AppDialog
@@ -130,32 +126,26 @@ private fun formatTime(ms: Long): String {
     return "%d:%02d".format(total / 60, total % 60)
 }
 
-private enum class Playback { Preparing, Playing, Paused, Ended, Failed }
-
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun VideoPlayerView(
     videoUrl: String,
-    savedPosition: Long,
+    videoId: Long,
     isFastForwardingState: MutableState<Boolean>,
     isLandscape: Boolean,
     onBack: () -> Unit,
-    onPlayerReady: (MediaPlayer?) -> Unit,
 ) {
-    var playback by remember { mutableStateOf(Playback.Preparing) }
+    val ctx = LocalContext.current
+    val session = remember(videoUrl, videoId) { VideoPlayerSession(ctx.applicationContext, videoUrl, videoId) }
+    val playback = session.playback
     val isPlaying = playback == Playback.Playing
-    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    val duration = session.duration
     var controlsVisible by remember { mutableStateOf(false) }
     var videoHasFocus by remember { mutableStateOf(false) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var screenLocked by remember { mutableStateOf(false) }
     var lockHintVisible by remember { mutableStateOf(false) }
-    var currentPosition by remember { mutableLongStateOf(savedPosition) }
-    var duration by remember { mutableLongStateOf(0L) }
-    var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var dragSeekPreview by remember { mutableLongStateOf(0L) }
-    var videoAspectRatio by remember { mutableFloatStateOf(16f / 9f) }
-    val ctx = LocalContext.current
     val accessibilityManager = remember(ctx) {
         ctx.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
     }
@@ -170,84 +160,42 @@ internal fun VideoPlayerView(
         onDispose { accessibilityManager.removeTouchExplorationStateChangeListener(listener) }
     }
 
-    fun failPlayback(player: MediaPlayer) {
-        if (mediaPlayer !== player) return
-        mediaPlayer = null
-        onPlayerReady(null)
-        player.release()
-        playback = Playback.Failed
-        isFastForwardingState.value = false
-        screenLocked = false
-        speedMenuExpanded = false
-        lockHintVisible = false
-        playbackSpeed = 1f
-        dragSeekPreview = 0L
+    LifecycleStartEffect(session) {
+        session.start()
+        onStopOrDispose { session.stop() }
     }
-
+    LaunchedEffect(playback) {
+        if (!isPlaying) isFastForwardingState.value = false
+        if (playback == Playback.Failed) {
+            screenLocked = false
+            speedMenuExpanded = false
+            lockHintVisible = false
+            dragSeekPreview = 0L
+        }
+    }
     if (playback == Playback.Failed) {
         AppDialog(
             title = HostStrings.videoTitle,
             summary = HostStrings.videoFailed,
             confirmText = ContentStrings.retry,
             dismissText = HostStrings.menuBack,
-            onConfirm = { playback = Playback.Preparing },
+            onConfirm = session::retry,
             onDismissRequest = onBack,
         )
         return
     }
 
     fun togglePlayback(): Boolean {
-        if (playback == Playback.Preparing) return false
-        val p = mediaPlayer ?: return false
-        return try {
-            if (p.isPlaying) {
-                p.pause()
-            } else {
-                if (playback == Playback.Ended) p.seekTo(0)
-                p.start()
+        controlsVisible = true
+        return session.toggle()
+    }
+
+    LaunchedEffect(controlsVisible, isPlaying) {
+        if (controlsVisible && isPlaying) {
+            while (true) {
+                session.readPosition()
+                delay(200)
             }
-            playback = if (p.isPlaying) Playback.Playing else Playback.Paused
-            controlsVisible = true
-            true
-        } catch (_: IllegalStateException) {
-            false
-        }
-    }
-
-    fun safeSetSpeed(speed: Float) {
-        val p = mediaPlayer ?: return
-        try {
-            val wasPlaying = p.isPlaying
-            p.playbackParams = PlaybackParams().setSpeed(speed)
-            // 设置 playbackParams 会启动已暂停的播放器。
-            if (!wasPlaying && p.isPlaying) p.pause()
-            playback = if (p.isPlaying) Playback.Playing else Playback.Paused
-        } catch (_: Exception) {
-        }
-    }
-
-    fun safeSeekTo(posMs: Long) {
-        try {
-            val dur = duration.coerceAtLeast(0)
-            if (dur > 0) {
-                val target = posMs.coerceIn(0, dur)
-                mediaPlayer?.seekTo(target, MediaPlayer.SEEK_CLOSEST)
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    fun safeGetMediaTime(fallback: Long, value: MediaPlayer.() -> Int): Long = try {
-        mediaPlayer?.value()?.toLong()?.coerceAtLeast(0) ?: 0
-    } catch (_: Exception) {
-        fallback
-    }
-
-    LaunchedEffect(controlsVisible, playback) {
-        while (mediaPlayer != null && playback != Playback.Preparing && (controlsVisible || isPlaying)) {
-            currentPosition = safeGetMediaTime(currentPosition) { this.currentPosition }
-            duration = safeGetMediaTime(duration) { this.duration }
-            delay(200)
         }
     }
     LaunchedEffect(isPlaying, screenLocked, touchExplorationEnabled, videoHasFocus, speedMenuExpanded) {
@@ -274,69 +222,12 @@ internal fun VideoPlayerView(
             .onFocusChanged { videoHasFocus = it.hasFocus }
             .focusGroup(),
     ) {
-        Box(Modifier.align(Alignment.Center).aspectRatio(videoAspectRatio)) {
+        Box(Modifier.align(Alignment.Center).aspectRatio(session.aspectRatio)) {
             AndroidView(
-                factory = { viewCtx ->
-                    TextureView(viewCtx).apply {
-                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                            override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-                                val existing = mediaPlayer
-                                if (existing != null) {
-                                    val output = Surface(surface)
-                                    try {
-                                        existing.setSurface(output)
-                                    } finally {
-                                        output.release()
-                                    }
-                                    return
-                                }
-                                val player = MediaPlayer()
-                                mediaPlayer = player
-                                try {
-                                    player.setOnErrorListener { failed, _, _ ->
-                                        failPlayback(failed)
-                                        true
-                                    }
-                                    player.setDataSource(viewCtx, videoUrl.toUri())
-                                    val output = Surface(surface)
-                                    try {
-                                        player.setSurface(output)
-                                    } finally {
-                                        output.release()
-                                    }
-                                    player.setOnPreparedListener { ready ->
-                                        if (ready !== mediaPlayer) return@setOnPreparedListener
-                                        try {
-                                            if (currentPosition > 0) ready.seekTo(currentPosition.toInt())
-                                            ready.start()
-                                            playback = Playback.Playing
-                                        } catch (_: IllegalStateException) {
-                                            failPlayback(ready)
-                                        }
-                                    }
-                                    player.setOnVideoSizeChangedListener { _, w, h ->
-                                        if (w > 0 && h > 0) videoAspectRatio = w.toFloat() / h.toFloat()
-                                    }
-                                    player.setOnCompletionListener { completed ->
-                                        if (mediaPlayer === completed) playback = Playback.Ended
-                                    }
-                                    player.prepareAsync()
-                                    onPlayerReady(player)
-                                } catch (_: Exception) {
-                                    failPlayback(player)
-                                }
-                            }
-
-                            override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
-
-                            override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-                                mediaPlayer?.setSurface(null)
-                                return true
-                            }
-
-                            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
-                        }
-                    }
+                factory = { TextureView(it).apply { surfaceTextureListener = session } },
+                onRelease = {
+                    it.surfaceTextureListener = null
+                    session.detach()
                 },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -356,14 +247,14 @@ internal fun VideoPlayerView(
         LaunchedEffect(fingerDown) {
             if (!fingerDown) return@LaunchedEffect
             delay(viewCfg.longPressTimeoutMillis + 150L)
-            if (fingerDown && !screenLocked) {
-                safeSetSpeed(2f)
+            if (fingerDown && !screenLocked && session.playback == Playback.Playing) {
+                session.setPlaybackSpeed(2f, temporary = true)
                 isFastForwardingState.value = true
             }
         }
         LaunchedEffect(fingerDown, isFastForwardingState.value) {
             if (!fingerDown && isFastForwardingState.value) {
-                safeSetSpeed(playbackSpeed)
+                session.setPlaybackSpeed(session.speed)
                 isFastForwardingState.value = false
             }
         }
@@ -437,19 +328,7 @@ internal fun VideoPlayerView(
                                         lockHintVisible = true
                                     } else if (isDragging) {
                                         val ms = (totalDragX / screenW * 15 * 1000).toLong()
-                                        val mp = mediaPlayer
-                                        if (mp != null) {
-                                            try {
-                                                val dur = mp.duration.coerceAtLeast(0)
-                                                val pos = mp.currentPosition.coerceAtLeast(0)
-                                                if (dur > 0) {
-                                                    val target = (pos.toLong() + ms).coerceIn(0L, dur.toLong())
-                                                    mp.seekTo(target, MediaPlayer.SEEK_CLOSEST)
-                                                    currentPosition = mp.currentPosition.coerceAtLeast(0).toLong()
-                                                }
-                                            } catch (_: Exception) {
-                                            }
-                                        }
+                                        session.seekTo(session.readPosition() + ms)
                                         dragSeekPreview = 0
                                         controlsVisible = true
                                     } else {
@@ -472,6 +351,7 @@ internal fun VideoPlayerView(
                                         totalDragX = dx
                                         if (abs(dx) > viewConfiguration.touchSlop) {
                                             isDragging = true
+                                            session.readPosition()
                                             fingerDown = false
                                             ch.consume()
                                         }
@@ -499,13 +379,13 @@ internal fun VideoPlayerView(
         VideoPlayerControls(
             visible = controlsVisible,
             isPlaying = isPlaying,
-            timeText = { "${formatTime(currentPosition)} / ${formatTime(duration)}" },
-            playbackSpeed = playbackSpeed,
+            timeText = { "${formatTime(session.position)} / ${formatTime(duration)}" },
+            playbackSpeed = session.speed,
             speedMenuExpanded = speedMenuExpanded,
             onTogglePlayback = { togglePlayback() },
             onScreenshot = {
                 val url = videoUrl
-                val pos = currentPosition
+                val pos = session.readPosition()
                 Thread {
                     try {
                         val r = MediaMetadataRetriever()
@@ -549,23 +429,18 @@ internal fun VideoPlayerView(
             onShowSpeedMenu = { speedMenuExpanded = true },
             onDismissSpeedMenu = { speedMenuExpanded = false },
             onSpeedSelected = { sp ->
-                playbackSpeed = sp
-                safeSetSpeed(sp)
+                session.setPlaybackSpeed(sp)
                 speedMenuExpanded = false
             },
             progress = {
                 val progressState = rememberSliderState()
-                progressState.value = if (duration > 0) currentPosition.toFloat() / duration else 0f
+                progressState.value = if (duration > 0) session.position.toFloat() / duration else 0f
                 VideoPlayerProgress(
                     progressState = progressState,
-                    currentPosition = currentPosition,
+                    currentPosition = session.position,
                     duration = duration,
-                    timeText = "${formatTime(currentPosition)} / ${formatTime(duration)}",
-                    onValueChange = {
-                        val pos = (it * duration).toLong()
-                        safeSeekTo(pos)
-                        currentPosition = safeGetMediaTime(currentPosition) { this.currentPosition }
-                    },
+                    timeText = "${formatTime(session.position)} / ${formatTime(duration)}",
+                    onValueChange = { session.seekTo((it * duration).toLong()) },
                 )
             },
         )
@@ -584,7 +459,7 @@ internal fun VideoPlayerView(
             Surface(Modifier.align(Alignment.Center).padding(bottom = 80.dp), shape = RoundedCornerShape(8.dp), color = Color.Black.copy(alpha = 0.6f)) {
                 val delta = "${if (dragSeekPreview > 0) "+" else ""}${dragSeekPreview / 1000}"
                 Text(
-                    HostStrings.videoSeekPreview(delta, formatTime((currentPosition + dragSeekPreview).coerceIn(0, duration))),
+                    HostStrings.videoSeekPreview(delta, formatTime((session.position + dragSeekPreview).coerceIn(0, duration))),
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
