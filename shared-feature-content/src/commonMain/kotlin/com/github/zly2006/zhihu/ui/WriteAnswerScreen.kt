@@ -65,6 +65,7 @@ import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
+import com.github.zly2006.zhihu.util.HttpStatusException
 import com.github.zly2006.zhihu.viewmodel.fetchContentDetail
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -299,6 +300,7 @@ fun WriteAnswerScreen(
     AccountLaunchedEffect(draftKey, accountClient, draftLoadAttempt) {
         if (account.client !== accountClient) return@AccountLaunchedEffect
         draftSync = AnswerDraftSync.Loading
+        draftSaveStatus = { "" }
         try {
             existingAnswerId = ensureAnswerId()
             val draft = answerDraftApi.load(destination.questionId)
@@ -353,7 +355,11 @@ fun WriteAnswerScreen(
         } catch (error: Exception) {
             if (account.client !== accountClient) return@AccountLaunchedEffect
             draftSync = AnswerDraftSync.Unavailable
-            draftSaveStatus = { ContentStrings.cloudDraftUnavailableLocalEditable }
+            val status = (error as? HttpStatusException)?.status?.value
+            draftSaveStatus = {
+                val message = ContentStrings.cloudDraftUnavailableLocalEditable
+                if (status == null) message else "$message (HTTP $status)"
+            }
         }
     }
 

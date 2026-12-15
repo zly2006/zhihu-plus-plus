@@ -45,7 +45,8 @@ class ZhihuAnswerDraftApi(
         val element = accountClient
             .get("https://api.zhihu.com/questions/$questionId") {
                 url.parameters["include"] = "relationship,relationship.my_answer"
-            }.body<JsonObject>()
+            }.raiseForStatus()
+            .body<JsonObject>()
         val relationship = ZhihuJson.decodeJson(DataHolder.QuestionRelationshipApiResponse.serializer(), element).relationship
             ?: error(ContentStrings.existingAnswerStateMissing)
         relationship.myAnswer
@@ -55,7 +56,10 @@ class ZhihuAnswerDraftApi(
     }
 
     suspend fun load(questionId: Long): JsonObject = accountClient.withAuthenticatedClient { _, _ ->
-        accountClient.get("https://www.zhihu.com/api/v4/questions/$questionId/draft").body<JsonObject>()
+        accountClient
+            .get("https://www.zhihu.com/api/v4/questions/$questionId/draft")
+            .raiseForStatus()
+            .body<JsonObject>()
     }
 
     suspend fun save(
