@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -272,42 +273,45 @@ fun WriteAnswerScreen(
         }
     }
 
-    val launchImagePicker = rememberImagePickerLauncher { picked ->
-        if (account.client !== accountClient || submission != null || isUploadingImage) return@rememberImagePickerLauncher
-        isUploadingImage = true
-        coroutineScope.launch {
-            runCatching {
-                uploadZhihuImage(
-                    environment,
-                    picked.bytes,
-                    picked.mimeType,
-                    picked.fileName,
-                    ZhihuImageUploadSource.Answer,
-                )
-            }.onSuccess { uploaded ->
-                currentCoroutineContext().ensureActive()
-                if (account.client !== accountClient) return@onSuccess
-                if (editor.richMode) {
-                    richEditor.insertImage(uploaded.url, uploaded.rawWidth, uploaded.rawHeight)
-                } else {
-                    val alt = picked.fileName
-                        ?.substringBeforeLast('.')
-                        ?.takeIf(String::isNotBlank)
-                        .orEmpty()
-                    content.insertUploadedImage(uploaded, alt)
-                }
-                persistDraft()
-                userMessages.showShortMessage(ContentStrings.imageInserted)
-            }.onFailure { e ->
-                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                if (account.client !== accountClient) return@onFailure
-                if (e is UnknownImageFormatException) {
-                    userMessages.showShortMessage(e.message ?: ContentStrings.unsupportedImageFormat)
-                } else {
-                    errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, e)
+    val launchImagePicker = key(draftKey, accountClient) {
+        rememberImagePickerLauncher { picked ->
+            if (account.client !== accountClient || submission != null || isUploadingImage) return@rememberImagePickerLauncher
+            isUploadingImage = true
+            coroutineScope.launch {
+                try {
+                    val uploaded = uploadZhihuImage(
+                        environment,
+                        picked.bytes,
+                        picked.mimeType,
+                        picked.fileName,
+                        ZhihuImageUploadSource.Answer,
+                    )
+                    currentCoroutineContext().ensureActive()
+                    if (account.client !== accountClient) return@launch
+                    if (editor.richMode) {
+                        richEditor.insertImage(uploaded.url, uploaded.rawWidth, uploaded.rawHeight)
+                    } else {
+                        val alt = picked.fileName
+                            ?.substringBeforeLast('.')
+                            ?.takeIf(String::isNotBlank)
+                            .orEmpty()
+                        content.insertUploadedImage(uploaded, alt)
+                    }
+                    persistDraft()
+                    userMessages.showShortMessage(ContentStrings.imageInserted)
+                } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (account.client !== accountClient) return@launch
+                    if (error is UnknownImageFormatException) {
+                        userMessages.showShortMessage(error.message ?: ContentStrings.unsupportedImageFormat)
+                    } else {
+                        errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, error)
+                    }
+                } finally {
+                    isUploadingImage = false
                 }
             }
-            isUploadingImage = false
         }
     }
 

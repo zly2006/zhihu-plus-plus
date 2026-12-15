@@ -243,27 +243,29 @@ fun WriteArticleScreen(destination: WriteArticle) {
             .collect { if (account.client === accountClient) localDraft.save(it) }
     }
 
-    val picker = rememberImagePickerLauncher { picked ->
-        if (account.client !== accountClient || isSubmitting || isSaving || isUploadingImage) return@rememberImagePickerLauncher
-        isUploadingImage = true
-        coroutineScope.launch {
-            try {
-                val image = uploadZhihuImage(environment, picked.bytes, picked.mimeType, picked.fileName, ZhihuImageUploadSource.Article)
-                currentCoroutineContext().ensureActive()
-                if (account.client !== accountClient) return@launch
-                if (richMode) {
-                    richEditor.insertImage(image.url, image.rawWidth, image.rawHeight)
-                } else {
-                    content.insertUploadedImage(image)
+    val picker = key(draftKey, accountClient) {
+        rememberImagePickerLauncher { picked ->
+            if (account.client !== accountClient || isSubmitting || isSaving || isUploadingImage) return@rememberImagePickerLauncher
+            isUploadingImage = true
+            coroutineScope.launch {
+                try {
+                    val image = uploadZhihuImage(environment, picked.bytes, picked.mimeType, picked.fileName, ZhihuImageUploadSource.Article)
+                    currentCoroutineContext().ensureActive()
+                    if (account.client !== accountClient) return@launch
+                    if (richMode) {
+                        richEditor.insertImage(image.url, image.rawWidth, image.rawHeight)
+                    } else {
+                        content.insertUploadedImage(image)
+                    }
+                    persistDraft()
+                } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (account.client !== accountClient) return@launch
+                    errorMessage = { buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, error) }
+                } finally {
+                    isUploadingImage = false
                 }
-                persistDraft()
-            } catch (error: kotlin.coroutines.cancellation.CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                if (account.client !== accountClient) return@launch
-                errorMessage = { buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, error) }
-            } finally {
-                isUploadingImage = false
             }
         }
     }
