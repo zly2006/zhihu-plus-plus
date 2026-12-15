@@ -149,6 +149,13 @@ if args.smoke_binary:
                     request('wait', selector=target, timeoutMs=10000)
                     request('dump', selector=target)
                     request('click', selector=target)
+                floating = {'text': '悬浮底栏', 'useUnmergedTree': False}
+                request('wait', selector=floating, timeoutMs=10000)
+                if not re.search(r"ToggleableState = '?Off'?", request('dump', selector=floating)):
+                    raise RuntimeError('全新设置中的悬浮底栏未默认关闭')
+                request('click', selector=floating)
+                if not re.search(r"ToggleableState = '?On'?", request('dump', selector=floating)):
+                    raise RuntimeError('悬浮底栏未开启')
                 style = {'tag': 'appearanceSettings.floatingBottomBarStyle', 'useUnmergedTree': False}
                 request('wait', selector=style, timeoutMs=10000)
                 request('dump', selector=style)
