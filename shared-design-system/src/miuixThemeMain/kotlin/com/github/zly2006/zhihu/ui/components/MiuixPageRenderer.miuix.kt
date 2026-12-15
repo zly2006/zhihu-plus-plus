@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +85,8 @@ internal actual object MiuixPageRenderer {
                 Box(
                     Modifier
                         .matchParentSize()
-                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .clip(CircleShape)
+                        .amoledControlOutline(CircleShape)
                         .semantics { contentDescription = hint }
                         .clickable(role = Role.Button, onClickLabel = hint, onClick = onClick),
                 )

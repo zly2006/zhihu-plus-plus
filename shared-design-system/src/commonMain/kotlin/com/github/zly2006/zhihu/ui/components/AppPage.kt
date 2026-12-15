@@ -403,13 +403,15 @@ fun AppSearchBar(
         return
     }
 
+    val shape = RoundedCornerShape(AppDimens.SheetCornerRadius)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = AppDimens.SearchBarHeightM3e)
             // clip 在 clickable 前，避免方形水波纹。
-            .clip(RoundedCornerShape(AppDimens.SheetCornerRadius))
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .amoledControlOutline(shape)
             .clickable(role = Role.Button, onClickLabel = hint, onClick = onClick)
             .padding(
                 start = AppDimens.SearchBarStartPadding,
