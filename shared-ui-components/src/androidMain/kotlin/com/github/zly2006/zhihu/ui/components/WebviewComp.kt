@@ -107,16 +107,15 @@ fun WebviewComp(
             view.onShareImage = shareImage
             view.onImageContextMenu = if (miuix) showImageMenu else null
             view.darkTheme = darkTheme
-            if (scrollState != null) {
-                view.scrollToHeightCallback = { elementY, maxY ->
-                    coroutineScope.launch {
-                        scrollState.animateScrollTo(elementY * scrollState.maxValue / maxY)
-                    }
-                }
+            view.scrollToHeightCallback = scroll@{ elementY, maxY ->
+                if (scrollState == null || maxY <= 0) return@scroll
+                val range = scrollState.maxValue
+                if (range == Int.MAX_VALUE) return@scroll
+                // 长文中 CSS 坐标与像素滚动范围的乘积可能超过 Int。
+                val target = elementY.coerceIn(0, maxY).toLong() * range / maxY
+                coroutineScope.launch { scrollState.animateScrollTo(target.toInt()) }
             }
-            view.onContentHeightCallback = { height ->
-                coroutineScope.launch(Dispatchers.Main) { contentHeightDp = height }
-            }
+            view.onContentHeightCallback = { height -> contentHeightDp = height }
             view.onPageStartedCallback = {
                 coroutineScope.launch(Dispatchers.Main) {
                     contentHeightDp = 0
@@ -138,13 +137,16 @@ fun WebviewComp(
             if (view.onSaveImage === saveImage) view.onSaveImage = null
             if (view.onShareImage === shareImage) view.onShareImage = null
             if (view.onImageContextMenu === showImageMenu) view.onImageContextMenu = null
-            if (existingWebView != null) {
-                (view.parent as? ViewGroup)?.removeView(view)
-            } else {
+            view.scrollToHeightCallback = null
+            view.onContentHeightCallback = null
+            view.onPageStartedCallback = null
+            view.onDoubleTapCallback = null
+            frameLayout.removeView(view)
+            if (existingWebView == null) {
+                // 只释放当前正文，WebView 的资源缓存由整个应用共享。
                 view.stopLoading()
                 view.webChromeClient = null
                 view.clearHistory()
-                view.clearCache(true)
                 view.destroy()
             }
         },

@@ -31,8 +31,6 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.ui.geometry.Offset
 import androidx.core.view.size
-import androidx.lifecycle.findViewTreeLifecycleOwner
-import androidx.lifecycle.lifecycleScope
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
@@ -42,7 +40,9 @@ import com.github.zly2006.zhihu.i18n.AppLocale
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Video
+import com.github.zly2006.zhihu.navigation.resolveContent
 import com.github.zly2006.zhihu.platform.androidSettingsStore
+import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
 import com.github.zly2006.zhihu.ui.platform.ImageSaver
 import com.github.zly2006.zhihu.ui.platform.ImageSharer
 import com.github.zly2006.zhihu.ui.platform.isBlockedProcessTextPackage
@@ -53,7 +53,6 @@ import com.github.zly2006.zhihu.util.extractImageUrl
 import com.github.zly2006.zhihu.util.signFetchRequest
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.launch
 
 /**
  * 获取最高清晰度的视频URL
@@ -102,8 +101,17 @@ class CustomWebView : WebView {
                     onOpenImage?.invoke(url)
                 }
             } else if (clicked.tagName() == "a" && clicked.hasClass("video-box")) {
-                val videoId = clicked.attr("data-lens-id")
-                onNavigateCallback?.invoke(Video(videoId.toLong()))
+                val video = clicked
+                    .attr("data-lens-id")
+                    .toLongOrNull()
+                    ?.takeIf { it > 0 }
+                    ?.let(::Video)
+                    ?: (resolveContent(clicked.attr("href")) as? Video)?.takeIf { it.id > 0 }
+                if (video != null) {
+                    onNavigateCallback?.invoke(video)
+                } else {
+                    androidUserMessageSink(context).showShortMessage(WidgetsStrings.invalidWebAddress)
+                }
             }
         }
         addJavascriptInterface(JsInterface(), "AndroidInterface")
@@ -220,24 +228,34 @@ class CustomWebView : WebView {
         return super.onTouchEvent(event)
     }
 
-    // JavaScript 接口类
+    override fun destroy() {
+        removeJavascriptInterface("AndroidInterface")
+        htmlClickListener = null
+        document = null
+        super.destroy()
+    }
+
+    // JS 接口运行在 WebView 的后台线程，只在主线程读取当前页面的回调。
     inner class JsInterface {
         @JavascriptInterface
-        fun onElementClick(outerHtml: String) {
-            val clicked = Ksoup.parse(outerHtml).body().child(0)
-            findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
-                htmlClickListener?.invoke(clicked)
-            }
+        fun onElementClick(outerHtml: String?) {
+            if (outerHtml.isNullOrBlank()) return
+            val clicked = Ksoup
+                .parseBodyFragment(outerHtml)
+                .body()
+                .children()
+                .firstOrNull() ?: return
+            post { if (isAttachedToWindow) htmlClickListener?.invoke(clicked) }
         }
 
         @JavascriptInterface
         fun scrollToHeight(y: Int, maxY: Int) {
-            scrollToHeightCallback?.invoke(y, maxY)
+            post { scrollToHeightCallback?.invoke(y, maxY) }
         }
 
         @JavascriptInterface
         fun onContentHeight(height: Int) {
-            onContentHeightCallback?.invoke(height)
+            post { onContentHeightCallback?.invoke(height) }
         }
     }
 
