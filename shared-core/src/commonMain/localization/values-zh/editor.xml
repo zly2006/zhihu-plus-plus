@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="choose_image">选择图片</string>
+    <string name="image_picker_missing">找不到可用于选择图片的应用</string>
+    <string name="image_picker_denied">系统不允许打开图片选择器</string>
     <string name="image_read_failed">无法读取所选图片的内容，请重试或换一张图片</string>
     <string name="upload_rejected">服务器拒绝了上传请求</string>
     <string name="image_upload_token_missing">知乎返回的图片需要重新上传，但响应里缺少 uploadToken。imageId=%1$s, state=%2$s</string>

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="choose_image">Choose image</string>
+    <string name="image_picker_missing">No app is available to choose an image.</string>
+    <string name="image_picker_denied">The system blocked the image picker.</string>
     <string name="image_read_failed">Could not read the selected image. Try again or choose another image.</string>
     <string name="upload_rejected">The server rejected the upload request.</string>
     <string name="image_upload_token_missing">Zhihu requires this image to be uploaded again, but uploadToken is missing. imageId=%1$s, state=%2$s</string>

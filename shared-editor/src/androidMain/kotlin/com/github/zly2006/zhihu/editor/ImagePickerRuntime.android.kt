@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.editor
 
+import android.content.ActivityNotFoundException
 import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -24,6 +25,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.github.zly2006.zhihu.i18n.EditorStrings
+import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -32,6 +35,7 @@ import kotlinx.coroutines.runInterruptible
 @Composable
 actual fun rememberImagePickerLauncher(onPicked: (PickedImage) -> Unit): ImagePickerLauncher {
     val contentResolver = LocalContext.current.contentResolver
+    val userMessages = rememberUserMessageSink()
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -50,7 +54,15 @@ actual fun rememberImagePickerLauncher(onPicked: (PickedImage) -> Unit): ImagePi
         )
     }
     return object : ImagePickerLauncher {
-        override fun launch() = launcher.launch("image/*")
+        override fun launch() {
+            try {
+                launcher.launch("image/*")
+            } catch (_: ActivityNotFoundException) {
+                userMessages.showShortMessage(EditorStrings.imagePickerMissing)
+            } catch (_: SecurityException) {
+                userMessages.showShortMessage(EditorStrings.imagePickerDenied)
+            }
+        }
     }
 }
 
