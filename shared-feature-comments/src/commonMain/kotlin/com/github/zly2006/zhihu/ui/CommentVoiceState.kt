@@ -163,16 +163,20 @@ internal fun rememberCommentVoiceState(
         }
     }
 
+    fun clearRecordedVoice() {
+        recordedVoice?.let { voiceRecorder.delete(it) }
+        recordedVoice = null
+        uploadedVoiceId = null
+        voiceUploadError = null
+    }
+
     fun discardRecordedVoice() {
         generation++
         uploadJob?.cancel()
         uploadJob = null
         isUploadingVoice = false
         voicePreviewPlayer.stop()
-        recordedVoice?.let { voiceRecorder.delete(it) }
-        recordedVoice = null
-        uploadedVoiceId = null
-        voiceUploadError = null
+        clearRecordedVoice()
     }
 
     fun uploadRecordedVoice() {
@@ -255,12 +259,15 @@ internal fun rememberCommentVoiceState(
                 if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                     operationBusy.value = false
                 } else if (granted) {
-                    discardRecordedVoice()
+                    voicePreviewPlayer.stop()
+                    generation++
                     val operation = generation
                     recordingJob = coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
                             if (voiceRecorder.start()) {
                                 if (operation == generation && isVoiceScreenActive && isCurrentAccount()) {
+                                    // 确认设备已开始重录后才清理原试听文件和上传结果。
+                                    clearRecordedVoice()
                                     recordingElapsedMs = 0L
                                 } else {
                                     voiceRecorder.cancel()
@@ -290,7 +297,15 @@ internal fun rememberCommentVoiceState(
     val requestVoicePermission: () -> Unit = {
         if (!exposedRecorder.isBusy && !voiceRecorder.isRecording && !isSending && !isUploadingVoice && isCurrentAccount()) {
             operationBusy.value = true
-            launchVoicePermission()
+            try {
+                launchVoicePermission()
+            } catch (error: CancellationException) {
+                operationBusy.value = false
+                throw error
+            } catch (_: Exception) {
+                operationBusy.value = false
+                voiceErrorMessage = CommentsStrings.recordingStartFailed
+            }
         }
     }
 

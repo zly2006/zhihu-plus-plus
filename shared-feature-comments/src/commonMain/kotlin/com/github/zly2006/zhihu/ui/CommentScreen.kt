@@ -816,7 +816,7 @@ internal fun CommentScreen(
                                 onRemoveSticker = { attachments.stickers -= it },
                             )
 
-                            voice.recordedVoice?.let { recorded ->
+                            voice.recordedVoice?.takeUnless { voice.recorder.isBusy }?.let { recorded ->
                                 CommentScreenVoicePreview(
                                     voice = recorded,
                                     voicePreviewPlayer = voice.previewPlayer,
