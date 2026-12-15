@@ -308,6 +308,6 @@ Time for a break.</string>
     <string name="video_cover">Video cover</string>
     <string name="video_id">Video %1$d</string>
     <string name="video_label">Video</string>
-    <string name="vote_failed">Could not upvote: %1$s</string>
+    <string name="vote_failed">Could not update your vote. %1$s</string>
     <string name="voters_empty_response">No voter information was returned.</string>
 </resources>

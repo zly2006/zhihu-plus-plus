@@ -303,6 +303,6 @@
     <string name="video_cover">视频封面</string>
     <string name="video_id">视频 %1$d</string>
     <string name="video_label">视频</string>
-    <string name="vote_failed">点赞失败: %1$s</string>
+    <string name="vote_failed">表态失败。%1$s</string>
     <string name="voters_empty_response">赞同者信息为空</string>
 </resources>

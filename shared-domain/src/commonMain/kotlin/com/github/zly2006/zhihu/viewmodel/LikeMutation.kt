@@ -93,7 +93,7 @@ internal suspend fun HttpResponse.confirmedLike(url: String, method: HttpMethod,
     return if (requireBody) ZhihuJson.decodeJson<PinLikeReceipt>(json).likedCount?.takeIf { it >= 0 } else null
 }
 
-private suspend fun HttpResponse.confirmedReaction(
+internal suspend fun HttpResponse.confirmedReaction(
     url: String,
     method: HttpMethod,
     requireBody: Boolean,

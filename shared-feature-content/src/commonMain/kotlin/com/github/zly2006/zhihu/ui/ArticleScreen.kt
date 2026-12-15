@@ -311,6 +311,7 @@ fun ArticleScreen(
     }
 
     fun upVoteFromDoubleTap() {
+        if (!viewModel.canVote) return
         hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
         if (viewModel.voteUpState != VoteUpState.Up) onVote(VoteUpState.Up)
     }
@@ -479,7 +480,7 @@ fun ArticleScreen(
 
     val nav = answerNavigationState.answerNavigator
     val canRefreshArticle = viewModel.httpClient != null && !legacyWebViewActive
-    val refreshArticleEnabled = !viewModel.isLoading && !viewModel.isLoadingFullContent
+    val refreshArticleEnabled = viewModel.canLoadArticle
     val refreshArticle = { viewModel.loadArticle(environment, manual = true) }
     if (canRefreshArticle && !showActionsMenu) RegisterRefreshShortcut(refreshArticle)
 

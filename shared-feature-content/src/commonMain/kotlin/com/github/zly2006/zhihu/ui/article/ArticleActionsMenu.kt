@@ -198,7 +198,7 @@ fun ArticleActionsMenu(
             MenuActionButton(
                 icon = Icons.Filled.Refresh,
                 text = WidgetsStrings.refresh,
-                enabled = !viewModel.isLoading && !viewModel.isLoadingFullContent,
+                enabled = viewModel.canLoadArticle,
                 onClick = onRefreshRequest,
             )
         }

@@ -197,7 +197,8 @@ internal fun ArticleActionBar(
         reactionTag = "article_vote_up",
         reactionCount = viewModel.voteUpCount,
         reactionSelected = upvoted,
-        reactionEnabled = true,
+        reactionEnabled = viewModel.canVote,
+        reactionPending = viewModel.isVoting,
         reactionLabel = ContentStrings.upvote,
         reactionStateDescription = if (upvoted) ContentStrings.upvoted else ContentStrings.notUpvoted,
         onReaction = { onVote(if (viewModel.voteUpState == VoteUpState.Up) VoteUpState.Neutral else VoteUpState.Up) },
@@ -245,6 +246,7 @@ internal fun ArticleActionBar(
             }
             AppIconToggleButton(
                 checked = viewModel.voteUpState == VoteUpState.Down,
+                enabled = viewModel.canVote,
                 onCheckedChange = { checked ->
                     onVote(if (checked) VoteUpState.Down else VoteUpState.Neutral)
                 },

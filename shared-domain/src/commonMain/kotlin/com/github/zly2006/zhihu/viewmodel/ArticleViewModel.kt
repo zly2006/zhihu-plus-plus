@@ -136,6 +136,9 @@ class ArticleViewModel(
     private var loadState by mutableStateOf(LoadState.Idle)
     val isLoading: Boolean get() = loadState != LoadState.Idle
     val isRefreshing: Boolean get() = loadState == LoadState.Refreshing
+    val isVoting: Boolean get() = voteController.isVoting
+    val canVote: Boolean get() = httpClient != null && hasLoaded && !isLoading && !isVoting
+    val canLoadArticle: Boolean get() = httpClient != null && !isLoading && !isLoadingFullContent && !isVoting
     private var loadErrorText by mutableStateOf<(() -> String)?>(null)
     val loadError: String? get() = loadErrorText?.invoke()
     var hasLoaded by mutableStateOf(httpClient == null)
@@ -364,7 +367,7 @@ class ArticleViewModel(
         get() = collections.any { it.isFavorited }
 
     fun loadArticle(environment: ArticleLoadEnvironment, manual: Boolean = false) {
-        if (httpClient == null || isLoading || isLoadingFullContent) return
+        if (!canLoadArticle) return
         // 只在发起时判断，避免首次加载写入正文后短暂显示刷新进度。
         loadState = if (manual && hasBody) LoadState.Refreshing else LoadState.Loading
         loadErrorText = null
@@ -687,6 +690,7 @@ class ArticleViewModel(
     }
 
     fun toggleVoteUp(environment: ZhihuApiEnvironment, newState: VoteUpState) {
+        if (!canVote || voteUpState == newState || httpClient !== environment.httpClient()) return
         voteController.toggleVoteUp(environment, newState)
     }
 

@@ -584,7 +584,7 @@ private fun ArticleMainLoadState(
                 AppTextButton(
                     text = ContentStrings.retry,
                     onClick = { viewModel.loadArticle(environment, manual = true) },
-                    enabled = !viewModel.isLoading,
+                    enabled = viewModel.canLoadArticle,
                     modifier = Modifier.testTag(ARTICLE_LOAD_RETRY_TAG),
                 )
             }
@@ -597,7 +597,7 @@ private fun ArticleMainLoadState(
                     AppButton(
                         text = ContentStrings.retry,
                         onClick = { viewModel.loadArticle(environment, manual = true) },
-                        enabled = !viewModel.isLoading,
+                        enabled = viewModel.canLoadArticle,
                         modifier = Modifier.testTag(ARTICLE_LOAD_RETRY_TAG),
                     )
                 },
