@@ -49,6 +49,7 @@ import com.github.zly2006.zhihu.account.ZhihuRequestProfile
 import com.github.zly2006.zhihu.data.MOBILE_NOTIFICATION_MESSAGE_URL
 import com.github.zly2006.zhihu.data.MobileNotificationMessageOverview
 import com.github.zly2006.zhihu.data.RecommendationMode
+import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.FeedStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
@@ -93,8 +94,7 @@ import com.github.zly2006.zhihu.updater.SystemUpdateState
 import com.github.zly2006.zhihu.updater.rememberSystemUpdateState
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.ZhihuFetchSignature
-import com.github.zly2006.zhihu.util.json
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.viewmodel.confirmedNotificationPage
 import com.github.zly2006.zhihu.viewmodel.feed.HomeFeedStateViewModel
 import com.github.zly2006.zhihu.viewmodel.feed.HomeFeedViewModel
 import com.github.zly2006.zhihu.viewmodel.local.LocalHomeFeedViewModel
@@ -253,10 +253,9 @@ fun HomeScreen(
         if (!account.login || !isActive || !showUnreadBadge) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
-                val overview = paginationEnvironment
-                    .get("$MOBILE_NOTIFICATION_MESSAGE_URL?limit=20", ZhihuRequestProfile.Mobile)
-                    .raiseForStatus()
-                    .json<MobileNotificationMessageOverview>()
+                val url = "$MOBILE_NOTIFICATION_MESSAGE_URL?limit=20"
+                val json = paginationEnvironment.get(url, ZhihuRequestProfile.Mobile).confirmedNotificationPage(url)
+                val overview = ZhihuJson.decodeJson<MobileNotificationMessageOverview>(json)
                 val total = overview.head.sumOf { it.unreadCount } +
                     overview.data.filter(notificationSettings::shouldShowNotification).sumOf { it.unreadCount }
                 if (accountStore.client === unreadOwner) {
@@ -266,7 +265,7 @@ fun HomeScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // 暂时获取失败时保留本账号上一次的总数，不能拿局部分类数代替。
+                // 暂时获取失败时保留本账号上一次确认的未读数。
             }
         }
     }
