@@ -495,12 +495,16 @@ fun ZhihuMain(
                 if (readingPlayer != null) {
                     val playerPane = when {
                         panes.showListDetail && !panes.showDetailPane -> {
-                            Modifier.align(Alignment.CenterStart).width(listPaneWidth)
+                            Modifier
+                                .align(Alignment.CenterStart)
+                                .width(listPaneWidth)
                                 .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
                         }
 
                         currentDestination != Login && panes.hasSplitPanes -> {
-                            Modifier.align(Alignment.CenterEnd).width(detailPaneWidth)
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .width(detailPaneWidth)
                                 .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
                         }
 
@@ -510,7 +514,8 @@ fun ZhihuMain(
                     }
                     // 展开条和可拖动的紧凑条共用栏位安全区，底部由各自的底栏避让逻辑处理。
                     Box(
-                        playerPane.fillMaxHeight()
+                        playerPane
+                            .fillMaxHeight()
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
                     ) {
                         ZhihuMainReadingPlayerBar(
