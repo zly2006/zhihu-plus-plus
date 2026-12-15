@@ -90,6 +90,7 @@
     <string name="content_load_failed">Couldn’t load the content.</string>
     <string name="unsupported_content_type">Unsupported content type.</string>
     <string name="skipped_item">Skipped an item that couldn’t be read: %1$s</string>
+    <string name="playback_service_unavailable">The read-aloud service is unavailable. Try again later.</string>
     <string name="tts_init_failed">Couldn’t start the system text-to-speech engine.</string>
     <string name="tts_language_unsupported">The system text-to-speech engine doesn’t support this language.</string>
     <string name="tts_synthesis_failed">Text-to-speech couldn’t read this item (error %1$d).</string>

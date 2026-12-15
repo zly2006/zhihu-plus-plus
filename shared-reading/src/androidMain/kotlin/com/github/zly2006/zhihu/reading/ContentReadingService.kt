@@ -261,11 +261,24 @@ class ContentReadingService : Service() {
     }
 
     private fun publishState(state: ReadingPlayerState) {
+        if (!destroyed) {
+            mediaSession.isActive = state.hasSession
+            updateMediaSession(state)
+            if (state.hasSession && !promoteToForeground(state)) {
+                closeSession()
+                stopSelfResult(lastStartId)
+                return
+            }
+        }
         AndroidReadingPlayerBridge.publish(session?.owner, state)
-        if (destroyed) return
-        mediaSession.isActive = state.hasSession
-        updateMediaSession(state)
-        if (state.hasSession) ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(state), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+    }
+
+    private fun promoteToForeground(state: ReadingPlayerState): Boolean {
+        val notification = buildNotification(state)
+        return tryReadingServiceCall {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            true
+        }
     }
 
     private fun updateMediaSession(state: ReadingPlayerState) {

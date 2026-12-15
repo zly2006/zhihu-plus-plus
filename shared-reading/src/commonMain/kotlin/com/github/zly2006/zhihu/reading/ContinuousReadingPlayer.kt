@@ -276,7 +276,8 @@ internal class ContinuousReadingPlayer(
         status = ReadingPlaybackStatus.Playing
         errorMessage = null
         publish()
-        engine.speak(chunks[chunkIndex], id)
+        // 宿主更新媒体状态时可能被系统拒绝并同步关闭会话。
+        if (activeUtterance == id) engine.speak(chunks[chunkIndex], id)
     }
 
     private fun finishItem() {
@@ -343,6 +344,7 @@ internal class ContinuousReadingPlayer(
     }
 
     private fun restartEngine() {
+        if (!isCurrent) return
         activeUtterance = null
         retainedUtterance = false
         engineState = EngineState.Initializing

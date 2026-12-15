@@ -86,6 +86,7 @@
     <string name="content_load_failed">内容加载失败</string>
     <string name="unsupported_content_type">不支持的内容类型</string>
     <string name="skipped_item">已跳过无法朗读的内容：%1$s</string>
+    <string name="playback_service_unavailable">朗读服务暂不可用，请稍后重试</string>
     <string name="tts_init_failed">系统 TTS 初始化失败</string>
     <string name="tts_language_unsupported">系统 TTS 不支持当前语言</string>
     <string name="tts_synthesis_failed">TTS 无法合成当前内容（%1$d）</string>

@@ -18,17 +18,32 @@
 package com.github.zly2006.zhihu.reading
 
 import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
+import com.github.zly2006.zhihu.i18n.ReadingStrings
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+
+// 点按后可能先切到后台。只在调用系统服务的边界处理启动限制，不重试用户命令。
+internal inline fun Context.tryReadingServiceCall(call: () -> Boolean): Boolean {
+    val accepted = try {
+        call()
+    } catch (_: IllegalStateException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+    if (!accepted) Toast.makeText(this, ReadingStrings.playbackServiceUnavailable, Toast.LENGTH_SHORT).show()
+    return accepted
+}
 
 internal object AndroidReadingPlayerBridge {
     data class StartRequest(
@@ -52,14 +67,22 @@ internal object AndroidReadingPlayerBridge {
         owner: ZhihuAccountClient,
         request: ReadingStartRequest,
     ) {
+        val pending = StartRequest(owner, request)
         synchronized(this) {
             if (!owner.isCurrent) return
-            pendingStartRequest = StartRequest(owner, request)
+            pendingStartRequest = pending
         }
-        ContextCompat.startForegroundService(
-            context,
-            ContentReadingService.commandIntent(context, ContentReadingService.ACTION_START),
-        )
+        var accepted = false
+        try {
+            val intent = ContentReadingService.commandIntent(context, ContentReadingService.ACTION_START)
+            accepted = context.tryReadingServiceCall { context.startForegroundService(intent) != null }
+        } finally {
+            if (!accepted) {
+                synchronized(this) {
+                    if (pendingStartRequest === pending) pendingStartRequest = null
+                }
+            }
+        }
     }
 
     @Synchronized
@@ -89,29 +112,20 @@ private class AndroidReadingPlayerController(
 
     override fun playNext() = send(ContentReadingService.ACTION_NEXT)
 
-    override fun playAt(index: Int) {
-        if (!owner.isCurrent) return
-        context.startService(
-            ContentReadingService
-                .commandIntent(context, ContentReadingService.ACTION_PLAY_AT)
-                .putExtra(ContentReadingService.EXTRA_INDEX, index),
-        )
+    override fun playAt(index: Int) = send(ContentReadingService.ACTION_PLAY_AT) {
+        putExtra(ContentReadingService.EXTRA_INDEX, index)
     }
 
-    override fun setPlaybackSpeed(speed: Float) {
-        if (!owner.isCurrent) return
-        context.startService(
-            ContentReadingService
-                .commandIntent(context, ContentReadingService.ACTION_SET_PLAYBACK_SPEED)
-                .putExtra(ContentReadingService.EXTRA_PLAYBACK_SPEED, speed),
-        )
+    override fun setPlaybackSpeed(speed: Float) = send(ContentReadingService.ACTION_SET_PLAYBACK_SPEED) {
+        putExtra(ContentReadingService.EXTRA_PLAYBACK_SPEED, speed)
     }
 
     override fun stop() = send(ContentReadingService.ACTION_STOP)
 
-    private fun send(action: String) {
+    private fun send(action: String, configure: Intent.() -> Unit = {}) {
         if (!owner.isCurrent) return
-        context.startService(ContentReadingService.commandIntent(context, action))
+        val intent = ContentReadingService.commandIntent(context, action).apply(configure)
+        context.tryReadingServiceCall { context.startService(intent) != null }
     }
 }
 
