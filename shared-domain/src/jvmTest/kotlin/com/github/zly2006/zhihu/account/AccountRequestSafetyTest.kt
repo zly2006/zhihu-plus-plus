@@ -22,6 +22,7 @@ import com.github.zly2006.zhihu.data.HttpFailureKind
 import com.github.zly2006.zhihu.data.HttpFailureRecord
 import com.github.zly2006.zhihu.data.ZHIHU_ME_URL
 import com.github.zly2006.zhihu.data.feedbackText
+import com.github.zly2006.zhihu.util.downloadImageForDelivery
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondOk
@@ -36,10 +37,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import java.io.File
 import java.nio.file.Files
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -168,6 +171,30 @@ class AccountRequestSafetyTest {
                 assertEquals(host, sent.url.host)
                 assertNull(sent.headers[HttpHeaders.Cookie])
                 assertNull(sent.headers[HttpHeaders.Authorization])
+            }
+        }
+    }
+
+    @Test
+    fun imageDeliveryNeverBorrowsCredentialsEvenOnAccountHosts() = runBlocking {
+        withScratchDirectory { directory ->
+            val repository = directory.seedAccounts(signedInAccount("fixture-a"))
+            val engine = MockEngine { request ->
+                if (request.url.host == "api.zhihu.com") {
+                    respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://www.zhihu.com/fixture.gif"))
+                } else {
+                    respond(Base64.decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))
+                }
+            }
+
+            ZhihuAccountStore(repository, engine).use { store ->
+                downloadImageForDelivery(store.client.httpClient(), "https://api.zhihu.com/fixture")
+
+                assertEquals(listOf("api.zhihu.com", "www.zhihu.com"), engine.requestHistory.map { it.url.host })
+                for (sent in engine.requestHistory) {
+                    assertNull(sent.headers[HttpHeaders.Cookie])
+                    assertNull(sent.headers[HttpHeaders.Authorization])
+                }
             }
         }
     }

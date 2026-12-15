@@ -23,12 +23,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.AppLog
-import com.github.zly2006.zhihu.util.downloadArticleExportImage
+import com.github.zly2006.zhihu.util.downloadImageForDelivery
 import com.github.zly2006.zhihu.viewmodel.ArticleExportPermission
 import com.github.zly2006.zhihu.viewmodel.ArticleExportResult
 import com.github.zly2006.zhihu.viewmodel.ExportAccountOwner
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpTimeout
 import kotlinx.cinterop.LongVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
@@ -132,29 +130,12 @@ suspend fun deliverNativeImage(
             error(DomainStrings.photosPermissionDenied)
         }
         withNativeExportDirectory { directory ->
-            val bytesAndType = withContext(Dispatchers.Default) {
-                HttpClient(accountClient.httpClient().engine) {
-                    followRedirects = false
-                    install(HttpTimeout) { requestTimeoutMillis = 15_000L }
-                }.use { imageClient ->
-                    downloadArticleExportImage(imageClient, imageUrl)
-                }
+            val image = withContext(Dispatchers.Default) {
+                downloadImageForDelivery(accountClient.httpClient(), imageUrl)
             }
-            val (bytes, mime) = bytesAndType
-            val extension = when (mime) {
-                "image/jpeg" -> "jpg"
-                "image/png" -> "png"
-                "image/gif" -> "gif"
-                "image/webp" -> "webp"
-                "image/heic" -> "heic"
-                "image/heif" -> "heif"
-                "image/avif" -> "avif"
-                "image/bmp" -> "bmp"
-                else -> error(DomainStrings.exportRenderFailed)
-            }
-            val path = "$directory/image.$extension"
+            val path = "$directory/image.${image.fileExtension}"
             withContext(Dispatchers.Default) {
-                SystemFileSystem.sink(Path(path)).buffered().use { it.write(bytes) }
+                SystemFileSystem.sink(Path(path)).buffered().use { it.write(image.bytes) }
                 validateNativeImageFile(path)
             }
             currentCoroutineContext().ensureActive()

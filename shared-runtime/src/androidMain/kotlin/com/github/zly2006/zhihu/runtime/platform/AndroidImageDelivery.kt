@@ -21,6 +21,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -29,17 +30,23 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.i18n.DomainStrings
-import com.github.zly2006.zhihu.util.resolveArticleExportImageMimeType
-import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
-import io.ktor.http.HttpHeaders
+import com.github.zly2006.zhihu.i18n.WidgetsStrings
+import com.github.zly2006.zhihu.util.ArticleExportImageDownload
+import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.downloadImageForDelivery
+import com.github.zly2006.zhihu.viewmodel.ExportAccountOwner
+import com.github.zly2006.zhihu.viewmodel.ensureExportAccountActive
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 
-fun saveBitmapToGallery(
+suspend fun saveBitmapToGallery(
     context: Context,
     displayName: String,
     bitmap: Bitmap,
@@ -56,28 +63,19 @@ fun saveBitmapToGallery(
     }
 }
 
-private fun saveDownloadedImageToGallery(
-    context: Context,
-    imageUrl: String,
-    contentTypeHeader: String?,
-    displayName: String,
-    bytes: ByteArray,
-) {
-    saveImageToMediaStore(
-        context = context,
-        displayName = displayName,
-        mimeType = resolveArticleExportImageMimeType(
-            contentTypeHeader = contentTypeHeader,
-            imageUrl = imageUrl,
-            imageBytes = bytes,
-        ),
-        relativePath = Environment.DIRECTORY_PICTURES,
-    ) { outputStream ->
-        outputStream.write(bytes)
+private suspend fun ZhihuAccountClient.downloadGalleryImage(imageUrl: String): ArticleExportImageDownload {
+    val image = downloadImageForDelivery(httpClient(), imageUrl)
+    // 只读尺寸，不分配完整位图或重编码动图。系统编解码器不一定支持 HEIF 和 AVIF。
+    if (image.mimeType !in setOf("image/heic", "image/heif", "image/avif")) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw DisplayFailure { WidgetsStrings.imageLoadFailed }
     }
+    ensureExportAccountActive()
+    return image
 }
 
-private fun saveImageToMediaStore(
+private suspend fun saveImageToMediaStore(
     context: Context,
     displayName: String,
     mimeType: String,
@@ -99,20 +97,22 @@ private fun saveImageToMediaStore(
     } else {
         MediaStore.Images.Media.EXTERNAL_CONTENT_URI
     }
+    ensureExportAccountActive()
     val imageUri = resolver.insert(collection, contentValues)
-        ?: throw IllegalStateException(DomainStrings.mediaCreateFailed)
+        ?: throw DisplayFailure { DomainStrings.mediaCreateFailed }
 
     try {
         resolver.openOutputStream(imageUri)?.use(writeImage)
-            ?: throw IllegalStateException(DomainStrings.mediaWriteFailed)
+            ?: throw DisplayFailure { DomainStrings.mediaWriteFailed }
 
+        ensureExportAccountActive()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             contentValues.clear()
             contentValues.put(MediaColumns.IS_PENDING, 0)
-            resolver.update(imageUri, contentValues, null, null)
+            if (resolver.update(imageUri, contentValues, null, null) != 1) throw DisplayFailure { DomainStrings.mediaWriteFailed }
         }
     } catch (e: Exception) {
-        resolver.delete(imageUri, null, null)
+        runCatching { resolver.delete(imageUri, null, null) }.onFailure(e::addSuppressed)
         throw e
     }
 }
@@ -124,66 +124,76 @@ suspend fun saveImageToGallery(
 ) = accountClient.withCurrentOwnerOperation {
     val userMessages = androidUserMessageSink(context)
     try {
-        val response = accountClient.httpClient().get(imageUrl)
-        val bytes = response.readRawBytes()
-        currentCoroutineContext().ensureActive()
-        if (!accountClient.isCurrent) throw CancellationException(DomainStrings.accountChangedReopen)
-        val fileName = imageUrl.toUri().lastPathSegment ?: "downloaded_image.jpg"
-        currentCoroutineContext().ensureActive()
-        if (!accountClient.isCurrent) throw CancellationException(DomainStrings.accountChangedReopen)
-        saveDownloadedImageToGallery(
-            context = context,
-            imageUrl = imageUrl,
-            contentTypeHeader = response.headers[HttpHeaders.ContentType],
-            displayName = fileName,
-            bytes = bytes,
-        )
+        withContext(Dispatchers.IO + ExportAccountOwner { accountClient.isCurrent }) {
+            val image = accountClient.downloadGalleryImage(imageUrl)
+            val name = imageUrl
+                .toUri()
+                .lastPathSegment
+                .orEmpty()
+                .substringBeforeLast('.')
+                .filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+                .take(72)
+                .ifEmpty { "downloaded_image" }
+            saveImageToMediaStore(
+                context = context,
+                displayName = "$name.${image.fileExtension}",
+                mimeType = image.mimeType,
+                relativePath = Environment.DIRECTORY_PICTURES,
+            ) { it.write(image.bytes) }
+        }
         userMessages.showShortMessage(DomainStrings.imageSaved)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        userMessages.showShortMessage(DomainStrings.imageSaveFailed(e.message.orEmpty()))
+        val reason = if (e is DisplayFailure) e.displayMessage() else DomainStrings.unknownError
+        userMessages.showShortMessage(DomainStrings.imageSaveFailed(reason))
     }
 }
 
-/**
- * 分享图片
- * 图片临时保存到 externalCacheDir/share_images/，应用启动时自动清空
- */
 suspend fun shareImage(
     context: Context,
     accountClient: ZhihuAccountClient,
     imageUrl: String,
 ) = accountClient.withCurrentOwnerOperation {
     val userMessages = androidUserMessageSink(context)
+    var pending: File? = null
     try {
-        val response = accountClient.httpClient().get(imageUrl)
-        val bytes = response.readRawBytes()
-        currentCoroutineContext().ensureActive()
-        if (!accountClient.isCurrent) throw CancellationException(DomainStrings.accountChangedReopen)
-        val shareDir = File(context.externalCacheDir, "share_images").apply { mkdirs() }
-        val file = File(shareDir, "share_${System.currentTimeMillis()}.jpg")
-        file.writeBytes(bytes)
-        val imageUri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-        val shareIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_STREAM, imageUri)
-            type = "image/jpeg"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val shareIntent = withContext(Dispatchers.IO + ExportAccountOwner { accountClient.isCurrent }) {
+            val image = accountClient.downloadGalleryImage(imageUrl)
+            val cache = context.externalCacheDir ?: context.cacheDir
+            val directory = File(cache, "share_images").apply { mkdirs() }
+            val file = File.createTempFile("share_", ".${image.fileExtension}", directory)
+            pending = file
+            file.writeBytes(image.bytes)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+            Intent(Intent.ACTION_SEND).apply {
+                putExtra(Intent.EXTRA_STREAM, uri)
+                type = image.mimeType
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
         currentCoroutineContext().ensureActive()
         if (!accountClient.isCurrent) throw CancellationException(DomainStrings.accountChangedReopen)
         context.startActivity(Intent.createChooser(shareIntent, DomainStrings.shareImage))
+        pending = null
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        userMessages.showShortMessage(DomainStrings.imageShareFailed(e.message.orEmpty()))
+        val reason = if (e is DisplayFailure) e.displayMessage() else DomainStrings.exportHostUnavailable
+        userMessages.showShortMessage(DomainStrings.imageShareFailed(reason))
+    } finally {
+        pending?.let { file ->
+            withContext(NonCancellable + Dispatchers.IO) { runCatching { file.delete() } }
+        }
     }
 }
 
-/**
- * 清空分享图片缓存目录
- */
+/** 分享接收方可能还在读取文件，Activity 重建时只回收超过一天的临时图片。 */
 fun clearShareImageCache(context: Context) {
-    File(context.externalCacheDir, "share_images").deleteRecursively()
+    val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+    for (cache in listOfNotNull(context.externalCacheDir, context.cacheDir)) {
+        File(cache, "share_images").listFiles()?.forEach { file ->
+            if (file.name.startsWith("share_") && file.isFile && file.lastModified() < cutoff) file.delete()
+        }
+    }
 }

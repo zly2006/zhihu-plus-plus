@@ -233,7 +233,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdgeCompat()
         super.onCreate(savedInstanceState)
         unsupportedLinkUrl.value = savedInstanceState?.getString(UNSUPPORTED_LINK_URL_KEY)
-        clearShareImageCache(this)
+        if (savedInstanceState == null) {
+            lifecycleScope.launch(Dispatchers.IO) { clearShareImageCache(applicationContext) }
+        }
         continuousUsageReminderManager = ContinuousUsageReminderManager(this)
         AccountData.loadData(this)
         androidKeywordSemanticMatcher = NlpServiceKeywordSemanticMatcher

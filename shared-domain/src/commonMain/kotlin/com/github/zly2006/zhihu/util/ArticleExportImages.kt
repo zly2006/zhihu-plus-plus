@@ -26,6 +26,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
@@ -46,6 +47,19 @@ private const val ARTICLE_EXPORT_IMAGE_TIMEOUT_MS = 15_000L
 private const val ARTICLE_EXPORT_IMAGE_MAX_REDIRECTS = 5
 
 /** 借用传输引擎，不继承账号的 Cookie、认证、签名或请求插件；重定向逐跳校验。 */
+private fun HttpClient.isolatedImageClient() = HttpClient(engine) {
+    followRedirects = false
+    install(HttpTimeout) { requestTimeoutMillis = ARTICLE_EXPORT_IMAGE_TIMEOUT_MS }
+}
+
+/** 相册与分享只交付能按文件头识别的图片，不能把登录页、错误页或脚本保存成图片。 */
+suspend fun downloadImageForDelivery(
+    httpClient: HttpClient,
+    imageUrl: String,
+): ArticleExportImageDownload = httpClient.isolatedImageClient().use { imageClient ->
+    downloadArticleExportImage(imageClient, imageUrl, requireFileSignature = true)
+}
+
 suspend fun inlineArticleExportImagesForOfflineHtml(
     html: String,
     httpClient: HttpClient,
@@ -54,10 +68,7 @@ suspend fun inlineArticleExportImagesForOfflineHtml(
     replaceFailedImagesWithPlaceholder: Boolean = false,
     maxTotalImageBytes: Long = Long.MAX_VALUE,
     validateImage: suspend (bytes: ByteArray, mimeType: String) -> Unit = { _, _ -> },
-): String = HttpClient(httpClient.engine) {
-    followRedirects = false
-    install(HttpTimeout) { requestTimeoutMillis = ARTICLE_EXPORT_IMAGE_TIMEOUT_MS }
-}.use { imageClient ->
+): String = httpClient.isolatedImageClient().use { imageClient ->
     require(maxTotalImageBytes > 0)
     val budgetLock = Mutex()
     var totalImageBytes = 0L
@@ -80,7 +91,14 @@ suspend fun inlineArticleExportImagesForOfflineHtml(
 data class ArticleExportImageDownload(
     val bytes: ByteArray,
     val mimeType: String,
-)
+) {
+    val fileExtension: String
+        get() = when (mimeType) {
+            "image/jpeg" -> "jpg"
+            "image/png", "image/gif", "image/webp", "image/bmp", "image/avif", "image/heic", "image/heif" -> mimeType.substringAfter('/')
+            else -> throw DisplayFailure { DomainStrings.imageTypeUnsupported(mimeType) }
+        }
+}
 
 /** HTML 内联与平台渲染共同遵守的失败契约：预算不足必须中止，不可降级为坏图占位。 */
 class ArticleExportBudgetExceeded : DisplayFailure({ DomainStrings.exportTooLarge })
@@ -90,6 +108,7 @@ suspend fun downloadArticleExportImage(
     httpClient: HttpClient,
     imageUrl: String,
     maxBytes: Int = ARTICLE_EXPORT_IMAGE_MAX_BYTES,
+    requireFileSignature: Boolean = false,
 ): ArticleExportImageDownload {
     require(maxBytes in 1..ARTICLE_EXPORT_IMAGE_MAX_BYTES)
     var currentUrl = safeArticleExportUrl(imageUrl, image = true) ?: throw DisplayFailure { DomainStrings.exportImageUrlUnsupported }
@@ -108,19 +127,28 @@ suspend fun downloadArticleExportImage(
                     if (currentUrl.startsWith("data:", ignoreCase = true)) throw DisplayFailure { DomainStrings.exportImageRedirectUnsupported }
                     null
                 } else {
-                    if (!response.status.isSuccess()) {
+                    if (!response.status.isSuccess() || response.status == HttpStatusCode.PartialContent) {
                         throw DisplayFailure { DomainStrings.downloadImageStatus(response.status.value) }
                     }
+                    val declaredBytes = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                    if (declaredBytes != null && declaredBytes > maxBytes) throw DisplayFailure { DomainStrings.exportImageTooLarge }
                     val bytes = response.bodyAsChannel().readBuffer(maxBytes.toLong() + 1).readByteArray()
                     if (bytes.size > maxBytes) throw DisplayFailure { DomainStrings.exportImageTooLarge }
                     if (bytes.isEmpty()) {
                         throw DisplayFailure { DomainStrings.emptyImage }
                     }
-                    val mimeType = resolveArticleExportImageMimeType(
-                        contentTypeHeader = response.headers[HttpHeaders.ContentType],
-                        imageUrl = currentUrl,
-                        imageBytes = bytes,
-                    )
+                    if (declaredBytes != null && declaredBytes != bytes.size.toLong() && response.headers[HttpHeaders.ContentEncoding] == null) {
+                        throw DisplayFailure { WidgetsStrings.imageLoadFailed }
+                    }
+                    val mimeType = if (requireFileSignature) {
+                        guessArticleExportImageMimeTypeFromBytes(bytes) ?: throw DisplayFailure { WidgetsStrings.imageLoadFailed }
+                    } else {
+                        resolveArticleExportImageMimeType(
+                            contentTypeHeader = response.headers[HttpHeaders.ContentType],
+                            imageUrl = currentUrl,
+                            imageBytes = bytes,
+                        )
+                    }
                     if (mimeType !in setOf("image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/svg+xml", "image/avif", "image/heic", "image/heif")) {
                         throw DisplayFailure { DomainStrings.imageTypeUnsupported(mimeType) }
                     }
@@ -180,7 +208,7 @@ private fun guessArticleExportImageMimeTypeFromBytes(imageBytes: ByteArray): Str
 
         matches(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/png"
 
-        matches(0x47, 0x49, 0x46, 0x38) -> "image/gif"
+        matches(0x47, 0x49, 0x46, 0x38) && imageBytes.size >= 6 -> "image/gif"
 
         matches(0x42, 0x4d) -> "image/bmp"
 
@@ -191,6 +219,16 @@ private fun guessArticleExportImageMimeTypeFromBytes(imageBytes: ByteArray): Str
             imageBytes[10].toInt().toChar() == 'B' &&
             imageBytes[11].toInt().toChar() == 'P' -> "image/webp"
 
+        else -> guessIsoImageMimeType(imageBytes)
+    }
+}
+
+private fun guessIsoImageMimeType(bytes: ByteArray): String? {
+    if (bytes.size < 16 || bytes.decodeToString(4, 8) != "ftyp") return null
+    return when (bytes.decodeToString(8, 12)) {
+        "avif", "avis" -> "image/avif"
+        "heic", "heix", "hevc", "hevx" -> "image/heic"
+        "mif1", "msf1" -> "image/heif"
         else -> null
     }
 }
