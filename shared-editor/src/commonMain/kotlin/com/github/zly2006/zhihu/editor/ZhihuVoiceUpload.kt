@@ -32,6 +32,8 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -46,8 +48,9 @@ suspend fun uploadVoiceComment(
 ): UploadedVoiceComment = environment.accountClient.withAuthenticatedClient { client, cookies ->
     require(bytes.isNotEmpty()) { EditorStrings.recordingFileEmpty }
     require(durationMs > 0) { EditorStrings.recordingDurationInvalid }
+    val md5Hex = withContext(Dispatchers.Default) { ZhihuFetchSignature.md5Hex(bytes) }
     val body = buildJsonObject {
-        put("file_md5", ZhihuFetchSignature.md5Hex(bytes))
+        put("file_md5", md5Hex)
         put("file_size", bytes.size.toLong())
         put("source", VOICE_UPLOAD_SOURCE)
         put("duration_ms", durationMs)
