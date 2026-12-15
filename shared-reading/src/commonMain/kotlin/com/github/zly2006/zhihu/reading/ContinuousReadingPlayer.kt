@@ -50,6 +50,7 @@ internal class ContinuousReadingPlayer(
     private var sourceId: String? = null
     private var preferences = ReadingPreferences()
     private var speed = DEFAULT_READING_PLAYBACK_SPEED
+    private var initializingSpeed = speed
     private var index = -1
     private var chunks = emptyList<String>()
     private var chunkIndex = 0
@@ -345,12 +346,15 @@ internal class ContinuousReadingPlayer(
         retainedUtterance = false
         engineState = EngineState.Initializing
         languageTag = AppLocale.languageTag
-        engine.initialize(checkNotNull(languageTag), speed)
+        initializingSpeed = speed
+        engine.initialize(checkNotNull(languageTag), initializingSpeed)
     }
 
     override fun onReady() {
         if (closed || !resolver.owner.isCurrent) return
         engineState = EngineState.Ready
+        // 初始化期间可能切换队列或调整倍速，首句也应使用最新选择。
+        if (queue.isNotEmpty() && speed != initializingSpeed) engine.setSpeed(speed)
         errorMessage = null
         when {
             queue.isEmpty() -> {
