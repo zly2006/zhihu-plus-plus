@@ -20,7 +20,9 @@ package com.github.zly2006.zhihu.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -126,14 +129,23 @@ fun ReadingPlayerBar(
     modifier: Modifier = Modifier,
 ) {
     val item = state.currentItem ?: return
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
     ) {
+        // 按实际像素预留触控区，避免内外边距分别取整后把最后一个按钮挤到下一行。
+        val density = LocalDensity.current
+        val touchWidthPx = with(density) { AppDimens.TouchTarget.roundToPx() }
+        val singleRow = constraints.maxWidth >= touchWidthPx * 5
+        val buttonsPerRow = if (singleRow) 5 else 3
+        val sideSpacePx = ((constraints.maxWidth - touchWidthPx * buttonsPerRow) / 2).coerceAtLeast(0)
+        val innerPaddingPx = with(density) { minOf(AppDimens.Space12.roundToPx(), sideSpacePx / 2) }
+        val outerPadding = with(density) { minOf(AppDimens.Space16, (sideSpacePx - innerPaddingPx).toDp()) }
         val barShape = RoundedCornerShape(28.dp)
         Surface(
             modifier = Modifier
+                .padding(horizontal = outerPadding)
                 .appGlassBlur(
                     shape = barShape,
                     tint = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = AppDimens.GlassContainerAlpha),
@@ -148,11 +160,13 @@ fun ReadingPlayerBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = with(density) { innerPaddingPx.toDp() }, vertical = 6.dp),
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    maxItemsInEachRow = if (singleRow) 2 else 1,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Column(
                         modifier = Modifier
@@ -186,11 +200,12 @@ fun ReadingPlayerBar(
                         onDismissRequest = onBackgroundInteraction,
                     )
                 }
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    maxItemsInEachRow = buttonsPerRow,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     AppIconButton(
