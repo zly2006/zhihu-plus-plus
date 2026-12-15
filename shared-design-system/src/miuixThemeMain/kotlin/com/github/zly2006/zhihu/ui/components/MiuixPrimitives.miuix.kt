@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.theme.LocalAppTheme
+import com.github.zly2006.zhihu.theme.readableContainerContentColor
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.RefreshState
@@ -181,15 +183,20 @@ internal actual object MiuixPrimitives {
             RegisterOverlayBlur()
             WindowUserMessageLayer()
             AppModalContent(
-                title = title?.let { value -> { MiuixText(value) } },
-                text = summary?.let { value -> { MiuixText(value) } },
+                // AppModalContent 通过 Material 的局部值分配标题与正文样式，传给 Miuix 原生文本。
+                title = title?.let { value -> { MiuixText(value, color = LocalContentColor.current, style = LocalTextStyle.current) } },
+                text = summary?.let { value -> { MiuixText(value, color = LocalContentColor.current, style = LocalTextStyle.current) } },
                 confirmButton = {
                     MiuixTextButton(
                         confirmText,
                         onConfirm,
                         enabled = confirmEnabled,
                         colors = if (destructive) {
-                            ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error)
+                            val colors = MiuixTheme.colorScheme
+                            ButtonDefaults.textButtonColors(
+                                color = colors.errorContainer,
+                                textColor = readableContainerContentColor(colors.errorContainer, colors.onErrorContainer),
+                            )
                         } else {
                             ButtonDefaults.textButtonColors()
                         },
