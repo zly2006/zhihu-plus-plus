@@ -24,15 +24,14 @@ import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.confirmedZhihuJson
-import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
-import io.ktor.client.call.body
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -45,17 +44,17 @@ class ZhihuAnswerDraftApi(
 ) {
     suspend fun existingAnswerId(questionId: Long): Long? = accountClient.withAuthenticatedClient { _, cookies ->
         if (cookies["d_c0"].isNullOrBlank()) throw DisplayFailure { ContentStrings.existingAnswerLoginRequired }
-        val element = accountClient
-            .get("https://api.zhihu.com/questions/$questionId") {
-                url.parameters["include"] = "relationship,relationship.my_answer"
-            }.raiseForStatus()
-            .body<JsonObject>()
-        val relationship = ZhihuJson.decodeJson(DataHolder.QuestionRelationshipApiResponse.serializer(), element).relationship
+        val url = URLBuilder("https://api.zhihu.com/questions/$questionId")
+            .apply { parameters["include"] = "relationship,relationship.my_answer" }
+            .buildString()
+        val element = accountClient.get(url).confirmedZhihuJson(url, HttpMethod.Get, ContentStrings::existingAnswerStateMissing)
             ?: throw DisplayFailure { ContentStrings.existingAnswerStateMissing }
-        relationship.myAnswer
-            ?.takeUnless { it.isDeleted == true }
-            ?.answerId
-            ?.toLongOrNull()
+        val response = ZhihuJson.decodeJson<DataHolder.QuestionRelationshipApiResponse>(element)
+        if (response.id != null && response.id != questionId) throw DisplayFailure { ContentStrings.existingAnswerStateMissing }
+        val relationship = response.relationship ?: throw DisplayFailure { ContentStrings.existingAnswerStateMissing }
+        val answer = relationship.myAnswer?.takeUnless { it.isDeleted == true } ?: return@withAuthenticatedClient null
+        answer.answerId?.toLongOrNull()?.takeIf { it > 0 }
+            ?: throw DisplayFailure { ContentStrings.existingAnswerStateMissing }
     }
 
     suspend fun load(questionId: Long): JsonObject = accountClient.withAuthenticatedClient { _, _ ->
@@ -102,7 +101,7 @@ class ZhihuAnswerDraftApi(
         tocEnabled: Boolean,
     ): Long = accountClient.withAuthenticatedClient { client, cookies ->
         check(cookies["_xsrf"] != null) { ContentStrings.answerDraftXsrfMissing }
-        client
+        val publishedId = client
             .post(CONTENT_PUBLISH_URL) {
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -124,5 +123,7 @@ class ZhihuAnswerDraftApi(
                 )
                 signZhihuFetchRequest(cookies)
             }.publishedContentId()
+        if (answerId != null && publishedId != answerId) throw DisplayFailure { ContentStrings.answerUpdateUnconfirmed }
+        publishedId
     }
 }

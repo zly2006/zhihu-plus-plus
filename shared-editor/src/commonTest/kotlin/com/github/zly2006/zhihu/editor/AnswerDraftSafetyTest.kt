@@ -35,7 +35,7 @@ import kotlin.test.assertFailsWith
 class AnswerDraftSafetyTest {
     @Test
     fun httpErrorCannotBeReadAsAnEmptyCloudDraft() = runTest {
-        refusingDraftStore(HttpStatusCode.ServiceUnavailable).use { store ->
+        draftStore(HttpStatusCode.ServiceUnavailable).use { store ->
             val failure = assertFailsWith<HttpStatusException> { ZhihuAnswerDraftApi(store.client).load(12345) }
             assertEquals(HttpStatusCode.ServiceUnavailable, failure.status)
         }
@@ -43,17 +43,30 @@ class AnswerDraftSafetyTest {
 
     @Test
     fun rejectedDraftIsNeitherAnEmptyDraftNorASuccessfulSave() = runTest {
-        refusingDraftStore(HttpStatusCode.OK).use { store ->
+        draftStore(HttpStatusCode.OK).use { store ->
             val api = ZhihuAnswerDraftApi(store.client)
             assertFailsWith<DisplayFailure> { api.load(12345) }
             assertFailsWith<DisplayFailure> { api.save(12345, null, "<p>fixture</p>", false, null) }
         }
     }
 
-    private fun refusingDraftStore(status: HttpStatusCode): ZhihuAccountStore {
+    @Test
+    fun editingAnAnswerRequiresItsOwnPublishReceipt() = runTest {
+        val receipt = """{"message":"success","data":{"result":"{\"publish\":{\"id\":6789}}"}}"""
+        draftStore(HttpStatusCode.OK, receipt).use { store ->
+            val api = ZhihuAnswerDraftApi(store.client)
+            assertFailsWith<DisplayFailure> { api.publish(12345, 6788, "<p>fixture</p>", false) }
+            assertEquals(6789L, api.publish(12345, 6789, "<p>fixture</p>", false))
+        }
+    }
+
+    private fun draftStore(
+        status: HttpStatusCode,
+        body: String = """{"error":{"message":"unavailable"}}""",
+    ): ZhihuAccountStore {
         val engine = MockEngine {
             respond(
-                """{"error":{"message":"unavailable"}}""",
+                body,
                 status = status,
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
             )

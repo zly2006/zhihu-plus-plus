@@ -118,7 +118,7 @@ fun WriteAnswerScreen(
     var remoteSettings by remember(draftKey, accountClient) { mutableStateOf<JsonObject?>(null) }
     var draftSaveStatus by remember(draftKey, accountClient) { mutableStateOf<() -> String>({ "" }) }
     var isSubmitting by remember(accountClient) { mutableStateOf(false) }
-    var existingAnswerId by remember(accountClient) { mutableStateOf<Long?>(null) }
+    var existingAnswerId by remember(draftKey, accountClient) { mutableStateOf<Long?>(null) }
     var isUploadingImage by remember(accountClient) { mutableStateOf(false) }
     var errorDialogMessage by remember(accountClient) { mutableStateOf<String?>(null) }
     var showSettingsSheet by remember(accountClient) { mutableStateOf(false) }
@@ -142,14 +142,11 @@ fun WriteAnswerScreen(
         onDispose { persistDraft() }
     }
 
-    suspend fun ensureAnswerId(): Long? {
-        val cached = existingAnswerId
-        if (cached != null) return cached
+    suspend fun queryExistingAnswerId(): Long? {
         if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
         val answerId = answerDraftApi.existingAnswerId(destination.questionId)
         currentCoroutineContext().ensureActive()
         if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
-        existingAnswerId = answerId
         return answerId
     }
 
@@ -222,7 +219,12 @@ fun WriteAnswerScreen(
                 currentCoroutineContext().ensureActive()
                 if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
                 require(html.isNotBlank() && (!editor.richMode || hasEditorBody(html))) { ContentStrings.contentEmpty }
-                val answerId = ensureAnswerId()
+                val answerId = existingAnswerId
+                // 在其他窗口刚刚发布过回答时，不能把新建请求悄悄改为更新。
+                if (answerId == null && queryExistingAnswerId() != null) {
+                    draftSync = AnswerDraftSync.Unavailable
+                    throw DisplayFailure { ContentStrings.answerAppearedReload }
+                }
                 answerDraftApi.save(destination.questionId, answerId, html, snapshot.tocEnabled, remoteSettings)
                 currentCoroutineContext().ensureActive()
                 if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
@@ -248,7 +250,11 @@ fun WriteAnswerScreen(
             }.onFailure { e ->
                 if (e is kotlin.coroutines.cancellation.CancellationException) throw e
                 if (account.client !== accountClient) return@onFailure
-                draftSaveStatus = { ContentStrings.cloudSaveFailedLocalKept }
+                draftSaveStatus = if (draftSync == AnswerDraftSync.Unavailable && e is DisplayFailure) {
+                    e.displayMessage
+                } else {
+                    ContentStrings::cloudSaveFailedLocalKept
+                }
                 if (!silent) {
                     errorDialogMessage = buildWriteOperationErrorMessage(
                         title = if (publish) ContentStrings.publishFailed else ContentStrings.draftSaveFailed,
@@ -304,7 +310,7 @@ fun WriteAnswerScreen(
         draftSync = AnswerDraftSync.Loading
         draftSaveStatus = { "" }
         try {
-            existingAnswerId = ensureAnswerId()
+            existingAnswerId = queryExistingAnswerId()
             val draft = answerDraftApi.load(destination.questionId)
             currentCoroutineContext().ensureActive()
             if (account.client !== accountClient) return@AccountLaunchedEffect
@@ -334,7 +340,9 @@ fun WriteAnswerScreen(
             if (!hasContent) {
                 existingAnswerId?.let { answerId ->
                     val answer = environment.fetchContentDetail(Article(type = ArticleType.Answer, id = answerId)) as? DataHolder.Answer
-                        ?: throw DisplayFailure { ContentStrings.existingAnswerLoadFailedRetry }
+                    if (answer == null || answer.id != answerId || answer.question.id != destination.questionId) {
+                        throw DisplayFailure { ContentStrings.existingAnswerLoadFailedRetry }
+                    }
                     currentCoroutineContext().ensureActive()
                     if (account.client !== accountClient) return@AccountLaunchedEffect
                     if (!hasContent) {

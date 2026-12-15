@@ -274,6 +274,8 @@
     <string name="expand_description">Show description</string>
     <string name="existing_answer_login_required">Sign in to check for an existing answer</string>
     <string name="existing_answer_state_missing">The existing answer status is missing. Try loading the draft again.</string>
+    <string name="answer_appeared_reload">You now have an answer to this question. Submission paused. Reload the draft and review it before continuing.</string>
+    <string name="answer_update_unconfirmed">Could not confirm the update to your answer. Your local draft was kept. Check your profile before trying again.</string>
     <string name="preview_failed">Could not generate preview</string>
     <string name="content_empty">Content is empty</string>
     <string name="answer_draft_xsrf_missing">Cannot save the answer draft because the _xsrf cookie is missing. Make sure you are signed in.</string>
