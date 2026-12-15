@@ -88,7 +88,6 @@ import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
-import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.CommentThreadState
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
 import com.github.zly2006.zhihu.ui.components.appPageActionColor
@@ -705,65 +704,70 @@ internal fun CommentScreen(
                         selectedTab = tab
                     }
                 }
-                if (forwardMode && forwards != null) {
-                    key(forwards) {
-                        CommentScreenForwardList(
-                            forwards = forwards,
-                            listState = forwardListState,
-                            pageTurnTarget = pageTurnTarget,
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    if (forwardMode && forwards != null) {
+                        key(forwards) {
+                            CommentScreenForwardList(
+                                forwards = forwards,
+                                listState = forwardListState,
+                                pageTurnTarget = pageTurnTarget,
+                                readOnly = readOnly,
+                                threads = threads,
+                                onQuickReply = ::openQuickReply,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        CommentScreenList(
+                            viewModel = viewModel,
+                            paginationEnvironment = paginationEnvironment,
+                            activeCommentItem = activeCommentItem,
                             readOnly = readOnly,
-                            threads = threads,
-                            onQuickReply = ::openQuickReply,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                } else {
-                    CommentScreenList(
-                        viewModel = viewModel,
-                        paginationEnvironment = paginationEnvironment,
-                        activeCommentItem = activeCommentItem,
-                        readOnly = readOnly,
-                        sentenceMode = sentenceMode,
-                        activeListState = activeListState,
-                        pageTurnTarget = pageTurnTarget,
-                        voicePreviewPlayer = listVoice.previewPlayer,
-                        submittedVoices = listVoice.submittedVoices,
-                        sentenceQuotes = sentenceQuotes,
-                        rootContent = rootContent,
-                        actionChipColor = actionChipColor,
-                        actionChipIconColor = actionChipIconColor,
-                        onDeleteComment = { item ->
-                            commentPendingDeletion = item
-                            deleteCommentError = null
-                        },
-                        onCommentClick = when {
-                            resolvedContent !is CommentHolder -> {
-                                { parent, commentItem ->
-                                    val target = commentItem.clickTarget
-                                    if (target != null) {
-                                        val restriction = closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) }
-                                        onChildCommentClick(commentItem, restriction)
+                            sentenceMode = sentenceMode,
+                            activeListState = activeListState,
+                            pageTurnTarget = pageTurnTarget,
+                            voicePreviewPlayer = listVoice.previewPlayer,
+                            submittedVoices = listVoice.submittedVoices,
+                            sentenceQuotes = sentenceQuotes,
+                            rootContent = rootContent,
+                            actionChipColor = actionChipColor,
+                            actionChipIconColor = actionChipIconColor,
+                            onDeleteComment = { item ->
+                                commentPendingDeletion = item
+                                deleteCommentError = null
+                            },
+                            onCommentClick = when {
+                                resolvedContent !is CommentHolder -> {
+                                    { parent, commentItem ->
+                                        val target = commentItem.clickTarget
+                                        if (target != null) {
+                                            val restriction = closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) }
+                                            onChildCommentClick(commentItem, restriction)
+                                        }
                                     }
                                 }
-                            }
 
-                            composerAllowed -> {
-                                ::replyToRow
-                            }
+                                composerAllowed -> {
+                                    ::replyToRow
+                                }
 
-                            else -> {
-                                null
-                            }
-                        },
-                        onQuickReply = if (closedMessage == null && replyRestriction == null) ::replyToRow else null,
-                        onRefresh = {
-                            viewModel.refresh(paginationEnvironment)
-                            if (activeCommentItem == null) {
-                                accountScope.launch { forwards?.loadTab(refresh = true) }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
+                                else -> {
+                                    null
+                                }
+                            },
+                            onQuickReply = if (closedMessage == null && replyRestriction == null) ::replyToRow else null,
+                            onRefresh = {
+                                viewModel.refresh(paginationEnvironment)
+                                if (activeCommentItem == null) {
+                                    accountScope.launch { forwards?.loadTab(refresh = true) }
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (showPageTurnFab) {
+                        PageTurnFab(preferenceName = "fabPageTurnComment", viewportTarget = pageTurnTarget)
+                    }
                 }
 
                 if (replyRestriction != null) Text(replyRestriction, modifier = Modifier.padding(12.dp))
@@ -954,11 +958,6 @@ internal fun CommentScreen(
                         editor = editor,
                     )
                 }
-            }
-        }
-        if (showPageTurnFab) {
-            Box(Modifier.matchParentSize().padding(bottom = AppDimens.Space64)) {
-                PageTurnFab(preferenceName = "fabPageTurnComment", viewportTarget = pageTurnTarget)
             }
         }
     }
