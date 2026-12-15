@@ -77,7 +77,10 @@ internal fun <T> uniquePaginatedListKeys(
     key: (T) -> Any,
 ): List<Any> {
     val originalKeys = items.map(key)
-    val reservedKeys = originalKeys.toSet()
+    if (originalKeys.size < 2) return originalKeys
+    val reservedKeys = originalKeys.toHashSet()
+    if (reservedKeys.size == originalKeys.size) return originalKeys
+
     val usedKeys = mutableSetOf<Any>()
     val duplicateOccurrences = mutableMapOf<Any, Int>()
 
