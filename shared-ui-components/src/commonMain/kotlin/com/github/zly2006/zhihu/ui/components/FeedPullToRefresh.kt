@@ -17,13 +17,12 @@
 
 package com.github.zly2006.zhihu.ui.components
 
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.gestures.rememberScrollableState
-import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,9 +49,9 @@ internal fun isMobileBrowserUa(ua: String, mobileHint: Boolean, touchPoints: Int
 internal fun browserPrefersRefreshButton(ua: String, mobileHint: Boolean, touchPoints: Int, fine: Boolean, coarse: Boolean): Boolean =
     !isMobileBrowserUa(ua, mobileHint, touchPoints) && (fine || (!coarse && (touchPoints == 0 || desktopBrowserUa.containsMatchIn(ua))))
 
-/** 空态也接入皮肤的原生嵌套滚动，不伪造可滚动的内容。 */
+/** 内容放不下时可滚到重试按钮，回到顶部后仍由皮肤处理下拉刷新。 */
 @Composable
-fun Modifier.emptyRefreshViewport(): Modifier = scrollable(rememberScrollableState { 0f }, Orientation.Vertical)
+fun Modifier.emptyRefreshViewport(): Modifier = verticalScroll(rememberScrollState())
 
 val LocalPullToRefreshViewModel = compositionLocalOf<BaseFeedViewModel?> {
     null
