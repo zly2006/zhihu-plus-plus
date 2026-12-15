@@ -139,8 +139,9 @@ object UpdateManager {
     }
 
     fun downloadUpdate(context: Context, engine: HttpClientEngine, openDownloadPage: (String) -> Unit) {
+        val app = context.applicationContext
         download.start(openDownloadPage) { update ->
-            val apkFile = context.updateApkFile()
+            val apkFile = app.updateApkFile()
             val tempFile = File(apkFile.parentFile, "${apkFile.name}.tmp")
             try {
                 val asset = checkNotNull(update.asset) { SettingsStrings.updateFileInvalid }
@@ -159,7 +160,7 @@ object UpdateManager {
                 }
                 asset.verifySha256(hash.digest().toHexString())
                 currentCoroutineContext().ensureActive()
-                check(context.packageManager.getPackageArchiveInfo(tempFile.absolutePath, 0)?.packageName == context.packageName) {
+                check(app.packageManager.getPackageArchiveInfo(tempFile.absolutePath, 0)?.packageName == app.packageName) {
                     SettingsStrings.updateFileInvalid
                 }
                 currentCoroutineContext().ensureActive()

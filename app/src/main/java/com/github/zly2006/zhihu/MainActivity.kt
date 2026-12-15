@@ -329,18 +329,16 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (savedInstanceState == null) {
-            telemetry(this, "start")
-        }
+            val app = applicationContext
+            telemetry(app, "start")
 
-        if (savedInstanceState == null) {
+            // 启动检查跨配置变化延续，不保留发起检查的窗口。
             @OptIn(DelicateCoroutinesApi::class)
-            GlobalScope.launch {
+            GlobalScope.launch(Dispatchers.IO) {
                 try {
-                    UpdateManager.autoCheckForUpdate(
-                        this@MainActivity,
-                        androidZhihuAccountStore(this@MainActivity)
-                            .engine,
-                    )
+                    UpdateManager.autoCheckForUpdate(app, androidZhihuAccountStore(app).engine)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to check for updates", e)
                 }
