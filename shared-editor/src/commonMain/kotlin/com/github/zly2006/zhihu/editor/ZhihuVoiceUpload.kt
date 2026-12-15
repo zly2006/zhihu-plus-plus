@@ -17,25 +17,23 @@
 
 package com.github.zly2006.zhihu.editor
 
-import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.i18n.EditorStrings
 import com.github.zly2006.zhihu.util.ZhihuFetchSignature
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -55,16 +53,14 @@ suspend fun uploadVoiceComment(
         put("source", VOICE_UPLOAD_SOURCE)
         put("duration_ms", durationMs)
     }.toString()
-    val response = client
+    val session = client
         .post(LENS_VIDEOS_URL) {
             contentType(ContentType.Application.Json)
             // 服务端使用官方拼写 Conent。
             header("X-Upload-Conent-Type", mimeType)
             setBody(body)
             signZhihuFetchRequest(cookies, body)
-        }.raiseForStatus()
-        .body<JsonElement>()
-    val session = ZhihuJson.decodeJson(VoiceUploadSession.serializer(), response)
+        }.confirmedUpload(LENS_VIDEOS_URL, HttpMethod.Post, VoiceUploadSession.serializer())
     val uploadFile = session.uploadFile ?: session.uploadfile
         ?: throw IllegalStateException(EditorStrings.voiceUploadFileMissing)
     val videoId = uploadFile.videoId

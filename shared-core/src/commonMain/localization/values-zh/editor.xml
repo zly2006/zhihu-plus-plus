@@ -2,6 +2,7 @@
 <resources>
     <string name="choose_image">选择图片</string>
     <string name="image_read_failed">无法读取所选图片的内容，请重试或换一张图片</string>
+    <string name="upload_rejected">服务器拒绝了上传请求</string>
     <string name="image_upload_token_missing">知乎返回的图片需要重新上传，但响应里缺少 uploadToken。imageId=%1$s, state=%2$s</string>
     <string name="image_url_missing">知乎图片处理成功但没有返回图片地址。imageId=%1$s</string>
     <string name="image_hash_missing">知乎图片处理成功但没有返回 original_hash。imageId=%1$s</string>

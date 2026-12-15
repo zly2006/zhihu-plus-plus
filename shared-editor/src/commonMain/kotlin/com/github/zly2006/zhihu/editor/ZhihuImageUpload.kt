@@ -17,8 +17,9 @@
 
 package com.github.zly2006.zhihu.editor
 
-import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.EditorStrings
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.ZhihuFetchSignature
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
@@ -31,6 +32,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.toHttpDate
 import io.ktor.util.date.GMTDate
@@ -39,7 +41,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 import kotlin.math.min
 
 /** 所有宿主复用图片申请、OSS 上传与轮询；来源：zhihu_obsidian/src/image_service.ts，GIF 使用分片上传。 */
@@ -62,14 +63,14 @@ suspend fun uploadZhihuImage(
         decodeImageSize(bytes) to ZhihuFetchSignature.md5Hex(bytes)
     }
     val (rawWidth, rawHeight) = dimensions
-    val applyJson = client
-        .post("https://api.zhihu.com/images") {
+    val applyUrl = "https://api.zhihu.com/images"
+    val applyResponse = client
+        .post(applyUrl) {
             contentType(ContentType.Application.Json)
             setBody(ApplyImageUploadRequest(imageHash = md5Hex, source = source.apiValue))
-        }.raiseForStatus()
-        .body<JsonElement>()
-    val applyResponse = ZhihuJson.decodeJson(ApplyImageUploadResponse.serializer(), applyJson)
-    val imageId = applyResponse.uploadFile.imageId
+        }.confirmedUpload(applyUrl, HttpMethod.Post, ApplyImageUploadResponse.serializer())
+    val imageId = applyResponse.uploadFile.imageId.takeIf(String::isNotBlank)
+        ?: throw DisplayFailure { DomainStrings.invalidResponse }
     val uploadFileState = applyResponse.uploadFile.state
 
     if (uploadFileState == 2) {
@@ -288,12 +289,9 @@ private suspend fun pollImageStatus(
     client: HttpClient,
     imageId: String,
 ): ImageStatus {
+    val url = "https://api.zhihu.com/images/$imageId"
     repeat(10) { attempt ->
-        val response = client
-            .get("https://api.zhihu.com/images/$imageId")
-            .raiseForStatus()
-            .body<JsonElement>()
-        val status = ZhihuJson.decodeJson(ImageStatus.serializer(), response)
+        val status = client.get(url).confirmedUpload(url, HttpMethod.Get, ImageStatus.serializer())
         when (status.status) {
             "success" -> return status
             "process_fail", "upload_fail" -> error(EditorStrings.imageProcessingFailed(status.status, imageId))

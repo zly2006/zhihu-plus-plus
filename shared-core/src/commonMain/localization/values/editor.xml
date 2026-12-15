@@ -2,6 +2,7 @@
 <resources>
     <string name="choose_image">Choose image</string>
     <string name="image_read_failed">Could not read the selected image. Try again or choose another image.</string>
+    <string name="upload_rejected">The server rejected the upload request.</string>
     <string name="image_upload_token_missing">Zhihu requires this image to be uploaded again, but uploadToken is missing. imageId=%1$s, state=%2$s</string>
     <string name="image_url_missing">Zhihu processed the image but did not return an image URL. imageId=%1$s</string>
     <string name="image_hash_missing">Zhihu processed the image but did not return original_hash. imageId=%1$s</string>
