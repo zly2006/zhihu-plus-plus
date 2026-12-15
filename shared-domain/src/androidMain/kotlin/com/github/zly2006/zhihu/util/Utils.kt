@@ -21,8 +21,6 @@ import android.content.Context
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.data.AccountData
 import com.github.zly2006.zhihu.platform.androidSettingsStore
-import com.github.zly2006.zhihu.util.signZhihuFetchRequest
-import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.http.ContentType
@@ -32,10 +30,6 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
-
-fun HttpRequestBuilder.signFetchRequest() {
-    signZhihuFetchRequest(AccountData.data.cookies)
-}
 
 @OptIn(DelicateCoroutinesApi::class)
 fun telemetry(context: Context, usage: String) {

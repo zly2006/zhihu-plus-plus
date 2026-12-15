@@ -39,7 +39,7 @@ class ZhihuMainNavigationCoordinator(
     private val mainHost: () -> AppNavHost,
     private val tabs: () -> ZhihuMainTabsState,
     private val showMessage: (String) -> Unit,
-    private val openVideo: (video: Video, contentId: String, contentType: String) -> Unit,
+    private val openVideo: AppNavHost.(video: Video, contentId: String, contentType: String) -> Unit,
     private val onRouteAccepted: (NavDestination) -> Unit = {},
     private val openMainTabs: (AppNavHost) -> Unit = { it.popToRoot() },
     private val prepareContentOpen: (NavDestination, String) -> Unit = ContentOpenEventSupport::prepareContentOpen,
@@ -71,14 +71,14 @@ class ZhihuMainNavigationCoordinator(
         if (route is Video) {
             val (contentId, contentType) = when (val current = targetHost.top) {
                 is Article -> {
-                    current.id.toString() to when (current.type) {
+                    current.id to when (current.type) {
                         ArticleType.Answer -> "answer"
                         ArticleType.Article -> "article"
                     }
                 }
 
                 is Question -> {
-                    current.questionId.toString() to "question"
+                    current.questionId to "question"
                 }
 
                 else -> {
@@ -86,7 +86,11 @@ class ZhihuMainNavigationCoordinator(
                     return
                 }
             }
-            openVideo(route, contentId, contentType)
+            if (route.id <= 0 || contentId <= 0) {
+                showMessage(AppStrings.videoUnknownType)
+                return
+            }
+            targetHost.openVideo(route, contentId.toString(), contentType)
             return
         }
         if (route == MainTabs) {

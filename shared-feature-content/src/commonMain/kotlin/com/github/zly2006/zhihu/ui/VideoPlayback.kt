@@ -41,7 +41,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.github.zly2006.zhihu.data.fetchHighestQualityZhihuVideoUrl
+import com.github.zly2006.zhihu.data.resolveVideoPlaybackUrl
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.Video
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
@@ -50,8 +50,7 @@ import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppSpinner
 import com.github.zly2006.zhihu.ui.components.AppWindowDialog
-import com.github.zly2006.zhihu.util.signZhihuFetchRequest
-import io.ktor.http.Url
+import com.github.zly2006.zhihu.ui.navigation.AppNavHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -73,7 +72,7 @@ private class VideoRequest(
 
 /** 宿主提供内容来源，媒体弹层独立持有解析请求、当前账号和播放恢复状态。 */
 @Composable
-fun rememberVideoPlaybackOpener(): (Video, String, String) -> Unit {
+fun rememberVideoPlaybackOpener(): AppNavHost.(Video, String, String) -> Unit {
     val account = rememberZhihuAccountStore()
     val owner = account.client
     var request by remember(owner) { mutableStateOf<VideoRequest?>(null) }
@@ -93,16 +92,10 @@ fun rememberVideoPlaybackOpener(): (Video, String, String) -> Unit {
                 failed = false
                 try {
                     check(account.client === owner)
-                    val result = owner.withAuthenticatedClient { client, cookies ->
-                        fetchHighestQualityZhihuVideoUrl(client, target.video.id.toString(), target.contentId, target.contentType, cookies["_xsrf"]) {
-                            signZhihuFetchRequest(cookies)
-                        }
-                    }
+                    val result = owner.resolveVideoPlaybackUrl(target.video, target.contentId, target.contentType)
                     currentCoroutineContext().ensureActive()
                     check(account.client === owner)
-                    val parsed = result?.let(::Url)
-                    check(parsed != null && parsed.protocol.name == "https" && parsed.user == null && parsed.password == null)
-                    url = result
+                    url = checkNotNull(result)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {

@@ -34,8 +34,6 @@ import androidx.core.view.size
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Document
 import com.fleeksoft.ksoup.nodes.Element
-import com.github.zly2006.zhihu.data.AccountData
-import com.github.zly2006.zhihu.data.fetchHighestQualityZhihuVideoUrl
 import com.github.zly2006.zhihu.i18n.AppLocale
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
 import com.github.zly2006.zhihu.navigation.NavDestination
@@ -50,28 +48,6 @@ import com.github.zly2006.zhihu.ui.platform.openInSystemBrowser
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.ui.subscreens.PREF_LINE_HEIGHT
 import com.github.zly2006.zhihu.util.extractImageUrl
-import com.github.zly2006.zhihu.util.signFetchRequest
-import io.ktor.client.HttpClient
-import kotlinx.coroutines.DelicateCoroutinesApi
-
-/**
- * 获取最高清晰度的视频URL
- */
-@OptIn(DelicateCoroutinesApi::class)
-suspend fun getHighestQualityVideoUrl(context: Context, httpClient: HttpClient, videoId: String, contentId: String, contentType: String = "answer"): String? = try {
-    fetchHighestQualityZhihuVideoUrl(
-        httpClient = httpClient,
-        videoId = videoId,
-        contentId = contentId,
-        contentType = contentType,
-        xsrfToken = AccountData.data.cookies["_xsrf"],
-    ) {
-        signFetchRequest()
-    }
-} catch (e: Exception) {
-    Log.e("VideoDownload", "Error getting video URL: ${e.message}")
-    null
-}
 
 class CustomWebView : WebView {
     constructor(context: Context) : super(context)

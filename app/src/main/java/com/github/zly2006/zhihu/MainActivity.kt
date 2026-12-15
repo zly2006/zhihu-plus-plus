@@ -54,15 +54,18 @@ import coil3.network.ktor3.asNetworkClient
 import coil3.request.crossfade
 import com.github.zly2006.zhihu.account.AndroidZhihuAccountOwner
 import com.github.zly2006.zhihu.account.InvalidRefreshTokenException
+import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.account.createAndroidAccountStore
 import com.github.zly2006.zhihu.data.AccountData
 import com.github.zly2006.zhihu.data.isZhihuRequestHost
 import com.github.zly2006.zhihu.data.redactDiagnosticText
+import com.github.zly2006.zhihu.data.resolveVideoPlaybackUrl
 import com.github.zly2006.zhihu.i18n.AppLocale
 import com.github.zly2006.zhihu.i18n.HostStrings
 import com.github.zly2006.zhihu.navigation.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.navigation.MainTabs
+import com.github.zly2006.zhihu.navigation.Video
 import com.github.zly2006.zhihu.navigation.WebPage
 import com.github.zly2006.zhihu.navigation.resolveContent
 import com.github.zly2006.zhihu.navigation.resolveNavigationUrl
@@ -93,7 +96,6 @@ import com.github.zly2006.zhihu.ui.components.PageTurnCommand
 import com.github.zly2006.zhihu.ui.components.PageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
 import com.github.zly2006.zhihu.ui.components.WindowUserMessageHost
-import com.github.zly2006.zhihu.ui.components.getHighestQualityVideoUrl
 import com.github.zly2006.zhihu.ui.navigation.AppNavHost
 import com.github.zly2006.zhihu.ui.navigation.rememberAppNavHost
 import com.github.zly2006.zhihu.ui.rememberZhihuMainTabsState
@@ -113,6 +115,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -195,10 +199,15 @@ class MainActivity : ComponentActivity() {
     private var pendingClipboardCheck = false
     private val unsupportedLinkUrl = mutableStateOf<String?>(null)
 
-    val httpClient
-        get() = androidZhihuAccountStore(this)
-            .client
-            .httpClient()
+    private data class VideoLaunch(
+        val owner: ZhihuAccountClient,
+        val mainEntry: String?,
+        val sourceEntry: String,
+        val videoId: Long,
+    )
+
+    private var pendingVideo: VideoLaunch? = null
+    private var videoJob: Job? = null
 
     /** 主栈持有页面访问 ID，与详情栏栈独立。 */
     lateinit var navHost: AppNavHost
@@ -211,22 +220,41 @@ class MainActivity : ComponentActivity() {
         mainHost = { navHost },
         tabs = { tabsState },
         showMessage = { userMessages.showShortMessage(it) },
-        openVideo = { route, contentId, contentType ->
-            lifecycleScope.launch {
-                val videoUrl = getHighestQualityVideoUrl(this@MainActivity, httpClient, route.id.toString(), contentId, contentType)
-                if (videoUrl == null) {
-                    userMessages.showShortMessage(HostStrings.videoLinkFailed)
-                    return@launch
-                }
-                startActivity(
-                    Intent(this@MainActivity, VideoPlayerActivity::class.java).apply {
-                        putExtra("video_url", videoUrl)
-                        putExtra("video_id", route.id)
-                    },
-                )
-            }
-        },
+        openVideo = ::openVideo,
     )
+
+    /** 详情栏和主栈都可能发起播放。只允许原页面、原账号的最后一次选择打开播放器。 */
+    private fun openVideo(source: AppNavHost, video: Video, contentId: String, contentType: String) {
+        val entry = source.topEntryId ?: return
+        val owner = androidZhihuAccountStore(this).client
+        val request = VideoLaunch(owner, navHost.topEntryId, entry, video.id)
+        if (pendingVideo == request && videoJob?.isActive == true) return
+        videoJob?.cancel()
+        pendingVideo = request
+        videoJob = lifecycleScope.launch {
+            val url = try {
+                owner.resolveVideoPlaybackUrl(video, contentId, contentType)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            } finally {
+                if (pendingVideo === request) pendingVideo = null
+            }
+            ensureActive()
+            if (!owner.isCurrent || isFinishing || source.topEntryId != entry || navHost.topEntryId != request.mainEntry) return@launch
+            if (url == null) {
+                userMessages.showShortMessage(HostStrings.videoLinkFailed)
+                return@launch
+            }
+            startActivity(
+                Intent(this@MainActivity, VideoPlayerActivity::class.java).apply {
+                    putExtra("video_url", url)
+                    putExtra("video_id", video.id)
+                },
+            )
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -353,6 +381,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        videoJob?.cancel()
         continuousUsageReminderManager.onAppBackground()
         super.onStop()
     }
