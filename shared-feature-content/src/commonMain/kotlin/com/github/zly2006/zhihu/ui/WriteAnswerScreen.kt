@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import com.github.zly2006.zhihu.data.DataHolder
+import com.github.zly2006.zhihu.data.fetchZhihuContentDetail
 import com.github.zly2006.zhihu.editor.UnknownImageFormatException
 import com.github.zly2006.zhihu.editor.ZhihuAnswerDraftApi
 import com.github.zly2006.zhihu.editor.ZhihuImageUploadSource
@@ -50,6 +51,7 @@ import com.github.zly2006.zhihu.editor.rememberImagePickerLauncher
 import com.github.zly2006.zhihu.editor.uploadZhihuImage
 import com.github.zly2006.zhihu.editor.zhihuHtmlToEditorMarkdown
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.LocalNavigator
@@ -68,7 +70,6 @@ import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.HttpStatusException
-import com.github.zly2006.zhihu.viewmodel.fetchContentDetail
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.debounce
@@ -225,10 +226,10 @@ fun WriteAnswerScreen(
                 if (account.client !== accountClient) throw kotlinx.coroutines.CancellationException("账号已切换")
                 require(html.isNotBlank() && (!editor.richMode || hasEditorBody(html))) { ContentStrings.contentEmpty }
                 val answerId = existingAnswerId
-                // 在其他窗口刚刚发布过回答时，不能把新建请求悄悄改为更新。
-                if (answerId == null && queryExistingAnswerId() != null) {
+                // 草稿按问题写入。其他窗口可能已经发布、删除或替换了原回答。
+                if (queryExistingAnswerId() != answerId) {
                     draftSync = AnswerDraftSync.Unavailable
-                    throw DisplayFailure { ContentStrings.answerAppearedReload }
+                    throw DisplayFailure { if (answerId == null) ContentStrings.answerAppearedReload else ContentStrings.answerChangedReload }
                 }
                 answerDraftApi.save(destination.questionId, answerId, html, snapshot.tocEnabled, remoteSettings)
                 currentCoroutineContext().ensureActive()
@@ -320,8 +321,10 @@ fun WriteAnswerScreen(
         if (account.client !== accountClient) return@AccountLaunchedEffect
         draftSync = AnswerDraftSync.Loading
         draftSaveStatus = { "" }
+        var failureMessage: () -> String = ContentStrings::existingAnswerCheckFailed
         try {
             existingAnswerId = queryExistingAnswerId()
+            failureMessage = ContentStrings::cloudDraftUnavailableLocalEditable
             val draft = answerDraftApi.load(destination.questionId)
             currentCoroutineContext().ensureActive()
             if (account.client !== accountClient) return@AccountLaunchedEffect
@@ -350,9 +353,12 @@ fun WriteAnswerScreen(
             }
             if (!hasContent) {
                 existingAnswerId?.let { answerId ->
-                    val answer = environment.fetchContentDetail(Article(type = ArticleType.Answer, id = answerId)) as? DataHolder.Answer
+                    failureMessage = ContentStrings::existingAnswerLoadFailedRetry
+                    val answer = fetchZhihuContentDetail(Article(type = ArticleType.Answer, id = answerId)) { url, include ->
+                        environment.fetchJson(url, include)
+                    } as? DataHolder.Answer
                     if (answer == null || answer.id != answerId || answer.question.id != destination.questionId) {
-                        throw DisplayFailure { ContentStrings.existingAnswerLoadFailedRetry }
+                        throw DisplayFailure { DomainStrings.invalidResponse }
                     }
                     currentCoroutineContext().ensureActive()
                     if (account.client !== accountClient) return@AccountLaunchedEffect
@@ -380,7 +386,7 @@ fun WriteAnswerScreen(
             val status = (error as? HttpStatusException)?.status?.value
             val detail = (error as? DisplayFailure)?.displayMessage
             draftSaveStatus = {
-                val message = ContentStrings.cloudDraftUnavailableLocalEditable
+                val message = failureMessage()
                 when {
                     status != null -> "$message (HTTP $status)"
                     detail != null -> "$message\n${detail()}"

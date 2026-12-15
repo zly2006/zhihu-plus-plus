@@ -275,6 +275,7 @@
     <string name="existing_answer_login_required">Sign in to check for an existing answer</string>
     <string name="existing_answer_state_missing">The existing answer status is missing. Try loading the draft again.</string>
     <string name="answer_appeared_reload">You now have an answer to this question. Submission paused. Reload the draft and review it before continuing.</string>
+    <string name="answer_changed_reload">Your original answer has changed. Your local draft is safe. Reload and review it before submitting.</string>
     <string name="answer_update_unconfirmed">Could not confirm the update to your answer. Your local draft was kept. Check your profile before trying again.</string>
     <string name="preview_failed">Could not generate preview</string>
     <string name="content_empty">Content is empty</string>
@@ -299,7 +300,8 @@
     <string name="insert_image_failed">Could not insert image</string>
     <string name="cloud_draft_restored">Cloud draft restored</string>
     <string name="cloud_draft_loaded">Cloud draft loaded</string>
-    <string name="existing_answer_load_failed_retry">Could not load the existing answer. Try again.</string>
+    <string name="existing_answer_check_failed">Could not check whether you have answered this question. You can keep editing locally. Retry before submitting.</string>
+    <string name="existing_answer_load_failed_retry">Could not load your existing answer. You can keep editing locally. Retry before submitting.</string>
     <string name="cloud_draft_unavailable_local_editable">Could not load the cloud draft. You can still edit the local content. Nothing will be written to the cloud until a retry succeeds.</string>
     <string name="cloud_draft_rejected">The server rejected the draft request.</string>
     <string name="editor_mode_switch_failed">Could not switch editing mode</string>

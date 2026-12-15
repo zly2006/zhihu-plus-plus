@@ -275,6 +275,7 @@
     <string name="existing_answer_login_required">尚未登录，无法确认已有回答</string>
     <string name="existing_answer_state_missing">已有回答状态缺失，请重试加载草稿</string>
     <string name="answer_appeared_reload">此问题已有你的回答。已暂停提交，请重新加载草稿并核对内容。</string>
+    <string name="answer_changed_reload">原回答已发生变化。已保留本机草稿，请重新加载并核对内容后再提交。</string>
     <string name="answer_update_unconfirmed">无法确认原回答是否已更新。本机草稿已保留，请先前往个人主页核对。</string>
     <string name="preview_failed">生成预览失败</string>
     <string name="content_empty">内容为空</string>
@@ -299,7 +300,8 @@
     <string name="insert_image_failed">插入图片失败</string>
     <string name="cloud_draft_restored">已恢复云端草稿</string>
     <string name="cloud_draft_loaded">云端草稿已加载</string>
-    <string name="existing_answer_load_failed_retry">已有回答未加载成功，请重试</string>
+    <string name="existing_answer_check_failed">暂时无法确认你是否回答过这个问题。可继续在本机编辑，重试成功后再提交。</string>
+    <string name="existing_answer_load_failed_retry">已有回答加载失败。可继续在本机编辑，重试成功后再提交。</string>
     <string name="cloud_draft_unavailable_local_editable">云端草稿加载失败，本机内容仍可编辑；重试成功前不会写入云端</string>
     <string name="cloud_draft_rejected">服务器拒绝了草稿请求</string>
     <string name="editor_mode_switch_failed">切换编辑模式失败</string>
