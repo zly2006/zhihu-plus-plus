@@ -299,6 +299,7 @@
     <string name="cloud_draft_loaded">云端草稿已加载</string>
     <string name="existing_answer_load_failed_retry">已有回答未加载成功，请重试</string>
     <string name="cloud_draft_unavailable_local_editable">云端草稿加载失败，本机内容仍可编辑；重试成功前不会写入云端</string>
+    <string name="cloud_draft_rejected">服务器拒绝了草稿请求</string>
     <string name="editor_mode_switch_failed">切换编辑模式失败</string>
     <string name="error_copied">已复制错误信息</string>
     <string name="answering">正在回答</string>

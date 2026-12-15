@@ -29,6 +29,7 @@ import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.util.AppLog
 import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
@@ -81,7 +82,7 @@ internal class ArticleVoteController(
                             ArticleType.Article -> setBody(mapOf("voting" to if (newState == VoteUpState.Up) 1 else 0))
                         }
                         contentType(ContentType.Application.Json)
-                    }.confirmedReaction(endpoint, HttpMethod.Post, requireBody = true, rejected = ContentStrings::voteFailed)
+                    }.confirmedZhihuJson(endpoint, HttpMethod.Post, ContentStrings::voteFailed)
                     ?: throw DisplayFailure { DomainStrings.invalidResponse }
                 val count = ZhihuJson.decodeJson<ArticleVoteReceipt>(response).voteupCount
                 if (count < 0) throw DisplayFailure { DomainStrings.invalidResponse }

@@ -21,6 +21,9 @@ import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import com.github.zly2006.zhihu.util.json
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
@@ -30,6 +33,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -41,14 +45,14 @@ class ZhihuAnswerDraftApi(
     private val accountClient: ZhihuAccountClient,
 ) {
     suspend fun existingAnswerId(questionId: Long): Long? = accountClient.withAuthenticatedClient { _, cookies ->
-        check(!cookies["d_c0"].isNullOrBlank()) { ContentStrings.existingAnswerLoginRequired }
+        if (cookies["d_c0"].isNullOrBlank()) throw DisplayFailure { ContentStrings.existingAnswerLoginRequired }
         val element = accountClient
             .get("https://api.zhihu.com/questions/$questionId") {
                 url.parameters["include"] = "relationship,relationship.my_answer"
             }.raiseForStatus()
             .body<JsonObject>()
         val relationship = ZhihuJson.decodeJson(DataHolder.QuestionRelationshipApiResponse.serializer(), element).relationship
-            ?: error(ContentStrings.existingAnswerStateMissing)
+            ?: throw DisplayFailure { ContentStrings.existingAnswerStateMissing }
         relationship.myAnswer
             ?.takeUnless { it.isDeleted == true }
             ?.answerId
@@ -56,10 +60,9 @@ class ZhihuAnswerDraftApi(
     }
 
     suspend fun load(questionId: Long): JsonObject = accountClient.withAuthenticatedClient { _, _ ->
-        accountClient
-            .get("https://www.zhihu.com/api/v4/questions/$questionId/draft")
-            .raiseForStatus()
-            .body<JsonObject>()
+        val url = "https://www.zhihu.com/api/v4/questions/$questionId/draft"
+        accountClient.get(url).confirmedZhihuJson(url, HttpMethod.Get, ContentStrings::cloudDraftRejected)
+            ?: throw DisplayFailure { DomainStrings.invalidResponse }
     }
 
     suspend fun save(
@@ -70,8 +73,9 @@ class ZhihuAnswerDraftApi(
         remoteSettings: JsonObject?,
     ): Unit = accountClient.withAuthenticatedClient<Unit> { client, cookies ->
         check(cookies["_xsrf"] != null) { ContentStrings.answerDraftXsrfMissing }
+        val url = "https://www.zhihu.com/api/v4/questions/$questionId/draft"
         client
-            .post("https://www.zhihu.com/api/v4/questions/$questionId/draft") {
+            .post(url) {
                 contentType(ContentType.Application.Json)
                 header(HttpHeaders.Referrer, "https://www.zhihu.com/question/$questionId/answer/${answerId ?: ""}")
                 val draftBody = ZhihuJson.json.encodeToJsonElement(
@@ -89,7 +93,7 @@ class ZhihuAnswerDraftApi(
                     ),
                 )
                 signZhihuFetchRequest(cookies)
-            }.raiseForStatus()
+            }.confirmedZhihuJson(url, HttpMethod.Post, ContentStrings::cloudDraftRejected)
     }
 
     suspend fun publish(

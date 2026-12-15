@@ -65,6 +65,7 @@ import com.github.zly2006.zhihu.ui.components.rememberAppBottomSheetState
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.HttpStatusException
 import com.github.zly2006.zhihu.viewmodel.fetchContentDetail
 import kotlinx.coroutines.currentCoroutineContext
@@ -332,7 +333,7 @@ fun WriteAnswerScreen(
             if (!hasContent) {
                 existingAnswerId?.let { answerId ->
                     val answer = environment.fetchContentDetail(Article(type = ArticleType.Answer, id = answerId)) as? DataHolder.Answer
-                        ?: error(ContentStrings.existingAnswerLoadFailedRetry)
+                        ?: throw DisplayFailure { ContentStrings.existingAnswerLoadFailedRetry }
                     currentCoroutineContext().ensureActive()
                     if (account.client !== accountClient) return@AccountLaunchedEffect
                     if (!hasContent) {
@@ -355,10 +356,16 @@ fun WriteAnswerScreen(
         } catch (error: Exception) {
             if (account.client !== accountClient) return@AccountLaunchedEffect
             draftSync = AnswerDraftSync.Unavailable
+            // 只保留可安全展示的原因，避免在页面状态里保存草稿正文或请求信息。
             val status = (error as? HttpStatusException)?.status?.value
+            val detail = (error as? DisplayFailure)?.displayMessage
             draftSaveStatus = {
                 val message = ContentStrings.cloudDraftUnavailableLocalEditable
-                if (status == null) message else "$message (HTTP $status)"
+                when {
+                    status != null -> "$message (HTTP $status)"
+                    detail != null -> "$message\n${detail()}"
+                    else -> message
+                }
             }
         }
     }

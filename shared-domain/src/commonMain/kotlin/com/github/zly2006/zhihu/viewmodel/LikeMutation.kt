@@ -23,24 +23,16 @@ import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.util.DisplayFailure
-import com.github.zly2006.zhihu.util.HttpStatusException
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.client.statement.request
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
-import io.ktor.http.Url
 import io.ktor.http.contentType
-import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.putJsonArray
@@ -64,7 +56,7 @@ suspend fun ZhihuApiEnvironment.voteOnPinPoll(pollId: String, optionId: String) 
         contentType(ContentType.Application.Json)
         setBody(buildJsonObject { putJsonArray("options") { add(optionId) } }.toString())
     }
-    response.confirmedReaction(url, HttpMethod.Post, requireBody = false, rejected = ContentStrings::voteFailed)
+    response.confirmedZhihuJson(url, HttpMethod.Post, ContentStrings::voteFailed)
 }
 
 /** 评论沿用普通评论的 POST/DELETE；成功状态确认动作，不假定返回评论对象或计数。 */
@@ -89,28 +81,8 @@ private suspend fun ZhihuApiEnvironment.setLike(url: String, liked: Boolean, req
 }
 
 internal suspend fun HttpResponse.confirmedLike(url: String, method: HttpMethod, requireBody: Boolean): Int? {
-    val json = confirmedReaction(url, method, requireBody, ContentStrings::likeFailedRetry) ?: return null
-    return if (requireBody) ZhihuJson.decodeJson<PinLikeReceipt>(json).likedCount?.takeIf { it >= 0 } else null
-}
-
-internal suspend fun HttpResponse.confirmedReaction(
-    url: String,
-    method: HttpMethod,
-    requireBody: Boolean,
-    rejected: () -> String,
-): JsonObject? {
-    raiseForStatus()
-    if (!status.isSuccess()) throw HttpStatusException(status, request.url, "", request.method)
-    if (request.url != Url(url) || request.method != method) throw DisplayFailure { DomainStrings.invalidResponse }
-    val body = bodyAsText()
-    currentCoroutineContext().ensureActive()
-    if (body.isBlank() && !requireBody) return null
-    val json = ZhihuJson.json.parseToJsonElement(body) as? JsonObject ?: throw DisplayFailure { DomainStrings.invalidResponse }
-    if ((json["error"] != null && json["error"] != JsonNull) ||
-        json["success"] == JsonPrimitive(false) ||
-        json["name"] == JsonPrimitive("NotActiveException")
-    ) {
-        throw DisplayFailure(rejected)
-    }
-    return json
+    val json = confirmedZhihuJson(url, method, ContentStrings::likeFailedRetry)
+    if (!requireBody) return null
+    if (json == null) throw DisplayFailure { DomainStrings.invalidResponse }
+    return ZhihuJson.decodeJson<PinLikeReceipt>(json).likedCount?.takeIf { it >= 0 }
 }

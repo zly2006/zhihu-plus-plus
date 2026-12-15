@@ -19,6 +19,7 @@ package com.github.zly2006.zhihu.editor
 
 import com.github.zly2006.zhihu.account.ZhihuAccountSession
 import com.github.zly2006.zhihu.account.ZhihuAccountStore
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.HttpStatusException
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -34,23 +35,37 @@ import kotlin.test.assertFailsWith
 class AnswerDraftSafetyTest {
     @Test
     fun httpErrorCannotBeReadAsAnEmptyCloudDraft() = runTest {
+        refusingDraftStore(HttpStatusCode.ServiceUnavailable).use { store ->
+            val failure = assertFailsWith<HttpStatusException> { ZhihuAnswerDraftApi(store.client).load(12345) }
+            assertEquals(HttpStatusCode.ServiceUnavailable, failure.status)
+        }
+    }
+
+    @Test
+    fun rejectedDraftIsNeitherAnEmptyDraftNorASuccessfulSave() = runTest {
+        refusingDraftStore(HttpStatusCode.OK).use { store ->
+            val api = ZhihuAnswerDraftApi(store.client)
+            assertFailsWith<DisplayFailure> { api.load(12345) }
+            assertFailsWith<DisplayFailure> { api.save(12345, null, "<p>fixture</p>", false, null) }
+        }
+    }
+
+    private fun refusingDraftStore(status: HttpStatusCode): ZhihuAccountStore {
         val engine = MockEngine {
             respond(
                 """{"error":{"message":"unavailable"}}""",
-                status = HttpStatusCode.ServiceUnavailable,
+                status = status,
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
             )
         }
-        ZhihuAccountStore(null, engine, isBrowserPlatform = false).use { store ->
-            store.replaceSession(
+        return ZhihuAccountStore(null, engine, isBrowserPlatform = false).apply {
+            replaceSession(
                 ZhihuAccountSession(
                     login = true,
                     username = "fixture",
-                    cookies = mapOf("z_c0" to "fixture", "d_c0" to "fixture", "__zse_ck" to "fixture"),
+                    cookies = mapOf("z_c0" to "fixture", "d_c0" to "fixture", "__zse_ck" to "fixture", "_xsrf" to "fixture"),
                 ),
             )
-            val failure = assertFailsWith<HttpStatusException> { ZhihuAnswerDraftApi(store.client).load(12345) }
-            assertEquals(HttpStatusCode.ServiceUnavailable, failure.status)
         }
     }
 }
