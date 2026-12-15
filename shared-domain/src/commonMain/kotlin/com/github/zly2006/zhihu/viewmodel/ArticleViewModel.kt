@@ -262,6 +262,13 @@ class ArticleViewModel(
         val segmentInfos: Collection<SegmentInfoParagraph> = emptySet(),
         /** 为空时由详情元数据推导；明确 false 保留全文已加载后的状态。 */
         val canLoadFullContent: Boolean? = null,
+        /** 预取沿用详情，已访问的回答保留此后确认过的投票及赞同者总数。 */
+        val voteUpState: VoteUpState = when (exportSourceContent) {
+            is DataHolder.Answer -> VoteUpState.from(exportSourceContent.reaction?.relation?.vote)
+            is DataHolder.Article -> VoteUpState.from(exportSourceContent.reaction?.relation?.vote)
+            else -> VoteUpState.Neutral
+        },
+        val votersTotal: Int = voteUpCount,
     ) {
         val endorsementTexts: List<String>
             get() = endorsements.map { endorsement -> endorsement.text }
@@ -281,6 +288,8 @@ class ArticleViewModel(
         authorBadge = authorBadge,
         content = content,
         voteUpCount = voteUpCount,
+        voteUpState = voteUpState,
+        votersTotal = votersTotal,
         commentCount = commentCount,
         createdAt = createdAt,
         updatedAt = updatedAt,
@@ -329,7 +338,6 @@ class ArticleViewModel(
                 questionId = raw.question.id
                 attachment = raw.attachment
                 answerNextIds = raw.paginationInfo?.nextAnswerIds.orEmpty()
-                voteUpState = VoteUpState.from(raw.reaction?.relation?.vote)
                 val truncated = cached.canLoadFullContent ?: (raw.paidInfo != null || raw.contentNeedTruncated)
                 fullContentAnchor = if (truncated) {
                     prepareAnswerBody(cached.sourceContent ?: raw.content, needsAnchor = true, stripPrompt = cached.sourceContent == null).anchor
@@ -341,7 +349,6 @@ class ArticleViewModel(
 
             is DataHolder.Article -> {
                 topics = raw.topics.orEmpty()
-                voteUpState = VoteUpState.from(raw.reaction?.relation?.vote)
             }
 
             else -> {}
@@ -354,6 +361,8 @@ class ArticleViewModel(
             segmentInfos = cached.segmentInfos
         }
         voteUpCount = cached.voteUpCount
+        voteUpState = cached.voteUpState
+        votersTotal = cached.votersTotal
         commentCount = cached.commentCount
         createdAt = cached.createdAt
         updatedAt = cached.updatedAt
