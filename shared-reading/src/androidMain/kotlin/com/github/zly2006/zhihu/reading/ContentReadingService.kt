@@ -222,7 +222,7 @@ class ContentReadingService : Service() {
         releaseWakeLock()
         mediaSession.release()
         serviceScope.cancel()
-        if (AndroidReadingPlayerBridge.state.value.hasSession) AndroidReadingPlayerBridge.publish(ReadingPlayerState())
+        AndroidReadingPlayerBridge.publish(null, ReadingPlayerState())
         super.onDestroy()
     }
 
@@ -261,7 +261,7 @@ class ContentReadingService : Service() {
     }
 
     private fun publishState(state: ReadingPlayerState) {
-        AndroidReadingPlayerBridge.publish(state)
+        AndroidReadingPlayerBridge.publish(session?.owner, state)
         if (destroyed) return
         mediaSession.isActive = state.hasSession
         updateMediaSession(state)

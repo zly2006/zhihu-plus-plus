@@ -21,6 +21,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -35,8 +36,13 @@ internal object AndroidReadingPlayerBridge {
         val request: ReadingStartRequest,
     )
 
-    val state: StateFlow<ReadingPlayerState>
-        field = MutableStateFlow(ReadingPlayerState())
+    data class Playback(
+        val owner: ZhihuAccountClient,
+        val state: ReadingPlayerState,
+    )
+
+    val playback: StateFlow<Playback?>
+        field = MutableStateFlow<Playback?>(null)
 
     @Volatile
     private var pendingStartRequest: StartRequest? = null
@@ -61,8 +67,9 @@ internal object AndroidReadingPlayerBridge {
         pendingStartRequest = null
     }
 
-    fun publish(state: ReadingPlayerState) {
-        this.state.value = state
+    fun publish(owner: ZhihuAccountClient?, state: ReadingPlayerState) {
+        if (owner != null && !owner.isCurrent) return
+        playback.value = owner?.let { Playback(it, state) }
     }
 }
 
@@ -112,8 +119,11 @@ private class AndroidReadingPlayerController(
 actual fun rememberReadingPlayerController(): ReadingPlayerController? {
     val context = LocalContext.current
     val owner = rememberZhihuAccountStore().client
-    val state = AndroidReadingPlayerBridge.state.collectAsState()
-    return remember(context, owner, state) {
+    val playback = AndroidReadingPlayerBridge.playback.collectAsState()
+    return remember(context, owner, playback) {
+        // 界面可能先于服务切换账号，不能短暂显示旧队列或沿用它的控制状态。
+        val idle = ReadingPlayerState()
+        val state = derivedStateOf { playback.value?.takeIf { it.owner === owner && owner.isCurrent }?.state ?: idle }
         AndroidReadingPlayerController(context, owner, state)
     }
 }
