@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.notification
 import com.github.zly2006.zhihu.data.MobileNotificationTimelineItem
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.ZhihuPaging
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.NotificationsStrings
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
@@ -27,16 +28,16 @@ import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.navigation.Question
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.http.HttpMethod
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
 
 @Serializable
 internal data class SystemNotificationCheckpoint(
@@ -88,8 +89,11 @@ internal fun systemNotificationPageUrl(entry: String, candidate: String? = null)
 }
 
 /** 只借用现有 Mobile transport；不刷新票据、不创建客户端、不调用会自动标读的页面 ViewModel。 */
-internal suspend fun loadSystemNotificationPage(client: HttpClient, url: String): SystemNotificationPage =
-    ZhihuJson.decodeJson(client.get(url).raiseForStatus().body<JsonObject>())
+internal suspend fun loadSystemNotificationPage(client: HttpClient, url: String): SystemNotificationPage {
+    val page = client.get(url).confirmedZhihuJson(url, HttpMethod.Get, NotificationsStrings::backgroundPollFailed)
+        ?: throw DisplayFailure { DomainStrings.invalidResponse }
+    return ZhihuJson.decodeJson(page)
+}
 
 /** 所有已启用时间线连续同步成功后才返回新检查点；异常、循环分页和取消均不产生部分进度。 */
 internal suspend fun pollSystemNotifications(
