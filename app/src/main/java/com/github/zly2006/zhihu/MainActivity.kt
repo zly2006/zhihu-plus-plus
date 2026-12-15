@@ -192,6 +192,7 @@ open class ZhihuApplication :
 private const val UNSUPPORTED_LINK_URL_KEY = "unsupported_link_url"
 
 class MainActivity : ComponentActivity() {
+    private var pendingClipboardCheck = false
     private val unsupportedLinkUrl = mutableStateOf<String?>(null)
 
     val httpClient
@@ -306,7 +307,9 @@ class MainActivity : ComponentActivity() {
                                 onStopOrDispose { binding.close() }
                             }
                             LaunchedEffect(navHost) {
-                                if (intent.data != null || androidSystemNotifications(this@MainActivity).handles(intent)) handleIntentData(intent)
+                                val checkClipboard = pendingClipboardCheck
+                                pendingClipboardCheck = false
+                                if (!handleIntentData(intent) && checkClipboard) openClipboardLink()
                             }
                             AndroidZhihuMain(navHost = navHost, navigationCoordinator = navigationCoordinator)
                             PageTurnFab(dispatcher = pageTurnDispatcher)
@@ -424,23 +427,26 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
-        if (hasFocus) {
-            if (!handleIntentData(intent)) {
-                val clip = clipboardManager.primaryClip
-                if (clip != null && clip.itemCount > 0) {
-                    val text = clip.getItemAt(0).text
-                    if (text != null && text.toString() != AndroidArticleNavigationHandoff.ownClipboardText) {
-                        val destination = clipboardUrl.findAll(text).firstNotNullOfOrNull {
-                            resolveContent(it.value)
-                        }
-                        if (destination != null && destination != AndroidArticleNavigationHandoff.clipboardDestination) {
-                            AndroidArticleNavigationHandoff.markClipboardDestination(destination)
-                            navigationCoordinator.navigate(destination, targetHost = navHost, popup = true)
-                        }
-                    }
-                }
-            }
+        super.onWindowFocusChanged(hasFocus)
+        pendingClipboardCheck = hasFocus && !::navHost.isInitialized
+        if (!hasFocus || pendingClipboardCheck || handleIntentData(intent)) return
+        openClipboardLink()
+    }
+
+    private fun openClipboardLink() {
+        val text = try {
+            val clip = clipboardManager.primaryClip ?: return
+            if (clip.itemCount == 0) return
+            clip.getItemAt(0).text?.toString() ?: return
+        } catch (_: SecurityException) {
+            // 系统限制后台或跨配置文件读取时，跳过这次被动识别。
+            return
         }
+        if (text == AndroidArticleNavigationHandoff.ownClipboardText) return
+        val destination = clipboardUrl.findAll(text).firstNotNullOfOrNull { resolveContent(it.value) } ?: return
+        if (destination == AndroidArticleNavigationHandoff.clipboardDestination) return
+        AndroidArticleNavigationHandoff.markClipboardDestination(destination)
+        navigationCoordinator.navigate(destination, targetHost = navHost, popup = true)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
