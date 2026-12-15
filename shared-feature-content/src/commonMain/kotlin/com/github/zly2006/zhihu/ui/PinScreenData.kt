@@ -29,7 +29,9 @@ import com.github.zly2006.zhihu.data.decodePinContentDetail
 import com.github.zly2006.zhihu.data.displayDraftTitle
 import com.github.zly2006.zhihu.data.pinSummaryText
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Pin
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.ContentLoadEnvironment
 import com.github.zly2006.zhihu.viewmodel.VotersPageState
@@ -218,6 +220,7 @@ internal class PinScreenData(
                 .raiseForStatus()
                 .body<JsonObject>()
             val loadedPin = decodePinContentDetail(jsonObject)
+            if (loadedPin.id.toLongOrNull() != pin.id) throw DisplayFailure { DomainStrings.invalidResponse }
             currentCoroutineContext().ensureActive()
             if (generation != detailLoadGeneration || environment.httpClient() !== client) {
                 throw CancellationException("加载已失效")
