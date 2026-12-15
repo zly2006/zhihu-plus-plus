@@ -17,6 +17,11 @@
 
 package com.github.zly2006.zhihu.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -31,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.navigation.Article
@@ -289,9 +295,13 @@ internal fun zhihuMainPaneLayout(
         0.dp
     }
 
+    // 最小宽度约束的是可读内容，分栏两端还需分别容纳屏幕缺口或系统栏。
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+
     /** 阅读与其打开的问题共用来源栏宽约束，避免暂时隐藏侧栏时改变已保存的分栏位置。 */
-    val minimumListWidth = minimumListContentWidth(paneFontScale) + sideRailWidth
-    val minimumDetailWidth = MIN_DETAIL_PANE_WIDTH * paneFontScale
+    val minimumListWidth = minimumListContentWidth(paneFontScale) + sideRailWidth + safe.calculateStartPadding(direction)
+    val minimumDetailWidth = MIN_DETAIL_PANE_WIDTH * paneFontScale + safe.calculateEndPadding(direction)
     return ZhihuMainPaneLayout(
         stacks = stacks,
         sideRailEligible = sideRailEligible,
