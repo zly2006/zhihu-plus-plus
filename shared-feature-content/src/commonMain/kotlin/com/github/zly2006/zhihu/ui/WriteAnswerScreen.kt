@@ -328,16 +328,18 @@ fun WriteAnswerScreen(
             val draft = answerDraftApi.load(destination.questionId)
             currentCoroutineContext().ensureActive()
             if (account.client !== accountClient) return@AccountLaunchedEffect
-            val remoteHtml = draft["editable_content"]?.jsonPrimitive?.contentOrNull
-                ?: draft["content"]?.jsonPrimitive?.contentOrNull
+            val remoteHtml = answerEditorHtml(
+                draft["editable_content"]?.jsonPrimitive?.contentOrNull,
+                draft["content"]?.jsonPrimitive?.contentOrNull,
+            )
             remoteSettings = draft["settings"] as? JsonObject
             val remote = AnswerDraft(
-                body = if (editor.richMode) remoteHtml.orEmpty() else zhihuHtmlToEditorMarkdown(remoteHtml.orEmpty()),
+                body = if (editor.richMode) remoteHtml else zhihuHtmlToEditorMarkdown(remoteHtml),
                 tocEnabled = remoteSettings?.get("table_of_contents_enabled")?.jsonPrimitive?.booleanOrNull ?: false,
             )
             if (!hasContent) {
                 editor.tocEnabled = remote.tocEnabled
-                if (!remoteHtml.isNullOrBlank()) {
+                if (remoteHtml.isNotBlank()) {
                     if (editor.richMode) {
                         richEditor.loadHtml(remoteHtml)
                     } else {
@@ -363,12 +365,13 @@ fun WriteAnswerScreen(
                     currentCoroutineContext().ensureActive()
                     if (account.client !== accountClient) return@AccountLaunchedEffect
                     if (!hasContent) {
+                        val answerHtml = answerEditorHtml(answer.editableContent, answer.content)
                         editor.tocEnabled = answer.settings?.tableOfContents?.enabled ?: false
                         if (editor.richMode) {
-                            richEditor.loadHtml(answer.editableContent ?: answer.content)
+                            richEditor.loadHtml(answerHtml)
                         } else {
                             content.edit {
-                                replace(0, length, zhihuHtmlToEditorMarkdown(answer.editableContent ?: answer.content))
+                                replace(0, length, zhihuHtmlToEditorMarkdown(answerHtml))
                                 selection = TextRange.Zero
                             }
                         }

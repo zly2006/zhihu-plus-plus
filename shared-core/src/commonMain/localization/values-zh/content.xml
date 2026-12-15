@@ -275,6 +275,7 @@
     <string name="existing_answer_login_required">尚未登录，无法确认已有回答</string>
     <string name="existing_answer_state_missing">已有回答状态缺失，请重试加载草稿</string>
     <string name="answer_appeared_reload">此问题已有你的回答。已暂停提交，请重新加载草稿并核对内容。</string>
+    <string name="answer_embedded_media_unsupported">当前编辑器无法完整保留嵌入媒体，已暂停云端保存和发布。请在知乎官方编辑器中继续编辑。</string>
     <string name="answer_changed_reload">原回答已发生变化。已保留本机草稿，请重新加载并核对内容后再提交。</string>
     <string name="answer_update_unconfirmed">无法确认原回答是否已更新。本机草稿已保留，请先前往个人主页核对。</string>
     <string name="preview_failed">生成预览失败</string>

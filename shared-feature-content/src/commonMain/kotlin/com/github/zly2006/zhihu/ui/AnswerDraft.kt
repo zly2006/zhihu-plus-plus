@@ -22,10 +22,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
+import com.fleeksoft.ksoup.Ksoup
+import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.platform.SettingValue
 import com.github.zly2006.zhihu.platform.SettingsReader
 import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.ui.components.RichEditorState
+import com.github.zly2006.zhihu.util.DisplayFailure
 
 /** 两个编辑器与模式从同一版本的本机草稿初始化，不持有设置表。 */
 internal class AnswerEditorState(
@@ -38,6 +41,22 @@ internal class AnswerEditorState(
     var richMode by mutableStateOf(settings.getBoolean("$key.rich", true) && (richEditor.html.isNotBlank() || content.text.isBlank()))
 
     fun draft() = AnswerDraft(if (richMode) richEditor.html else content.text.toString(), tocEnabled)
+}
+
+/** 可编辑字段有时只有空段落，此时仍要用正文参与本机稿的冲突判断。 */
+internal fun answerEditorHtml(editable: String?, content: String?): String {
+    val html = when {
+        editable.isNullOrBlank() -> content.orEmpty()
+        content.isNullOrBlank() || editable == content || hasEditorBody(editable) -> editable
+        else -> content
+    }
+    // Quill 快照会把 iframe 转成链接、丢弃 video，Markdown 回写也不保留这两类节点。
+    if ((html.contains("<iframe", ignoreCase = true) || html.contains("<video", ignoreCase = true)) &&
+        Ksoup.parseBodyFragment(html).selectFirst("iframe,video") != null
+    ) {
+        throw DisplayFailure { ContentStrings.answerEmbeddedMediaUnsupported }
+    }
+    return html
 }
 
 internal data class AnswerDraft(

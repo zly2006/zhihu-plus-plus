@@ -33,7 +33,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
@@ -59,8 +61,16 @@ class ZhihuAnswerDraftApi(
 
     suspend fun load(questionId: Long): JsonObject = accountClient.withAuthenticatedClient { _, _ ->
         val url = "https://www.zhihu.com/api/v4/questions/$questionId/draft"
-        accountClient.get(url).confirmedZhihuJson(url, HttpMethod.Get, ContentStrings::cloudDraftRejected)
+        val draft = accountClient.get(url).confirmedZhihuJson(url, HttpMethod.Get, ContentStrings::cloudDraftRejected)
             ?: throw DisplayFailure { DomainStrings.invalidResponse }
+        // 允许空草稿，但不能把布尔或数字错误值当作正文，或在保存时静默重置未读懂的设置。
+        for (key in listOf("editable_content", "content")) {
+            val value = draft[key] ?: continue
+            if (value !is JsonNull && (value !is JsonPrimitive || !value.isString)) throw DisplayFailure { DomainStrings.invalidResponse }
+        }
+        val settings = draft["settings"]
+        if (settings != null && settings !is JsonNull && settings !is JsonObject) throw DisplayFailure { DomainStrings.invalidResponse }
+        draft
     }
 
     suspend fun save(
