@@ -49,6 +49,26 @@ import kotlin.test.assertNull
 
 class AccountRequestSafetyTest {
     @Test
+    fun failedOrAmbiguousLoginCannotReplaceSavedCredentials() = runTest {
+        withScratchDirectory { directory ->
+            val saved = signedInAccount("fixture-a")
+            val repository = directory.seedAccounts(saved)
+            val expected = repository.loadAccounts()
+            for (body in listOf("""{"id":"fixture-a","success":false}""", """{"name":"fixture-a"}""")) {
+                val engine = MockEngine { request ->
+                    assertEquals(ZHIHU_ME_URL, request.url.toString())
+                    respond(body, headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+                }
+                ZhihuAccountStore(repository, engine).use { store ->
+                    assertFalse(store.login(store.client, mutableMapOf("z_c0" to "candidate-cookie")))
+                    assertEquals(expected, store.accountsState.value)
+                    assertEquals(expected, repository.loadAccounts())
+                }
+            }
+        }
+    }
+
+    @Test
     fun lateLoginCannotOverwriteTheSelectedAccountOrRestoreTheRemovedAccount() = runTest {
         withScratchDirectory { directory ->
             val first = signedInAccount("fixture-a")

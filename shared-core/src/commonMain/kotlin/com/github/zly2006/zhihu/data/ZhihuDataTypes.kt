@@ -44,6 +44,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -53,7 +54,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -101,12 +104,16 @@ fun <T : HttpClientEngineConfig> HttpClientConfig<T>.installZhihuCommonClientCon
     }
 }
 
+/** 知乎的业务拒绝也可能随 HTTP 200 返回，不可作为账号资料或操作成功的依据。 */
+val JsonObject.hasZhihuError: Boolean
+    get() = (this["error"] != null && this["error"] != JsonNull) || this["success"] == JsonPrimitive(false)
+
 suspend fun fetchVerifiedZhihuAccount(client: HttpClient): JsonObject? {
     val response = client.get(ZHIHU_ME_URL)
-    if (response.status != HttpStatusCode.OK) {
+    if (response.status != HttpStatusCode.OK || response.request.url.toString() != ZHIHU_ME_URL) {
         return null
     }
-    return response.body<JsonObject>()
+    return response.body<JsonObject>().takeUnless { it.hasZhihuError }
 }
 
 suspend fun fetchVerifiedZhihuSession(
@@ -116,6 +123,8 @@ suspend fun fetchVerifiedZhihuSession(
 ): ZhihuAccountSession? {
     val account = fetchVerifiedZhihuAccount(client) ?: return null
     val profile = ZhihuJson.decodeJson<ZhihuAccountProfile>(account)
+    // 显示名可能重复，不能只凭它选择或覆盖本机已有账号。
+    if (profile.id.isBlank() && profile.urlToken.isNullOrBlank()) return null
     return ZhihuAccountSession(
         login = true,
         username = profile.name,

@@ -18,6 +18,7 @@
 package com.github.zly2006.zhihu.util
 
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.data.hasZhihuError
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -28,7 +29,6 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -49,11 +49,6 @@ suspend fun HttpResponse.confirmedZhihuJson(
     } catch (_: SerializationException) {
         null
     } ?: throw DisplayFailure { DomainStrings.invalidResponse }
-    if ((json["error"] != null && json["error"] != JsonNull) ||
-        json["success"] == JsonPrimitive(false) ||
-        json["name"] == JsonPrimitive("NotActiveException")
-    ) {
-        throw DisplayFailure(rejected)
-    }
+    if (json.hasZhihuError || json["name"] == JsonPrimitive("NotActiveException")) throw DisplayFailure(rejected)
     return json
 }
