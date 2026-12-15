@@ -49,6 +49,7 @@ import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.platform.applySavedAppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
@@ -116,14 +117,14 @@ class AndroidSystemNotifications internal constructor(
 
     internal fun start() {
         accounts.observeNotificationReadAll(::beginReadAll)
-        refresh()
-        scope.launch {
+        // StateFlow 订阅时即发出当前账号，在调用线程完成首次刷新，避免重复查询通知通道。
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             accounts.accountsState.collect { refresh() }
         }
     }
 
     /** 同一会话锁覆盖最终投递和点击消费，账号切换不能穿过校验与副作用之间。 */
-    fun refresh() = accounts.sessionLock.withLock {
+    fun refresh(): Unit = accounts.sessionLock.withLock {
         try {
             if (!persistence.retryLoad()) {
                 updateStatus()
@@ -225,21 +226,35 @@ class AndroidSystemNotifications internal constructor(
         }
     }
 
-    private fun updateStatus(error: (() -> String)? = null) {
+    /** 查询失败时保留本机订阅；不能据此撤回已投递的通知。 */
+    private fun updateStatus(error: (() -> String)? = null): Boolean {
         val granted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        var enabled = false
+        val blocked = try {
+            enabled = manager.areNotificationsEnabled()
+            NotificationType.entries.filterTo(mutableSetOf()) {
+                manager.getNotificationChannel(channelId(it))?.importance == NotificationManager.IMPORTANCE_NONE
+            }
+        } catch (_: SecurityException) {
+            null
+        }
         mutableStatus.value = SystemNotificationStatus(
             supported = persistence.available,
             signedIn = currentAccountId() != null,
             permissionGranted = granted,
-            appNotificationsEnabled = manager.areNotificationsEnabled(),
+            appNotificationsEnabled = enabled && blocked != null,
             enabledTypes = if (persistence.available) device.enabledTypes else emptySet(),
-            blockedChannels = NotificationType.entries.filterTo(mutableSetOf()) {
-                manager.getNotificationChannel(channelId(it))?.importance == NotificationManager.IMPORTANCE_NONE
+            blockedChannels = blocked.orEmpty(),
+            errorText = when {
+                !persistence.available -> ({ NotificationsStrings.storageFailedRetry })
+                error != null -> error
+                blocked == null -> ({ NotificationsStrings.updateFailed })
+                else -> null
             },
-            errorText = if (persistence.available) error else ({ NotificationsStrings.storageFailedRetry }),
             backgroundPollingAvailable = true,
         )
+        return blocked != null
     }
 
     private fun effectiveTypes(): Set<NotificationType> = status.value.let {
@@ -273,7 +288,7 @@ class AndroidSystemNotifications internal constructor(
             }
             reconcileAccount()
             createChannels()
-            updateStatus()
+            if (!updateStatus()) return@withLock null
             if (epoch != device.epoch || device.accountId == null || effectiveTypes().isEmpty()) {
                 if (effectiveTypes().isEmpty()) cancelPosted()
                 return@withLock null
