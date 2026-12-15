@@ -106,7 +106,7 @@ object UpdateManager {
         val currentVersion = SemanticVersion.fromString(context.versionName())
         val token = getGitHubToken(context)
         var release = fetchLatestZhihuRelease(client, token)
-        var version = release.tagName.takeIf { it.isNotBlank() }?.let(SemanticVersion::fromString)
+        var version = SemanticVersion.fromString(release.tagName)
         var isNightly = false
         var downloadInfo: AndroidReleaseDownloadInfo? = null
         if (checkNightly) {
@@ -125,7 +125,7 @@ object UpdateManager {
                 Log.e("UpdateManager", "Failed to check nightly release", e)
             }
         }
-        if (version == null || version <= currentVersion) return null
+        if (version <= currentVersion) return null
         val info = downloadInfo ?: release.extractAndroidDownloadInfo(isLiteVariant)
         return SystemUpdateState.UpdateAvailable(
             version = version.toString(),

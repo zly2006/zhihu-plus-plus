@@ -227,7 +227,7 @@ internal suspend fun checkSystemReleaseUpdate(
         val currentVersion = SemanticVersion.fromString(currentVersionName)
         withUpdateHttpClient(engine) { client ->
             var release = fetchLatestZhihuRelease(client, githubToken)
-            var version = release.tagName.takeIf { it.isNotBlank() }?.let(SemanticVersion::fromString)
+            var version = SemanticVersion.fromString(release.tagName)
             var isNightly = false
             if (checkNightly) {
                 try {
@@ -242,7 +242,7 @@ internal suspend fun checkSystemReleaseUpdate(
                 } catch (_: Exception) {
                 }
             }
-            if (version == null || version <= currentVersion) {
+            if (version <= currentVersion) {
                 SystemUpdateState.Latest
             } else if (version.toString() == skippedVersion) {
                 SystemUpdateState.NoUpdate

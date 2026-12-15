@@ -17,21 +17,25 @@
 
 package com.github.zly2006.zhihu.updater
 
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.raiseForStatus
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.headers
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 const val ZHIHU_PLUS_PLUS_GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/zly2006/zhihu-plus-plus/releases/latest"
 const val ZHIHU_PLUS_PLUS_REDEN_LATEST_RELEASE_URL = "https://redenmc.com/api/zhihu/releases/latest"
@@ -121,28 +125,47 @@ fun extractGithubReleaseNotes(body: String): String = body
     .substringBefore("\n**Full Changelog**:")
     .trimEnd('\n')
 
+// 版本元数据使用严格 JSON。知乎接口允许的无引号文本不能当作发布标签。
+private val releaseJson = Json { ignoreUnknownKeys = true }
+
+private suspend fun HttpResponse.readRelease(nightly: Boolean = false): GithubRelease {
+    raiseForStatus()
+    val type = headers[HttpHeaders.ContentType]?.substringBefore(';')?.trim()?.lowercase()
+    if (status != HttpStatusCode.OK || (type != "application/json" && type?.endsWith("+json") != true)) {
+        throw DisplayFailure { DomainStrings.invalidResponse }
+    }
+    val text = bodyAsText()
+    return try {
+        val release = releaseJson.decodeFromString<GithubRelease>(text)
+        // 两个正式版来源都要在返回前验证标签，镜像缺失或无效时仍可回退到 GitHub。
+        if (!nightly) SemanticVersion.fromString(release.tagName)
+        release
+    } catch (_: IllegalArgumentException) {
+        throw DisplayFailure { DomainStrings.invalidResponse }
+    }
+}
+
 suspend fun fetchLatestZhihuRelease(
     client: HttpClient,
     githubToken: String?,
-): GithubRelease = runCatching {
+): GithubRelease = try {
     client
         .get(ZHIHU_PLUS_PLUS_REDEN_LATEST_RELEASE_URL) {
             timeout { requestTimeoutMillis = 15_000 }
-        }.raiseForStatus()
-        .body<GithubRelease>()
-}.getOrElse { error ->
-    if (error is CancellationException) throw error
-    null
-} ?: client
-    .get(ZHIHU_PLUS_PLUS_GITHUB_LATEST_RELEASE_URL) {
-        timeout { requestTimeoutMillis = 15_000 }
-        githubToken?.let { token ->
-            headers {
-                append(HttpHeaders.Authorization, "Bearer $token")
+        }.readRelease()
+} catch (error: CancellationException) {
+    throw error
+} catch (_: Exception) {
+    client
+        .get(ZHIHU_PLUS_PLUS_GITHUB_LATEST_RELEASE_URL) {
+            timeout { requestTimeoutMillis = 15_000 }
+            githubToken?.let { token ->
+                headers {
+                    append(HttpHeaders.Authorization, "Bearer $token")
+                }
             }
-        }
-    }.raiseForStatus()
-    .body<GithubRelease>()
+        }.readRelease()
+}
 
 suspend fun fetchNightlyZhihuRelease(
     client: HttpClient,
@@ -155,8 +178,7 @@ suspend fun fetchNightlyZhihuRelease(
                 append(HttpHeaders.Authorization, "Bearer $token")
             }
         }
-    }.raiseForStatus()
-    .body<GithubRelease>()
+    }.readRelease(nightly = true)
 
 internal data class AndroidReleaseDownloadInfo(
     val browserDownloadUrl: String,
