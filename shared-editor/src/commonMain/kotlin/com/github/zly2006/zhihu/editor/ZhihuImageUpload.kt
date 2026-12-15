@@ -34,7 +34,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.toHttpDate
 import io.ktor.util.date.GMTDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -56,8 +58,10 @@ suspend fun uploadZhihuImage(
         ?: throw UnknownImageFormatException()
     val inputFormat = guessExtension(contentType, fileName)
         ?: throw UnknownImageFormatException()
-    val (rawWidth, rawHeight) = decodeImageSize(bytes)
-    val md5Hex = ZhihuFetchSignature.md5Hex(bytes)
+    val (dimensions, md5Hex) = withContext(Dispatchers.Default) {
+        decodeImageSize(bytes) to ZhihuFetchSignature.md5Hex(bytes)
+    }
+    val (rawWidth, rawHeight) = dimensions
     val applyJson = client
         .post("https://api.zhihu.com/images") {
             contentType(ContentType.Application.Json)

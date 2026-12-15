@@ -288,7 +288,7 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
     }
 
     val launchImagePicker = key(draftKey, accountClient) {
-        rememberImagePickerLauncher { picked ->
+        rememberImagePickerLauncher { selection ->
             if (account.client !== accountClient || isSubmitting || isUploadingImage) return@rememberImagePickerLauncher
             if (images.size >= PIN_IMAGE_LIMIT) {
                 userMessages.showShortMessage(ContentStrings.imageLimit(PIN_IMAGE_LIMIT))
@@ -298,6 +298,7 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
             coroutineScope.launch {
                 if (account.client !== accountClient) return@launch
                 try {
+                    val picked = selection.read()
                     val uploaded = uploadZhihuImage(
                         environment,
                         picked.bytes,

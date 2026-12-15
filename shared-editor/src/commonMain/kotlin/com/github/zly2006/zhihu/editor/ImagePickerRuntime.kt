@@ -19,11 +19,20 @@ package com.github.zly2006.zhihu.editor
 
 import androidx.compose.runtime.Composable
 
-data class PickedImage(
-    val bytes: ByteArray,
-    val mimeType: String?,
-    val fileName: String?,
-)
+/** 在原账号的上传协程中读取所选图片。已取得字节的宿主可以直接传入内容。 */
+class PickedImage(
+    private val readContent: suspend () -> Content,
+) {
+    data class Content(
+        val bytes: ByteArray,
+        val mimeType: String?,
+        val fileName: String?,
+    )
+
+    constructor(bytes: ByteArray, mimeType: String?, fileName: String?) : this({ Content(bytes, mimeType, fileName) })
+
+    suspend fun read(): Content = readContent()
+}
 
 fun interface ImagePickerLauncher {
     fun launch()

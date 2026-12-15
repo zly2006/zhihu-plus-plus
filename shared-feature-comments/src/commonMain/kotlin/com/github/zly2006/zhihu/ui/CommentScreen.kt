@@ -409,11 +409,12 @@ internal fun CommentScreen(
     }
     val coroutineScope = rememberCoroutineScope()
     val launchImagePicker = key(commentClient) {
-        rememberImagePickerLauncher { picked ->
+        rememberImagePickerLauncher { selection ->
             if (commentAccount.client !== commentClient || attachments.uploadingImage || isSending || !canAttachMedia()) return@rememberImagePickerLauncher
             attachments.uploadingImage = true
             accountScope.launch {
                 try {
+                    val picked = selection.read()
                     val uploaded = uploadZhihuImage(
                         paginationEnvironment,
                         picked.bytes,
@@ -460,8 +461,8 @@ internal fun CommentScreen(
     }
     // 选图器随账号而非弹出面板注册，系统窗口打开时不可卸载。
     val launchStickerPicker = key(commentClient) {
-        rememberImagePickerLauncher { picked ->
-            if (commentAccount.client === commentClient && !isSending) stickerPanel.upload(picked)
+        rememberImagePickerLauncher { selection ->
+            if (commentAccount.client === commentClient && !isSending) stickerPanel.upload(selection)
         }
     }
     LaunchedEffect(stickerPanel, showEmojiPicker) {

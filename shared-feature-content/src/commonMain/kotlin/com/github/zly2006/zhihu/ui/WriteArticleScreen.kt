@@ -244,11 +244,12 @@ fun WriteArticleScreen(destination: WriteArticle) {
     }
 
     val picker = key(draftKey, accountClient) {
-        rememberImagePickerLauncher { picked ->
+        rememberImagePickerLauncher { selection ->
             if (account.client !== accountClient || isSubmitting || isSaving || isUploadingImage) return@rememberImagePickerLauncher
             isUploadingImage = true
             coroutineScope.launch {
                 try {
+                    val picked = selection.read()
                     val image = uploadZhihuImage(environment, picked.bytes, picked.mimeType, picked.fileName, ZhihuImageUploadSource.Article)
                     currentCoroutineContext().ensureActive()
                     if (account.client !== accountClient) return@launch

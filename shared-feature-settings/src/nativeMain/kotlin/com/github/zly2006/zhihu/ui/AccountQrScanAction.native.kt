@@ -89,11 +89,12 @@ actual fun rememberAccountQrScanAction(): () -> Unit {
     LaunchedEffect(lifecycle, showScanner, onTop) {
         if (lifecycle != Lifecycle.State.RESUMED || !showScanner || !onTop) capture.stop()
     }
-    val picker = rememberImagePickerLauncher { picked ->
+    val picker = rememberImagePickerLauncher { selection ->
         if (accounts.client !== accountOwner) return@rememberImagePickerLauncher
         scope.launch {
             try {
                 val url = withContext(Dispatchers.Default) {
+                    val picked = selection.read()
                     require(picked.bytes.isNotEmpty() && picked.bytes.size <= 32 * 1024 * 1024)
                     val data = picked.bytes.usePinned { NSData.dataWithBytes(it.addressOf(0), picked.bytes.size.toULong()) }
                     val image = CIImage.imageWithData(data) ?: return@withContext null

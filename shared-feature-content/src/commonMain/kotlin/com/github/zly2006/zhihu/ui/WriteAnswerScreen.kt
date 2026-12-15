@@ -274,11 +274,12 @@ fun WriteAnswerScreen(
     }
 
     val launchImagePicker = key(draftKey, accountClient) {
-        rememberImagePickerLauncher { picked ->
+        rememberImagePickerLauncher { selection ->
             if (account.client !== accountClient || submission != null || isUploadingImage) return@rememberImagePickerLauncher
             isUploadingImage = true
             coroutineScope.launch {
                 try {
+                    val picked = selection.read()
                     val uploaded = uploadZhihuImage(
                         environment,
                         picked.bytes,

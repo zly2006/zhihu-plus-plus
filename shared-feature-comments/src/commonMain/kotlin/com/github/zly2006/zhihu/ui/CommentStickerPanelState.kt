@@ -107,11 +107,12 @@ internal class CommentStickerPanelState(
         }
     }
 
-    fun upload(picked: PickedImage) {
+    fun upload(selection: PickedImage) {
         if (isUploadingSticker) return
         isUploadingSticker = true
         coroutineScope.launch {
             try {
+                val picked = selection.read()
                 val uploaded = uploadZhihuImage(
                     paginationEnvironment,
                     picked.bytes,

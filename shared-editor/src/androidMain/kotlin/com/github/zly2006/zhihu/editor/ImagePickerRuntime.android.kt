@@ -24,23 +24,29 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 
 @Composable
 actual fun rememberImagePickerLauncher(onPicked: (PickedImage) -> Unit): ImagePickerLauncher {
-    val context = LocalContext.current
-    val contentResolver = context.contentResolver
+    val contentResolver = LocalContext.current.contentResolver
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: ByteArray(0)
-        val mime = runCatching { contentResolver.getType(uri) }.getOrNull()
-        val fileName = runCatching { queryDisplayName(contentResolver.query(uri, null, null, null, null)) }.getOrNull()
         onPicked(
-            PickedImage(
-                bytes = bytes,
-                mimeType = mime,
-                fileName = fileName,
-            ),
+            PickedImage {
+                val context = currentCoroutineContext()
+                runInterruptible(Dispatchers.IO) {
+                    val bytes = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: ByteArray(0)
+                    context.ensureActive()
+                    if (bytes.isEmpty()) return@runInterruptible PickedImage.Content(bytes, null, null)
+                    val mime = runCatching { contentResolver.getType(uri) }.getOrNull()
+                    val fileName = runCatching { queryDisplayName(contentResolver.query(uri, null, null, null, null)) }.getOrNull()
+                    PickedImage.Content(bytes, mime, fileName)
+                }
+            },
         )
     }
     return object : ImagePickerLauncher {
