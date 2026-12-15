@@ -22,6 +22,7 @@ import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.resolveContent
+import com.github.zly2006.zhihu.util.raiseForStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.expectSuccess
@@ -64,17 +65,18 @@ suspend fun HttpClient.fetchDailyStoryDestination(story: DailyStory): NavDestina
     return question
 }
 
-private suspend fun HttpClient.fetchDailyStories(path: String): DailyStoriesResponse = ZhihuJson.decodeJson(
-    try {
-        get("$DAILY_PRIMARY_API_BASE$path").body<JsonObject>()
+private suspend fun HttpClient.fetchDailyStories(path: String): DailyStoriesResponse {
+    val response = try {
+        get("$DAILY_PRIMARY_API_BASE$path")
     } catch (e: Exception) {
         if (e is CancellationException || !e.isHostResolutionFailure()) {
             throw e
         }
         // 仅域名解析失败可切换备用域名，不能扩展为任意网络错误的重试策略。
-        get("$DAILY_FALLBACK_API_BASE$path").body<JsonObject>()
-    },
-)
+        get("$DAILY_FALLBACK_API_BASE$path")
+    }
+    return ZhihuJson.decodeJson(response.raiseForStatus().body<JsonObject>())
+}
 
 private fun Throwable.isHostResolutionFailure(): Boolean =
     this is UnresolvedAddressException ||

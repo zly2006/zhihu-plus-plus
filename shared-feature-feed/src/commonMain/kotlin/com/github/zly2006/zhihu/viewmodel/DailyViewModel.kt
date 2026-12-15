@@ -25,7 +25,6 @@ import com.github.zly2006.zhihu.data.DailySection
 import com.github.zly2006.zhihu.data.DailyStoriesResponse
 import com.github.zly2006.zhihu.data.fetchDailyStoriesBefore
 import com.github.zly2006.zhihu.data.fetchLatestDailyStories
-import com.github.zly2006.zhihu.i18n.FeedStrings
 import com.github.zly2006.zhihu.util.AppLog
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -47,10 +46,10 @@ class DailyViewModel(
         private set
     var isLoadingMore by mutableStateOf(false)
         private set
-    private var loadFailure by mutableStateOf<Exception?>(null)
-    val error: String? get() = loadFailure?.let { FeedStrings.dailyLoadError(it.message.orEmpty()) }
-    private var earlierFailure by mutableStateOf<Exception?>(null)
-    val loadMoreError: String? get() = earlierFailure?.let { FeedStrings.earlierDailyError(it.message.orEmpty()) }
+    private var loadFailure by mutableStateOf<(() -> String)?>(null)
+    val error: String? get() = loadFailure?.invoke()
+    private var earlierFailure by mutableStateOf<(() -> String)?>(null)
+    val loadMoreError: String? get() = earlierFailure?.invoke()
     var isEnd by mutableStateOf(false)
         private set
     private var nextDate: String? = null
@@ -69,7 +68,7 @@ class DailyViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            loadFailure = e
+            loadFailure = zhihuFetchFailureText(e)
         } finally {
             isLoading = false
         }
@@ -93,7 +92,7 @@ class DailyViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            loadFailure = e
+            loadFailure = zhihuFetchFailureText(e)
         } finally {
             isLoading = false
         }
@@ -125,7 +124,7 @@ class DailyViewModel(
             throw e
         } catch (e: Exception) {
             AppLog.e("DailyViewModel", "Failed to load more daily stories", e)
-            earlierFailure = e
+            earlierFailure = zhihuFetchFailureText(e)
         } finally {
             isLoadingMore = false
         }

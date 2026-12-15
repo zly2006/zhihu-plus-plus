@@ -98,6 +98,7 @@ import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.util.formatDailyDate
 import com.github.zly2006.zhihu.viewmodel.DailyViewModel
 import com.github.zly2006.zhihu.viewmodel.DailyVisitState
+import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,8 +128,7 @@ fun DailyScreen(
     var pendingDateSelection by remember { mutableStateOf<String?>(null) }
     var openingStory by remember { mutableStateOf<DailyStory?>(null) }
     var failedStory by remember { mutableStateOf<DailyStory?>(null) }
-    var storyOpenFailure by remember { mutableStateOf<Exception?>(null) }
-    val storyOpenError = storyOpenFailure?.let { FeedStrings.originalFailedDetail(it.message.orEmpty()) }
+    var storyOpenFailure by remember { mutableStateOf<(() -> String)?>(null) }
     val scope = rememberAccountCoroutineScope()
     val overlayPadding = LocalReadingPlayerOverlayPadding.current
     val listState = rememberLazyListState()
@@ -276,7 +276,7 @@ fun DailyScreen(
             throw e
         } catch (e: Exception) {
             failedStory = story
-            storyOpenFailure = e
+            storyOpenFailure = zhihuFetchFailureText(e)
         } finally {
             if (openingStory?.id == story.id) openingStory = null
         }
@@ -444,8 +444,8 @@ fun DailyScreen(
                                                             style = skin.footnote1,
                                                         )
                                                     },
-                                                    description = storyOpenError?.let { error ->
-                                                        { Text(error, color = skin.error, style = skin.footnote2) }
+                                                    description = storyOpenFailure?.let { error ->
+                                                        { Text(error(), color = skin.error, style = skin.footnote2) }
                                                     },
                                                     endAction = {
                                                         if (openingStory?.id == story.id) {
