@@ -25,6 +25,7 @@ import android.speech.tts.UtteranceProgressListener
 import com.github.zly2006.zhihu.i18n.ReadingStrings
 import com.github.zly2006.zhihu.util.AppLog
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -60,7 +61,8 @@ internal class AndroidReadingSpeechEngine(
         tts?.shutdown()
         tts = null
         val onInit = TextToSpeech.OnInitListener { status ->
-            scope.launch {
+            // 构造器可同步报告失败。排到主线程下一轮，保证 tts 已赋值再处理回调。
+            scope.launch(Dispatchers.Main) {
                 if (closed || attempt != generation) return@launch
                 val engine = tts ?: return@launch
                 if (status != TextToSpeech.SUCCESS) {
