@@ -76,6 +76,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 
 /** Miuix 0.9.4 子项固定为 Tab 且无逐项 tag/enabled，需容器定位与回调禁用门控。 */
@@ -405,7 +406,7 @@ fun AppSearchBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(AppDimens.SearchBarHeightM3e)
+            .heightIn(min = AppDimens.SearchBarHeightM3e)
             // clip 在 clickable 前，避免方形水波纹。
             .clip(RoundedCornerShape(AppDimens.SheetCornerRadius))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -431,6 +432,8 @@ fun AppSearchBar(
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         trailing?.invoke()
     }
