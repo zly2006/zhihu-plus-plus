@@ -24,6 +24,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -51,6 +52,27 @@ class UpdateDownloadSafetyTest {
             }
         } finally {
             client.close()
+        }
+    }
+
+    @Test
+    fun releaseWithOlderApkCannotStartDownloading() = runTest {
+        val mixed = Json.encodeToString(GithubRelease(tagName = "v2.1.0", assets = listOf(officialAsset)))
+        val sources = setOf(ZHIHU_PLUS_PLUS_REDEN_LATEST_RELEASE_URL, ZHIHU_PLUS_PLUS_GITHUB_LATEST_RELEASE_URL)
+        val engine = MockEngine { request ->
+            if (request.url.toString() !in sources) fail("The v2.0.0 APK was requested for v2.1.0")
+            respond(mixed, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        try {
+            withUpdateHttpClient(engine) { client ->
+                assertFailsWith<DisplayFailure> {
+                    val release = fetchLatestZhihuRelease(client, githubToken = null)
+                    val apk = release.extractAndroidDownloadInfo(isLiteVariant = true)
+                    downloadReleaseAsset(client, checkNotNull(apk.asset)) { _, _ -> fail("Older APK wrote bytes") }
+                }
+            }
+        } finally {
+            engine.close()
         }
     }
 
