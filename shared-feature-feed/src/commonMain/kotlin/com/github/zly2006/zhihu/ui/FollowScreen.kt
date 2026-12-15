@@ -675,6 +675,7 @@ private fun FollowFeedScreen(
                 isLoading = { viewModel.isLoading || (page == 2 && !isActive) },
                 initialLoadingContent = { ContentSkeleton(SkeletonLayout.Feed) },
                 loadError = { viewModel.errorMessage },
+                isRefreshFailure = { viewModel.isRefreshFailure },
                 onRetry = { viewModel.retry(environment) },
             ) { item ->
                 val activityTarget = if (page == 1 && !item.isFiltered) {

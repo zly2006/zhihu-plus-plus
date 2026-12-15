@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -145,6 +144,7 @@ fun <T> PaginatedList(
     isLoading: () -> Boolean,
     loadError: () -> String?,
     onRetry: () -> Unit,
+    isRefreshFailure: () -> Boolean = { false },
     initialLoadingContent: (@Composable () -> Unit)? = null,
     canAutoLoadMore: Boolean = items.isNotEmpty(),
     emptyTitle: String = WidgetsStrings.emptyContent,
@@ -173,6 +173,7 @@ fun <T> PaginatedList(
     val ended = isEnd()
     val loading = isLoading()
     val error = loadError()
+    val refreshError = error?.takeIf { displayedItems.isNotEmpty() && isRefreshFailure() }
     LaunchedEffect(shouldLoadMore, displayedItems.size, canAutoLoadMore, ended, loading, error) {
         if (shouldLoadMore && canAutoLoadMore && !ended && !loading && error == null) {
             loadMore()
@@ -209,20 +210,27 @@ fun <T> PaginatedList(
     ) {
         topContent(this)
 
-        if (key != null) {
-            val itemKeys = uniquePaginatedListKeys(displayedItems, key)
-            itemsIndexed(displayedItems, key = { index, _ -> itemKeys[index] }) { _, item ->
-                PaginatedListItem(item, animateItemPlacement, itemContent)
+        val itemKeys = key?.let { uniquePaginatedListKeys(displayedItems, it) }
+        itemsIndexed(displayedItems, key = itemKeys?.let { keys -> { index, _ -> keys[index] } }) { index, item ->
+            // 提示随首条内容排版，避免插入独立列表项改变滚动锚点和曝光索引。
+            if (index == 0 && refreshError != null) {
+                AppMetadataLoadState(
+                    isLoading = false,
+                    errorMessage = refreshError,
+                    hasContent = true,
+                    onRetry = onRetry,
+                    loadingTag = "paginated_list_refresh_loading",
+                    errorTag = "paginated_list_refresh_failure",
+                    retryTag = "paginated_list_refresh_retry",
+                )
             }
-        } else {
-            items(displayedItems) { item ->
-                PaginatedListItem(item, animateItemPlacement, itemContent)
-            }
+            PaginatedListItem(item, animateItemPlacement, itemContent)
         }
 
         bottomContent(this)
 
         item {
+            if (refreshError != null) return@item
             when {
                 error != null -> {
                     AppEmptyState(

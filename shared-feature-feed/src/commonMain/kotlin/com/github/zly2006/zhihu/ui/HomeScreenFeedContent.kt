@@ -115,6 +115,7 @@ internal fun HomeScreenFeedContent(
                 isLoading = { viewModel.isLoading },
                 initialLoadingContent = { ContentSkeleton(SkeletonLayout.Feed) },
                 loadError = { viewModel.errorMessage },
+                isRefreshFailure = { viewModel.isRefreshFailure },
                 onRetry = { viewModel.retry(paginationEnvironment) },
                 key = { item -> item.stableKey },
                 topContent = {
