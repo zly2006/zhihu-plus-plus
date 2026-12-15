@@ -254,7 +254,7 @@ internal suspend fun checkSystemReleaseUpdate(
                     isNightly = isNightly,
                     releaseNotes = release.body?.let(::extractGithubReleaseNotes),
                     downloadUrl = asset?.browserDownloadUrl ?: releasePage,
-                    cnDownloadUrl = asset?.cnDownloadUrl,
+                    cnDownloadUrl = asset?.httpsMirrorUrl,
                     opensExternally = asset == null,
                     asset = asset,
                     releasePageUrl = releasePage,

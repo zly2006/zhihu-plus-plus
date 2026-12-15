@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.updater
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.ReaderStrings
 import com.github.zly2006.zhihu.i18n.SettingsStrings
+import com.github.zly2006.zhihu.navigation.isWebPageUrl
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.raiseForStatus
 import io.ktor.client.HttpClient
@@ -85,8 +86,8 @@ internal const val MAX_UPDATE_DOWNLOAD_BYTES = 2L * 1024 * 1024 * 1024
 
 private fun String.isReleasePathSegment(): Boolean = isNotBlank() && this != "." && this != ".." && '/' !in this && '\\' !in this
 
-/** 发布页允许定位片段，制品只接受同一仓库且名称完全匹配的下载路径。 */
-private fun isReleaseUrl(value: String, assetName: String? = null): Boolean = runCatching {
+/** 发布页允许定位片段，检查发布信息时，制品的仓库、标签和名称必须与本次发布一致。 */
+private fun isReleaseUrl(value: String, assetName: String? = null, expectedTag: String? = null): Boolean = runCatching {
     val url = Url(value)
     val segments = url.encodedPath.split('/').map { it.decodeURLPart() }
     url.protocol.name == "https" &&
@@ -97,6 +98,7 @@ private fun isReleaseUrl(value: String, assetName: String? = null): Boolean = ru
         segments.size == (if (assetName == null) 6 else 7) &&
         segments.take(4) == listOf("", "zly2006", "zhihu-plus-plus", "releases") &&
         segments[5].isReleasePathSegment() &&
+        (expectedTag == null || segments[5] == expectedTag) &&
         if (assetName == null) {
             segments[4] == "tag"
         } else {
@@ -104,7 +106,10 @@ private fun isReleaseUrl(value: String, assetName: String? = null): Boolean = ru
         }
 }.getOrDefault(false)
 
-internal fun GithubAsset.isOfficialDownload(): Boolean = isReleaseUrl(browserDownloadUrl, name)
+private fun GithubAsset.isOfficialDownload(expectedTag: String? = null): Boolean = isReleaseUrl(browserDownloadUrl, name, expectedTag)
+
+internal val GithubAsset.httpsMirrorUrl: String?
+    get() = cnDownloadUrl?.takeIf { it.startsWith("https://", ignoreCase = true) && isWebPageUrl(it) && Url(it).user == null }
 
 internal fun GithubAsset.hasValidDownloadMetadata(): Boolean =
     isOfficialDownload() &&
@@ -116,8 +121,7 @@ internal fun GithubAsset.verifySha256(actualSha256: String) {
     digest?.let { check(it == "sha256:$actualSha256") { SettingsStrings.updateFileInvalid } }
 }
 
-internal fun GithubRelease.officialReleasePageUrl(): String = htmlUrl?.takeIf { isReleaseUrl(it) }
-    ?: "https://github.com/zly2006/zhihu-plus-plus/releases"
+internal fun GithubRelease.officialReleasePageUrl(): String = htmlUrl?.takeIf { isReleaseUrl(it, expectedTag = tagName) } ?: RELEASES_PAGE_URL
 
 fun extractGithubReleaseNotes(body: String): String = body
     .replace("\r\n", "\n")
@@ -139,6 +143,7 @@ private suspend fun HttpResponse.readRelease(nightly: Boolean = false): GithubRe
         val release = releaseJson.decodeFromString<GithubRelease>(text)
         // 两个正式版来源都要在返回前验证标签，镜像缺失或无效时仍可回退到 GitHub。
         if (!nightly) SemanticVersion.fromString(release.tagName)
+        require(release.assets.all { it.isOfficialDownload(release.tagName) })
         release
     } catch (_: IllegalArgumentException) {
         throw DisplayFailure { DomainStrings.invalidResponse }
@@ -195,7 +200,7 @@ internal fun GithubRelease.extractAndroidDownloadInfo(isLiteVariant: Boolean): A
         if (!selectedAsset.hasValidDownloadMetadata()) {
             throw DisplayFailure("发布资产下载信息无效") { SettingsStrings.updateFileInvalid }
         }
-        return AndroidReleaseDownloadInfo(selectedAsset.browserDownloadUrl, selectedAsset.cnDownloadUrl, asset = selectedAsset)
+        return AndroidReleaseDownloadInfo(selectedAsset.browserDownloadUrl, selectedAsset.httpsMirrorUrl, asset = selectedAsset)
     }
     val quarkUrl = Regex("""https://pan\.quark\.cn/s/[A-Za-z0-9_-]+(?:\?[A-Za-z0-9._~%!$&*+,;=:@/?-]+)?""")
         .find(body.orEmpty())

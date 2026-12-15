@@ -101,7 +101,7 @@ Android KMP 每次只编译一套版本专属 actual，从 APK、bundle、instal
 - F-Droid 用 `gradle.properties` 的 `app.versionName` / `app.versionCode` 与纯数字标签检查更新，改版本号的方式不要偏离这两行。
 - Release APK 不写入签名块里的依赖清单（`dependenciesInfo`），否则第三方源无法复核。
 - 扫描器会报 `misc/chrome-open-on-pc/` 下的扩展压缩包，可在元数据中 `scandelete`。
-- Android 默认关闭自动检查更新。正式版先向 `redenmc.com` 查询发布信息，失败时再查 GitHub Releases。Nightly 仅在手动检查时按设置查询 GitHub Releases。检查更新不会自动下载安装包。
+- Android 默认关闭自动检查更新。正式版先向 `redenmc.com` 查询发布信息，请求失败、版本号无效或下载地址与发布标签不符时再查 GitHub Releases。两个来源都不能确认版本时显示检查失败。Nightly 仅在手动检查时按设置查询 GitHub Releases，文件与标签不匹配时沿用正式版。检查更新不会自动下载安装包。
 
 ## 比较发布包体积
 
