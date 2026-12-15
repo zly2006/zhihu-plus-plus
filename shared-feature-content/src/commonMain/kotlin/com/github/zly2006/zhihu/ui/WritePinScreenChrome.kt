@@ -148,7 +148,7 @@ private fun WritePinBottomBar(
             AppTextButton(
                 text = ContentStrings.draft,
                 onClick = onSaveDraft,
-                enabled = !isSubmitting,
+                enabled = !isSubmitting && !isUploadingImage,
                 modifier = Modifier
                     .widthIn(min = AppDimens.TouchTarget)
                     .testTag(WRITE_PIN_FAB_SAVE_TAG)

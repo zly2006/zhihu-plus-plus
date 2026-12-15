@@ -243,7 +243,7 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
     }
 
     fun submitPin(publish: Boolean) {
-        if (account.client !== accountClient || isSubmitting) return
+        if (account.client !== accountClient || isSubmitting || isUploadingImage) return
         val draft = currentDraft()
         persistDraft(draft)
         if (draft.content.isBlank() && draft.images.isEmpty()) {
@@ -253,35 +253,37 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
         isSubmitting = true
         coroutineScope.launch {
             if (account.client !== accountClient) return@launch
-            runCatching {
+            val pinId = try {
                 if (publish) {
                     pinApi.publish(draft.title.trim(), draft.content, draft.images)
                 } else {
                     pinApi.save(draft.title.trim(), draft.content, draft.images)
                     null
                 }
-            }.onSuccess { pinId ->
-                currentCoroutineContext().ensureActive()
-                if (account.client !== accountClient) return@onSuccess
-                if (publish) {
-                    draftPublished = true
-                    if (!hasUnreadableLocalDraft) settings.remove(draftKey)
-                    localDraftSaved = false
-                    userMessages.showShortMessage(ContentStrings.published)
-                    navigator.onNavigateBack()
-                    navigator.onNavigate(Pin(pinId ?: return@onSuccess))
-                } else {
-                    userMessages.showShortMessage(ContentStrings.draftSavedConfirmation)
-                }
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
-                if (account.client !== accountClient) return@onFailure
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (account.client !== accountClient) return@launch
                 errorDialogMessage = buildWriteOperationErrorMessage(
                     title = if (publish) ContentStrings.publishFailed else ContentStrings.draftSaveFailed,
-                    throwable = e,
+                    throwable = error,
                 )
+                return@launch
+            } finally {
+                isSubmitting = false
             }
-            if (account.client === accountClient) isSubmitting = false
+            currentCoroutineContext().ensureActive()
+            if (account.client !== accountClient) return@launch
+            if (publish) {
+                draftPublished = true
+                if (!hasUnreadableLocalDraft) settings.remove(draftKey)
+                localDraftSaved = false
+                userMessages.showShortMessage(ContentStrings.published)
+                navigator.onNavigateBack()
+                navigator.onNavigate(Pin(pinId ?: return@launch))
+            } else {
+                userMessages.showShortMessage(ContentStrings.draftSavedConfirmation)
+            }
         }
     }
 
@@ -295,29 +297,31 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
             isUploadingImage = true
             coroutineScope.launch {
                 if (account.client !== accountClient) return@launch
-                runCatching {
-                    uploadZhihuImage(
+                try {
+                    val uploaded = uploadZhihuImage(
                         environment,
                         picked.bytes,
                         picked.mimeType,
                         picked.fileName,
                         ZhihuImageUploadSource.Pin,
                     )
-                }.onSuccess { uploaded ->
-                    if (account.client !== accountClient) return@onSuccess
+                    currentCoroutineContext().ensureActive()
+                    if (account.client !== accountClient) return@launch
                     images = images + uploaded
                     persistDraft()
                     userMessages.showShortMessage(ContentStrings.imageAdded)
-                }.onFailure { e ->
-                    if (e is CancellationException) throw e
-                    if (account.client !== accountClient) return@onFailure
-                    if (e is UnknownImageFormatException) {
-                        userMessages.showShortMessage(e.message ?: ContentStrings.unsupportedImageFormat)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (account.client !== accountClient) return@launch
+                    if (error is UnknownImageFormatException) {
+                        userMessages.showShortMessage(error.message ?: ContentStrings.unsupportedImageFormat)
                     } else {
-                        errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, e)
+                        errorDialogMessage = buildWriteOperationErrorMessage(ContentStrings.insertImageFailed, error)
                     }
+                } finally {
+                    isUploadingImage = false
                 }
-                if (account.client === accountClient) isUploadingImage = false
             }
         }
     }

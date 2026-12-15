@@ -66,6 +66,9 @@ import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.formUrlEncode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -138,7 +141,7 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
         val submittedDetail = draft.detail.trim()
         isSubmitting = true
         coroutineScope.launch {
-            runCatching {
+            val questionId = try {
                 val url = "https://api.zhihu.com/questions"
                 val json = environment
                     .post(url) {
@@ -156,20 +159,21 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
                     ?: error(ContentStrings.publishResultMissing)
                 ZhihuJson.decodeJson<CreatedQuestionResponse>(json).id.takeIf { it > 0 }
                     ?: error(ContentStrings.publishIdMissing)
-            }.onSuccess { questionId ->
-                if (account.client !== accountClient) return@onSuccess
-                localDraft.published()
-                userMessages.showShortMessage(ContentStrings.questionPublished)
-                navigator.onNavigateBack()
-                navigator.onNavigate(
-                    Question(questionId, submittedTitle),
-                )
-            }.onFailure { e ->
-                if (e is kotlin.coroutines.cancellation.CancellationException) throw e
-                if (account.client !== accountClient) return@onFailure
-                errorMessage = buildWriteOperationErrorMessage(ContentStrings.questionPublishFailed, e)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (account.client !== accountClient) return@launch
+                errorMessage = buildWriteOperationErrorMessage(ContentStrings.questionPublishFailed, error)
+                return@launch
+            } finally {
+                isSubmitting = false
             }
-            isSubmitting = false
+            currentCoroutineContext().ensureActive()
+            if (account.client !== accountClient) return@launch
+            localDraft.published()
+            userMessages.showShortMessage(ContentStrings.questionPublished)
+            navigator.onNavigateBack()
+            navigator.onNavigate(Question(questionId, submittedTitle))
         }
     }
 
