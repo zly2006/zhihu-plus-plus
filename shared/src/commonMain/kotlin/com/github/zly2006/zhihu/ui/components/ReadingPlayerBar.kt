@@ -129,6 +129,9 @@ fun ReadingPlayerBar(
     modifier: Modifier = Modifier,
 ) {
     val item = state.currentItem ?: return
+    val skin = LocalAppSkinTokens.current
+    val isMiuix = settingSkinIsMiuix()
+    val barContainer = if (isMiuix) skin.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHighest
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -148,13 +151,13 @@ fun ReadingPlayerBar(
                 .padding(horizontal = outerPadding)
                 .appGlassBlur(
                     shape = barShape,
-                    tint = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = AppDimens.GlassContainerAlpha),
+                    tint = barContainer.copy(alpha = AppDimens.GlassContainerAlpha),
                 ).fillMaxWidth()
                 .testTag(READING_PLAYER_BAR_TAG),
             shape = barShape,
-            color = appGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 3.dp,
+            color = appGlassContainerColor(barContainer),
+            contentColor = skin.onSurface,
+            tonalElevation = if (isMiuix) 0.dp else 3.dp,
             shadowElevation = 4.dp,
         ) {
             Column(
@@ -175,7 +178,7 @@ fun ReadingPlayerBar(
                     ) {
                         Text(
                             text = item.displayTitle,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = if (isMiuix) skin.headline2 else MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -188,8 +191,8 @@ fun ReadingPlayerBar(
                                 append(" · ")
                                 append(item.contentType.displayName)
                             },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = if (isMiuix) skin.footnote1 else MaterialTheme.typography.labelMedium,
+                            color = skin.onSurfaceVariantSummary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -331,6 +334,7 @@ private fun ReadingPlaybackSpeedMenu(
     onDismissRequest: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val skin = LocalAppSkinTokens.current
     val currentLabel = readingPlaybackSpeedOptions
         .firstOrNull { (option, _) -> abs(option - speed) < 0.001f }
         ?.second
@@ -345,8 +349,8 @@ private fun ReadingPlaybackSpeedMenu(
                     stateDescription = ReadingStrings.speedDescription(currentLabel.removeSuffix("×"))
                 },
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = skin.secondaryVariant,
+            contentColor = skin.onSecondaryVariant,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -360,7 +364,7 @@ private fun ReadingPlaybackSpeedMenu(
                 )
                 Text(
                     text = currentLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = skin.footnote1,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
