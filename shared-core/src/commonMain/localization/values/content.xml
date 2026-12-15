@@ -228,7 +228,6 @@
     <string name="submitting_ellipsis">Submitting…</string>
     <string name="follow_failed_retry">Could not follow. Try again.</string>
     <string name="unfollow_failed_retry">Could not unfollow. Try again.</string>
-    <string name="pin_detail_load_failed">Could not load post details</string>
     <string name="question_followed">Following this question</string>
     <string name="question_unfollowed">Unfollowed this question</string>
     <string name="question_log">Question history</string>

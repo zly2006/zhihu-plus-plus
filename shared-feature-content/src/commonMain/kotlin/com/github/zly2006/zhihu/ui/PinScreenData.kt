@@ -17,8 +17,10 @@
 
 package com.github.zly2006.zhihu.ui
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.account.ZhihuRequestProfile
@@ -34,6 +36,7 @@ import com.github.zly2006.zhihu.viewmodel.VotersPageState
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import com.github.zly2006.zhihu.viewmodel.addReadHistory
 import com.github.zly2006.zhihu.viewmodel.setAuthorFollowing
+import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import kotlinx.coroutines.CancellationException
@@ -51,7 +54,8 @@ internal class PinScreenData(
     val isLiked = mutableStateOf(false)
     val likeCount = mutableIntStateOf(0)
     val voters = VotersPageState("https://www.zhihu.com/api/v4/pins/${pin.id}/upvoters?limit=10&offset=0")
-    val errorMessage = mutableStateOf<String?>(null)
+    private var loadErrorText by mutableStateOf<(() -> String)?>(null)
+    val loadError: String? get() = loadErrorText?.invoke()
     val isLoading = mutableStateOf(false)
     val authorFollowChanging = mutableStateOf(false)
     val authorFollowError = mutableStateOf<String?>(null)
@@ -134,7 +138,7 @@ internal class PinScreenData(
         detailLoadClient = client
         detailLoadJob = currentCoroutineContext()[Job]
         isLoading.value = true
-        errorMessage.value = null
+        loadErrorText = null
         try {
             environment.addReadHistory(pin.id.toString(), "pin")
             currentCoroutineContext().ensureActive()
@@ -182,7 +186,7 @@ internal class PinScreenData(
             throw error
         } catch (error: Exception) {
             if (generation == detailLoadGeneration && environment.httpClient() === client) {
-                errorMessage.value = error.message?.takeIf(String::isNotBlank) ?: ContentStrings.pinDetailLoadFailed
+                loadErrorText = zhihuFetchFailureText(error)
             }
         } finally {
             if (generation == detailLoadGeneration) {

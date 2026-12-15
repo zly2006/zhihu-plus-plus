@@ -46,7 +46,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.data.DataHolder
-import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.markdown.rememberMarkdownSearchState
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Pin
@@ -74,6 +73,7 @@ import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.setPinLiked
+import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -140,14 +140,14 @@ fun PinScreen(
     val executeShareAction = rememberShareActionExecutor()
     val screenData = viewModel(key = "pin_${pin.id}") { PinScreenData(pin) }
     val isLoading by screenData.isLoading
-    val errorMessage by screenData.errorMessage
+    val errorMessage = screenData.loadError
     var pinContent by screenData.content
     var isLiked by screenData.isLiked
     var likeCount by screenData.likeCount
     var pollVotingOptionId by remember(screenData, pin.id) { mutableStateOf<String?>(null) }
-    var pollErrorMessage by remember(screenData, pin.id) { mutableStateOf<String?>(null) }
+    var pollErrorText by remember(screenData, pin.id) { mutableStateOf<(() -> String)?>(null) }
     var likeChanging by remember(screenData, pin.id) { mutableStateOf(false) }
-    var operationError by remember(screenData, pin.id) { mutableStateOf<String?>(null) }
+    var operationErrorText by remember(screenData, pin.id) { mutableStateOf<(() -> String)?>(null) }
 
     AccountLaunchedEffect(pin.id, screenData, client) {
         if (screenData.contentClient !== client) {
@@ -192,7 +192,7 @@ fun PinScreen(
     val toggleLike: () -> Unit = {
         if (!likeChanging) {
             likeChanging = true
-            operationError = null
+            operationErrorText = null
             coroutineScope.launch {
                 try {
                     val wasLiked = isLiked
@@ -203,7 +203,7 @@ fun PinScreen(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    operationError = error.message?.takeIf(String::isNotBlank) ?: ContentStrings.likeFailedRetry
+                    operationErrorText = zhihuFetchFailureText(error)
                 } finally {
                     likeChanging = false
                 }
@@ -331,16 +331,16 @@ fun PinScreen(
                             }
                         },
                         pollVotingOptionId = pollVotingOptionId,
-                        pollErrorMessage = pollErrorMessage,
+                        pollErrorMessage = pollErrorText?.invoke(),
                         loadError = errorMessage,
-                        operationError = operationError,
+                        operationError = operationErrorText?.invoke(),
                         onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment) } },
                         onRetryLike = toggleLike,
                         onSocialCreditClick = { showVoters = true },
                         onPollVote = { pollId, optionId ->
                             coroutineScope.launch {
                                 pollVotingOptionId = optionId
-                                pollErrorMessage = null
+                                pollErrorText = null
                                 try {
                                     paginationEnvironment
                                         .post("https://www.zhihu.com/api/v4/polls/$pollId") {
@@ -356,7 +356,7 @@ fun PinScreen(
                                     throw error
                                 } catch (e: Exception) {
                                     pollVotingOptionId = null
-                                    pollErrorMessage = e.message?.takeIf(String::isNotBlank) ?: ContentStrings.voteFailed
+                                    pollErrorText = zhihuFetchFailureText(e)
                                 } finally {
                                     pollVotingOptionId = null
                                 }

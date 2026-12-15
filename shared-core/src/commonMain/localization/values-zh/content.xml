@@ -228,7 +228,6 @@
     <string name="submitting_ellipsis">提交中…</string>
     <string name="follow_failed_retry">关注失败，请重试</string>
     <string name="unfollow_failed_retry">取消关注失败，请重试</string>
-    <string name="pin_detail_load_failed">想法详情加载失败</string>
     <string name="question_followed">已关注问题</string>
     <string name="question_unfollowed">已取消关注问题</string>
     <string name="question_log">日志</string>
