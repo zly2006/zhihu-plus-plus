@@ -332,7 +332,7 @@
     <string name="article_published">Article published</string>
     <string name="article_publish_failed">Could not publish article</string>
     <string name="article_draft_save_failed">Could not save article draft</string>
-    <string name="article_create_uncertain">The previous creation request has not been confirmed. Automatic cloud creation is paused, and your content is saved on this device. Check your drafts on Zhihu first.</string>
+    <string name="article_create_uncertain">The last draft creation request could not be confirmed. Automatic creation is paused. Check your drafts on Zhihu first.</string>
     <string name="article_create_uncertain_action">I checked my Zhihu drafts — resolve the unconfirmed creation</string>
     <string name="article_create_uncertain_title">Resolve an unconfirmed creation</string>
     <string name="article_create_uncertain_summary">The previous request may already have created a Zhihu draft. Check on Zhihu first. Continue only if you have confirmed that no draft was created, or accept creating another one. This action will not resend the request automatically.</string>

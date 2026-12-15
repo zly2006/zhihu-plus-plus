@@ -32,6 +32,11 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+/** 服务端明确拒绝请求。与写入后丢失回执或回执无法解析区分。 */
+class ZhihuRequestRejected internal constructor(
+    displayMessage: () -> String,
+) : DisplayFailure(displayMessage)
+
 /** 拒绝登录跳转、非 JSON 正文和明确的业务错误。空响应是否表示成功由具体接口决定。 */
 suspend fun HttpResponse.confirmedZhihuJson(
     url: String,
@@ -49,6 +54,6 @@ suspend fun HttpResponse.confirmedZhihuJson(
     } catch (_: SerializationException) {
         null
     } ?: throw DisplayFailure { DomainStrings.invalidResponse }
-    if (json.hasZhihuError || json["name"] == JsonPrimitive("NotActiveException")) throw DisplayFailure(rejected)
+    if (json.hasZhihuError || json["name"] == JsonPrimitive("NotActiveException")) throw ZhihuRequestRejected(rejected)
     return json
 }

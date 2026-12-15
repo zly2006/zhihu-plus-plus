@@ -67,6 +67,7 @@ import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.util.HttpStatusException
+import com.github.zly2006.zhihu.util.ZhihuRequestRejected
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -104,7 +105,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
     val title = key(draftKey) { rememberTextFieldState(initialDraft.title) }
     val content = remember(draftKey) { TextFieldState(initialDraft.markdown, TextRange.Zero) }
     var articleId by remember(draftKey) { mutableStateOf(initialDraft.articleId) }
-    var browserCreateUncertain by remember(draftKey) { mutableStateOf(initialDraft.browserCreateUncertain) }
+    var createUncertain by remember(draftKey) { mutableStateOf(initialDraft.browserCreateUncertain) }
     var confirmNewDraft by remember(draftKey) { mutableStateOf(false) }
     var richMode by remember(draftKey) {
         mutableStateOf(initialDraft.richMode && (initialDraft.html.isNotBlank() || initialDraft.markdown.isBlank()))
@@ -118,6 +119,11 @@ fun WriteArticleScreen(destination: WriteArticle) {
     var isUploadingImage by remember(accountClient) { mutableStateOf(false) }
     var errorMessage by remember(accountClient) { mutableStateOf<(() -> String)?>(null) }
     var saveStatus by remember(draftKey, accountClient) { mutableStateOf<(() -> String)?>(null) }
+
+    fun editorSnapshot() = title.text.toString() to if (richMode) richEditor.html else content.text.toString()
+
+    // 打开本机稿不写云端。一次尝试只消费提交时的版本，手动重试不受此限制。
+    var lastAttempt by remember(draftKey) { mutableStateOf(editorSnapshot()) }
     var lastSaved by remember(draftKey) { mutableStateOf<Pair<String, String>?>(null) }
     var showPreview by remember(accountClient) { mutableStateOf(false) }
     var previewMarkdown by remember(accountClient) { mutableStateOf("") }
@@ -125,7 +131,7 @@ fun WriteArticleScreen(destination: WriteArticle) {
     val previewSheetState = rememberAppBottomSheetState(skipPartiallyExpanded = true)
     val saveMutex = remember(accountClient) { Mutex() }
 
-    fun currentDraft() = LocalArticleDraft(title.text.toString(), content.text.toString(), articleId, richEditor.html, richMode, browserCreateUncertain)
+    fun currentDraft() = LocalArticleDraft(title.text.toString(), content.text.toString(), articleId, richEditor.html, richMode, createUncertain)
 
     fun persistDraft() = localDraft.save(currentDraft())
 
@@ -139,25 +145,24 @@ fun WriteArticleScreen(destination: WriteArticle) {
         if (isSubmitting || (!silent && isSaving)) return
         saveMutex.withLock {
             if (isUploadingImage || !editorAvailable) return@withLock
-            if (account.isBrowserPlatform && browserCreateUncertain && articleId == null) {
+            if (createUncertain && articleId == null) {
                 persistDraft()
-                saveStatus = { ContentStrings.articleCreateUncertain }
                 if (!silent) errorMessage = { ContentStrings.articleCreateUncertain }
                 return@withLock
             }
-            val currentContent = if (richMode) richEditor.html else content.text.toString()
-            val snapshot = title.text.toString() to currentContent
+            val snapshot = editorSnapshot()
             if (publish && snapshot.first.isBlank()) {
                 userMessages.showShortMessage(ContentStrings.articleTitleRequired)
                 return@withLock
             }
-            if (silent && snapshot == lastSaved) return@withLock
+            if (silent && (snapshot == lastAttempt || snapshot == lastSaved)) return@withLock
             if (account.client !== accountClient) return@withLock
             persistDraft()
             if (accountClient.load().cookies["z_c0"].isNullOrBlank()) {
                 if (!silent) errorMessage = { ContentStrings.articleSaveLoginRequired }
                 return@withLock
             }
+            lastAttempt = snapshot
             isSaving = !publish
             isSubmitting = publish
             saveStatus = { if (publish) ContentStrings.publishing else ContentStrings.savingDraft }
@@ -174,9 +179,9 @@ fun WriteArticleScreen(destination: WriteArticle) {
                 // 草稿结果回写到发布之间仍持有原账号操作范围，避免关联身份切换插入。
                 accountClient.withAuthenticatedClient { _, _ ->
                     val currentId = articleId
-                    if (account.isBrowserPlatform && currentId == null) {
+                    if (currentId == null) {
                         // 请求发出前持久化，关闭页面、取消和断网都不会让下一次自动保存重复新建。
-                        browserCreateUncertain = true
+                        createUncertain = true
                         persistDraft()
                     }
                     val saved = if (currentId != null && snapshot == lastSaved && publish) {
@@ -187,12 +192,13 @@ fun WriteArticleScreen(destination: WriteArticle) {
                     currentCoroutineContext().ensureActive()
                     if (account.client !== accountClient) return@withAuthenticatedClient
                     articleId = saved.id
-                    browserCreateUncertain = false
+                    createUncertain = false
                     lastSaved = snapshot.first to if (richMode) html else snapshot.second
                     persistDraft()
-                    saveStatus = { ContentStrings.draftSaved }
+                    val newerEdits = editorSnapshot() != lastSaved
+                    saveStatus = if (newerEdits) null else ContentStrings::draftSaved
                     if (!publish) {
-                        if (!silent) userMessages.showShortMessage(ContentStrings.draftSavedConfirmation)
+                        if (!silent && !newerEdits) userMessages.showShortMessage(ContentStrings.draftSavedConfirmation)
                     } else {
                         val published = articleDraftApi.publish(snapshot.first, html, saved.id)
                         currentCoroutineContext().ensureActive()
@@ -204,20 +210,19 @@ fun WriteArticleScreen(destination: WriteArticle) {
                     }
                 }
             } catch (error: kotlin.coroutines.cancellation.CancellationException) {
+                saveStatus = null
                 throw error
             } catch (error: Exception) {
                 if (account.client !== accountClient) return@withLock
-                if (account.isBrowserPlatform && articleId == null) {
-                    if (error is BrowserBusinessRequestRejected || (error is HttpStatusException && error.status.value in 400..499)) {
-                        browserCreateUncertain = false
+                if (createUncertain && articleId == null) {
+                    if (error is BrowserBusinessRequestRejected || error is ZhihuRequestRejected ||
+                        (error is HttpStatusException && error.status.value in 400..499)
+                    ) {
+                        createUncertain = false
                     }
                     persistDraft()
                 }
-                saveStatus = if (browserCreateUncertain) {
-                    { ContentStrings.articleCreateUncertain }
-                } else {
-                    { if (localDraft.unreadable) ContentStrings.draftSaveFailed else ContentStrings.cloudSaveFailedLocalKept }
-                }
+                saveStatus = if (localDraft.unreadable) ContentStrings::draftSaveFailed else ContentStrings::cloudSaveFailedLocalKept
                 if (!silent || publish) {
                     errorMessage = {
                         buildWriteOperationErrorMessage(if (publish) ContentStrings.articlePublishFailed else ContentStrings.articleDraftSaveFailed, error)
@@ -281,7 +286,8 @@ fun WriteArticleScreen(destination: WriteArticle) {
             onDismissRequest = { confirmNewDraft = false },
             onConfirm = {
                 if (!isSaving && !isSubmitting) {
-                    browserCreateUncertain = false
+                    createUncertain = false
+                    lastAttempt = editorSnapshot()
                     confirmNewDraft = false
                     persistDraft()
                     saveStatus = null
@@ -320,11 +326,11 @@ fun WriteArticleScreen(destination: WriteArticle) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space12),
         ) {
-            if (browserCreateUncertain && articleId == null) {
+            val creationPaused = createUncertain && articleId == null && !isSubmitting && !isSaving
+            if (creationPaused) {
                 AppButton(
                     ContentStrings.articleCreateUncertainAction,
-                    enabled = !isSaving && !isSubmitting,
-                    onClick = { if (!isSaving && !isSubmitting) confirmNewDraft = true },
+                    onClick = { confirmNewDraft = true },
                 )
             }
             if (localDraft.unreadable) Text(ContentStrings.localDraftReadOnly)
@@ -336,7 +342,11 @@ fun WriteArticleScreen(destination: WriteArticle) {
                 isUploadingImage = isUploadingImage,
                 editorAvailable = editorAvailable,
                 hasContent = hasContent,
-                saveStatus = saveStatus?.invoke() ?: if (localDraft.saved) ContentStrings.draftSavedLocally else "",
+                saveStatus = if (creationPaused) {
+                    ContentStrings.articleCreateUncertain
+                } else {
+                    saveStatus?.invoke() ?: if (localDraft.saved) ContentStrings.draftSavedLocally else ""
+                },
                 content = content,
                 richEditor = richEditor,
                 isEditorConverting = isEditorConverting,

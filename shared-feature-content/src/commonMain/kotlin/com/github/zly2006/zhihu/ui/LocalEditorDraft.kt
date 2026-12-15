@@ -42,6 +42,7 @@ internal data class LocalArticleDraft(
     val articleId: Long? = null,
     val html: String = "",
     val richMode: Boolean = true,
+    // 所有平台共用此状态，沿用原有字段名以兼容已保存的浏览器草稿。
     val browserCreateUncertain: Boolean = false,
 )
 

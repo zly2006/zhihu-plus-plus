@@ -332,7 +332,7 @@
     <string name="article_published">文章已发布</string>
     <string name="article_publish_failed">发布文章失败</string>
     <string name="article_draft_save_failed">保存文章草稿失败</string>
-    <string name="article_create_uncertain">上次创建结果未确认，已暂停云端自动创建；本地草稿保留，请先核对知乎草稿。</string>
+    <string name="article_create_uncertain">上次创建草稿的结果尚未确认。已暂停自动创建，请先在知乎核对草稿。</string>
     <string name="article_create_uncertain_action">已核对远端草稿，处理未确认的创建</string>
     <string name="article_create_uncertain_title">处理未确认的创建</string>
     <string name="article_create_uncertain_summary">上次请求可能已经创建了知乎草稿。请先到知乎核对；仅在确认未创建，或明确接受另建一个草稿时继续。此处不会自动重发。</string>
