@@ -22,6 +22,7 @@ import com.github.zly2006.zhihu.account.BrowserMutationUncertain
 import com.github.zly2006.zhihu.account.ZhihuIdentityApiException
 import com.github.zly2006.zhihu.account.ZhihuLoginRequiredException
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.data.redactDiagnosticText
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.HttpStatusException
@@ -53,14 +54,17 @@ private fun String.responseObject(): JsonObject? = try {
     null
 }
 
-/** 根对象只有已知的业务异常名和消息成对时才是拒绝；正常回执也可能有 message。 */
+/** 显式拒绝优先于返回的对象编号。正常回执也可能有 message。 */
 private fun JsonObject.rejection(): JsonElement? = this["error"]?.takeUnless { it == JsonNull }
+    ?: takeIf { it["success"] == JsonPrimitive(false) }
     ?: takeIf { it["name"] == JsonPrimitive("NotActiveException") && (it["message"] as? JsonPrimitive)?.isString == true }
 
 private fun JsonElement.shortReason(): String? = ((this as? JsonObject)?.get("message") as? JsonPrimitive)
     ?.takeIf { it.isString }
     ?.content
     ?.take(1024)
+    ?.let(::redactDiagnosticText)
+    ?.replace('\n', ' ')
     ?.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }
     ?.trim()
     ?.takeIf(String::isNotEmpty)
