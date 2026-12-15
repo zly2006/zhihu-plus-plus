@@ -23,29 +23,29 @@ import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.MobileNotificationTimelineItem
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.ZhihuPaging
+import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.i18n.NotificationsStrings
 import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.util.AppLog
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import com.github.zly2006.zhihu.viewmodel.NotificationEnvironment
 import com.github.zly2006.zhihu.viewmodel.NotificationPaginationViewModel
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.comment.buildSubmitCommentBody
 import com.github.zly2006.zhihu.viewmodel.comment.submitCommentUrl
+import com.github.zly2006.zhihu.viewmodel.confirmedNotificationPage
 import com.github.zly2006.zhihu.viewmodel.confirmedSend
 import com.github.zly2006.zhihu.viewmodel.sendFailureText
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
-import io.ktor.http.isSuccess
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlin.coroutines.cancellation.CancellationException
 
 class NotificationTimelineViewModel(
@@ -113,9 +113,11 @@ class NotificationTimelineViewModel(
         val wasLiked = item.extraAction?.data?.voting ?: return false
         return performCommentAction(environment, item) { client, target ->
             if (allData.none { it.stableId == item.stableId && it.extraAction?.data?.voting == wasLiked }) return@performCommentAction false
-            val response = requestForAccount(environment, client, "https://api.zhihu.com/reaction/comments/${target.commentId}/like", if (wasLiked) HttpMethod.Delete else HttpMethod.Post)
+            val url = "https://api.zhihu.com/reaction/comments/${target.commentId}/like"
+            val method = if (wasLiked) HttpMethod.Delete else HttpMethod.Post
+            requestForAccount(environment, client, url, method).confirmedZhihuJson(url, method, NotificationsStrings::likeFailed)
             currentCoroutineContext().ensureActive()
-            if (!response.status.isSuccess() || !isCurrentAccount(environment, client)) return@performCommentAction false
+            if (!isCurrentAccount(environment, client)) return@performCommentAction false
             allData.indices.forEach { i ->
                 val row = allData[i]
                 val extra = row.extraAction
@@ -135,11 +137,12 @@ class NotificationTimelineViewModel(
         val client = useAccount(environment)
         val generation = pagingGeneration
         try {
-            val url = lastPaging?.next ?: initialUrl
-            val json = requestForAccount(environment, client, url.replace("http://", "https://")).raiseForStatus().body<JsonObject>()
+            val firstPage = lastPaging == null
+            val url = resolvePageUrl().replace("http://", "https://")
+            val json = requestForAccount(environment, client, url).confirmedNotificationPage(url)
             currentCoroutineContext().ensureActive()
             if (generation != pagingGeneration || !isCurrentAccount(environment, client)) return
-            val rawData = json["data"]?.jsonArray ?: JsonArray(emptyList())
+            val rawData = json["data"] as? JsonArray ?: throw DisplayFailure { DomainStrings.invalidResponse }
             val data = rawData.mapNotNull {
                 try {
                     ZhihuJson.decodeJson<MobileNotificationTimelineItem>(it)
@@ -151,25 +154,23 @@ class NotificationTimelineViewModel(
                 }
             }
 
+            if (data.isEmpty() && rawData.isNotEmpty()) throw DisplayFailure { DomainStrings.invalidResponse }
             val paging = json["paging"]
                 ?.let { ZhihuJson.decodeJson<ZhihuPaging>(it) }
                 ?: ZhihuPaging(isEnd = true, next = "")
-            if (lastPaging == null) markedAsRead = false
+            if (firstPage) markedAsRead = false
             val existingIds = if (isRefreshPending) mutableSetOf() else allData.mapTo(mutableSetOf()) { it.stableId }
             val newItems = data.filter { existingIds.add(it.stableId) }
             commitPage(environment, if (markedAsRead) newItems.map { it.asRead() } else newItems, rawData, paging)
 
-            if (!markedAsRead && settingsStore.getAutoMarkAsReadEnabled()) {
+            // 部分条目无法解析时仍展示其余内容，不让历史分页补发整类标读。
+            if (firstPage && data.size == rawData.size && settingsStore.getAutoMarkAsReadEnabled()) {
                 try {
-                    val response = readAllForAccount(environment, client, entryName, readAllUrl)
+                    readAllForAccount(environment, client, entryName, readAllUrl)
                     currentCoroutineContext().ensureActive()
                     if (generation != pagingGeneration || !isCurrentAccount(environment, client)) return
-                    markedAsRead = response.status.isSuccess()
-                    if (markedAsRead) {
-                        allData.indices.forEach { i -> if (allData[i].isUnread) mutableData[i] = allData[i].asRead() }
-                    } else {
-                        AppLog.e("NotificationTimelineViewModel", "Failed to mark $entryName notifications as read: ${response.status}")
-                    }
+                    markedAsRead = true
+                    allData.indices.forEach { i -> if (allData[i].isUnread) mutableData[i] = allData[i].asRead() }
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     if (generation == pagingGeneration && isCurrentAccount(environment, client)) {

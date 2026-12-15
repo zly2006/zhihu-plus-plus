@@ -39,10 +39,10 @@ import com.github.zly2006.zhihu.util.signZhihuMobileRequest
 import com.github.zly2006.zhihu.viewmodel.MobileHomeFeedEnvironment
 import com.github.zly2006.zhihu.viewmodel.NotificationPaginationViewModel
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
+import com.github.zly2006.zhihu.viewmodel.confirmedNotificationPage
 import com.github.zly2006.zhihu.viewmodel.notification.INVITATION_ENTRY_NAME
 import com.github.zly2006.zhihu.viewmodel.notification.MobileNotificationCategory
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -255,8 +255,8 @@ class ConversationViewModel : NotificationPaginationViewModel<MobileNotification
         val mutationGeneration = conversationMutationGeneration
         val firstPage = silent || lastPaging == null
         try {
-            val url = if (firstPage) initialUrl else resolvePageUrl()
-            val json = requestForAccount(environment, client, url.replace("http://", "https://")).raiseForStatus().body<JsonObject>()
+            val url = (if (firstPage) initialUrl else resolvePageUrl()).replace("http://", "https://")
+            val json = requestForAccount(environment, client, url).confirmedNotificationPage(url)
             currentCoroutineContext().ensureActive()
             if (generation != pagingGeneration || !isCurrentAccount(environment, client)) return
             val page = ZhihuJson.decodeJson<MobileNotificationMessageOverview>(json)
@@ -339,19 +339,14 @@ class ConversationViewModel : NotificationPaginationViewModel<MobileNotification
             if (!isCurrentAccount(environment, client)) return false
             if ((categoryUnreadCounts[category] ?: 0) <= 0) continue
             try {
-                val response = readAllForAccount(environment, client, category.entryName, category.readAllUrl)
+                readAllForAccount(environment, client, category.entryName, category.readAllUrl)
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentAccount(environment, client)) return false
-                if (!response.status.isSuccess()) {
-                    AppLog.e("ConversationViewModel", "Failed to mark ${category.entryName} notifications as read: ${response.status}")
-                    succeeded = false
-                } else {
-                    categoryUnreadCounts[category] = 0
-                    allData.indices.forEach { i ->
-                        val item = allData[i]
-                        if (item.isUnread && (item.listDestination as? Notification.Entry)?.entryName == category.entryName) {
-                            mutableData[i] = item.asRead()
-                        }
+                categoryUnreadCounts[category] = 0
+                allData.indices.forEach { i ->
+                    val item = allData[i]
+                    if (item.isUnread && (item.listDestination as? Notification.Entry)?.entryName == category.entryName) {
+                        mutableData[i] = item.asRead()
                     }
                 }
             } catch (e: Exception) {

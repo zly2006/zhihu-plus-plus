@@ -21,14 +21,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.zly2006.zhihu.account.ZhihuRequestProfile
+import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.i18n.NotificationsStrings
+import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpMethod
-import io.ktor.http.isSuccess
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
+
+/** 消息概览可能只有分类或会话，缺少两者的响应不能用默认值清零未读数。 */
+suspend fun HttpResponse.confirmedNotificationPage(url: String): JsonObject {
+    val page = confirmedZhihuJson(url, HttpMethod.Get, DomainStrings::networkFailed)
+    if (page == null || (page["head"] !is JsonArray && page["data"] !is JsonArray)) {
+        throw DisplayFailure { DomainStrings.invalidResponse }
+    }
+    return page
+}
 
 abstract class NotificationPaginationViewModel<T : Any> : PaginationViewModel<T>() {
     protected abstract val initialUrl: String
@@ -83,15 +97,15 @@ abstract class NotificationPaginationViewModel<T : Any> : PaginationViewModel<T>
         client: HttpClient,
         entryName: String,
         url: String,
-    ): HttpResponse {
+    ) {
         val owner = environment.accountClient
         check(isCurrentAccount(environment, client)) { "账号已切换" }
         check(owner.httpClient(ZhihuRequestProfile.Mobile) === client) { "账号已切换" }
         val confirm = owner.beginNotificationReadAll(entryName)
-        val response = requestForAccount(environment, client, url, HttpMethod.Post)
+        requestForAccount(environment, client, url, HttpMethod.Post)
+            .confirmedZhihuJson(url, HttpMethod.Post, NotificationsStrings::markCategoriesReadPartial)
         currentCoroutineContext().ensureActive()
-        if (response.status.isSuccess() && owner.isCurrent && isCurrentAccount(environment, client)) confirm()
-        return response
+        if (owner.isCurrent && isCurrentAccount(environment, client)) confirm()
     }
 
     override fun loadMore(environment: PaginationEnvironment) {
