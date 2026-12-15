@@ -71,17 +71,10 @@ import com.github.zly2006.zhihu.ui.components.rememberShareActionExecutor
 import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
-import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.setPinLiked
 import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.putJsonArray
 
 const val PIN_SCREEN_BACK_BUTTON_TAG = "pin_screen_back_button"
 
@@ -141,11 +134,9 @@ fun PinScreen(
     val screenData = viewModel(key = "pin_${pin.id}") { PinScreenData(pin) }
     val isLoading by screenData.isLoading
     val errorMessage = screenData.loadError
-    var pinContent by screenData.content
+    val pinContent by screenData.content
     var isLiked by screenData.isLiked
     var likeCount by screenData.likeCount
-    var pollVotingOptionId by remember(screenData, pin.id) { mutableStateOf<String?>(null) }
-    var pollErrorText by remember(screenData, pin.id) { mutableStateOf<(() -> String)?>(null) }
     var likeChanging by remember(screenData, pin.id) { mutableStateOf(false) }
     var operationErrorText by remember(screenData, pin.id) { mutableStateOf<(() -> String)?>(null) }
 
@@ -293,7 +284,7 @@ fun PinScreen(
                 contentPadding = innerPadding,
                 scrollState = scrollState,
                 onRefresh = {
-                    if (!isLoading && !likeChanging && pollVotingOptionId == null) {
+                    if (!isLoading && !likeChanging && screenData.pollVotingOptionId == null) {
                         coroutineScope.launch { screenData.load(paginationEnvironment) }
                     }
                 },
@@ -330,8 +321,8 @@ fun PinScreen(
                                 }
                             }
                         },
-                        pollVotingOptionId = pollVotingOptionId,
-                        pollErrorMessage = pollErrorText?.invoke(),
+                        pollVotingOptionId = screenData.pollVotingOptionId,
+                        pollErrorMessage = screenData.pollError,
                         loadError = errorMessage,
                         operationError = operationErrorText?.invoke(),
                         onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment) } },
@@ -339,27 +330,7 @@ fun PinScreen(
                         onSocialCreditClick = { showVoters = true },
                         onPollVote = { pollId, optionId ->
                             coroutineScope.launch {
-                                pollVotingOptionId = optionId
-                                pollErrorText = null
-                                try {
-                                    paginationEnvironment
-                                        .post("https://www.zhihu.com/api/v4/polls/$pollId") {
-                                            contentType(ContentType.Application.Json)
-                                            setBody(buildJsonObject { putJsonArray("options") { add(optionId) } }.toString())
-                                        }.raiseForStatus()
-                                    pinContent = pinContent?.withSelectedPinPollOption(pollId, optionId)
-                                    val count = paginationEnvironment.setPinLiked(pin, liked = true)
-                                    likeCount = count ?: (if (isLiked) likeCount else likeCount + 1)
-                                    isLiked = true
-                                    pollVotingOptionId = null
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (e: Exception) {
-                                    pollVotingOptionId = null
-                                    pollErrorText = zhihuFetchFailureText(e)
-                                } finally {
-                                    pollVotingOptionId = null
-                                }
+                                screenData.submitPollVote(paginationEnvironment, pollId, optionId)
                             }
                         },
                     )

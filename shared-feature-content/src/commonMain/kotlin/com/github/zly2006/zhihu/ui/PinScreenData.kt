@@ -39,6 +39,9 @@ import com.github.zly2006.zhihu.viewmodel.setAuthorFollowing
 import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +49,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonArray
 
 internal class PinScreenData(
     private val pin: Pin,
@@ -56,6 +62,10 @@ internal class PinScreenData(
     val voters = VotersPageState("https://www.zhihu.com/api/v4/pins/${pin.id}/upvoters?limit=10&offset=0")
     private var loadErrorText by mutableStateOf<(() -> String)?>(null)
     val loadError: String? get() = loadErrorText?.invoke()
+    var pollVotingOptionId by mutableStateOf<String?>(null)
+        private set
+    private var pollErrorText by mutableStateOf<(() -> String)?>(null)
+    val pollError: String? get() = pollErrorText?.invoke()
     val isLoading = mutableStateOf(false)
     val authorFollowChanging = mutableStateOf(false)
     val authorFollowError = mutableStateOf<String?>(null)
@@ -129,9 +139,36 @@ internal class PinScreenData(
         voters.load(environment, viewModelScope, reset) { total -> if (total > 0) likeCount.intValue = total }
     }
 
+    /** 投票只提交所选选项，想法的点赞状态由单独的点赞操作维护。 */
+    suspend fun submitPollVote(environment: ZhihuApiEnvironment, pollId: String, optionId: String) {
+        val poll = content.value?.bottomPoll?.voting ?: return
+        if (isLoading.value || pollVotingOptionId != null || contentClient !== environment.httpClient()) return
+        if (poll.id != pollId || poll.isVoted || !poll.acceptsVote() || poll.options.none { it.id == optionId }) return
+        val owner = environment.accountClient
+        pollVotingOptionId = optionId
+        pollErrorText = null
+        try {
+            environment
+                .post("https://www.zhihu.com/api/v4/polls/$pollId") {
+                    contentType(ContentType.Application.Json)
+                    setBody(buildJsonObject { putJsonArray("options") { add(optionId) } }.toString())
+                }.raiseForStatus()
+            if (owner.isCurrent && owner === environment.accountClient) {
+                content.value = content.value?.withSelectedPinPollOption(pollId, optionId)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (owner.isCurrent && owner === environment.accountClient) pollErrorText = zhihuFetchFailureText(error)
+        } finally {
+            pollVotingOptionId = null
+        }
+    }
+
     suspend fun load(environment: ContentLoadEnvironment) {
         val client = environment.httpClient()
         if (isLoading.value && detailLoadClient === client) return
+        if (pollVotingOptionId != null && contentClient === client) return
         detailLoadJob?.cancel()
         cancelAuthorFollow()
         val generation = ++detailLoadGeneration
@@ -179,6 +216,7 @@ internal class PinScreenData(
             }
             contentClient = client
             content.value = loadedPin
+            pollErrorText = null
             isLiked.value = loadedPin.virtuals.booleanCompat("isLiked", "is_liked")
             likeCount.intValue = loadedPin.likeCount
             environment.recordHistoryVisit(historyEntry)
