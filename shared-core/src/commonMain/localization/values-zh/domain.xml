@@ -182,6 +182,7 @@
     <string name="image_encode_failed">无法编码图片</string>
     <string name="image_export_failed">图片导出失败: %1$s</string>
     <string name="image_permission">需要存储权限才能导出图片，正在请求权限</string>
+    <string name="image_storage_permission_denied">请在系统设置中允许本应用访问存储空间后再保存图片</string>
     <string name="image_save_failed">保存失败: %1$s</string>
     <string name="image_saved">图片已保存到相册</string>
     <string name="image_saved_to">已保存图片: %1$s</string>

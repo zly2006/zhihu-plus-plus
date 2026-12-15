@@ -185,6 +185,7 @@ Time for a break.</string>
     <string name="image_encode_failed">Failed to encode image.</string>
     <string name="image_export_failed">Could not export image: %1$s</string>
     <string name="image_permission">Requesting storage permission to export images.</string>
+    <string name="image_storage_permission_denied">Allow storage access in system settings to save images.</string>
     <string name="image_save_failed">Could not save the image: %1$s</string>
     <string name="image_saved">Image saved to your photos.</string>
     <string name="image_saved_to">Image saved to %1$s</string>
