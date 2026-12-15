@@ -134,8 +134,10 @@ fun WriteArticleScreen(destination: WriteArticle) {
     }
 
     suspend fun submit(publish: Boolean, silent: Boolean = false) {
+        // 手动操作不在进行中的写入后排队，避免连点发布变成重复请求。自动保存仍可等待上次保存。
+        if (isSubmitting || (!silent && isSaving)) return
         saveMutex.withLock {
-            if (isSubmitting || isUploadingImage || !editorAvailable) return@withLock
+            if (isUploadingImage || !editorAvailable) return@withLock
             if (account.isBrowserPlatform && browserCreateUncertain && articleId == null) {
                 persistDraft()
                 saveStatus = { ContentStrings.articleCreateUncertain }
