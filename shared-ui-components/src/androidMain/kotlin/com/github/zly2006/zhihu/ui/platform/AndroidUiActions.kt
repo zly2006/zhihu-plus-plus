@@ -19,7 +19,6 @@ package com.github.zly2006.zhihu.ui.platform
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -27,14 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import com.github.zly2006.zhihu.i18n.DomainStrings
-import com.github.zly2006.zhihu.navigation.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.navigation.isWebPageUrl
 import com.github.zly2006.zhihu.platform.ExternalUrlOpener
 import com.github.zly2006.zhihu.platform.PlainTextClipboard
 import com.github.zly2006.zhihu.platform.SystemUrlOpener
 import com.github.zly2006.zhihu.platform.ZhihuWebUrlOpener
 import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
-import com.github.zly2006.zhihu.util.clipboardManager
+import com.github.zly2006.zhihu.runtime.platform.copyAndroidPlainText
+import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 
 private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
 const val ACTION_OPEN_ZHIHU_ACCOUNT_WEB = "com.github.zly2006.zhihu.OPEN_ACCOUNT_WEB"
@@ -100,11 +99,15 @@ actual fun rememberZhihuWebUrlOpener(): ZhihuWebUrlOpener {
 @Composable
 actual fun rememberPlainTextClipboard(): PlainTextClipboard {
     val context = LocalContext.current
-    return remember(context) {
+    val messages = rememberUserMessageSink()
+    return remember(context, messages) {
         object : PlainTextClipboard {
-            override fun invoke(label: String, text: String) {
-                AndroidArticleNavigationHandoff.markOwnClipboardText(text)
-                context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
+            override fun invoke(
+                label: String,
+                text: String,
+                onCopied: () -> Unit,
+            ) {
+                if (copyAndroidPlainText(context, label, text)) onCopied() else messages.showLongMessage(DomainStrings.clipboardDenied)
             }
         }
     }

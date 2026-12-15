@@ -265,8 +265,9 @@ fun AccountVerificationDialogs(
                     summary = first.errorMessage?.takeIf(String::isNotBlank) ?: AccountStrings.http403Summary,
                     confirmText = AccountStrings.http403Copy,
                     onConfirm = {
-                        copyText(AccountStrings.http403Clipboard, first.feedbackText())
-                        client.http403Log.dismissFeedback()
+                        copyText(AccountStrings.http403Clipboard, first.feedbackText()) {
+                            if (client.http403Log.pendingFeedback.value == first) client.http403Log.dismissFeedback()
+                        }
                     },
                     dismissText = AccountStrings.later,
                     onDismissRequest = client.http403Log::dismissFeedback,

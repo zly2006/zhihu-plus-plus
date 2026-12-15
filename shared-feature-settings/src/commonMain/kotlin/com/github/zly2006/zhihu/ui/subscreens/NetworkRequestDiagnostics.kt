@@ -116,8 +116,8 @@ internal fun NetworkRequestDiagnostics(
                         text = if (copied) SettingsStrings.redactedInfoCopied else SettingsStrings.copyRedactedInfo,
                         modifier = Modifier.testTag("network_diagnostics_copy"),
                         onClick = {
-                            copyText(SettingsStrings.forbiddenClipboardLabel, record.feedbackText())
-                            copied = true
+                            copied = false
+                            copyText(SettingsStrings.forbiddenClipboardLabel, record.feedbackText()) { copied = true }
                         },
                     )
                     AppTextButton(

@@ -18,7 +18,6 @@
 package com.github.zly2006.zhihu
 
 import android.Manifest
-import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -69,7 +68,7 @@ import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppOverlayHost
 import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.AppTextButton
-import com.github.zly2006.zhihu.util.clipboardManager
+import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.util.enableEdgeToEdgeCompat
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanIntentResult
@@ -117,6 +116,7 @@ private fun QRCodeScanScreen(
 
     val context = LocalContext.current
     val userMessages = rememberUserMessageSink()
+    val copyText = rememberPlainTextClipboard()
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -246,9 +246,7 @@ private fun QRCodeScanScreen(
             result = scanResult,
             onDismiss = { showResultDialog = false },
             onCopy = { text ->
-                val clipData = ClipData.newPlainText(HostStrings.scanClipLabel, text)
-                context.clipboardManager.setPrimaryClip(clipData)
-                userMessages.showShortMessage(HostStrings.copiedToClipboard)
+                copyText(HostStrings.scanClipLabel, text) { userMessages.showShortMessage(HostStrings.copiedToClipboard) }
             },
             onConfirm = { text ->
                 onScanResult(text)

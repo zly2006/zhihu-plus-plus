@@ -383,8 +383,7 @@ private fun AccountSettingContent(
                 AccountSettingAboutSection(
                     versionInfo = versionInfo,
                     onCopyVersion = {
-                        copyPlainText("version", versionInfo)
-                        userMessages.showShortMessage(ReaderStrings.versionCopied)
+                        copyPlainText("version", versionInfo) { userMessages.showShortMessage(ReaderStrings.versionCopied) }
                     },
                     openWebUrl = { navigateAway(WebPage(it)) },
                     onOpenCommunityCredits = { navigateAway(Account.CommunityCredits) },

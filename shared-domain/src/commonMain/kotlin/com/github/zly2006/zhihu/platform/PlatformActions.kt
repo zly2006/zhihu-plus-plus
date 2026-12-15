@@ -44,5 +44,10 @@ interface ImageGalleryOpener {
 }
 
 interface PlainTextClipboard {
-    operator fun invoke(label: String, text: String)
+    /** 写入获准后才执行 [onCopied]。浏览器异步返回结果，失败提示由平台负责。 */
+    operator fun invoke(
+        label: String,
+        text: String,
+        onCopied: () -> Unit = {},
+    )
 }

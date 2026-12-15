@@ -38,8 +38,7 @@ actual fun rememberShareActionExecutor(): ShareActionExecutor {
         object : ShareActionExecutor {
             override fun invoke(action: ShareAction, content: NavDestination, shareText: String) {
                 if (action == ShareAction.CopyLink) {
-                    copyPlainText(WidgetsStrings.link, shareText)
-                    messages.showMessage(WidgetsStrings.linkCopied)
+                    copyPlainText(WidgetsStrings.link, shareText) { messages.showMessage(WidgetsStrings.linkCopied) }
                     return
                 }
                 if (delivery == null) {

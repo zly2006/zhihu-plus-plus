@@ -17,7 +17,6 @@
 
 package com.github.zly2006.zhihu
 
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -32,8 +31,10 @@ import androidx.activity.addCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.github.zly2006.zhihu.data.redactDiagnosticText
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.i18n.HostStrings
-import com.github.zly2006.zhihu.util.clipboardManager
+import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
+import com.github.zly2006.zhihu.runtime.platform.copyAndroidPlainText
 import com.github.zly2006.zhihu.util.enableEdgeToEdgeCompat
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -67,7 +68,11 @@ class FatalErrorActivity : ComponentActivity() {
         actions.addView(
             Button(this).apply {
                 text = HostStrings.copyRedactedDetails
-                setOnClickListener { clipboardManager.setPrimaryClip(ClipData.newPlainText(HostStrings.errorDetails, details)) }
+                setOnClickListener {
+                    if (!copyAndroidPlainText(context, HostStrings.errorDetails, details)) {
+                        androidUserMessageSink(context).showShortMessage(DomainStrings.clipboardDenied)
+                    }
+                }
             },
         )
         actions.addView(

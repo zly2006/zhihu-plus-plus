@@ -529,8 +529,7 @@ fun WriteAnswerScreen(
         message = errorDialogMessage,
         onDismissRequest = { errorDialogMessage = null },
         onCopy = { message ->
-            copyToClipboard("write-answer-error", message)
-            userMessages.showShortMessage(ContentStrings.errorCopied)
+            copyToClipboard("write-answer-error", message) { userMessages.showShortMessage(ContentStrings.errorCopied) }
         },
     )
 }

@@ -17,7 +17,7 @@
 
 package com.github.zly2006.zhihu.ui.components
 
-import android.content.ClipData
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -50,10 +50,10 @@ import com.github.zly2006.zhihu.navigation.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.nlp.KeywordAnalyzerCore
 import com.github.zly2006.zhihu.nlp.KeywordWithWeight
-import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
+import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.ZhihuTheme
+import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.platform.rememberSystemUrlOpener
-import com.github.zly2006.zhihu.util.clipboardManager
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordWeightExtractor
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
@@ -201,26 +201,34 @@ actual suspend fun extractFeedKeywords(
 @Composable
 actual fun rememberShareActionExecutor(): ShareActionExecutor {
     val context = LocalContext.current
-    return remember(context) {
+    val copyPlainText = rememberPlainTextClipboard()
+    val messages = rememberUserMessageSink()
+    return remember(context, copyPlainText, messages) {
         object : ShareActionExecutor {
             override fun invoke(action: ShareAction, content: NavDestination, shareText: String) {
-                AndroidArticleNavigationHandoff.markOwnClipboardText(shareText)
                 if (action == ShareAction.CopyLink) {
-                    AndroidArticleNavigationHandoff.markClipboardDestination(content)
-                    context.clipboardManager.setPrimaryClip(ClipData.newPlainText(WidgetsStrings.link, shareText))
-                    androidUserMessageSink(context).showShortMessage(WidgetsStrings.linkCopied)
-                } else {
-                    val shareIntent = Intent().apply {
-                        this.action = Intent.ACTION_SEND
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, shareText)
-                        if (action == ShareAction.DirectShare) {
-                            putExtra(Intent.EXTRA_TITLE, getShareTitle(content))
-                        }
+                    copyPlainText(WidgetsStrings.link, shareText) {
+                        AndroidArticleNavigationHandoff.markClipboardDestination(content)
+                        messages.showShortMessage(WidgetsStrings.linkCopied)
                     }
+                    return
+                }
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, shareText)
+                    if (action == ShareAction.DirectShare) {
+                        putExtra(Intent.EXTRA_TITLE, getShareTitle(content))
+                    }
+                }
+                try {
                     context.startActivity(
                         Intent.createChooser(shareIntent, WidgetsStrings.shareTo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
+                    AndroidArticleNavigationHandoff.markOwnClipboardText(shareText)
+                } catch (_: ActivityNotFoundException) {
+                    messages.showShortMessage(WidgetsStrings.systemShareUnavailable)
+                } catch (_: SecurityException) {
+                    messages.showShortMessage(WidgetsStrings.systemShareUnavailable)
                 }
             }
         }

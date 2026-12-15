@@ -18,7 +18,6 @@
 package com.github.zly2006.zhihu.runtime.environment
 
 import android.app.AlertDialog
-import android.content.ClipData
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -33,9 +32,9 @@ import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.runtime.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.runtime.platform.androidUserMessageSink
+import com.github.zly2006.zhihu.runtime.platform.copyAndroidPlainText
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.util.HttpStatusException
-import com.github.zly2006.zhihu.util.clipboardManager
 import com.github.zly2006.zhihu.viewmodel.NotificationEnvironment
 import com.github.zly2006.zhihu.viewmodel.PageEnvironment
 import com.github.zly2006.zhihu.viewmodel.filter.FilterableContent
@@ -86,7 +85,7 @@ open class AndroidPageEnvironment(
         label: String,
         text: String,
     ) {
-        context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
+        check(copyAndroidPlainText(context, label, text)) { DomainStrings.clipboardDenied }
     }
 }
 

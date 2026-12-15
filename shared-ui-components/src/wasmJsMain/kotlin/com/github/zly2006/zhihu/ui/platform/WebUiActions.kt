@@ -44,8 +44,12 @@ actual fun rememberPlainTextClipboard(): PlainTextClipboard {
     val messages = rememberUserMessageSink()
     return remember(messages) {
         object : PlainTextClipboard {
-            override fun invoke(label: String, text: String) = writeClipboard(text) { copied ->
-                if (!copied) messages.showLongMessage(DomainStrings.clipboardDenied)
+            override fun invoke(
+                label: String,
+                text: String,
+                onCopied: () -> Unit,
+            ) = writeClipboard(text) { copied ->
+                if (copied) onCopied() else messages.showLongMessage(DomainStrings.clipboardDenied)
             }
         }
     }

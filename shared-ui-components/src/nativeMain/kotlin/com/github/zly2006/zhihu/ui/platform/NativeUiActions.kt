@@ -19,10 +19,12 @@ package com.github.zly2006.zhihu.ui.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.platform.PlainTextClipboard
 import com.github.zly2006.zhihu.platform.SystemUrlOpener
 import com.github.zly2006.zhihu.platform.ZhihuWebUrlOpener
 import com.github.zly2006.zhihu.runtime.platform.copyNativePlainText
+import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 
 @Composable
 actual fun rememberSystemUrlOpener(): SystemUrlOpener = rememberExternalUrlOpener()
@@ -31,10 +33,17 @@ actual fun rememberSystemUrlOpener(): SystemUrlOpener = rememberExternalUrlOpene
 actual fun rememberZhihuWebUrlOpener(): ZhihuWebUrlOpener = rememberExternalUrlOpener()
 
 @Composable
-actual fun rememberPlainTextClipboard(): PlainTextClipboard = remember {
-    object : PlainTextClipboard {
-        override fun invoke(label: String, text: String) {
-            copyNativePlainText(text)
+actual fun rememberPlainTextClipboard(): PlainTextClipboard {
+    val messages = rememberUserMessageSink()
+    return remember(messages) {
+        object : PlainTextClipboard {
+            override fun invoke(
+                label: String,
+                text: String,
+                onCopied: () -> Unit,
+            ) {
+                if (copyNativePlainText(text)) onCopied() else messages.showLongMessage(DomainStrings.clipboardDenied)
+            }
         }
     }
 }

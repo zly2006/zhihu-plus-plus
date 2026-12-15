@@ -417,8 +417,7 @@ fun WritePinScreen(destination: WritePin = WritePin()) {
         errorDialogMessage = errorDialogMessage,
         onDismissError = { errorDialogMessage = null },
         onCopyError = { message ->
-            copyToClipboard("write-pin-error", message)
-            userMessages.showShortMessage(ContentStrings.errorCopied)
+            copyToClipboard("write-pin-error", message) { userMessages.showShortMessage(ContentStrings.errorCopied) }
         },
     )
 }
