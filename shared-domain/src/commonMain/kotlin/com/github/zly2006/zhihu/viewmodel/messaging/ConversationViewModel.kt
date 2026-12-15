@@ -29,6 +29,7 @@ import com.github.zly2006.zhihu.data.MobileNotificationMessageOverview
 import com.github.zly2006.zhihu.data.MobileNotificationTimelineItem
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.ZhihuPaging
+import com.github.zly2006.zhihu.data.hasZhihuError
 import com.github.zly2006.zhihu.i18n.NotificationsStrings
 import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.WriteAnswerChooser
@@ -56,7 +57,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -170,9 +170,12 @@ class ConversationViewModel : NotificationPaginationViewModel<MobileNotification
             }.raiseForStatus().also { check(it.status.isSuccess()) }.bodyAsText()
             if (body.isNotBlank()) {
                 val result = ZhihuJson.json.parseToJsonElement(body)
-                check(action != ConversationAction.Delete || result is JsonObject)
-                val error = (result as? JsonObject)?.get("error")
-                check(error == null || error == JsonNull)
+                if (result is JsonObject) {
+                    check(!result.hasZhihuError && result["name"] != JsonPrimitive("NotActiveException"))
+                    if (action == ConversationAction.Delete) check(result["is_deleted"] != JsonPrimitive(false))
+                } else {
+                    check(action != ConversationAction.Delete && result != JsonPrimitive(false))
+                }
             }
             currentCoroutineContext().ensureActive()
             if (!isCurrentAccount(environment, client)) return false
