@@ -29,6 +29,8 @@ import com.github.zly2006.zhihu.util.DisplayFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** 回答和想法共用相同的分页和重试语义；总数仍由所属内容持有。 */
@@ -39,13 +41,19 @@ class VotersPageState(
     val items: List<DataHolder.Author> get() = authors.toList()
     private var nextUrl by mutableStateOf<String?>(null)
     val canLoadMore: Boolean get() = nextUrl != null
-    var loading by mutableStateOf(false)
-        private set
+    private var activeLoad by mutableStateOf<Job?>(null)
+    val loading: Boolean get() = activeLoad != null
     var firstPage by mutableStateOf(true)
         private set
     val refreshing: Boolean get() = loading && firstPage && authors.isNotEmpty()
     private var failure by mutableStateOf<(() -> String)?>(null)
     val error: String? get() = failure?.invoke()
+
+    /** 详情或票态更新后旧请求失效，已显示的名单保留到新首页成功返回。 */
+    internal fun cancelLoad() {
+        activeLoad?.cancel()
+        activeLoad = null
+    }
 
     fun load(
         environment: ZhihuApiEnvironment,
@@ -56,14 +64,15 @@ class VotersPageState(
         if (loading) return
         val owner = environment.accountClient
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val request = coroutineContext.job
+            activeLoad = request
             firstPage = reset || nextUrl == null
-            loading = true
             failure = null
             try {
                 val url = (if (reset) initialUrl else nextUrl ?: initialUrl).replace("http://", "https://")
                 val response = environment.fetchJson(url, "") ?: throw DisplayFailure { DomainStrings.votersEmptyResponse }
                 val page = ZhihuJson.decodeJson<ZhihuVotersResponse>(response)
-                if (!owner.isCurrent || owner !== environment.accountClient) return@launch
+                if (activeLoad !== request || !owner.isCurrent || owner !== environment.accountClient) return@launch
                 if (reset) authors.clear()
                 val ids = authors.mapTo(mutableSetOf()) { it.id }
                 authors.addAll(page.data.filter { ids.add(it.id) })
@@ -72,9 +81,9 @@ class VotersPageState(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (owner.isCurrent && owner === environment.accountClient) failure = zhihuFetchFailureText(e)
+                if (activeLoad === request && owner.isCurrent && owner === environment.accountClient) failure = zhihuFetchFailureText(e)
             } finally {
-                loading = false
+                if (activeLoad === request) activeLoad = null
             }
         }
     }

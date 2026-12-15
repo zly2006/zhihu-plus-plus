@@ -510,10 +510,9 @@ class ArticleViewModel(
             environment.recordContentOpenEvent(article, answer.question.id)
         }
         val navigator = withContext(Dispatchers.Main.immediate) {
+            voteController.refreshAnswerVoters(environment)
             if (answerNavigationAttached) null else registerInAnswerNavigation(environment)
         }
-        loadAnswerRelationshipEndorsement(environment)
-        loadMoreVoters(environment, reset = true)
 
         if (navigator == null) return
         withContext(Dispatchers.Main.immediate) {
@@ -696,10 +695,6 @@ class ArticleViewModel(
 
     fun loadMoreVoters(environment: ZhihuApiEnvironment, reset: Boolean = false) {
         voteController.loadMoreVoters(environment, reset)
-    }
-
-    fun loadAnswerRelationshipEndorsement(environment: ZhihuApiEnvironment) {
-        voteController.loadAnswerRelationshipEndorsement(environment)
     }
 
     suspend fun exportToImage(

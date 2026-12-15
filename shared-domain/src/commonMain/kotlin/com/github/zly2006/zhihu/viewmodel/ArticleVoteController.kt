@@ -36,6 +36,8 @@ import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KMutableProperty0
@@ -58,6 +60,7 @@ internal class ArticleVoteController(
     private var voteUpCount by voteUpCountState
     private var votersTotal by votersTotalState
     private var votersSocialText by votersSocialTextState
+    private var relationshipJob: Job? = null
     var isVoting by mutableStateOf(false)
         private set
 
@@ -87,10 +90,7 @@ internal class ArticleVoteController(
                 voteUpState = newState
                 voteUpCount = count
                 votersTotal = count
-                if (article.type == ArticleType.Answer) {
-                    loadAnswerRelationshipEndorsement(environment)
-                    loadMoreVoters(environment, reset = true)
-                }
+                refreshAnswerVoters(environment)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -108,21 +108,25 @@ internal class ArticleVoteController(
         voters.load(environment, scope(), reset) { total -> votersTotal = total.takeIf { it > 0 } ?: voteUpCount }
     }
 
-    fun loadAnswerRelationshipEndorsement(environment: ZhihuApiEnvironment) {
+    fun refreshAnswerVoters(environment: ZhihuApiEnvironment) {
         if (article.type != ArticleType.Answer) return
-        scope().launch {
+        relationshipJob?.cancel()
+        votersSocialText = ""
+        val owner = environment.accountClient
+        relationshipJob = scope().launch {
             try {
                 val response = environment.fetchJson("https://www.zhihu.com/api/v4/answers/${article.id}/relationship?desktop=true", "")
                     ?: return@launch
                 val endorsement = ZhihuJson.decodeJson<AnswerRelationshipEndorsement>(response)
-                votersSocialText = endorsement.text
+                if (isActive && owner.isCurrent && environment.accountClient === owner) votersSocialText = endorsement.text
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.e("ArticleViewModel", "Failed to load answer relationship endorsement", e)
-                votersSocialText = ""
             }
         }
+        voters.cancelLoad()
+        loadMoreVoters(environment, reset = true)
     }
 }
 
