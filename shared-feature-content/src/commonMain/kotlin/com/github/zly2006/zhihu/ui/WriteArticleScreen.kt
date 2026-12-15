@@ -95,7 +95,8 @@ fun WriteArticleScreen(destination: WriteArticle) {
     val articleDraftApi = remember(accountClient) { ZhihuArticleDraftApi(accountClient) }
     val settings = rememberSettingsStore()
     val clipboard = rememberPlainTextClipboard()
-    val draftKey = "creation.article.${account.session.profile?.id.orEmpty()}.draft"
+    val draftOwner = remember(accountClient) { account.accountsState.value.editorDraftOwner }
+    val draftKey = "creation.article.$draftOwner.draft"
     val localDraft = remember(settings, draftKey) {
         LocalEditorDraft(settings, draftKey, LocalArticleDraft.serializer(), LocalArticleDraft())
     }

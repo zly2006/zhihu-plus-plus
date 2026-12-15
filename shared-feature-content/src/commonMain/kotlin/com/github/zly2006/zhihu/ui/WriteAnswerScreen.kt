@@ -104,7 +104,8 @@ fun WriteAnswerScreen(
     val account = rememberZhihuAccountStore()
     val accountClient = account.client
     val answerDraftApi = remember(accountClient) { ZhihuAnswerDraftApi(accountClient) }
-    val draftKey = "creation.answer.${account.session.profile?.id.orEmpty()}.${destination.questionId}"
+    val draftOwner = remember(accountClient) { account.accountsState.value.editorDraftOwner }
+    val draftKey = "creation.answer.$draftOwner.${destination.questionId}"
     val editor = remember(draftKey) { settings.readBatch { AnswerEditorState(this, draftKey) } }
     val content = editor.content
     val richEditor = editor.richEditor

@@ -20,12 +20,20 @@ package com.github.zly2006.zhihu.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.github.zly2006.zhihu.account.ZhihuAccounts
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.platform.SettingsStore
+import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+/** 回答和文章保留原用户 id 键。旧的空键无法区分账号和游客，不能自动认领或覆盖。 */
+internal val ZhihuAccounts.editorDraftOwner: String
+    get() = session.profile?.id?.takeIf(String::isNotBlank)
+        ?: activeAccountId?.let { "slot.${it.encodeURLParameter()}" }
+        ?: "guest"
 
 @Serializable
 internal data class LocalArticleDraft(
