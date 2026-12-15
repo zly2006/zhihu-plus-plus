@@ -71,11 +71,10 @@ private class AndroidCollectionExportEnvironment(
         val outputDir = context.getExternalFilesDir(null)
             ?: throw IllegalStateException(DomainStrings.externalStorageUnavailable)
         val exportHttpClient = httpClient()
-        val result = withContext(Dispatchers.IO) {
+        return withContext(Dispatchers.IO) {
             exportCollectionItemsToZip(
                 collectionTitle = collectionTitle,
                 items = items,
-                cacheDir = context.cacheDir,
                 outputDir = outputDir,
                 displayTitle = { item ->
                     item.content.title.ifBlank { item.content.description() }
@@ -87,29 +86,9 @@ private class AndroidCollectionExportEnvironment(
                         includeImages = includeImages,
                     )
                 },
-                onProgress = { progress ->
-                    withContext(Dispatchers.Main) {
-                        onProgress(
-                            CollectionHtmlExportProgress(
-                                totalCount = progress.totalCount,
-                                processedCount = progress.processedCount,
-                                successCount = progress.successCount,
-                                skippedCount = progress.skippedCount,
-                                failedCount = progress.failedCount,
-                                currentTitle = progress.currentTitle,
-                            ),
-                        )
-                    }
-                },
+                onProgress = { progress -> withContext(Dispatchers.Main) { onProgress(progress) } },
             )
         }
-        return CollectionHtmlExportResult(
-            totalCount = result.totalCount,
-            successCount = result.successCount,
-            skippedCount = result.skippedCount,
-            failedCount = result.failedCount,
-            zipFilePath = result.zipFile?.absolutePath,
-        )
     }
 
     override suspend fun handleCollectionExportFailure(error: Exception) {

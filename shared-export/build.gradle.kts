@@ -34,6 +34,10 @@ kotlin {
     configureAppleTargets()
     applyDefaultHierarchyTemplate()
     sourceSets {
+        val jvmAndAndroidMain = create("jvmAndAndroidMain") { dependsOn(commonMain.get()) }
+        androidMain.get().dependsOn(jvmAndAndroidMain)
+        jvmMain.get().dependsOn(jvmAndAndroidMain)
+
         commonMain.dependencies {
             api(project(":shared-domain"))
             implementation(project(":shared-runtime"))
@@ -52,6 +56,9 @@ kotlin {
             implementation(libs.openhtmltopdf.pdfbox)
             implementation(libs.openhtmltopdf.svg.support)
             implementation(libs.kotlinx.coroutines.swing)
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
         }
         wasmJsMain.dependencies {
             npm("html2canvas-pro", libs.versions.html2canvasPro.get())
