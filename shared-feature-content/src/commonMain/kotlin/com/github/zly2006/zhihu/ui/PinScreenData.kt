@@ -36,12 +36,10 @@ import com.github.zly2006.zhihu.viewmodel.VotersPageState
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import com.github.zly2006.zhihu.viewmodel.addReadHistory
 import com.github.zly2006.zhihu.viewmodel.setAuthorFollowing
+import com.github.zly2006.zhihu.viewmodel.voteOnPinPoll
 import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,9 +47,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.putJsonArray
 
 internal class PinScreenData(
     private val pin: Pin,
@@ -148,11 +143,7 @@ internal class PinScreenData(
         pollVotingOptionId = optionId
         pollErrorText = null
         try {
-            environment
-                .post("https://www.zhihu.com/api/v4/polls/$pollId") {
-                    contentType(ContentType.Application.Json)
-                    setBody(buildJsonObject { putJsonArray("options") { add(optionId) } }.toString())
-                }.raiseForStatus()
+            environment.voteOnPinPoll(pollId, optionId)
             if (owner.isCurrent && owner === environment.accountClient) {
                 content.value = content.value?.withSelectedPinPollOption(pollId, optionId)
             }

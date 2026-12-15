@@ -218,7 +218,7 @@
     <string name="selected">已选</string>
     <string name="pin_load_failed">想法加载失败</string>
     <string name="like_failed_retry">点赞操作失败，请重试</string>
-    <string name="vote_failed">投票失败</string>
+    <string name="vote_failed">服务器未接受本次提交，请重试</string>
     <string name="pause_reading">暂停朗读</string>
     <string name="resume_reading">继续朗读</string>
     <string name="liked">已点赞</string>

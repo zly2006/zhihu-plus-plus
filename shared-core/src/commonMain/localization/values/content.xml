@@ -218,7 +218,7 @@
     <string name="selected">Selected</string>
     <string name="pin_load_failed">Could not load post</string>
     <string name="like_failed_retry">Could not update your like. Try again.</string>
-    <string name="vote_failed">Could not vote</string>
+    <string name="vote_failed">The server did not accept your choice. Please try again.</string>
     <string name="pause_reading">Pause reading</string>
     <string name="resume_reading">Resume reading</string>
     <string name="liked">Liked</string>
