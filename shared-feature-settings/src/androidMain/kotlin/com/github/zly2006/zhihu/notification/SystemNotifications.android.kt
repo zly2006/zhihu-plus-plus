@@ -18,6 +18,7 @@
 package com.github.zly2006.zhihu.notification
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -31,10 +32,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.i18n.AppLocale
+import com.github.zly2006.zhihu.i18n.NotificationsStrings
+import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 
 @Composable
 actual fun rememberSystemNotificationControl(): SystemNotificationControl {
     val context = LocalContext.current
+    val userMessages = rememberUserMessageSink()
     val runtime = remember(context) { androidSystemNotifications(context) }
     val accountClient = androidZhihuAccountStore(context).client
     LaunchedEffect(runtime, AppLocale.current) { runtime.refresh() }
@@ -42,7 +46,7 @@ actual fun rememberSystemNotificationControl(): SystemNotificationControl {
         runtime.refresh()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { runtime.refresh() }
-    return remember(context, runtime, permission, accountClient) {
+    return remember(context, runtime, permission, accountClient, userMessages) {
         object : SystemNotificationControl {
             override val status = runtime.status
 
@@ -52,16 +56,30 @@ actual fun rememberSystemNotificationControl(): SystemNotificationControl {
                     Build.VERSION.SDK_INT >= 33 &&
                     !runtime.status.value.permissionGranted
                 ) {
-                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    launchSystemUi(NotificationsStrings::permissionRequestFailed) {
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
             }
 
             override fun openSystemSettings() {
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+                launchSystemUi(NotificationsStrings::systemSettingsFailed) {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
+
+            private fun launchSystemUi(message: () -> String, launch: () -> Unit) {
+                try {
+                    launch()
+                } catch (_: ActivityNotFoundException) {
+                    userMessages.showShortMessage(message())
+                } catch (_: SecurityException) {
+                    userMessages.showShortMessage(message())
+                }
             }
         }
     }
