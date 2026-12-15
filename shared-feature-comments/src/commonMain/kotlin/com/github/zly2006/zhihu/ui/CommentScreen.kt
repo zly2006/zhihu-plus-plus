@@ -543,13 +543,13 @@ internal fun CommentScreen(
         )
     }
 
-    fun canChangeReply(nextThread: NavDestination): Boolean {
+    fun canChangeReply(nextThread: NavDestination, notify: Boolean = true): Boolean {
         if (voice.recorder.isRecording || voice.recorder.isBusy) {
-            userMessages.showShortMessage(CommentsStrings.stopRecordingFirst)
+            if (notify) userMessages.showShortMessage(CommentsStrings.stopRecordingFirst)
             return false
         }
         if (nextThread != editorContent && voice.recordedVoice != null) {
-            userMessages.showShortMessage(CommentsStrings.removeVoice)
+            if (notify) userMessages.showShortMessage(CommentsStrings.removeVoice)
             return false
         }
         return !isSending && !voice.isUploadingVoice && !attachments.uploadingImage && !stickerPanel.isUploadingSticker
@@ -931,12 +931,23 @@ internal fun CommentScreen(
                         }
                     }
                 } else {
-                    val entryThread = if (composerOpen) editorContent else resolvedContent
+                    // 快捷回复仍在发送或有录音时不能切换，入口须预览点开后实际编辑的草稿。
+                    val usePanelDraft = !composerOpen && editorContent != resolvedContent && canChangeReply(resolvedContent, notify = false)
+                    val entryThread = if (usePanelDraft) resolvedContent else editorContent
+                    val parent = activeCommentItem?.item
+                    val entryAuthor = when {
+                        entryThread !is CommentHolder -> null
+                        currentReply != null && currentReply.thread == entryThread -> currentReply.author
+                        parent != null && parent.id == entryThread.commentId -> parent.author.name.takeIf(String::isNotBlank)
+                        else -> null
+                    }
                     CommentScreenMobileComposer(
                         editorTitle = if (entryThread is CommentHolder) CommentsStrings.writeReply else CommentsStrings.writeComment,
+                        entryDraft = if (usePanelDraft) threads.draftFor(resolvedContent) else commentFieldState,
+                        replyAuthor = entryAuthor,
                         composerOpen = composerOpen,
                         onOpen = {
-                            if (editorContent != resolvedContent && canChangeReply(resolvedContent)) quickReply = null
+                            if (usePanelDraft && canChangeReply(resolvedContent)) quickReply = null
                             composerOpen = true
                         },
                         onClose = {
