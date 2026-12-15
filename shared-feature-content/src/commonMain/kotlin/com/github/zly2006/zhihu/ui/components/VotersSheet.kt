@@ -45,25 +45,26 @@ import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.Person
+import com.github.zly2006.zhihu.viewmodel.VotersPageState
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun VotersSheet(
     show: Boolean,
     title: String,
-    voters: List<DataHolder.Author>,
-    isLoading: Boolean,
-    isRefreshing: Boolean,
-    errorMessage: String?,
-    canLoadMore: Boolean,
+    state: VotersPageState,
     onDismissRequest: () -> Unit,
-    onRefresh: () -> Unit,
-    onLoadMore: () -> Unit,
-    onRetry: () -> Unit,
+    onLoad: (reset: Boolean) -> Unit,
     onNavigate: (Person) -> Unit,
 ) {
     if (!show) return
+    // 个人主页覆盖当前条目时只卸载弹窗，列表位置保留到用户主动关闭面板。
+    val listState = rememberLazyListState()
     AppBottomSheet(onDismissRequest = onDismissRequest) {
+        val voters = state.items
+        val isLoading = state.loading
+        val isRefreshing = state.refreshing
+        val errorMessage = state.error
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -75,11 +76,10 @@ fun VotersSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
-            val listState = rememberLazyListState()
             AppPullToRefreshBox(
                 isRefreshing = isRefreshing,
                 refreshEnabled = !isLoading,
-                onRefresh = onRefresh,
+                onRefresh = { onLoad(true) },
                 registerKeyboardRefresh = false,
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(bottom = 16.dp),
@@ -121,7 +121,7 @@ fun VotersSheet(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
                                 )
-                                AppTextButton(onClick = onRetry) {
+                                AppTextButton(onClick = { onLoad(state.firstPage) }) {
                                     Text(ContentStrings.retry)
                                 }
                             }
@@ -146,10 +146,10 @@ fun VotersSheet(
                                 modifier = Modifier.padding(vertical = 24.dp),
                             )
                         }
-                    } else if (!isRefreshing && (canLoadMore || isLoading)) {
+                    } else if (!isRefreshing && (state.canLoadMore || isLoading)) {
                         item("load_more") {
                             AppTextButton(
-                                onClick = onLoadMore,
+                                onClick = { onLoad(false) },
                                 enabled = !isLoading,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {

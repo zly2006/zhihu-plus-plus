@@ -712,19 +712,10 @@ fun ArticleScreen(
     VotersSheet(
         show = showVoters && viewModel.httpClient != null,
         title = ContentStrings.answerUpvotes(viewModel.votersTotal, formatCompactCount(viewModel.votersTotal)),
-        voters = viewModel.voters.items,
-        isLoading = viewModel.voters.loading,
-        isRefreshing = viewModel.voters.refreshing,
-        errorMessage = viewModel.voters.error,
-        canLoadMore = viewModel.voters.canLoadMore,
+        state = viewModel.voters,
         onDismissRequest = { showVoters = false },
-        onRefresh = { viewModel.loadMoreVoters(environment, reset = true) },
-        onLoadMore = { viewModel.loadMoreVoters(environment) },
-        onRetry = { viewModel.loadMoreVoters(environment, reset = viewModel.voters.firstPage) },
-        onNavigate = { person ->
-            showVoters = false
-            navigator.onNavigate(person)
-        },
+        onLoad = { reset -> viewModel.loadMoreVoters(environment, reset) },
+        onNavigate = navigator.onNavigate,
     )
     if (showDoubleTapActionDialog) {
         ArticleDoubleTapActionSheet(

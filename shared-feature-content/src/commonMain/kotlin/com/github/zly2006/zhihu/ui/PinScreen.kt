@@ -73,7 +73,6 @@ import com.github.zly2006.zhihu.ui.components.settingSkinIsMiuix
 import com.github.zly2006.zhihu.ui.state.AccountLaunchedEffect
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
 import com.github.zly2006.zhihu.util.raiseForStatus
-import com.github.zly2006.zhihu.viewmodel.VotersPageState
 import com.github.zly2006.zhihu.viewmodel.setPinLiked
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -139,7 +138,7 @@ fun PinScreen(
     val readingPlayer = rememberReadingPlayerController()
     val readingPlayerState = readingPlayer?.state?.value
     val executeShareAction = rememberShareActionExecutor()
-    val screenData: PinScreenData = viewModel(key = "pin_${pin.id}") { PinScreenData() }
+    val screenData = viewModel(key = "pin_${pin.id}") { PinScreenData(pin) }
     val isLoading by screenData.isLoading
     val errorMessage by screenData.errorMessage
     var pinContent by screenData.content
@@ -152,7 +151,7 @@ fun PinScreen(
 
     AccountLaunchedEffect(pin.id, screenData, client) {
         if (screenData.contentClient !== client) {
-            screenData.load(paginationEnvironment, pin)
+            screenData.load(paginationEnvironment)
         }
     }
     DisposableEffect(screenData, client, lifecycle) {
@@ -168,7 +167,7 @@ fun PinScreen(
 
     var showShareDialog by remember { mutableStateOf(false) }
     var showComments by rememberSaveable(pin.id) { mutableStateOf(false) }
-    var showVoters by rememberSaveable(pin.id) { mutableStateOf(false) }
+    var showVoters by rememberSaveable(screenData) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val pinTopBarScrollBehavior = rememberAppPageTitleBarScrollState()
     val markdownSearch = rememberMarkdownSearchState(pinContent?.contentHtml.orEmpty())
@@ -183,7 +182,6 @@ fun PinScreen(
             contentSearch.revealCurrent()
         }
     }
-    val voters = remember(screenData, pin.id) { VotersPageState("https://www.zhihu.com/api/v4/pins/${pin.id}/upvoters?limit=10&offset=0") }
     val pageTurnActive = pinContent != null && !showComments && !showVoters && !showShareDialog
     val pageTurnTarget = rememberPageTurnTarget(
         scrollState = scrollState,
@@ -213,12 +211,8 @@ fun PinScreen(
         }
     }
 
-    fun loadMoreVoters(reset: Boolean = false) {
-        voters.load(paginationEnvironment, coroutineScope, reset) { total -> if (total > 0) likeCount = total }
-    }
-
-    AccountLaunchedEffect(screenData, showVoters, pin.id) {
-        if (showVoters && voters.items.isEmpty()) loadMoreVoters(reset = true)
+    AccountLaunchedEffect(screenData, showVoters) {
+        if (showVoters && screenData.voters.items.isEmpty()) screenData.loadMoreVoters(paginationEnvironment, reset = true)
     }
 
     val surface = if (settingSkinIsMiuix()) LocalAppSkinTokens.current.surface else MaterialTheme.colorScheme.background
@@ -288,7 +282,7 @@ fun PinScreen(
                 PinScreenErrorContent(
                     errorMessage = errorMessage,
                     scrollState = rememberScrollState(),
-                    onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment, pin) } },
+                    onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment) } },
                 )
             },
         ) {
@@ -300,7 +294,7 @@ fun PinScreen(
                 scrollState = scrollState,
                 onRefresh = {
                     if (!isLoading && !likeChanging && pollVotingOptionId == null) {
-                        coroutineScope.launch { screenData.load(paginationEnvironment, pin) }
+                        coroutineScope.launch { screenData.load(paginationEnvironment) }
                     }
                 },
             ) { contentPadding ->
@@ -340,7 +334,7 @@ fun PinScreen(
                         pollErrorMessage = pollErrorMessage,
                         loadError = errorMessage,
                         operationError = operationError,
-                        onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment, pin) } },
+                        onRetry = { coroutineScope.launch { screenData.load(paginationEnvironment) } },
                         onRetryLike = toggleLike,
                         onSocialCreditClick = { showVoters = true },
                         onPollVote = { pollId, optionId ->
@@ -381,19 +375,10 @@ fun PinScreen(
                 onShareDismiss = { showShareDialog = false },
                 showVoters = showVoters,
                 likeCount = likeCount,
-                voters = voters.items,
-                votersLoading = voters.loading,
-                votersRefreshing = voters.refreshing,
-                votersError = voters.error,
-                canLoadMoreVoters = voters.canLoadMore,
+                voters = screenData.voters,
                 onVotersDismiss = { showVoters = false },
-                onRefreshVoters = { loadMoreVoters(reset = true) },
-                onLoadMoreVoters = { loadMoreVoters() },
-                onRetryVoters = { loadMoreVoters(reset = voters.firstPage) },
-                onNavigateVoter = { person ->
-                    showVoters = false
-                    navigator.onNavigate(person)
-                },
+                onLoadVoters = { reset -> screenData.loadMoreVoters(paginationEnvironment, reset) },
+                onNavigateVoter = navigator.onNavigate,
             )
         }
         Box(Modifier.fillMaxSize().padding(innerPadding)) {

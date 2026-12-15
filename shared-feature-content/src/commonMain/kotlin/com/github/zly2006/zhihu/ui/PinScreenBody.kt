@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
@@ -43,6 +42,7 @@ import com.github.zly2006.zhihu.ui.components.ShareDialog
 import com.github.zly2006.zhihu.ui.components.VotersSheet
 import com.github.zly2006.zhihu.ui.components.getShareText
 import com.github.zly2006.zhihu.util.formatCompactCount
+import com.github.zly2006.zhihu.viewmodel.VotersPageState
 
 @Composable
 internal fun PinScreenBody(
@@ -116,15 +116,9 @@ internal fun PinScreenOverlays(
     onShareDismiss: () -> Unit,
     showVoters: Boolean,
     likeCount: Int,
-    voters: List<DataHolder.Author>,
-    votersLoading: Boolean,
-    votersRefreshing: Boolean,
-    votersError: String?,
-    canLoadMoreVoters: Boolean,
+    voters: VotersPageState,
     onVotersDismiss: () -> Unit,
-    onRefreshVoters: () -> Unit,
-    onLoadMoreVoters: () -> Unit,
-    onRetryVoters: () -> Unit,
+    onLoadVoters: (reset: Boolean) -> Unit,
     onNavigateVoter: (Person) -> Unit,
 ) {
     CommentPanel(
@@ -146,15 +140,9 @@ internal fun PinScreenOverlays(
     VotersSheet(
         show = showVoters,
         title = ContentStrings.pinLikes(likeCount, formatCompactCount(likeCount)),
-        voters = voters,
-        isLoading = votersLoading,
-        isRefreshing = votersRefreshing,
-        errorMessage = votersError,
-        canLoadMore = canLoadMoreVoters,
+        state = voters,
         onDismissRequest = onVotersDismiss,
-        onRefresh = onRefreshVoters,
-        onLoadMore = onLoadMoreVoters,
-        onRetry = onRetryVoters,
+        onLoad = onLoadVoters,
         onNavigate = onNavigateVoter,
     )
 }

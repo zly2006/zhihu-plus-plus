@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.ui
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.account.ZhihuRequestProfile
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.decodePinContentDetail
@@ -29,6 +30,7 @@ import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.ContentLoadEnvironment
+import com.github.zly2006.zhihu.viewmodel.VotersPageState
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import com.github.zly2006.zhihu.viewmodel.addReadHistory
 import com.github.zly2006.zhihu.viewmodel.setAuthorFollowing
@@ -42,10 +44,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
-internal class PinScreenData : ViewModel() {
+internal class PinScreenData(
+    private val pin: Pin,
+) : ViewModel() {
     val content = mutableStateOf<DataHolder.Pin?>(null)
     val isLiked = mutableStateOf(false)
     val likeCount = mutableIntStateOf(0)
+    val voters = VotersPageState("https://www.zhihu.com/api/v4/pins/${pin.id}/upvoters?limit=10&offset=0")
     val errorMessage = mutableStateOf<String?>(null)
     val isLoading = mutableStateOf(false)
     val authorFollowChanging = mutableStateOf(false)
@@ -116,7 +121,11 @@ internal class PinScreenData : ViewModel() {
         }
     }
 
-    suspend fun load(environment: ContentLoadEnvironment, pin: Pin) {
+    fun loadMoreVoters(environment: ZhihuApiEnvironment, reset: Boolean) {
+        voters.load(environment, viewModelScope, reset) { total -> if (total > 0) likeCount.intValue = total }
+    }
+
+    suspend fun load(environment: ContentLoadEnvironment) {
         val client = environment.httpClient()
         if (isLoading.value && detailLoadClient === client) return
         detailLoadJob?.cancel()
