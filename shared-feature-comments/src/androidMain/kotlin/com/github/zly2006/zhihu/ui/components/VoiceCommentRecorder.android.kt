@@ -103,7 +103,6 @@ private class AndroidVoiceCommentRecorder(
             return false
         }
 
-        val file = File(context.cacheDir, "voice_comment_${System.currentTimeMillis()}.m4a")
         val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(context)
         } else {
@@ -112,7 +111,10 @@ private class AndroidVoiceCommentRecorder(
         }
         isBusy = true
         return runCatching {
-            recorder.setOnErrorListener { _, _, _ ->
+            val file = File.createTempFile("voice_comment_", ".m4a", context.cacheDir)
+            outputFile = file
+            recorder.setOnErrorListener { failed, _, _ ->
+                if (mediaRecorder !== failed) return@setOnErrorListener
                 cancel()
                 errorMessage = CommentsStrings.recordingFailed("")
             }
@@ -126,7 +128,6 @@ private class AndroidVoiceCommentRecorder(
             recorder.prepare()
             recorder.start()
             mediaRecorder = recorder
-            outputFile = file
             startedAt = SystemClock.elapsedRealtime()
             isRecording = true
             true
@@ -135,7 +136,8 @@ private class AndroidVoiceCommentRecorder(
                 recorder.release()
             } catch (_: Throwable) {
             }
-            file.delete()
+            outputFile?.delete()
+            outputFile = null
             false
         }.also { isBusy = false }
     }
@@ -166,21 +168,17 @@ private class AndroidVoiceCommentRecorder(
 
     override fun cancel() {
         isBusy = false
-        if (!isRecording) {
-            outputFile?.delete()
-            outputFile = null
-            return
-        }
+        val recorder = mediaRecorder
+        mediaRecorder = null
         isRecording = false
         try {
-            mediaRecorder?.stop()
+            recorder?.stop()
         } catch (_: Throwable) {
         }
         try {
-            mediaRecorder?.release()
+            recorder?.release()
         } catch (_: Throwable) {
         }
-        mediaRecorder = null
         outputFile?.delete()
         outputFile = null
     }
