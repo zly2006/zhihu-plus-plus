@@ -17,12 +17,10 @@
 
 package com.github.zly2006.zhihu
 
-import android.content.ContentValues
+import android.app.DownloadManager
+import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
-import android.provider.MediaStore
 import android.view.TextureView
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
@@ -64,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,8 +95,15 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.HostStrings
+import com.github.zly2006.zhihu.i18n.SettingsStrings
+import com.github.zly2006.zhihu.runtime.platform.saveBitmapToGallery
 import com.github.zly2006.zhihu.ui.components.AppDialog
+import com.github.zly2006.zhihu.ui.platform.rememberMediaWritePermission
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,6 +127,31 @@ private fun LandscapeOverlay(onBack: () -> Unit) {
     }
 }
 
+private suspend fun saveVideoFrame(context: Context, url: String, position: Long) {
+    val retriever = MediaMetadataRetriever()
+    val bitmap = try {
+        retriever.setDataSource(url, emptyMap())
+        retriever.getFrameAtTime(position * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } finally {
+        retriever.release()
+    }
+    checkNotNull(bitmap)
+    try {
+        saveBitmapToGallery(context, "zhihu_${System.currentTimeMillis()}.jpg", bitmap, album = "Zhihu", jpegQuality = 95)
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun enqueueVideoDownload(context: Context, url: String) {
+    val manager = checkNotNull(context.getSystemService(DownloadManager::class.java))
+    val request = DownloadManager.Request(url.toUri()).apply {
+        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "zhihu_video_${System.currentTimeMillis()}.mp4")
+        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+    }
+    check(manager.enqueue(request) > 0)
+}
+
 private fun formatTime(ms: Long): String {
     val total = ms / 1000
     return "%d:%02d".format(total / 60, total % 60)
@@ -136,7 +167,29 @@ internal fun VideoPlayerView(
     onBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val session = remember(videoUrl, videoId) { VideoPlayerSession(ctx.applicationContext, videoUrl, videoId) }
+    val app = ctx.applicationContext
+    val session = remember(videoUrl, videoId) { VideoPlayerSession(app, videoUrl, videoId) }
+    val scope = rememberCoroutineScope()
+    val withPermission = rememberMediaWritePermission {
+        Toast.makeText(app, HostStrings.videoStoragePermissionDenied, Toast.LENGTH_SHORT).show()
+    }
+
+    fun saveMedia(success: String, failure: String, write: suspend () -> Unit) {
+        withPermission {
+            scope.launch {
+                val message = try {
+                    withContext(Dispatchers.IO) { write() }
+                    success
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    failure
+                }
+                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val playback = session.playback
     val isPlaying = playback == Playback.Playing
     val duration = session.duration
@@ -147,7 +200,7 @@ internal fun VideoPlayerView(
     var lockHintVisible by remember { mutableStateOf(false) }
     var dragSeekPreview by remember { mutableLongStateOf(0L) }
     val accessibilityManager = remember(ctx) {
-        ctx.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        ctx.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
     }
     var touchExplorationEnabled by remember(accessibilityManager) {
         mutableStateOf(accessibilityManager.isTouchExplorationEnabled)
@@ -384,32 +437,10 @@ internal fun VideoPlayerView(
             speedMenuExpanded = speedMenuExpanded,
             onTogglePlayback = { togglePlayback() },
             onScreenshot = {
-                val url = videoUrl
-                val pos = session.readPosition()
-                Thread {
-                    try {
-                        val r = MediaMetadataRetriever()
-                        r.setDataSource(url, HashMap<String, String>())
-                        val bmp = r.getFrameAtTime(pos * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        r.release()
-                        if (bmp == null) {
-                            Handler(Looper.getMainLooper()).post { Toast.makeText(ctx, HostStrings.videoScreenshotFailed, Toast.LENGTH_SHORT).show() }
-                            return@Thread
-                        }
-                        val v = ContentValues().apply {
-                            put(MediaStore.Images.Media.DISPLAY_NAME, "zhihu_${System.currentTimeMillis()}.jpg")
-                            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Zhihu")
-                        }
-                        val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
-                        if (uri != null) {
-                            ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
-                            Handler(Looper.getMainLooper()).post { Toast.makeText(ctx, HostStrings.videoScreenshotSaved, Toast.LENGTH_SHORT).show() }
-                        }
-                    } catch (e: Exception) {
-                        Handler(Looper.getMainLooper()).post { Toast.makeText(ctx, e.localizedMessage?.let { HostStrings.videoScreenshotError(it) } ?: HostStrings.videoScreenshotFailed, Toast.LENGTH_SHORT).show() }
-                    }
-                }.start()
+                val position = session.readPosition()
+                saveMedia(HostStrings.videoScreenshotSaved, HostStrings.videoScreenshotFailed) {
+                    saveVideoFrame(app, videoUrl, position)
+                }
             },
             onLock = {
                 screenLocked = true
@@ -417,14 +448,9 @@ internal fun VideoPlayerView(
                 lockHintVisible = true
             },
             onDownload = {
-                val dm = ctx.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-                dm.enqueue(
-                    android.app.DownloadManager.Request(videoUrl.toUri()).apply {
-                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "zhihu_video_${System.currentTimeMillis()}.mp4")
-                        setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    },
-                )
-                Toast.makeText(ctx, HostStrings.videoDownloadStarted, Toast.LENGTH_SHORT).show()
+                saveMedia(HostStrings.videoDownloadStarted, SettingsStrings.downloadFailed) {
+                    enqueueVideoDownload(app, videoUrl)
+                }
             },
             onShowSpeedMenu = { speedMenuExpanded = true },
             onDismissSpeedMenu = { speedMenuExpanded = false },

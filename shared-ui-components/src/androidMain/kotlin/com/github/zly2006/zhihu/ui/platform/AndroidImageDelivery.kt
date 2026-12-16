@@ -29,6 +29,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -54,39 +55,52 @@ actual fun rememberImageSaver(accountClient: ZhihuAccountClient): ImageSaver {
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return saver
 
-    // 旧系统等用户点保存后才申请写入权限，授权结果只交给原账号的这次操作。
     return key(accountClient) {
         val messages = rememberUserMessageSink()
-        var pendingUrl by remember { mutableStateOf<String?>(null) }
-        val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            val url = pendingUrl ?: return@rememberLauncherForActivityResult
-            pendingUrl = null
-            if (!accountClient.isCurrent) return@rememberLauncherForActivityResult
-            if (granted) saver(url) else messages.showShortMessage(DomainStrings.imageStoragePermissionDenied)
+        val withPermission = rememberMediaWritePermission {
+            if (accountClient.isCurrent) messages.showShortMessage(DomainStrings.imageStoragePermissionDenied)
         }
-        remember(saver, messages, launcher) {
+        remember(saver, withPermission) {
             object : ImageSaver {
                 override fun invoke(url: String) {
-                    if (!accountClient.isCurrent || pendingUrl != null) return
-                    if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
-                        saver(url)
-                        return
-                    }
-                    pendingUrl = url
-                    try {
-                        launcher.launch(permission)
-                    } catch (_: ActivityNotFoundException) {
-                        permissionUnavailable()
-                    } catch (_: SecurityException) {
-                        permissionUnavailable()
-                    }
+                    if (!accountClient.isCurrent) return
+                    withPermission { if (accountClient.isCurrent) saver(url) }
                 }
+            }
+        }
+    }
+}
 
-                private fun permissionUnavailable() {
-                    pendingUrl = null
-                    messages.showShortMessage(DomainStrings.imageStoragePermissionDenied)
-                }
+/** Android 9 及以下只在用户要求保存时申请权限，等待期间保留原操作，忽略重复点击。 */
+@Composable
+fun rememberMediaWritePermission(onDenied: () -> Unit): (action: () -> Unit) -> Unit {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return { it() }
+    val context = LocalContext.current
+    val permission = Manifest.permission.WRITE_EXTERNAL_STORAGE
+    val denied by rememberUpdatedState(onDenied)
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    fun complete(granted: Boolean) {
+        val action = pending ?: return
+        pending = null
+        if (granted) action() else denied()
+    }
+
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), ::complete)
+    return remember(context, launcher) {
+        request@{ action ->
+            if (pending != null) return@request
+            if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
+                action()
+                return@request
+            }
+            pending = action
+            try {
+                launcher.launch(permission)
+            } catch (_: ActivityNotFoundException) {
+                complete(false)
+            } catch (_: SecurityException) {
+                complete(false)
             }
         }
     }

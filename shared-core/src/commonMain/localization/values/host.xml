@@ -46,8 +46,8 @@
     <string name="video_unlock">Unlock controls</string>
     <string name="video_screenshot_failed">Could not take screenshot.</string>
     <string name="video_screenshot_saved">Screenshot saved</string>
-    <string name="video_screenshot_error">Could not take screenshot: %1$s</string>
-    <string name="video_download_started">Download started</string>
+    <string name="video_storage_permission_denied">Allow storage access to save a screenshot or download the video.</string>
+    <string name="video_download_started">Video added to download queue</string>
     <string name="video_seek_preview">%1$ss  %2$s</string>
     <string name="sidebar">Sidebar</string>
     <string name="notification_lease_failed">System notifications are unavailable in this window. You can keep using the app.</string>

@@ -46,8 +46,8 @@
     <string name="video_unlock">解锁</string>
     <string name="video_screenshot_failed">截图失败</string>
     <string name="video_screenshot_saved">截图已保存</string>
-    <string name="video_screenshot_error">截图失败：%1$s</string>
-    <string name="video_download_started">开始下载</string>
+    <string name="video_storage_permission_denied">请允许访问存储空间后再保存截图或下载视频</string>
+    <string name="video_download_started">视频已加入下载队列</string>
     <string name="video_seek_preview">%1$s秒  %2$s</string>
     <string name="sidebar">侧栏</string>
     <string name="notification_lease_failed">无法取得本机通知租约，已禁用此窗口的系统通知；应用仍可正常使用。</string>

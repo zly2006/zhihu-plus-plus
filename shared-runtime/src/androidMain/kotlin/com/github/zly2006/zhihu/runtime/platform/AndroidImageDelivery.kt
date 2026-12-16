@@ -50,14 +50,16 @@ suspend fun saveBitmapToGallery(
     context: Context,
     displayName: String,
     bitmap: Bitmap,
+    album: String = "Zhihu++",
+    jpegQuality: Int = 80,
 ) {
     saveImageToMediaStore(
         context = context,
         displayName = displayName,
         mimeType = "image/jpeg",
-        relativePath = Environment.DIRECTORY_PICTURES + "/Zhihu++",
+        relativePath = Environment.DIRECTORY_PICTURES + "/$album",
     ) { outputStream ->
-        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)) {
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, jpegQuality, outputStream)) {
             throw IllegalStateException(DomainStrings.imageEncodeFailed)
         }
     }
