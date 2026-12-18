@@ -28,6 +28,7 @@ import javafx.application.Platform
 import javafx.embed.swing.JFXPanel
 import javafx.scene.Scene
 import javafx.scene.web.WebEngine
+import java.awt.Dimension
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -47,7 +48,12 @@ fun DesktopWebviewComp(
     val navigation = rememberUpdatedState(onNavigation)
     val documentReady = rememberUpdatedState(onDocumentReady)
     val menuStyle = desktopWebContextMenuStyle()
-    val panel = remember { JFXPanel() }
+    val panel = remember {
+        JFXPanel().apply {
+            // AWT 在 Compose 测量阶段查询首选尺寸会触发 JavaFX 布局，进而回调 Compose。
+            preferredSize = Dimension(1, 1)
+        }
+    }
     val sessionRef = remember(panel) { AtomicReference<DesktopWebviewSession?>() }
     val disposed = remember(panel) { AtomicBoolean(false) }
     DisposableEffect(panel) {
