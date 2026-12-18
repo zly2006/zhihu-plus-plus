@@ -23,14 +23,20 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -121,11 +127,21 @@ internal fun ZhihuMainListEntryFrame(
     } else {
         Modifier.fillMaxSize()
     }
+    // 主分页和侧栏共用横向安全区。分栏内侧紧贴分隔条，子页面也不应再次避让窗口末端。
+    val tabInsets = if (destination == MainTabs) {
+        val safe = WindowInsets.safeDrawing
+        val innerEdge = if (isSplitListEntry) Modifier.consumeWindowInsets(safe.only(WindowInsetsSides.End)) else Modifier
+        innerEdge.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal))
+    } else {
+        Modifier
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
         Row(
-            entryPaneModifier.clipToBounds().refreshShortcutPane(entry.id).then(
-                if (ownsListTag) Modifier.testTag("list_pane") else Modifier,
-            ),
+            entryPaneModifier
+                .clipToBounds()
+                .refreshShortcutPane(entry.id)
+                .then(if (ownsListTag) Modifier.testTag("list_pane") else Modifier)
+                .then(tabInsets),
         ) {
             if (layout.sideRailEligible && destination == MainTabs) {
                 val currentBottomDestination = tabs.pages.getOrNull(tabs.state.pagerState.targetPage)?.bottomDestination

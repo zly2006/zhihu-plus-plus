@@ -29,7 +29,9 @@ import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.HttpStatusException
 import io.ktor.client.call.NoTransformationFoundException
+import io.ktor.client.plugins.ResponseException
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.ContentConvertException
 import kotlinx.serialization.SerializationException
 
 fun zhihuFetchFailureMessage(error: Exception): String = zhihuFetchFailureText(error)()
@@ -40,7 +42,8 @@ internal class PageFormatException(
     override val message: String get() = displayMessage()
 }
 
-internal fun zhihuFetchFailureText(error: Exception): () -> String = when (error) {
+/** 保留随语言切换更新的显示文案，不把请求或响应正文留在页面状态里。 */
+fun zhihuFetchFailureText(error: Exception): () -> String = when (error) {
     is PageFormatException -> {
         error.displayMessage
     }
@@ -88,7 +91,13 @@ internal fun zhihuFetchFailureText(error: Exception): () -> String = when (error
         render
     }
 
-    is SerializationException, is NoTransformationFoundException -> {
+    // Ktor 的默认异常消息包含 URL、响应原文或解析失败处的内容。
+    is ResponseException -> {
+        val status = error.response.status
+        ({ DomainStrings.httpFailed(status.value, status.description) })
+    }
+
+    is SerializationException, is ContentConvertException, is NoTransformationFoundException -> {
         DomainStrings::invalidResponse
     }
 

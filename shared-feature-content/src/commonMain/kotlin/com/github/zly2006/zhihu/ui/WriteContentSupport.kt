@@ -20,11 +20,19 @@ package com.github.zly2006.zhihu.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.github.zly2006.zhihu.data.redactDiagnosticText
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppTextButton
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.HttpStatusException
+import io.ktor.client.call.NoTransformationFoundException
+import io.ktor.client.plugins.ResponseException
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.ContentConvertException
+import kotlinx.serialization.SerializationException
 
 @Composable
 internal fun WriteOperationErrorDialog(
@@ -70,6 +78,11 @@ internal fun buildWriteOperationErrorMessage(
         }
     }
     val httpStatusException = chain.filterIsInstance<HttpStatusException>().firstOrNull()
+    // 外层异常的 message 可能拼接了内层解析失败的原文或仅供诊断的消息。
+    val hideDetails = chain.any {
+        it is DisplayFailure || it is ResponseException || it is SerializationException ||
+            it is ContentConvertException || it is NoTransformationFoundException
+    }
     return buildString {
         append(title).append("\n\n")
         chain.forEachIndexed { index, error ->
@@ -78,21 +91,21 @@ internal fun buildWriteOperationErrorMessage(
                 .append(' ')
                 .append(error::class.qualifiedName)
                 .append(": ")
-            if (error is HttpStatusException) {
-                append("HTTP ").append(error.status.value).append(' ').append(error.status.description)
-            } else {
-                append(redactWriteDiagnostic(error.message.orEmpty()))
+            when (error) {
+                is HttpStatusException -> append("HTTP ").append(HttpStatusCode.fromValue(error.status.value))
+                is ResponseException -> append("HTTP ").append(HttpStatusCode.fromValue(error.response.status.value))
+                is DisplayFailure -> append(error.displayMessage())
+                is SerializationException, is ContentConvertException, is NoTransformationFoundException -> append(DomainStrings.invalidResponse)
+                else -> append(if (hideDetails) ContentStrings.redacted else redactWriteDiagnostic(error.message.orEmpty()))
             }
             append('\n')
         }
         if (httpStatusException != null) {
             append('\n')
-            append(ContentStrings.httpStatus(httpStatusException.status.value, httpStatusException.status.description)).append('\n')
+            val status = HttpStatusCode.fromValue(httpStatusException.status.value)
+            append(ContentStrings.httpStatus(status.value, status.description)).append('\n')
             httpStatusException.requestMethod?.value?.let { append(ContentStrings.requestMethod(it)).append('\n') }
             append(ContentStrings.requestUrl(redactWriteDiagnostic(httpStatusException.requestUrl.toString()))).append('\n')
-            if (httpStatusException.bodyText.isNotBlank()) {
-                append('\n').append(ContentStrings.responseBody(redactWriteDiagnostic(httpStatusException.bodyText.trim()))).append('\n')
-            }
             append(ContentStrings.headersCredentialsHidden)
         }
     }.trim()
@@ -100,8 +113,9 @@ internal fun buildWriteOperationErrorMessage(
 
 /** 只服务创作错误的公开文案；URL、嵌套 JSON 与文本回显使用同一认证字段边界。 */
 private fun redactWriteDiagnostic(text: String): String {
-    val credential = "(?:cookies?|set[-_]?cookie|authorization|proxy[-_]?authorization|(?:access|refresh|id)[-_]?token|token|x[-_]?xsrf[-_]?token|xsrf|csrf|x[-_]?csrf[-_]?token|password|passwd|secret|api[-_]?key|client[-_]?secret|z_c0|d_c0|_xsrf)"
-    return text
+    if (text.length > 4096) return ContentStrings.redacted
+    val credential = "(?:cookies?|set[-_]?cookie|authorization|proxy[-_]?authorization|(?:access|refresh|security|id)[-_]?token|token|x[-_]?xsrf[-_]?token|xsrf|csrf|x[-_]?csrf[-_]?token|password|passwd|secret|(?:api|access)[-_]?key|access[-_]?id|client[-_]?secret|z_c0|d_c0|_xsrf)"
+    return redactDiagnosticText(text)
         .replace(Regex("(?i)(https?://)[^/\\s?#]*@"), "$1")
         .replace(Regex("(?i)([?&]$credential=)[^&#\\s]*")) { "${it.groupValues[1]}${ContentStrings.redacted}" }
         .replace(Regex("""(?i)("$credential"\s*:\s*)"(?:\\.|[^"\\])*["]""")) { "${it.groupValues[1]}\"${ContentStrings.redacted}\"" }

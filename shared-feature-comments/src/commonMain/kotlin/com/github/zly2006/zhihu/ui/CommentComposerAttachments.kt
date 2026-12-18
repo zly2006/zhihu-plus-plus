@@ -33,11 +33,11 @@ internal class CommentComposerAttachments {
     var sender by mutableStateOf<CommentSender?>(null)
     var syncOnce by mutableStateOf(false)
 
-    fun clearAfterSend(resetSender: Boolean) {
+    fun clearAfterSend(submittedStickers: List<CommentSticker>, remainingText: CharSequence) {
+        // 发送期间禁止上传图片，但仍允许在表情面板选另一张贴纸。
         images = emptyList()
-        stickers = emptyList()
-        mentions = emptyList()
+        if (stickers == submittedStickers) stickers = emptyList()
+        mentions = if (remainingText.isEmpty()) emptyList() else mentions.filter { "@${it.name} " in remainingText }
         syncOnce = false
-        if (resetSender) sender = null
     }
 }

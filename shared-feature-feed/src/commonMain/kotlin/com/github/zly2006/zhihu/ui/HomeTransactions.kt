@@ -95,7 +95,27 @@ internal fun HomeScreenTransactionsToggle(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(AppDimens.Space4),
             ) {
-                Text(FeedStrings.updatesTitle, style = skin.body2, fontWeight = FontWeight.SemiBold)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        FeedStrings.updatesTitle,
+                        modifier = Modifier.padding(end = AppDimens.Space8),
+                        style = skin.body2,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        FeedStrings.updatesCount(transactions.size),
+                        style = skin.footnote2,
+                        color = skin.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (!expanded) {
                     Text(
                         transactions.first().title,
@@ -106,7 +126,6 @@ internal fun HomeScreenTransactionsToggle(
                     )
                 }
             }
-            Text(FeedStrings.updatesCount(transactions.size), style = skin.footnote2, color = skin.onSurfaceVariantSummary)
             AppIcon(
                 if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                 contentDescription = if (expanded) FeedStrings.collapse else FeedStrings.expand,

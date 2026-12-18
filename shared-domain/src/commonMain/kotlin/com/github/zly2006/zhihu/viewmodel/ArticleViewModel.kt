@@ -136,6 +136,9 @@ class ArticleViewModel(
     private var loadState by mutableStateOf(LoadState.Idle)
     val isLoading: Boolean get() = loadState != LoadState.Idle
     val isRefreshing: Boolean get() = loadState == LoadState.Refreshing
+    val isVoting: Boolean get() = voteController.isVoting
+    val canVote: Boolean get() = httpClient != null && hasLoaded && !isLoading && !isVoting
+    val canLoadArticle: Boolean get() = httpClient != null && !isLoading && !isLoadingFullContent && !isVoting
     private var loadErrorText by mutableStateOf<(() -> String)?>(null)
     val loadError: String? get() = loadErrorText?.invoke()
     var hasLoaded by mutableStateOf(httpClient == null)
@@ -259,6 +262,13 @@ class ArticleViewModel(
         val segmentInfos: Collection<SegmentInfoParagraph> = emptySet(),
         /** 为空时由详情元数据推导；明确 false 保留全文已加载后的状态。 */
         val canLoadFullContent: Boolean? = null,
+        /** 预取沿用详情，已访问的回答保留此后确认过的投票及赞同者总数。 */
+        val voteUpState: VoteUpState = when (exportSourceContent) {
+            is DataHolder.Answer -> VoteUpState.from(exportSourceContent.reaction?.relation?.vote)
+            is DataHolder.Article -> VoteUpState.from(exportSourceContent.reaction?.relation?.vote)
+            else -> VoteUpState.Neutral
+        },
+        val votersTotal: Int = voteUpCount,
     ) {
         val endorsementTexts: List<String>
             get() = endorsements.map { endorsement -> endorsement.text }
@@ -278,6 +288,8 @@ class ArticleViewModel(
         authorBadge = authorBadge,
         content = content,
         voteUpCount = voteUpCount,
+        voteUpState = voteUpState,
+        votersTotal = votersTotal,
         commentCount = commentCount,
         createdAt = createdAt,
         updatedAt = updatedAt,
@@ -326,7 +338,6 @@ class ArticleViewModel(
                 questionId = raw.question.id
                 attachment = raw.attachment
                 answerNextIds = raw.paginationInfo?.nextAnswerIds.orEmpty()
-                voteUpState = VoteUpState.from(raw.reaction?.relation?.vote)
                 val truncated = cached.canLoadFullContent ?: (raw.paidInfo != null || raw.contentNeedTruncated)
                 fullContentAnchor = if (truncated) {
                     prepareAnswerBody(cached.sourceContent ?: raw.content, needsAnchor = true, stripPrompt = cached.sourceContent == null).anchor
@@ -338,7 +349,6 @@ class ArticleViewModel(
 
             is DataHolder.Article -> {
                 topics = raw.topics.orEmpty()
-                voteUpState = VoteUpState.from(raw.reaction?.relation?.vote)
             }
 
             else -> {}
@@ -351,6 +361,8 @@ class ArticleViewModel(
             segmentInfos = cached.segmentInfos
         }
         voteUpCount = cached.voteUpCount
+        voteUpState = cached.voteUpState
+        votersTotal = cached.votersTotal
         commentCount = cached.commentCount
         createdAt = cached.createdAt
         updatedAt = cached.updatedAt
@@ -364,7 +376,7 @@ class ArticleViewModel(
         get() = collections.any { it.isFavorited }
 
     fun loadArticle(environment: ArticleLoadEnvironment, manual: Boolean = false) {
-        if (httpClient == null || isLoading || isLoadingFullContent) return
+        if (!canLoadArticle) return
         // 只在发起时判断，避免首次加载写入正文后短暂显示刷新进度。
         loadState = if (manual && hasBody) LoadState.Refreshing else LoadState.Loading
         loadErrorText = null
@@ -431,13 +443,6 @@ class ArticleViewModel(
             if (!account.isCurrent || environment.accountClient !== account || environment.httpClient() !== client) {
                 throw CancellationException("加载期间账户已切换")
             }
-            check(
-                when (detail) {
-                    is DataHolder.Answer -> article.type == ArticleType.Answer && detail.id == article.id
-                    is DataHolder.Article -> article.type == ArticleType.Article && detail.id == article.id
-                    else -> false
-                },
-            ) { DomainStrings.articleUnavailable }
             detail to snapshot
         }
     }
@@ -507,10 +512,9 @@ class ArticleViewModel(
             environment.recordContentOpenEvent(article, answer.question.id)
         }
         val navigator = withContext(Dispatchers.Main.immediate) {
+            voteController.refreshAnswerVoters(environment)
             if (answerNavigationAttached) null else registerInAnswerNavigation(environment)
         }
-        loadAnswerRelationshipEndorsement(environment)
-        loadMoreVoters(environment, reset = true)
 
         if (navigator == null) return
         withContext(Dispatchers.Main.immediate) {
@@ -687,15 +691,12 @@ class ArticleViewModel(
     }
 
     fun toggleVoteUp(environment: ZhihuApiEnvironment, newState: VoteUpState) {
+        if (!canVote || voteUpState == newState || httpClient !== environment.httpClient()) return
         voteController.toggleVoteUp(environment, newState)
     }
 
     fun loadMoreVoters(environment: ZhihuApiEnvironment, reset: Boolean = false) {
         voteController.loadMoreVoters(environment, reset)
-    }
-
-    fun loadAnswerRelationshipEndorsement(environment: ZhihuApiEnvironment) {
-        voteController.loadAnswerRelationshipEndorsement(environment)
     }
 
     suspend fun exportToImage(

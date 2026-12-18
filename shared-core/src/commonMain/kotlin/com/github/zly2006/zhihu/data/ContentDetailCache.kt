@@ -171,10 +171,11 @@ suspend fun fetchZhihuContentDetail(
     val include = zhihuContentDetailInclude(destination)
     val json = fetchJson(url, include) ?: return null
 
+    // 预取、朗读和导出共用请求地址作为缓存键，不能把其他内容写到目标名下。
     return when (destination) {
         is Article -> decodeArticleContentDetail(destination, json)
-        is Question -> decodeQuestionContentDetail(json)
-        is Pin -> decodePinContentDetail(json)
+        is Question -> decodeQuestionContentDetail(json).takeIf { it.id == destination.questionId }
+        is Pin -> decodePinContentDetail(json).takeIf { it.id.toLongOrNull() == destination.id }
         else -> null
     }
 }
@@ -182,11 +183,11 @@ suspend fun fetchZhihuContentDetail(
 fun decodeArticleContentDetail(
     article: Article,
     json: JsonObject,
-): DataHolder.Content {
+): DataHolder.Content? {
     val normalizedJson = normalizeLongIdContentDetailJson(json)
     return when (article.type) {
-        ArticleType.Answer -> ZhihuJson.decodeJson<DataHolder.Answer>(normalizedJson)
-        ArticleType.Article -> ZhihuJson.decodeJson<DataHolder.Article>(normalizedJson)
+        ArticleType.Answer -> ZhihuJson.decodeJson<DataHolder.Answer>(normalizedJson).takeIf { it.id == article.id }
+        ArticleType.Article -> ZhihuJson.decodeJson<DataHolder.Article>(normalizedJson).takeIf { it.id == article.id }
     }
 }
 

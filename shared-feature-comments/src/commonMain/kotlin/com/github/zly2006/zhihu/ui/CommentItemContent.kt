@@ -228,6 +228,10 @@ internal fun CommentItem(
     }
 }
 
+private val CommentAvatarSize = AppDimens.AvatarSizeMedium
+private val CommentAvatarGap = AppDimens.Space8
+internal val CommentContentStart = CommentAvatarSize + CommentAvatarGap
+
 /** 普通评论与转发共用头像列和正文起点；元信息较长时动作整组换行，保持右端对齐。 */
 @Composable
 internal fun CommentRowLayout(
@@ -241,12 +245,10 @@ internal fun CommentRowLayout(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val skin = LocalAppSkinTokens.current
-    val avatarSize = AppDimens.AvatarSizeMedium
-    val gap = AppDimens.Space8
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
             Box(
-                Modifier.size(avatarSize).testTag("${tag}_avatar").then(
+                Modifier.size(CommentAvatarSize).testTag("${tag}_avatar").then(
                     if (onAvatarClick != null) {
                         Modifier.contentClickable(onClickLabel = CommentsStrings.openProfile, shape = CircleShape, onClick = onAvatarClick)
                     } else {
@@ -256,14 +258,14 @@ internal fun CommentRowLayout(
                 contentAlignment = Alignment.Center,
             ) {
                 if (!avatarUrl.isNullOrBlank()) {
-                    AsyncImage(avatarUrl, CommentsStrings.avatar, Modifier.size(avatarSize), contentScale = ContentScale.Crop)
+                    AsyncImage(avatarUrl, CommentsStrings.avatar, Modifier.size(CommentAvatarSize), contentScale = ContentScale.Crop)
                 } else {
-                    Box(Modifier.size(avatarSize).background(skin.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(CommentAvatarSize).background(skin.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                         AppIcon(Icons.Outlined.Person, CommentsStrings.avatar, Modifier.size(AppDimens.IconSizeMedium), tint = skin.onSurfaceVariantSummary)
                     }
                 }
             }
-            Spacer(Modifier.width(gap))
+            Spacer(Modifier.width(CommentAvatarGap))
             Column(Modifier.weight(1f).testTag("${tag}_content"), content = content)
         }
         Layout(
@@ -271,7 +273,7 @@ internal fun CommentRowLayout(
             content = {
                 val formattedTime = remember(time) { time?.let(::formatCommentTime) }
                 val info = listOfNotNull(formattedTime, region?.takeIf(String::isNotBlank)).joinToString(" · ")
-                Box(Modifier.padding(start = avatarSize + gap, end = gap).testTag("${tag}_metadata")) {
+                Box(Modifier.padding(start = CommentContentStart, end = AppDimens.Space8).testTag("${tag}_metadata")) {
                     if (info.isNotEmpty()) {
                         Text(info, style = skin.footnote2, color = skin.onSurfaceVariantSummary)
                     }

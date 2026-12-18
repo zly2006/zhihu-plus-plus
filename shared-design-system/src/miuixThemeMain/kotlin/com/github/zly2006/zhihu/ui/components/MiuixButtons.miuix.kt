@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButtonColors
@@ -286,7 +287,9 @@ internal actual object MiuixButtons {
     actual fun chip(label: @Composable () -> Unit, selected: Boolean, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, leadingIcon: (@Composable () -> Unit)?, trailingIcon: (@Composable () -> Unit)?) {
         MiuixButton(
             onClick = onClick,
-            modifier = modifier.semantics { this.selected = selected },
+            modifier = modifier
+                .amoledControlOutline(RoundedCornerShape(AppDimens.CompactCornerRadius), enabled && !selected)
+                .semantics { this.selected = selected },
             enabled = enabled,
             minWidth = AppDimens.ChipMinWidth,
             minHeight = AppDimens.ChipHeight,

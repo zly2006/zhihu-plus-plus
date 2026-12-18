@@ -22,14 +22,20 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
@@ -489,18 +495,29 @@ fun ZhihuMain(
                 if (readingPlayer != null) {
                     val playerPane = when {
                         panes.showListDetail && !panes.showDetailPane -> {
-                            Modifier.align(Alignment.CenterStart).width(listPaneWidth)
+                            Modifier
+                                .align(Alignment.CenterStart)
+                                .width(listPaneWidth)
+                                .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
                         }
 
                         currentDestination != Login && panes.hasSplitPanes -> {
-                            Modifier.align(Alignment.CenterEnd).width(detailPaneWidth)
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .width(detailPaneWidth)
+                                .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
                         }
 
                         else -> {
                             Modifier.fillMaxWidth()
                         }
                     }
-                    Box(playerPane.fillMaxHeight()) {
+                    // 展开条和可拖动的紧凑条共用栏位安全区，底部由各自的底栏避让逻辑处理。
+                    Box(
+                        playerPane
+                            .fillMaxHeight()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+                    ) {
                         ZhihuMainReadingPlayerBar(
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding).fillMaxWidth(),
                             compactBottomBarHeight = compactBottomBarHeight,

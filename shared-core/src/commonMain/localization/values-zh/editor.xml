@@ -5,7 +5,7 @@
     <string name="image_upload_token_missing">知乎返回的图片需要重新上传，但响应里缺少 uploadToken。imageId=%1$s, state=%2$s</string>
     <string name="image_url_missing">知乎图片处理成功但没有返回图片地址。imageId=%1$s</string>
     <string name="image_hash_missing">知乎图片处理成功但没有返回 original_hash。imageId=%1$s</string>
-    <string name="oss_upload_id_invalid">无法解析 OSS UploadId: %1$s</string>
+    <string name="oss_upload_id_invalid">无法解析 OSS UploadId。</string>
     <string name="oss_etag_missing">OSS 分片上传未返回 ETag</string>
     <string name="image_processing_failed">知乎图片处理失败：%1$s，imageId=%2$s</string>
     <string name="image_processing_timeout">等待知乎图片处理超时，imageId=%1$s</string>

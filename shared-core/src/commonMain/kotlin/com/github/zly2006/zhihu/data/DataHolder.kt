@@ -83,6 +83,7 @@ object DataHolder {
     @Serializable
     data class QuestionRelationshipApiResponse(
         val relationship: QuestionRelationshipApi? = null,
+        val id: Long? = null,
     )
 
     @Serializable

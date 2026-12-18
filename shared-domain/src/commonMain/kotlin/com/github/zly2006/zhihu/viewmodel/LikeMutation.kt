@@ -23,21 +23,19 @@ import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.util.DisplayFailure
-import com.github.zly2006.zhihu.util.HttpStatusException
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.client.statement.request
+import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
-import io.ktor.http.Url
-import io.ktor.http.isSuccess
+import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonArray
 
 @Serializable
 private data class PinLikeReceipt(
@@ -48,6 +46,17 @@ private data class PinLikeReceipt(
 suspend fun ZhihuApiEnvironment.setPinLiked(pin: Pin, liked: Boolean): Int? {
     require(pin.id > 0)
     return setLike("https://www.zhihu.com/api/v4/pins/${pin.id}/voters/up", liked, requireBody = true)
+}
+
+/** 投票允许空的成功响应；登录跳转、非预期正文和业务拒绝都不能让选项变成已投。 */
+suspend fun ZhihuApiEnvironment.voteOnPinPoll(pollId: String, optionId: String) {
+    if (!isLoggedIn) throw ZhihuLoginRequiredException()
+    val url = "https://www.zhihu.com/api/v4/polls/$pollId"
+    val response = post(url) {
+        contentType(ContentType.Application.Json)
+        setBody(buildJsonObject { putJsonArray("options") { add(optionId) } }.toString())
+    }
+    response.confirmedZhihuJson(url, HttpMethod.Post, ContentStrings::voteFailed)
 }
 
 /** 评论沿用普通评论的 POST/DELETE；成功状态确认动作，不假定返回评论对象或计数。 */
@@ -72,18 +81,8 @@ private suspend fun ZhihuApiEnvironment.setLike(url: String, liked: Boolean, req
 }
 
 internal suspend fun HttpResponse.confirmedLike(url: String, method: HttpMethod, requireBody: Boolean): Int? {
-    raiseForStatus()
-    if (!status.isSuccess()) throw HttpStatusException(status, request.url, "", request.method)
-    if (request.url != Url(url) || request.method != method) throw DisplayFailure { DomainStrings.invalidResponse }
-    val body = bodyAsText()
-    currentCoroutineContext().ensureActive()
-    if (body.isBlank() && !requireBody) return null
-    val json = ZhihuJson.json.parseToJsonElement(body) as? JsonObject ?: throw DisplayFailure { DomainStrings.invalidResponse }
-    if ((json["error"] != null && json["error"] != JsonNull) ||
-        json["success"] == JsonPrimitive(false) ||
-        json["name"] == JsonPrimitive("NotActiveException")
-    ) {
-        throw DisplayFailure { ContentStrings.likeFailedRetry }
-    }
-    return if (requireBody) ZhihuJson.decodeJson<PinLikeReceipt>(json).likedCount?.takeIf { it >= 0 } else null
+    val json = confirmedZhihuJson(url, method, ContentStrings::likeFailedRetry)
+    if (!requireBody) return null
+    if (json == null) throw DisplayFailure { DomainStrings.invalidResponse }
+    return ZhihuJson.decodeJson<PinLikeReceipt>(json).likedCount?.takeIf { it >= 0 }
 }

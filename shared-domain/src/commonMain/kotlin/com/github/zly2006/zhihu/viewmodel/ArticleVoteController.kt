@@ -18,25 +18,29 @@
 package com.github.zly2006.zhihu.viewmodel
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.zly2006.zhihu.data.VoteUpState
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.util.AppLog
-import io.ktor.client.call.body
+import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.reflect.KMutableProperty0
 
 /**
@@ -57,9 +61,14 @@ internal class ArticleVoteController(
     private var voteUpCount by voteUpCountState
     private var votersTotal by votersTotalState
     private var votersSocialText by votersSocialTextState
+    private var relationshipJob: Job? = null
+    var isVoting by mutableStateOf(false)
+        private set
 
     fun toggleVoteUp(environment: ZhihuApiEnvironment, newState: VoteUpState) {
-        scope().launch {
+        val owner = environment.accountClient
+        scope().launch(start = CoroutineStart.UNDISPATCHED) {
+            isVoting = true
             try {
                 val endpoint = when (article.type) {
                     ArticleType.Answer -> "https://www.zhihu.com/api/v4/answers/${article.id}/voters"
@@ -73,20 +82,24 @@ internal class ArticleVoteController(
                             ArticleType.Article -> setBody(mapOf("voting" to if (newState == VoteUpState.Up) 1 else 0))
                         }
                         contentType(ContentType.Application.Json)
-                    }.body<JsonObject>()
+                    }.confirmedZhihuJson(endpoint, HttpMethod.Post, ContentStrings::voteFailed)
+                    ?: throw DisplayFailure { DomainStrings.invalidResponse }
+                val count = ZhihuJson.decodeJson<ArticleVoteReceipt>(response).voteupCount
+                if (count < 0) throw DisplayFailure { DomainStrings.invalidResponse }
+                if (!owner.isCurrent || environment.accountClient !== owner) return@launch
 
                 voteUpState = newState
-                voteUpCount = response["voteup_count"]!!.jsonPrimitive.int
-                votersTotal = voteUpCount
-                if (article.type == ArticleType.Answer) {
-                    loadAnswerRelationshipEndorsement(environment)
-                    loadMoreVoters(environment, reset = true)
-                }
+                voteUpCount = count
+                votersTotal = count
+                refreshAnswerVoters(environment)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AppLog.e("ArticleViewModel", "Vote up failed", e)
-                userMessages.showShortMessage(DomainStrings.voteFailed(e.message.orEmpty()))
+                if (owner.isCurrent && environment.accountClient === owner) {
+                    userMessages.showShortMessage(DomainStrings.voteFailed(zhihuFetchFailureMessage(e)))
+                }
+            } finally {
+                isVoting = false
             }
         }
     }
@@ -96,23 +109,32 @@ internal class ArticleVoteController(
         voters.load(environment, scope(), reset) { total -> votersTotal = total.takeIf { it > 0 } ?: voteUpCount }
     }
 
-    fun loadAnswerRelationshipEndorsement(environment: ZhihuApiEnvironment) {
+    fun refreshAnswerVoters(environment: ZhihuApiEnvironment) {
         if (article.type != ArticleType.Answer) return
-        scope().launch {
+        relationshipJob?.cancel()
+        votersSocialText = ""
+        val owner = environment.accountClient
+        relationshipJob = scope().launch {
             try {
                 val response = environment.fetchJson("https://www.zhihu.com/api/v4/answers/${article.id}/relationship?desktop=true", "")
                     ?: return@launch
                 val endorsement = ZhihuJson.decodeJson<AnswerRelationshipEndorsement>(response)
-                votersSocialText = endorsement.text
+                if (isActive && owner.isCurrent && environment.accountClient === owner) votersSocialText = endorsement.text
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.e("ArticleViewModel", "Failed to load answer relationship endorsement", e)
-                votersSocialText = ""
             }
         }
+        voters.cancelLoad()
+        loadMoreVoters(environment, reset = true)
     }
 }
+
+@Serializable
+private data class ArticleVoteReceipt(
+    val voteupCount: Int,
+)
 
 @Serializable
 private data class AnswerRelationshipEndorsement(

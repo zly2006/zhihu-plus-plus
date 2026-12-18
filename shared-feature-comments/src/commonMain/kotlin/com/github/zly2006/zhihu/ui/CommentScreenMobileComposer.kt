@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
@@ -45,9 +46,11 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -71,6 +74,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun CommentScreenMobileComposer(
     editorTitle: String,
+    entryDraft: TextFieldState,
+    replyAuthor: String?,
     composerOpen: Boolean,
     onOpen: () -> Unit,
     /** 面板关闭后的收尾：停止试听、收起表情面板、清除输入焦点标记。 */
@@ -96,7 +101,8 @@ internal fun CommentScreenMobileComposer(
             .fillMaxWidth()
             .padding(horizontal = AppDimens.PageHorizontalPadding, vertical = AppDimens.Space8)
             .heightIn(min = AppDimens.TouchTarget)
-            .testTag(COMMENT_COMPOSER_ENTRY_TAG),
+            .testTag(COMMENT_COMPOSER_ENTRY_TAG)
+            .semantics { onClick(label = replyAuthor?.let { CommentsStrings.replyToCommentDescription(it) } ?: editorTitle, action = null) },
     ) {
         Row(
             Modifier.fillMaxWidth(),
@@ -104,7 +110,20 @@ internal fun CommentScreenMobileComposer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppIcon(Icons.AutoMirrored.Outlined.Comment, contentDescription = null, modifier = Modifier.size(AppDimens.IconSizeMedium))
-            Text(editorTitle, style = skin.main)
+            val preview = if (composerOpen) {
+                null
+            } else {
+                entryDraft.text
+                    .lineSequence()
+                    .firstOrNull(String::isNotBlank)
+                    ?.trim()
+            }
+            Text(
+                preview ?: replyAuthor?.let { CommentsStrings.replyPlaceholder(it) } ?: editorTitle,
+                style = skin.main,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
     if (composerOpen) {

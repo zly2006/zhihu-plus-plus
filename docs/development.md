@@ -111,6 +111,7 @@ Android KMP 每次只编译一套版本专属 actual，从 APK、bundle、instal
 
 ## 依赖维护
 
+- 增删 Wasm 模块也会改变 npm 工作区。先运行 `./gradlew kotlinWasmStorePackageLock` 核对[锁文件](../kotlin-js-store/wasm/package-lock.json)。如有预期变更，使用与 CI 一致的 npm 运行 `./gradlew kotlinWasmUpgradePackageLock`，检查工作区、依赖版本及根项目的 `overrides`，再复跑核对任务。
 - 优先官方 Maven 和公开 API；HRM 使用官方发布构件，不依赖私有 Maven。
 - MIUIX 图标的二进制及元数据校验见 [verification-metadata.xml](../gradle/verification-metadata.xml)，依赖报告不代替制品校验。
 - Skiko 必须与所选 Compose 官方制品匹配，不单独强制版本或关闭兼容检查；宿主编译图和运行图分别核对。

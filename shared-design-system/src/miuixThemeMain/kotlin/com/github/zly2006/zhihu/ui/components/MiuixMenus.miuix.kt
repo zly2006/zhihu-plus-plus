@@ -320,7 +320,6 @@ internal actual object MiuixMenus {
             if (interactive) {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 onSelect(index)
-                onDismissRequest()
             }
         }
         MiuixAnchoredMenu(expanded && enabled, onDismissRequest, modifier.selectableGroup(), offset, renderInRootScaffold, selection = true, anchorContent = anchorContent) {

@@ -17,21 +17,30 @@
 
 package com.github.zly2006.zhihu.ui
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.account.ZhihuRequestProfile
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.decodePinContentDetail
 import com.github.zly2006.zhihu.data.displayDraftTitle
 import com.github.zly2006.zhihu.data.pinSummaryText
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.i18n.DomainStrings
 import com.github.zly2006.zhihu.navigation.Pin
+import com.github.zly2006.zhihu.util.DisplayFailure
 import com.github.zly2006.zhihu.util.raiseForStatus
 import com.github.zly2006.zhihu.viewmodel.ContentLoadEnvironment
+import com.github.zly2006.zhihu.viewmodel.VotersPageState
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import com.github.zly2006.zhihu.viewmodel.addReadHistory
 import com.github.zly2006.zhihu.viewmodel.setAuthorFollowing
+import com.github.zly2006.zhihu.viewmodel.setPinLiked
+import com.github.zly2006.zhihu.viewmodel.voteOnPinPoll
+import com.github.zly2006.zhihu.viewmodel.zhihuFetchFailureText
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import kotlinx.coroutines.CancellationException
@@ -42,11 +51,30 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
-internal class PinScreenData : ViewModel() {
+internal data class PinLikeFailure(
+    val targetLiked: Boolean,
+    val message: () -> String,
+)
+
+internal class PinScreenData(
+    private val pin: Pin,
+) : ViewModel() {
     val content = mutableStateOf<DataHolder.Pin?>(null)
     val isLiked = mutableStateOf(false)
     val likeCount = mutableIntStateOf(0)
-    val errorMessage = mutableStateOf<String?>(null)
+    private var likeCountRevision = 0
+    var likeChanging by mutableStateOf(false)
+        private set
+    var likeFailure by mutableStateOf<PinLikeFailure?>(null)
+        private set
+    val voters = VotersPageState("https://www.zhihu.com/api/v4/pins/${pin.id}/upvoters?limit=10&offset=0")
+    private var loadErrorText by mutableStateOf<(() -> String)?>(null)
+    val loadError: String? get() = loadErrorText?.invoke()
+    var pollVotingOptionId by mutableStateOf<String?>(null)
+        private set
+    private var pollErrorText by mutableStateOf<(() -> String)?>(null)
+    val pollError: String? get() = pollErrorText?.invoke()
+    val refreshEnabled: Boolean get() = !likeChanging && pollVotingOptionId == null
     val isLoading = mutableStateOf(false)
     val authorFollowChanging = mutableStateOf(false)
     val authorFollowError = mutableStateOf<String?>(null)
@@ -116,16 +144,71 @@ internal class PinScreenData : ViewModel() {
         }
     }
 
-    suspend fun load(environment: ContentLoadEnvironment, pin: Pin) {
+    fun loadMoreVoters(environment: ZhihuApiEnvironment, reset: Boolean) {
+        // 关掉名单后请求仍可返回。旧总数不能覆盖已确认的点赞，也不能参与点赞回执缺少计数时的加减。
+        val revision = likeCountRevision
+        voters.load(environment, viewModelScope, reset) { total ->
+            if (total > 0 && revision == likeCountRevision && !likeChanging && !isLoading.value) {
+                likeCount.intValue = total
+            }
+        }
+    }
+
+    /** 重试沿用用户点击时的目标状态。刷新已确认目标时不能反向操作。 */
+    suspend fun setLiked(environment: ZhihuApiEnvironment, liked: Boolean) {
+        if (isLoading.value || likeChanging || liked == isLiked.value || contentClient !== environment.httpClient()) return
+        val owner = environment.accountClient
+        likeChanging = true
+        likeFailure = null
+        try {
+            val count = environment.setPinLiked(pin, liked)
+            isLiked.value = liked
+            likeCountRevision++
+            likeCount.intValue = count ?: (likeCount.intValue + if (liked) 1 else -1).coerceAtLeast(0)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (owner.isCurrent && owner === environment.accountClient) {
+                likeFailure = PinLikeFailure(liked, zhihuFetchFailureText(error))
+            }
+        } finally {
+            likeChanging = false
+        }
+    }
+
+    /** 投票只提交所选选项，想法的点赞状态由单独的点赞操作维护。 */
+    suspend fun submitPollVote(environment: ZhihuApiEnvironment, pollId: String, optionId: String) {
+        val poll = content.value?.bottomPoll?.voting ?: return
+        if (isLoading.value || pollVotingOptionId != null || contentClient !== environment.httpClient()) return
+        if (poll.id != pollId || poll.isVoted || !poll.acceptsVote() || poll.options.none { it.id == optionId }) return
+        val owner = environment.accountClient
+        pollVotingOptionId = optionId
+        pollErrorText = null
+        try {
+            environment.voteOnPinPoll(pollId, optionId)
+            if (owner.isCurrent && owner === environment.accountClient) {
+                content.value = content.value?.withSelectedPinPollOption(pollId, optionId)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (owner.isCurrent && owner === environment.accountClient) pollErrorText = zhihuFetchFailureText(error)
+        } finally {
+            pollVotingOptionId = null
+        }
+    }
+
+    suspend fun load(environment: ContentLoadEnvironment) {
         val client = environment.httpClient()
         if (isLoading.value && detailLoadClient === client) return
+        if (!refreshEnabled && contentClient === client) return
         detailLoadJob?.cancel()
         cancelAuthorFollow()
         val generation = ++detailLoadGeneration
         detailLoadClient = client
         detailLoadJob = currentCoroutineContext()[Job]
         isLoading.value = true
-        errorMessage.value = null
+        loadErrorText = null
         try {
             environment.addReadHistory(pin.id.toString(), "pin")
             currentCoroutineContext().ensureActive()
@@ -137,6 +220,7 @@ internal class PinScreenData : ViewModel() {
                 .raiseForStatus()
                 .body<JsonObject>()
             val loadedPin = decodePinContentDetail(jsonObject)
+            if (loadedPin.id.toLongOrNull() != pin.id) throw DisplayFailure { DomainStrings.invalidResponse }
             currentCoroutineContext().ensureActive()
             if (generation != detailLoadGeneration || environment.httpClient() !== client) {
                 throw CancellationException("加载已失效")
@@ -166,14 +250,17 @@ internal class PinScreenData : ViewModel() {
             }
             contentClient = client
             content.value = loadedPin
+            pollErrorText = null
+            likeFailure = null
             isLiked.value = loadedPin.virtuals.booleanCompat("isLiked", "is_liked")
+            likeCountRevision++
             likeCount.intValue = loadedPin.likeCount
             environment.recordHistoryVisit(historyEntry)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             if (generation == detailLoadGeneration && environment.httpClient() === client) {
-                errorMessage.value = error.message?.takeIf(String::isNotBlank) ?: ContentStrings.pinDetailLoadFailed
+                loadErrorText = zhihuFetchFailureText(error)
             }
         } finally {
             if (generation == detailLoadGeneration) {

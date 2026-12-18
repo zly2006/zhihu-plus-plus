@@ -179,6 +179,7 @@
     <string name="release_to_switch_answer">松开切换</string>
     <string name="swipe_further">继续滑动查看</string>
     <string name="retry_like">重试点赞</string>
+    <string name="retry_unlike">重试取消点赞</string>
     <string name="no_visible_body">暂无可显示的正文</string>
     <string name="pin_no_body_help">可以查看作者主页或评论，也可以下拉刷新</string>
     <string name="related_content">关联内容</string>
@@ -201,6 +202,7 @@
     <string name="insert_topic">插入话题</string>
     <string name="link_text">链接文字</string>
     <string name="no_voters">暂无可查看的赞同者</string>
+    <string name="view_voters">查看赞同者</string>
     <string name="loading">加载中</string>
     <string name="load_more">加载更多</string>
     <string name="content_preview">内容预览</string>
@@ -217,7 +219,7 @@
     <string name="selected">已选</string>
     <string name="pin_load_failed">想法加载失败</string>
     <string name="like_failed_retry">点赞操作失败，请重试</string>
-    <string name="vote_failed">投票失败</string>
+    <string name="vote_failed">服务器未接受本次提交，请重试</string>
     <string name="pause_reading">暂停朗读</string>
     <string name="resume_reading">继续朗读</string>
     <string name="liked">已点赞</string>
@@ -227,7 +229,6 @@
     <string name="submitting_ellipsis">提交中…</string>
     <string name="follow_failed_retry">关注失败，请重试</string>
     <string name="unfollow_failed_retry">取消关注失败，请重试</string>
-    <string name="pin_detail_load_failed">想法详情加载失败</string>
     <string name="question_followed">已关注问题</string>
     <string name="question_unfollowed">已取消关注问题</string>
     <string name="question_log">日志</string>
@@ -273,6 +274,8 @@
     <string name="expand_description">展开简介</string>
     <string name="existing_answer_login_required">尚未登录，无法确认已有回答</string>
     <string name="existing_answer_state_missing">已有回答状态缺失，请重试加载草稿</string>
+    <string name="answer_appeared_reload">此问题已有你的回答。已暂停提交，请重新加载草稿并核对内容。</string>
+    <string name="answer_update_unconfirmed">无法确认原回答是否已更新。本机草稿已保留，请先前往个人主页核对。</string>
     <string name="preview_failed">生成预览失败</string>
     <string name="content_empty">内容为空</string>
     <string name="answer_draft_xsrf_missing">缺少 _xsrf Cookie，无法写入回答草稿；请先确保已登录。</string>
@@ -298,6 +301,7 @@
     <string name="cloud_draft_loaded">云端草稿已加载</string>
     <string name="existing_answer_load_failed_retry">已有回答未加载成功，请重试</string>
     <string name="cloud_draft_unavailable_local_editable">云端草稿加载失败，本机内容仍可编辑；重试成功前不会写入云端</string>
+    <string name="cloud_draft_rejected">服务器拒绝了草稿请求</string>
     <string name="editor_mode_switch_failed">切换编辑模式失败</string>
     <string name="error_copied">已复制错误信息</string>
     <string name="answering">正在回答</string>
@@ -333,7 +337,7 @@
     <string name="article_create_uncertain_keep_paused">保留暂停</string>
     <string name="checking_existing_answer">正在检测已有回答...</string>
     <string name="operation_failed">操作失败</string>
-    <string name="headers_credentials_hidden">\n请求头已省略；认证字段已隐藏。</string>
+    <string name="headers_credentials_hidden">\n已省略请求头和响应正文，已隐藏网址参数值。</string>
     <string name="local_draft_unreadable">此本机草稿无法读取，原草稿不会被覆盖。</string>
     <string name="pin_empty">想法内容为空</string>
     <string name="image_added">图片已添加</string>
@@ -455,7 +459,6 @@
     <string name="topic_content_decode_error">话题内容解码失败：服务端返回 %1$s 项，但没有可显示内容</string>
     <string name="topic_views">%1$s 浏览</string>
     <string name="topic_discussions">%1$s 讨论</string>
-    <string name="publish_error_response">发布失败: %1$s\n%2$s</string>
     <plurals name="image_limit">
         <item quantity="other">图片最多添加 %1$d 张</item>
     </plurals>
@@ -482,7 +485,6 @@
     <string name="http_status">HTTP 状态: %1$s %2$s</string>
     <string name="request_method">请求方法: %1$s</string>
     <string name="request_url">请求地址: %1$s</string>
-    <string name="response_body">响应体:\n%1$s</string>
     <string name="redacted">[已隐藏]</string>
     <string name="headers_omitted">[请求头已省略]</string>
     <plurals name="article_upvotes">

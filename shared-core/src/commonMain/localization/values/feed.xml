@@ -41,7 +41,6 @@
     <string name="daily_empty">No stories for this day</string>
     <string name="daily_empty_hint">Choose another date in the top right, or view today’s stories.</string>
     <string name="daily_link">Daily link</string>
-    <string name="daily_load_error">Could not load stories: %1$s</string>
     <string name="daily_load_failed">Could not load Zhihu Daily</string>
     <string name="daily_missing_link">Original link unavailable</string>
     <string name="daily_missing_link_hint">Zhihu Daily does not always provide a link to the original article. You can open the Daily webpage or copy its link.</string>
@@ -49,7 +48,6 @@
     <string name="daily_title">Zhihu Daily</string>
     <string name="debug_data_copied">Debug data copied</string>
     <string name="disable_search_history">Turn off search history</string>
-    <string name="earlier_daily_error">Could not load earlier stories: %1$s</string>
     <string name="earlier_daily_failed">Could not load earlier stories</string>
     <string name="edit_query">Edit search term</string>
     <string name="enter_member_query">Enter a keyword to search posts by %1$s</string>
@@ -95,7 +93,6 @@
     <string name="opened_content">You recently opened similar content</string>
     <string name="opening_original">Opening original…</string>
     <string name="original_failed">Could not open the original</string>
-    <string name="original_failed_detail">Could not open the original: %1$s</string>
     <string name="person_stats">Followers: %1$s · Answers: %2$s</string>
     <plurals name="poll_options">
         <item quantity="one">%1$d option</item>

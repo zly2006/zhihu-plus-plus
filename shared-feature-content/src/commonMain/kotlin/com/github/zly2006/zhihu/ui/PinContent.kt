@@ -52,6 +52,7 @@ import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Topic
 import com.github.zly2006.zhihu.navigation.resolveNavigationUrl
+import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
 import com.github.zly2006.zhihu.ui.components.AppChip
 import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppEmptyState
@@ -60,8 +61,8 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.ContentEndMarker
 import com.github.zly2006.zhihu.ui.components.FeedItemSurface
 import com.github.zly2006.zhihu.ui.components.PageTurnTarget
+import com.github.zly2006.zhihu.ui.components.VotersSummary
 import com.github.zly2006.zhihu.ui.components.appPageTitleBarScroll
-import com.github.zly2006.zhihu.ui.components.contentClickable
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.usesFeedCards
 import com.github.zly2006.zhihu.util.formatCompactCount
@@ -86,13 +87,16 @@ internal fun PinContent(
     pollVotingOptionId: String?,
     pollErrorMessage: String?,
     loadError: String?,
-    operationError: String?,
+    likeFailure: PinLikeFailure?,
+    isRefreshing: Boolean,
+    refreshEnabled: Boolean,
     onRetry: () -> Unit,
-    onRetryLike: () -> Unit,
+    onRetryLike: (Boolean) -> Unit,
     onSocialCreditClick: () -> Unit,
     onPollVote: (pollId: String, optionId: String) -> Unit,
 ) {
     val navigator = LocalNavigator.current
+    val skin = LocalAppSkinTokens.current
     val useCards = usesFeedCards()
     val gutter = Modifier.fillMaxWidth().padding(horizontal = AppDimens.PageHorizontalPadding)
 
@@ -106,7 +110,7 @@ internal fun PinContent(
             .padding(contentPadding)
             .padding(top = AppDimens.Space4, bottom = AppDimens.Space24),
     ) {
-        if (loadError != null || operationError != null) {
+        if (loadError != null || likeFailure != null) {
             Column(gutter, verticalArrangement = Arrangement.spacedBy(AppDimens.Space4)) {
                 if (loadError != null) {
                     Text(
@@ -115,16 +119,25 @@ internal fun PinContent(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag(PIN_SCREEN_ERROR_TAG),
                     )
-                    AppTextButton(text = ContentStrings.retry, onClick = onRetry, modifier = Modifier.testTag(PIN_SCREEN_RETRY_TAG))
+                    AppTextButton(
+                        text = ContentStrings.retry,
+                        onClick = onRetry,
+                        enabled = refreshEnabled,
+                        modifier = Modifier.testTag(PIN_SCREEN_RETRY_TAG),
+                    )
                 }
-                if (operationError != null) {
+                if (likeFailure != null) {
                     Text(
-                        text = ContentStrings.operationError(operationError),
+                        text = ContentStrings.operationError(likeFailure.message()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.testTag(PIN_SCREEN_OPERATION_ERROR_TAG),
                     )
-                    AppTextButton(text = ContentStrings.retryLike, onClick = onRetryLike)
+                    AppTextButton(
+                        text = if (likeFailure.targetLiked) ContentStrings.retryLike else ContentStrings.retryUnlike,
+                        onClick = { onRetryLike(likeFailure.targetLiked) },
+                        enabled = !isRefreshing,
+                    )
                 }
             }
         }
@@ -165,22 +178,20 @@ internal fun PinContent(
             pin.ipInfo?.takeIf(String::isNotBlank)?.let { ipInfo ->
                 Text(
                     text = ipInfo,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = skin.footnote2,
+                    color = skin.onSurfaceVariantSummary,
                     modifier = Modifier.testTag(PIN_SCREEN_IP_INFO_TAG),
                 )
             }
             if (likeCount > 0) {
                 val firstLiker = pin.likers.firstOrNull()
-                Text(
+                VotersSummary(
                     text = if (firstLiker != null) {
                         ContentStrings.pinNamedLikes(likeCount, firstLiker.name, formatCompactCount(likeCount))
                     } else {
                         ContentStrings.pinLikes(likeCount, formatCompactCount(likeCount))
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.contentClickable(onClick = onSocialCreditClick),
+                    onClick = onSocialCreditClick,
                 )
             }
             if (pin.contentHtml.isBlank() && pin.content.isEmpty() && pin.bottomPoll == null) {
@@ -198,6 +209,7 @@ internal fun PinContent(
                 Spacer(Modifier.height(AppDimens.Space16))
                 PinPollCard(
                     poll = votingPoll,
+                    enabled = !isRefreshing,
                     votingOptionId = pollVotingOptionId,
                     errorMessage = pollErrorMessage,
                     onPollVote = onPollVote,
@@ -265,15 +277,15 @@ internal fun PinContent(
                         if (pin.created > 0) {
                             Text(
                                 text = ContentStrings.publishedAt(formatFullDateTime(pin.created)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = skin.footnote2,
+                                color = skin.onSurfaceVariantSummary,
                             )
                         }
                         if (pin.updated > 0 && pin.updated != pin.created) {
                             Text(
                                 text = ContentStrings.editedAt(formatFullDateTime(pin.updated)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = skin.footnote2,
+                                color = skin.onSurfaceVariantSummary,
                             )
                         }
                     }

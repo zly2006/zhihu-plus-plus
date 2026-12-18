@@ -179,6 +179,7 @@
     <string name="release_to_switch_answer">Release to switch</string>
     <string name="swipe_further">Keep swiping to view</string>
     <string name="retry_like">Retry like</string>
+    <string name="retry_unlike">Retry unlike</string>
     <string name="no_visible_body">No content to display</string>
     <string name="pin_no_body_help">View the author's profile or comments, or pull down to refresh.</string>
     <string name="related_content">Related content</string>
@@ -201,6 +202,7 @@
     <string name="insert_topic">Insert topic</string>
     <string name="link_text">Link text</string>
     <string name="no_voters">No voters to display</string>
+    <string name="view_voters">View voters</string>
     <string name="loading">Loading</string>
     <string name="load_more">Load more</string>
     <string name="content_preview">Content preview</string>
@@ -217,7 +219,7 @@
     <string name="selected">Selected</string>
     <string name="pin_load_failed">Could not load post</string>
     <string name="like_failed_retry">Could not update your like. Try again.</string>
-    <string name="vote_failed">Could not vote</string>
+    <string name="vote_failed">The server did not accept your choice. Please try again.</string>
     <string name="pause_reading">Pause reading</string>
     <string name="resume_reading">Resume reading</string>
     <string name="liked">Liked</string>
@@ -227,7 +229,6 @@
     <string name="submitting_ellipsis">Submitting…</string>
     <string name="follow_failed_retry">Could not follow. Try again.</string>
     <string name="unfollow_failed_retry">Could not unfollow. Try again.</string>
-    <string name="pin_detail_load_failed">Could not load post details</string>
     <string name="question_followed">Following this question</string>
     <string name="question_unfollowed">Unfollowed this question</string>
     <string name="question_log">Question history</string>
@@ -273,6 +274,8 @@
     <string name="expand_description">Show description</string>
     <string name="existing_answer_login_required">Sign in to check for an existing answer</string>
     <string name="existing_answer_state_missing">The existing answer status is missing. Try loading the draft again.</string>
+    <string name="answer_appeared_reload">You now have an answer to this question. Submission paused. Reload the draft and review it before continuing.</string>
+    <string name="answer_update_unconfirmed">Could not confirm the update to your answer. Your local draft was kept. Check your profile before trying again.</string>
     <string name="preview_failed">Could not generate preview</string>
     <string name="content_empty">Content is empty</string>
     <string name="answer_draft_xsrf_missing">Cannot save the answer draft because the _xsrf cookie is missing. Make sure you are signed in.</string>
@@ -298,6 +301,7 @@
     <string name="cloud_draft_loaded">Cloud draft loaded</string>
     <string name="existing_answer_load_failed_retry">Could not load the existing answer. Try again.</string>
     <string name="cloud_draft_unavailable_local_editable">Could not load the cloud draft. You can still edit the local content. Nothing will be written to the cloud until a retry succeeds.</string>
+    <string name="cloud_draft_rejected">The server rejected the draft request.</string>
     <string name="editor_mode_switch_failed">Could not switch editing mode</string>
     <string name="error_copied">Error details copied</string>
     <string name="answering">Answering</string>
@@ -333,7 +337,7 @@
     <string name="article_create_uncertain_keep_paused">Keep paused</string>
     <string name="checking_existing_answer">Checking for an existing answer…</string>
     <string name="operation_failed">Operation failed</string>
-    <string name="headers_credentials_hidden">\nRequest headers omitted; credentials hidden.</string>
+    <string name="headers_credentials_hidden">\nRequest headers and response bodies omitted. Address parameters hidden.</string>
     <string name="local_draft_unreadable">This local draft cannot be read. The original draft will not be overwritten.</string>
     <string name="pin_empty">Post content is empty</string>
     <string name="image_added">Image added</string>
@@ -474,7 +478,6 @@
     <string name="topic_content_decode_error">Could not decode topic content: the server returned %1$s items, but none can be displayed</string>
     <string name="topic_views">Views: %1$s</string>
     <string name="topic_discussions">Discussions: %1$s</string>
-    <string name="publish_error_response">Could not publish: %1$s\n%2$s</string>
     <plurals name="image_limit">
         <item quantity="one">You can add up to %1$d image</item>
         <item quantity="other">You can add up to %1$d images</item>
@@ -502,7 +505,6 @@
     <string name="http_status">HTTP status: %1$s %2$s</string>
     <string name="request_method">Request method: %1$s</string>
     <string name="request_url">Request URL: %1$s</string>
-    <string name="response_body">Response body:\n%1$s</string>
     <string name="redacted">[redacted]</string>
     <string name="headers_omitted">[request headers omitted]</string>
     <plurals name="article_upvotes">

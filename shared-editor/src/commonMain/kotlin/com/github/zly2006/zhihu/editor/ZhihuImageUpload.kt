@@ -184,7 +184,7 @@ private suspend fun initMultipartUpload(
 
     val xml = response.body<String>()
     return Regex("<UploadId>([^<]+)</UploadId>").find(xml)?.groupValues?.get(1)
-        ?: throw IllegalStateException(EditorStrings.ossUploadIdInvalid(xml))
+        ?: throw IllegalStateException(EditorStrings.ossUploadIdInvalid)
 }
 
 private suspend fun uploadMultipartPart(

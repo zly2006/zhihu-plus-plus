@@ -95,7 +95,8 @@ fun WriteArticleScreen(destination: WriteArticle) {
     val articleDraftApi = remember(accountClient) { ZhihuArticleDraftApi(accountClient) }
     val settings = rememberSettingsStore()
     val clipboard = rememberPlainTextClipboard()
-    val draftKey = "creation.article.${account.session.profile?.id.orEmpty()}.draft"
+    val draftOwner = remember(accountClient) { account.accountsState.value.editorDraftOwner }
+    val draftKey = "creation.article.$draftOwner.draft"
     val localDraft = remember(settings, draftKey) {
         LocalEditorDraft(settings, draftKey, LocalArticleDraft.serializer(), LocalArticleDraft())
     }
@@ -134,8 +135,10 @@ fun WriteArticleScreen(destination: WriteArticle) {
     }
 
     suspend fun submit(publish: Boolean, silent: Boolean = false) {
+        // 手动操作不在进行中的写入后排队，避免连点发布变成重复请求。自动保存仍可等待上次保存。
+        if (isSubmitting || (!silent && isSaving)) return
         saveMutex.withLock {
-            if (isSubmitting || isUploadingImage || !editorAvailable) return@withLock
+            if (isUploadingImage || !editorAvailable) return@withLock
             if (account.isBrowserPlatform && browserCreateUncertain && articleId == null) {
                 persistDraft()
                 saveStatus = { ContentStrings.articleCreateUncertain }

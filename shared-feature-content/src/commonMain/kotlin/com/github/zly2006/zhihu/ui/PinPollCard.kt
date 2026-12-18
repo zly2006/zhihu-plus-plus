@@ -17,13 +17,13 @@
 
 package com.github.zly2006.zhihu.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,20 +33,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.i18n.ContentStrings
-import com.github.zly2006.zhihu.navigation.Pin
+import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
+import com.github.zly2006.zhihu.theme.readableContainerContentColor
 import com.github.zly2006.zhihu.ui.components.AppCard
+import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
 
 @Composable
 internal fun PinPollCard(
     poll: DataHolder.Pin.Poll,
+    enabled: Boolean,
     votingOptionId: String?,
     errorMessage: String?,
     onPollVote: (pollId: String, optionId: String) -> Unit,
@@ -85,7 +90,7 @@ internal fun PinPollCard(
                 } else {
                     AppOutlinedButton(
                         onClick = { onPollVote(poll.id, option.id) },
-                        enabled = votingOptionId == null,
+                        enabled = enabled && votingOptionId == null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag(pinScreenPollOptionTag(option.id)),
@@ -123,63 +128,50 @@ private fun PinPollResultRow(
     } else {
         0f
     }
-    val rowShape = RoundedCornerShape(12.dp)
-    val indicatorColor = if (option.isSelected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
+    val skin = LocalAppSkinTokens.current
+    val tint = if (option.isSelected) skin.primary else skin.onSurface
+    // 文字可能跨过进度边界，轨道与填充共用底色，按着色更强的填充区计算文字对比度。
+    val trackColor = tint.copy(alpha = 0.05f).compositeOver(skin.surface)
+    val indicatorColor = tint.copy(alpha = if (option.isSelected) 0.26f else 0.13f).compositeOver(skin.surface)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(pinScreenPollOptionTag(option.id)),
-        shape = rowShape,
-        color = if (option.isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        },
+        shape = RoundedCornerShape(12.dp),
+        color = trackColor,
+        contentColor = readableContainerContentColor(indicatorColor, skin.onSurface),
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
                     if (voteFraction > 0f) {
+                        val width = size.width * voteFraction
                         drawRoundRect(
                             color = indicatorColor,
-                            size = Size(
-                                width = size.width * voteFraction,
-                                height = size.height,
-                            ),
+                            topLeft = if (layoutDirection == LayoutDirection.Rtl) Offset(size.width - width, 0f) else Offset.Zero,
+                            size = Size(width, size.height),
                             cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
                         )
                     }
-                }.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                }.padding(horizontal = AppDimens.Space12, vertical = AppDimens.Space10),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = option.title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (option.isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                modifier = Modifier.weight(1f),
+                style = skin.body2,
+                modifier = Modifier.padding(end = AppDimens.Space8),
             )
-            if (option.isSelected) {
-                Text(
-                    text = ContentStrings.selected,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (option.isSelected) {
+                    Text(ContentStrings.selected, style = skin.footnote2, fontWeight = FontWeight.SemiBold)
+                }
+                Text(ContentStrings.voteCount(option.votingCount), style = skin.footnote2)
             }
-            Text(
-                text = ContentStrings.voteCount(option.votingCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

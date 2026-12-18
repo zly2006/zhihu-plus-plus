@@ -99,6 +99,10 @@ fun SettingItemSelect(
         pendingSelection = null
     }
     val current = options.getOrElse(selectedIndex) { "" }
+    val select: (Int) -> Unit = { index ->
+        expanded = false
+        if (currentEnabled) pendingSelection = index
+    }
 
     if (settingSkinIsMiuix()) {
         MiuixSettingsRenderer.select(
@@ -117,7 +121,7 @@ fun SettingItemSelect(
             bringIntoViewRequester = bringIntoViewRequester,
             expanded = expanded,
             onExpandedChange = { if (!it || currentEnabled) expanded = it },
-            onSelect = { if (currentEnabled) pendingSelection = it },
+            onSelect = select,
         )
         return
     }
@@ -164,10 +168,7 @@ fun SettingItemSelect(
                         SelectableDropdownMenuItem(
                             selected = index == selectedIndex,
                             enabled = enabled,
-                            onClick = {
-                                expanded = false
-                                if (currentEnabled) pendingSelection = index
-                            },
+                            onClick = { select(index) },
                             text = {
                                 Column {
                                     Text(label)

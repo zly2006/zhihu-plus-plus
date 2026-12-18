@@ -40,7 +40,6 @@
     <string name="daily_empty">这天没有日报</string>
     <string name="daily_empty_hint">点击右上角选择其他日期，或查看今天的日报。</string>
     <string name="daily_link">日报链接</string>
-    <string name="daily_load_error">加载失败: %1$s</string>
     <string name="daily_load_failed">日报加载失败</string>
     <string name="daily_missing_link">知乎日报的 bug</string>
     <string name="daily_missing_link_hint">这是知乎日报的 bug：日报可能未提供文章等其他类型内容的原始链接，导致无法找到原文。建议手动复制链接打开。</string>
@@ -48,7 +47,6 @@
     <string name="daily_title">知乎日报</string>
     <string name="debug_data_copied">已复制调试数据</string>
     <string name="disable_search_history">关闭搜索历史</string>
-    <string name="earlier_daily_error">历史日报加载失败：%1$s</string>
     <string name="earlier_daily_failed">历史日报加载失败</string>
     <string name="edit_query">修改关键词</string>
     <string name="enter_member_query">输入关键词搜索 %1$s 的创作</string>
@@ -93,7 +91,6 @@
     <string name="opened_content">你最近点开过类似内容</string>
     <string name="opening_original">正在打开原文…</string>
     <string name="original_failed">原文加载失败</string>
-    <string name="original_failed_detail">原文加载失败：%1$s</string>
     <string name="person_stats">%1$s 粉丝 · %2$s 回答</string>
     <plurals name="poll_options">
         <item quantity="other">%1$d 个选项</item>

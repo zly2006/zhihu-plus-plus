@@ -5,7 +5,7 @@
     <string name="image_upload_token_missing">Zhihu requires this image to be uploaded again, but uploadToken is missing. imageId=%1$s, state=%2$s</string>
     <string name="image_url_missing">Zhihu processed the image but did not return an image URL. imageId=%1$s</string>
     <string name="image_hash_missing">Zhihu processed the image but did not return original_hash. imageId=%1$s</string>
-    <string name="oss_upload_id_invalid">Could not parse the OSS UploadId: %1$s</string>
+    <string name="oss_upload_id_invalid">Could not parse the OSS UploadId.</string>
     <string name="oss_etag_missing">The OSS multipart upload did not return an ETag</string>
     <string name="image_processing_failed">Zhihu could not process the image: %1$s, imageId=%2$s</string>
     <string name="image_processing_timeout">Timed out waiting for Zhihu to process the image. imageId=%1$s</string>

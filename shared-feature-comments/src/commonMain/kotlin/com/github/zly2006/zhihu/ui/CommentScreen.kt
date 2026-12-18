@@ -88,7 +88,6 @@ import com.github.zly2006.zhihu.runtime.environment.rememberPageEnvironment
 import com.github.zly2006.zhihu.runtime.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
-import com.github.zly2006.zhihu.ui.components.AppDimens
 import com.github.zly2006.zhihu.ui.components.CommentThreadState
 import com.github.zly2006.zhihu.ui.components.PageTurnFab
 import com.github.zly2006.zhihu.ui.components.appPageActionColor
@@ -109,6 +108,7 @@ import com.github.zly2006.zhihu.viewmodel.comment.loadRecentCommentEmojis
 import com.github.zly2006.zhihu.viewmodel.comment.recordRecentCommentEmoji
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private class QuickCommentReply(
@@ -153,8 +153,6 @@ internal fun CommentScreen(
     val resolvedContent = content()
     var selectedTab by tabState
     val currentCommentSegments by rememberUpdatedState(commentSegments)
-    val isSendingState = remember(resolvedContent, commentClient) { mutableStateOf(false) }
-    var isSending by isSendingState
     var showEmojiPicker by emojiPickerState
     var commentPendingDeletion by remember(resolvedContent, commentClient) { mutableStateOf<CommentItem?>(null) }
     var isDeletingComment by remember(resolvedContent, commentClient) { mutableStateOf(false) }
@@ -279,6 +277,8 @@ internal fun CommentScreen(
     val editorContent = currentReply?.thread ?: resolvedContent
     val editorRoot = (editorContent as? CommentHolder)?.article ?: editorContent
     val commentFieldState = threads.draftFor(editorContent)
+    val isSendingState = threads.sendingFor(commentFieldState)
+    var isSending by isSendingState
     val forwardPin = (editorRoot as? Pin)?.takeIf { forwardMode && currentReply != null }
     val pinComments: RootCommentViewModel? = forwardPin?.let { pin -> viewModel(key = pin.commentThreadKey()) { RootCommentViewModel(pin) } }
     val editorModel: BaseCommentViewModel = when {
@@ -543,13 +543,13 @@ internal fun CommentScreen(
         )
     }
 
-    fun canChangeReply(nextThread: NavDestination): Boolean {
+    fun canChangeReply(nextThread: NavDestination, notify: Boolean = true): Boolean {
         if (voice.recorder.isRecording || voice.recorder.isBusy) {
-            userMessages.showShortMessage(CommentsStrings.stopRecordingFirst)
+            if (notify) userMessages.showShortMessage(CommentsStrings.stopRecordingFirst)
             return false
         }
         if (nextThread != editorContent && voice.recordedVoice != null) {
-            userMessages.showShortMessage(CommentsStrings.removeVoice)
+            if (notify) userMessages.showShortMessage(CommentsStrings.removeVoice)
             return false
         }
         return !isSending && !voice.isUploadingVoice && !attachments.uploadingImage && !stickerPanel.isUploadingSticker
@@ -598,13 +598,15 @@ internal fun CommentScreen(
     fun submitComment(onSent: () -> Unit) {
         if (commentAccount.client !== commentClient || !composerAllowed || currentReply !== quickReply || !canSendComment()) return
 
+        val submittedText = commentFieldState.text.toString()
+        val submittedStickers = attachments.stickers
         isSending = true
         editorModel.submitComment(
             content = editorContent,
-            commentText = commentFieldState.text.toString(),
+            commentText = submittedText,
             environment = paginationEnvironment,
             images = attachments.images,
-            stickers = attachments.stickers,
+            stickers = submittedStickers,
             mentions = attachments.mentions,
             syncToPin = syncToPin == true,
             sender = attachments.sender,
@@ -614,18 +616,24 @@ internal fun CommentScreen(
                 editorModel.errorMessage?.let(userMessages::showShortMessage)
             },
         ) {
-            onSent()
-            commentFieldState.clearText()
-            attachments.clearAfterSend(resetSender = mobileComposer)
-            quickReply = null
-            showEmojiPicker = false
+            // 等待确认时仍可编辑，也可能关闭后重新打开同一份草稿。
+            val textChanged = !commentFieldState.text.contentEquals(submittedText)
+            if (!textChanged) commentFieldState.clearText()
+            attachments.clearAfterSend(submittedStickers, commentFieldState.text)
             voice.uploadedVoiceId?.let { voiceId ->
                 voice.recordedVoice?.let { voice.submittedVoices[voiceId] = it }
+                // 转码响应可能暂缺 URL，保留本地录音供已发送气泡立即播放。
+                voice.recordedVoice = null
+                voice.discardRecordedVoice()
             }
-            // 转码响应可能暂缺 URL，保留本地录音供已发送气泡立即播放。
-            voice.recordedVoice = null
-            voice.discardRecordedVoice()
-            if (editorModel === viewModel) coroutineScope.launch { activeListState.animateScrollToItem(0) }
+            val keepEditing = textChanged || attachments.stickers.isNotEmpty() || voice.recordedVoice != null
+            if (!keepEditing && coroutineScope.isActive && currentReply === quickReply) {
+                if (mobileComposer) attachments.sender = null
+                onSent()
+                quickReply = null
+                showEmojiPicker = false
+                if (editorModel === viewModel) coroutineScope.launch { activeListState.animateScrollToItem(0) }
+            }
         }
     }
 
@@ -696,65 +704,70 @@ internal fun CommentScreen(
                         selectedTab = tab
                     }
                 }
-                if (forwardMode && forwards != null) {
-                    key(forwards) {
-                        CommentScreenForwardList(
-                            forwards = forwards,
-                            listState = forwardListState,
-                            pageTurnTarget = pageTurnTarget,
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    if (forwardMode && forwards != null) {
+                        key(forwards) {
+                            CommentScreenForwardList(
+                                forwards = forwards,
+                                listState = forwardListState,
+                                pageTurnTarget = pageTurnTarget,
+                                readOnly = readOnly,
+                                threads = threads,
+                                onQuickReply = ::openQuickReply,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        CommentScreenList(
+                            viewModel = viewModel,
+                            paginationEnvironment = paginationEnvironment,
+                            activeCommentItem = activeCommentItem,
                             readOnly = readOnly,
-                            threads = threads,
-                            onQuickReply = ::openQuickReply,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                } else {
-                    CommentScreenList(
-                        viewModel = viewModel,
-                        paginationEnvironment = paginationEnvironment,
-                        activeCommentItem = activeCommentItem,
-                        readOnly = readOnly,
-                        sentenceMode = sentenceMode,
-                        activeListState = activeListState,
-                        pageTurnTarget = pageTurnTarget,
-                        voicePreviewPlayer = listVoice.previewPlayer,
-                        submittedVoices = listVoice.submittedVoices,
-                        sentenceQuotes = sentenceQuotes,
-                        rootContent = rootContent,
-                        actionChipColor = actionChipColor,
-                        actionChipIconColor = actionChipIconColor,
-                        onDeleteComment = { item ->
-                            commentPendingDeletion = item
-                            deleteCommentError = null
-                        },
-                        onCommentClick = when {
-                            resolvedContent !is CommentHolder -> {
-                                { parent, commentItem ->
-                                    val target = commentItem.clickTarget
-                                    if (target != null) {
-                                        val restriction = closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) }
-                                        onChildCommentClick(commentItem, restriction)
+                            sentenceMode = sentenceMode,
+                            activeListState = activeListState,
+                            pageTurnTarget = pageTurnTarget,
+                            voicePreviewPlayer = listVoice.previewPlayer,
+                            submittedVoices = listVoice.submittedVoices,
+                            sentenceQuotes = sentenceQuotes,
+                            rootContent = rootContent,
+                            actionChipColor = actionChipColor,
+                            actionChipIconColor = actionChipIconColor,
+                            onDeleteComment = { item ->
+                                commentPendingDeletion = item
+                                deleteCommentError = null
+                            },
+                            onCommentClick = when {
+                                resolvedContent !is CommentHolder -> {
+                                    { parent, commentItem ->
+                                        val target = commentItem.clickTarget
+                                        if (target != null) {
+                                            val restriction = closedMessage ?: CommentsStrings.segmentReplyLocationMissing.takeIf { missingLocation(parent, commentItem, target) }
+                                            onChildCommentClick(commentItem, restriction)
+                                        }
                                     }
                                 }
-                            }
 
-                            composerAllowed -> {
-                                ::replyToRow
-                            }
+                                composerAllowed -> {
+                                    ::replyToRow
+                                }
 
-                            else -> {
-                                null
-                            }
-                        },
-                        onQuickReply = if (closedMessage == null && replyRestriction == null) ::replyToRow else null,
-                        onRefresh = {
-                            viewModel.refresh(paginationEnvironment)
-                            if (activeCommentItem == null) {
-                                accountScope.launch { forwards?.loadTab(refresh = true) }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
+                                else -> {
+                                    null
+                                }
+                            },
+                            onQuickReply = if (closedMessage == null && replyRestriction == null) ::replyToRow else null,
+                            onRefresh = {
+                                viewModel.refresh(paginationEnvironment)
+                                if (activeCommentItem == null) {
+                                    accountScope.launch { forwards?.loadTab(refresh = true) }
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (showPageTurnFab) {
+                        PageTurnFab(preferenceName = "fabPageTurnComment", viewportTarget = pageTurnTarget)
+                    }
                 }
 
                 if (replyRestriction != null) Text(replyRestriction, modifier = Modifier.padding(12.dp))
@@ -918,12 +931,23 @@ internal fun CommentScreen(
                         }
                     }
                 } else {
-                    val entryThread = if (composerOpen) editorContent else resolvedContent
+                    // 快捷回复仍在发送或有录音时不能切换，入口须预览点开后实际编辑的草稿。
+                    val usePanelDraft = !composerOpen && editorContent != resolvedContent && canChangeReply(resolvedContent, notify = false)
+                    val entryThread = if (usePanelDraft) resolvedContent else editorContent
+                    val parent = activeCommentItem?.item
+                    val entryAuthor = when {
+                        entryThread !is CommentHolder -> null
+                        currentReply != null && currentReply.thread == entryThread -> currentReply.author
+                        parent != null && parent.id == entryThread.commentId -> parent.author.name.takeIf(String::isNotBlank)
+                        else -> null
+                    }
                     CommentScreenMobileComposer(
                         editorTitle = if (entryThread is CommentHolder) CommentsStrings.writeReply else CommentsStrings.writeComment,
+                        entryDraft = if (usePanelDraft) threads.draftFor(resolvedContent) else commentFieldState,
+                        replyAuthor = entryAuthor,
                         composerOpen = composerOpen,
                         onOpen = {
-                            if (editorContent != resolvedContent && canChangeReply(resolvedContent)) quickReply = null
+                            if (usePanelDraft && canChangeReply(resolvedContent)) quickReply = null
                             composerOpen = true
                         },
                         onClose = {
@@ -945,11 +969,6 @@ internal fun CommentScreen(
                         editor = editor,
                     )
                 }
-            }
-        }
-        if (showPageTurnFab) {
-            Box(Modifier.matchParentSize().padding(bottom = AppDimens.Space64)) {
-                PageTurnFab(preferenceName = "fabPageTurnComment", viewportTarget = pageTurnTarget)
             }
         }
     }

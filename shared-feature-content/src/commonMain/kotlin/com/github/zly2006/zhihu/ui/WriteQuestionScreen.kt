@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.github.zly2006.zhihu.account.accountIdentityKey
+import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Question
@@ -57,10 +58,10 @@ import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.AppTextField
 import com.github.zly2006.zhihu.ui.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.ui.state.rememberAccountCoroutineScope
-import com.github.zly2006.zhihu.util.json
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
@@ -138,8 +139,9 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
         isSubmitting = true
         coroutineScope.launch {
             runCatching {
-                environment
-                    .post("https://api.zhihu.com/questions") {
+                val url = "https://api.zhihu.com/questions"
+                val json = environment
+                    .post(url) {
                         // 11.12.0 QuestionEditorService / p0 要求表单 detail 而非 JSON content，空话题省略。
                         contentType(ContentType.Application.FormUrlEncoded)
                         setBody(
@@ -150,9 +152,10 @@ fun WriteQuestionScreen(destination: WriteQuestion) {
                                     append("is_anonymous", "false")
                                 }.formUrlEncode(),
                         )
-                    }.raiseForStatus()
-                    .json<CreatedQuestionResponse>()
-                    .id
+                    }.confirmedZhihuJson(url, HttpMethod.Post, ContentStrings::questionPublishFailed)
+                    ?: error(ContentStrings.publishResultMissing)
+                ZhihuJson.decodeJson<CreatedQuestionResponse>(json).id.takeIf { it > 0 }
+                    ?: error(ContentStrings.publishIdMissing)
             }.onSuccess { questionId ->
                 if (account.client !== accountClient) return@onSuccess
                 localDraft.published()

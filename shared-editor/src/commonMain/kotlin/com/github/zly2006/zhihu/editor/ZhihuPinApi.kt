@@ -20,14 +20,15 @@ package com.github.zly2006.zhihu.editor
 import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.account.ZhihuLoginRequiredException
-import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import com.github.zly2006.zhihu.util.json
 import com.github.zly2006.zhihu.util.raiseForStatus
 import io.ktor.client.request.header
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.currentCoroutineContext
@@ -69,12 +70,13 @@ class ZhihuPinApi(
         val payload = buildPinContentPayload(title, compilePinMarkdown(markdown), images)
         currentCoroutineContext().ensureActive()
         check(cookies["_xsrf"] != null) { ContentStrings.pinSaveXsrfMissing }
+        val url = "https://api.zhihu.com/content/drafts"
         accountClient
-            .post("https://api.zhihu.com/content/drafts") {
+            .post(url) {
                 contentType(ContentType.Application.Json)
                 header(HttpHeaders.Referrer, "https://www.zhihu.com/")
                 setBody(PinContentRequest(data = payload))
-            }.raiseForStatus()
+            }.confirmedZhihuJson(url, HttpMethod.Post, ContentStrings::cloudDraftRejected)
         currentCoroutineContext().ensureActive()
     }
 
@@ -86,19 +88,12 @@ class ZhihuPinApi(
         val payload = buildPinContentPayload(title, compilePinMarkdown(markdown), images)
         currentCoroutineContext().ensureActive()
         check(cookies["_xsrf"] != null) { ContentStrings.pinPublishXsrfMissing }
-        val response = accountClient
-            .post("https://www.zhihu.com/api/v4/content/publish") {
+        accountClient
+            .post(CONTENT_PUBLISH_URL) {
                 contentType(ContentType.Application.Json)
                 header(HttpHeaders.Referrer, "https://www.zhihu.com/")
                 setBody(PinContentRequest(data = payload))
-            }.raiseForStatus()
-            .json<DataHolder.ContentPublishResponse>()
-        currentCoroutineContext().ensureActive()
-        if (response.message != "success") {
-            error(ContentStrings.publishErrorResponse(response.message ?: "unknown", response))
-        }
-        parsePublishContentId(response.data?.result ?: error(ContentStrings.publishResultMissing))
-            ?: error(ContentStrings.publishIdMissing)
+            }.publishedContentId()
     }
 }
 

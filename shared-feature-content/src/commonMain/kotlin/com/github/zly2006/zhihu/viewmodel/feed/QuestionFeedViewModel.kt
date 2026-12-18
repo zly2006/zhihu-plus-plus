@@ -24,7 +24,7 @@ import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.Feed
 import com.github.zly2006.zhihu.data.FeedDisplayItem
 import com.github.zly2006.zhihu.data.ZhihuPaging
-import com.github.zly2006.zhihu.data.decodeQuestionContentDetail
+import com.github.zly2006.zhihu.data.fetchZhihuContentDetail
 import com.github.zly2006.zhihu.data.navDestination
 import com.github.zly2006.zhihu.data.target
 import com.github.zly2006.zhihu.i18n.ContentStrings
@@ -96,11 +96,9 @@ open class QuestionFeedViewModel(
             if (generation != detailLoadGeneration || environment.httpClient() !== client) {
                 throw CancellationException("加载已失效")
             }
-            val include =
-                "read_count,visit_count,answer_count,voteup_count,comment_count,follower_count,detail,excerpt,author,relationship.is_following,topics"
-            val jsonObject = environment.fetchJson("https://www.zhihu.com/api/v4/questions/$questionId", include)
-                ?: error(ContentStrings.questionDetailEmpty)
-            val loadedQuestion = decodeQuestionContentDetail(jsonObject)
+            val loadedQuestion = fetchZhihuContentDetail(question) { url, include ->
+                environment.fetchJson(url, include)
+            } as? DataHolder.Question ?: error(ContentStrings.questionDetailEmpty)
             currentCoroutineContext().ensureActive()
             if (generation != detailLoadGeneration || environment.httpClient() !== client) {
                 throw CancellationException("加载已失效")

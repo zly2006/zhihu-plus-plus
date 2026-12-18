@@ -21,16 +21,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,25 +48,58 @@ import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.i18n.ContentStrings
 import com.github.zly2006.zhihu.navigation.Person
+import com.github.zly2006.zhihu.theme.LocalAppSkinTokens
+import com.github.zly2006.zhihu.viewmodel.VotersPageState
+
+@Composable
+internal fun VotersSummary(
+    text: String,
+    onClick: (() -> Unit)?,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    val skin = LocalAppSkinTokens.current
+    Row(
+        modifier = if (onClick != null) Modifier.contentClickable(onClickLabel = ContentStrings.viewVoters, onClick = onClick) else Modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = skin.footnote2,
+            color = skin.onSurfaceVariantSummary,
+            modifier = Modifier.weight(1f, fill = false),
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (onClick != null) {
+            AppIcon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(AppDimens.IconSizeSmall),
+                tint = skin.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun VotersSheet(
     show: Boolean,
     title: String,
-    voters: List<DataHolder.Author>,
-    isLoading: Boolean,
-    isRefreshing: Boolean,
-    errorMessage: String?,
-    canLoadMore: Boolean,
+    state: VotersPageState,
     onDismissRequest: () -> Unit,
-    onRefresh: () -> Unit,
-    onLoadMore: () -> Unit,
-    onRetry: () -> Unit,
+    onLoad: (reset: Boolean) -> Unit,
     onNavigate: (Person) -> Unit,
 ) {
     if (!show) return
+    // 个人主页覆盖当前条目时只卸载弹窗，列表位置保留到用户主动关闭面板。
+    val listState = rememberLazyListState()
     AppBottomSheet(onDismissRequest = onDismissRequest) {
+        val voters = state.items
+        val isLoading = state.loading
+        val isRefreshing = state.refreshing
+        val errorMessage = state.error
+        val refreshError = errorMessage?.takeIf { state.firstPage && voters.isNotEmpty() }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -75,11 +111,10 @@ fun VotersSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
-            val listState = rememberLazyListState()
             AppPullToRefreshBox(
                 isRefreshing = isRefreshing,
                 refreshEnabled = !isLoading,
-                onRefresh = onRefresh,
+                onRefresh = { onLoad(true) },
                 registerKeyboardRefresh = false,
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 contentPadding = PaddingValues(bottom = 16.dp),
@@ -91,10 +126,21 @@ fun VotersSheet(
                     contentPadding = listPadding,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = voters,
-                        key = { it.id },
-                    ) { voter ->
+                        key = { _, voter -> voter.id },
+                    ) { index, voter ->
+                        if (index == 0 && refreshError != null) {
+                            AppMetadataLoadState(
+                                isLoading = false,
+                                errorMessage = refreshError,
+                                hasContent = true,
+                                onRetry = { onLoad(true) },
+                                loadingTag = "voters_refresh_loading",
+                                errorTag = "voters_refresh_failed",
+                                retryTag = "voters_refresh_retry",
+                            )
+                        }
                         VoterRow(
                             voter = voter,
                             onClick = {
@@ -108,6 +154,7 @@ fun VotersSheet(
                             },
                         )
                     }
+                    if (refreshError != null) return@LazyColumn
                     if (errorMessage != null) {
                         item("error") {
                             Column(
@@ -121,7 +168,7 @@ fun VotersSheet(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
                                 )
-                                AppTextButton(onClick = onRetry) {
+                                AppTextButton(onClick = { onLoad(state.firstPage) }) {
                                     Text(ContentStrings.retry)
                                 }
                             }
@@ -146,10 +193,10 @@ fun VotersSheet(
                                 modifier = Modifier.padding(vertical = 24.dp),
                             )
                         }
-                    } else if (!isRefreshing && (canLoadMore || isLoading)) {
+                    } else if (!isRefreshing && (state.canLoadMore || isLoading)) {
                         item("load_more") {
                             AppTextButton(
-                                onClick = onLoadMore,
+                                onClick = { onLoad(false) },
                                 enabled = !isLoading,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {

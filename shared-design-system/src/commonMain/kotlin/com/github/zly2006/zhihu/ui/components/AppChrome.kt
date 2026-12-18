@@ -17,7 +17,9 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,6 +40,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.zly2006.zhihu.i18n.WidgetsStrings
@@ -123,6 +126,21 @@ fun appGroupedCardColor(): Color = if (!settingSkinIsMiuix() && LocalAppTheme.cu
     MaterialTheme.colorScheme.surfaceContainerHighest
 } else {
     ListItemDefaults.segmentedColors().containerColor
+}
+
+/** 纯黑底上近黑的控件填色和常规分隔线都偏暗，沿用皮肤前景色描出边界。 */
+@Composable
+internal fun amoledControlBorder(enabled: Boolean = true): BorderStroke? {
+    val theme = LocalAppTheme.current
+    if (!enabled || !theme.isDarkTheme || !theme.snapshot.amoledTheme) return null
+    val skin = LocalAppSkinTokens.current
+    return BorderStroke(AppDimens.Hairline, skin.onSurface.copy(alpha = 0.42f).compositeOver(skin.surfaceContainerHigh))
+}
+
+@Composable
+internal fun Modifier.amoledControlOutline(shape: Shape, enabled: Boolean = true): Modifier {
+    val stroke = amoledControlBorder(enabled) ?: return this
+    return border(stroke, shape)
 }
 
 /** 顶栏和同级普通动作共用各皮肤的前景色，不用于禁用或强调状态。 */

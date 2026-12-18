@@ -25,8 +25,10 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,6 +67,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -319,12 +322,23 @@ fun DraggablePageTurnButtons(
         defaultBottomGap = defaultBottomGap,
         edgeMargin = AppDimens.Space16,
     ) { draggableModifier ->
-        Column(
-            modifier = draggableModifier,
-            verticalArrangement = Arrangement.spacedBy(if (settingSkinIsMiuix()) AppDimens.Space12 else AppDimens.Space8),
-        ) {
-            PageTurnButton(true, WidgetsStrings.pageUp, onPageUp, onJumpToTop, opacityFraction)
-            PageTurnButton(false, WidgetsStrings.pageDown, onPageDown, onJumpToBottom, opacityFraction)
+        BoxWithConstraints(draggableModifier) {
+            val scale = rememberFloatingControlScale()
+            val size = floatingControlTouchSize(scale)
+            val minimum = LocalViewConfiguration.current.minimumTouchTargetSize
+            val width = maxOf(size, minimum.width)
+            val height = maxOf(size, minimum.height)
+            val gap = if (settingSkinIsMiuix()) AppDimens.Space12 else AppDimens.Space8
+            val buttons: @Composable () -> Unit = {
+                PageTurnButton(true, WidgetsStrings.pageUp, onPageUp, onJumpToTop, opacityFraction, scale)
+                PageTurnButton(false, WidgetsStrings.pageDown, onPageDown, onJumpToBottom, opacityFraction, scale)
+            }
+            // 横屏或多行编辑器压缩视口时优先并排，放不下两个完整热区时隐藏浮钮。
+            if (maxWidth >= width && maxHeight >= height * 2 + gap) {
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) { buttons() }
+            } else if (maxHeight >= height && maxWidth >= width * 2 + gap) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) { buttons() }
+            }
         }
     }
 }
@@ -337,7 +351,8 @@ private fun PageTurnButton(
     onClick: () -> Unit,
     onDoubleClick: () -> Unit,
     opacityFraction: Float,
-) = ScaledFloatingControl {
+    scale: Float,
+) = ScaledFloatingControl(scale = scale) {
     val miuix = settingSkinIsMiuix()
     val touchTarget = Modifier.size(AppDimens.TouchTarget).combinedClickable(
         onClick = onClick,

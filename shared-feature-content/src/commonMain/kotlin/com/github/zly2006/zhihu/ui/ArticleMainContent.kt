@@ -23,6 +23,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -232,27 +233,31 @@ internal fun ArticleMainContent(
             @Composable
             fun ScrollableContent() {
                 val a11yScrollScope = rememberCoroutineScope()
+                val playerPadding = if (isImmersiveMode) readingPlayerOverlayPadding else 0.dp
+
+                fun scrollPage(forward: Boolean): Boolean {
+                    val canScroll = if (forward) scrollState.canScrollForward else scrollState.canScrollBackward
+                    if (!canScroll) return false
+                    // 顶底栏在滚动容器内留白。按正文高度翻页，避免相邻两页都被栏位遮住同一段文字。
+                    val covered = innerPadding.calculateTopPadding() + innerPadding.calculateBottomPadding() + playerPadding
+                    val visibleHeight = scrollState.viewportSize - with(density) { covered.roundToPx() }
+                    if (visibleHeight <= 0) return false
+                    val step = (visibleHeight * 0.85f).coerceAtLeast(1f)
+                    a11yScrollScope.launch { scrollState.animateScrollBy(if (forward) step else -step) }
+                    return true
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (bodyViewport != null) titleScroll else Modifier)
                         .semantics {
-                            pageDown {
-                                if (!scrollState.canScrollForward) return@pageDown false
-                                val step = (scrollState.viewportSize * 0.85f).toInt().coerceAtLeast(1)
-                                a11yScrollScope.launch { scrollState.animateScrollTo((scrollState.value + step).coerceAtMost(scrollState.maxValue)) }
-                                true
-                            }
-                            pageUp {
-                                if (!scrollState.canScrollBackward) return@pageUp false
-                                val step = (scrollState.viewportSize * 0.85f).toInt().coerceAtLeast(1)
-                                a11yScrollScope.launch { scrollState.animateScrollTo((scrollState.value - step).coerceAtLeast(0)) }
-                                true
-                            }
+                            pageDown { scrollPage(forward = true) }
+                            pageUp { scrollPage(forward = false) }
                         }.verticalScroll(scrollState)
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding)
-                        .padding(top = AppDimens.Space4, bottom = if (isImmersiveMode) readingPlayerOverlayPadding else 0.dp),
+                        .padding(top = AppDimens.Space4, bottom = playerPadding),
                 ) {
                     if (showContentTitle) {
                         ArticleContentTitle(displayTitle, skin, onOpenQuestion, onTitleDoubleClick)
@@ -584,7 +589,7 @@ private fun ArticleMainLoadState(
                 AppTextButton(
                     text = ContentStrings.retry,
                     onClick = { viewModel.loadArticle(environment, manual = true) },
-                    enabled = !viewModel.isLoading,
+                    enabled = viewModel.canLoadArticle,
                     modifier = Modifier.testTag(ARTICLE_LOAD_RETRY_TAG),
                 )
             }
@@ -597,7 +602,7 @@ private fun ArticleMainLoadState(
                     AppButton(
                         text = ContentStrings.retry,
                         onClick = { viewModel.loadArticle(environment, manual = true) },
-                        enabled = !viewModel.isLoading,
+                        enabled = viewModel.canLoadArticle,
                         modifier = Modifier.testTag(ARTICLE_LOAD_RETRY_TAG),
                     )
                 },

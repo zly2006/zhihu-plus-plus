@@ -20,7 +20,9 @@ package com.github.zly2006.zhihu.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -126,33 +129,47 @@ fun ReadingPlayerBar(
     modifier: Modifier = Modifier,
 ) {
     val item = state.currentItem ?: return
-    Box(
+    val skin = LocalAppSkinTokens.current
+    val isMiuix = settingSkinIsMiuix()
+    val barContainer = if (isMiuix) skin.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
     ) {
+        // 按实际像素预留触控区，避免内外边距分别取整后把最后一个按钮挤到下一行。
+        val density = LocalDensity.current
+        val touchWidthPx = with(density) { AppDimens.TouchTarget.roundToPx() }
+        val singleRow = constraints.maxWidth >= touchWidthPx * 5
+        val buttonsPerRow = if (singleRow) 5 else 3
+        val sideSpacePx = ((constraints.maxWidth - touchWidthPx * buttonsPerRow) / 2).coerceAtLeast(0)
+        val innerPaddingPx = with(density) { minOf(AppDimens.Space12.roundToPx(), sideSpacePx / 2) }
+        val outerPadding = with(density) { minOf(AppDimens.Space16, (sideSpacePx - innerPaddingPx).toDp()) }
         val barShape = RoundedCornerShape(28.dp)
         Surface(
             modifier = Modifier
+                .padding(horizontal = outerPadding)
                 .appGlassBlur(
                     shape = barShape,
-                    tint = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = AppDimens.GlassContainerAlpha),
+                    tint = barContainer.copy(alpha = AppDimens.GlassContainerAlpha),
                 ).fillMaxWidth()
                 .testTag(READING_PLAYER_BAR_TAG),
             shape = barShape,
-            color = appGlassContainerColor(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 3.dp,
+            color = appGlassContainerColor(barContainer),
+            contentColor = skin.onSurface,
+            tonalElevation = if (isMiuix) 0.dp else 3.dp,
             shadowElevation = 4.dp,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = with(density) { innerPaddingPx.toDp() }, vertical = 6.dp),
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    maxItemsInEachRow = if (singleRow) 2 else 1,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Column(
                         modifier = Modifier
@@ -161,7 +178,7 @@ fun ReadingPlayerBar(
                     ) {
                         Text(
                             text = item.displayTitle,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = if (isMiuix) skin.headline2 else MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -174,8 +191,8 @@ fun ReadingPlayerBar(
                                 append(" · ")
                                 append(item.contentType.displayName)
                             },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = if (isMiuix) skin.footnote1 else MaterialTheme.typography.labelMedium,
+                            color = skin.onSurfaceVariantSummary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -186,11 +203,12 @@ fun ReadingPlayerBar(
                         onDismissRequest = onBackgroundInteraction,
                     )
                 }
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    maxItemsInEachRow = buttonsPerRow,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     AppIconButton(
@@ -316,6 +334,7 @@ private fun ReadingPlaybackSpeedMenu(
     onDismissRequest: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val skin = LocalAppSkinTokens.current
     val currentLabel = readingPlaybackSpeedOptions
         .firstOrNull { (option, _) -> abs(option - speed) < 0.001f }
         ?.second
@@ -330,8 +349,8 @@ private fun ReadingPlaybackSpeedMenu(
                     stateDescription = ReadingStrings.speedDescription(currentLabel.removeSuffix("×"))
                 },
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = skin.secondaryVariant,
+            contentColor = skin.onSecondaryVariant,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -345,7 +364,7 @@ private fun ReadingPlaybackSpeedMenu(
                 )
                 Text(
                     text = currentLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = skin.footnote1,
                     fontWeight = FontWeight.SemiBold,
                 )
             }

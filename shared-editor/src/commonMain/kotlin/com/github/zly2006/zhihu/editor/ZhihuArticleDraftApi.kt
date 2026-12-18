@@ -18,14 +18,19 @@
 package com.github.zly2006.zhihu.editor
 
 import com.github.zly2006.zhihu.account.ZhihuAccountClient
+import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.applyZhihuMobileHeaders
-import com.github.zly2006.zhihu.util.json
-import com.github.zly2006.zhihu.util.raiseForStatus
+import com.github.zly2006.zhihu.i18n.ContentStrings
+import com.github.zly2006.zhihu.i18n.DomainStrings
+import com.github.zly2006.zhihu.util.DisplayFailure
+import com.github.zly2006.zhihu.util.confirmedZhihuJson
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.formUrlEncode
@@ -47,6 +52,7 @@ class ZhihuArticleDraftApi(
         html: String,
         articleId: Long?,
     ): ArticleEditorDraft = accountClient.withAuthenticatedClient { client, cookies ->
+        require(articleId == null || articleId > 0) { ContentStrings.publishIdMissing }
         val url = if (articleId == null) {
             "https://api.zhihu.com/articles/write"
         } else {
@@ -70,8 +76,7 @@ class ZhihuArticleDraftApi(
                         }.formUrlEncode(),
                 )
                 signZhihuFetchRequest(cookies)
-            }.raiseForStatus()
-            .json<ArticleEditorDraft>()
+            }.readArticleDraft(url, HttpMethod.Post, articleId)
     }
 
     suspend fun publish(
@@ -79,8 +84,10 @@ class ZhihuArticleDraftApi(
         html: String,
         articleId: Long,
     ): ArticleEditorDraft = accountClient.withAuthenticatedClient { client, cookies ->
+        require(articleId > 0) { ContentStrings.publishIdMissing }
+        val url = "https://api.zhihu.com/articles/$articleId/draft"
         client
-            .put("https://api.zhihu.com/articles/$articleId/draft") {
+            .put(url) {
                 applyZhihuMobileHeaders()
                 contentType(ContentType.Application.FormUrlEncoded)
                 setBody(
@@ -92,7 +99,15 @@ class ZhihuArticleDraftApi(
                         }.formUrlEncode(),
                 )
                 signZhihuFetchRequest(cookies)
-            }.raiseForStatus()
-            .json<ArticleEditorDraft>()
+            }.readArticleDraft(url, HttpMethod.Put, articleId)
     }
+}
+
+/** 新建时才允许分配文章 id，已有草稿的回执不能切换下一次写入的目标。 */
+private suspend fun HttpResponse.readArticleDraft(url: String, method: HttpMethod, expectedId: Long?): ArticleEditorDraft {
+    val rejected = if (method == HttpMethod.Put) ContentStrings::articlePublishFailed else ContentStrings::cloudDraftRejected
+    val json = confirmedZhihuJson(url, method, rejected) ?: throw DisplayFailure { DomainStrings.invalidResponse }
+    val draft = ZhihuJson.decodeJson<ArticleEditorDraft>(json)
+    if (draft.id <= 0 || (expectedId != null && draft.id != expectedId)) throw DisplayFailure { DomainStrings.invalidResponse }
+    return draft
 }

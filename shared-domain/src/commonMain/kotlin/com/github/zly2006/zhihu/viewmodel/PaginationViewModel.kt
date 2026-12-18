@@ -52,12 +52,15 @@ abstract class PaginationViewModel<T : Any>(
     protected var isRefreshPending by mutableStateOf(false)
         protected set
     val isRefreshingPage: Boolean get() = isLoading && isRefreshPending
+
+    /** 刷新失败后即使恢复了原分页游标，重试目标仍是第一页。 */
+    val isRefreshFailure: Boolean get() = errorText != null && (isRefreshPending || retryFirstPage)
     open val isEnd: Boolean get() = lastPaging?.isEnd == true
     open val hasNextPage: Boolean get() = lastPaging?.let { !it.isEnd && it.next.isNotBlank() } == true
     val pageGeneration: Int get() = pagingGeneration
     private var currentJob: Job? = null
     private var pagingBeforeRefresh: ZhihuPaging? = null
-    private var retryFirstPage = false
+    private var retryFirstPage by mutableStateOf(false)
     protected var pagingGeneration = 0
         private set
 

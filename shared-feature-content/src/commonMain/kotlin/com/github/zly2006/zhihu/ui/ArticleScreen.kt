@@ -311,6 +311,7 @@ fun ArticleScreen(
     }
 
     fun upVoteFromDoubleTap() {
+        if (!viewModel.canVote) return
         hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
         if (viewModel.voteUpState != VoteUpState.Up) onVote(VoteUpState.Up)
     }
@@ -479,7 +480,7 @@ fun ArticleScreen(
 
     val nav = answerNavigationState.answerNavigator
     val canRefreshArticle = viewModel.httpClient != null && !legacyWebViewActive
-    val refreshArticleEnabled = !viewModel.isLoading && !viewModel.isLoadingFullContent
+    val refreshArticleEnabled = viewModel.canLoadArticle
     val refreshArticle = { viewModel.loadArticle(environment, manual = true) }
     if (canRefreshArticle && !showActionsMenu) RegisterRefreshShortcut(refreshArticle)
 
@@ -712,19 +713,10 @@ fun ArticleScreen(
     VotersSheet(
         show = showVoters && viewModel.httpClient != null,
         title = ContentStrings.answerUpvotes(viewModel.votersTotal, formatCompactCount(viewModel.votersTotal)),
-        voters = viewModel.voters.items,
-        isLoading = viewModel.voters.loading,
-        isRefreshing = viewModel.voters.refreshing,
-        errorMessage = viewModel.voters.error,
-        canLoadMore = viewModel.voters.canLoadMore,
+        state = viewModel.voters,
         onDismissRequest = { showVoters = false },
-        onRefresh = { viewModel.loadMoreVoters(environment, reset = true) },
-        onLoadMore = { viewModel.loadMoreVoters(environment) },
-        onRetry = { viewModel.loadMoreVoters(environment, reset = viewModel.voters.firstPage) },
-        onNavigate = { person ->
-            showVoters = false
-            navigator.onNavigate(person)
-        },
+        onLoad = { reset -> viewModel.loadMoreVoters(environment, reset) },
+        onNavigate = navigator.onNavigate,
     )
     if (showDoubleTapActionDialog) {
         ArticleDoubleTapActionSheet(
