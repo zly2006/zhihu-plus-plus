@@ -737,6 +737,7 @@ compose.desktop {
                 "jdk.net",
                 "jdk.security.auth",
                 "jdk.unsupported",
+                "jdk.unsupported.desktop",
                 "jdk.xml.dom",
                 "jdk.zipfs",
             )
