@@ -133,15 +133,44 @@ fun AppButton(
             )
         }
         UiStyle.LiquidGlass -> {
-            LiquidButton(
-                onClick = onClick,
-                modifier = modifier.defaultMinSize(minHeight = 48.dp),
-                enabled = enabled,
-                containerColor = if (enabled) colors.containerColor else colors.disabledContainerColor,
-                contentColor = if (enabled) colors.contentColor else colors.disabledContentColor,
-                contentPadding = contentPadding,
-                content = content,
-            )
+            if (LocalInsideLiquidChrome.current) {
+                val containerColor = if (enabled) colors.containerColor else colors.disabledContainerColor
+                val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
+                val source = interactionSource ?: remember { MutableInteractionSource() }
+                val pressed by source.collectIsPressedAsState()
+                Surface(
+                    onClick = onClick,
+                    modifier = modifier
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                        .alpha(if (pressed) 0.78f else 1f),
+                    enabled = enabled,
+                    shape = CircleShape,
+                    color = containerColor,
+                    contentColor = contentColor,
+                    interactionSource = source,
+                ) {
+                    ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                        Row(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = content,
+                        )
+                    }
+                }
+            } else {
+                LiquidButton(
+                    onClick = onClick,
+                    modifier = modifier.defaultMinSize(minHeight = 48.dp),
+                    enabled = enabled,
+                    containerColor = if (enabled) colors.containerColor else colors.disabledContainerColor,
+                    contentColor = if (enabled) colors.contentColor else colors.disabledContentColor,
+                    contentPadding = contentPadding,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -208,7 +237,17 @@ fun AppFilledTonalButton(
             )
         }
         UiStyle.LiquidGlass -> {
-            if (isLiquidGlassSupported) {
+            if (LocalInsideLiquidChrome.current) {
+                InlineLiquidChromeButton(
+                    onClick = onClick,
+                    modifier = modifier,
+                    enabled = enabled,
+                    colors = colors,
+                    contentPadding = contentPadding,
+                    interactionSource = interactionSource,
+                    content = content,
+                )
+            } else if (isLiquidGlassSupported) {
                 LiquidButton(
                     onClick = onClick,
                     modifier = modifier.defaultMinSize(minHeight = 44.dp),
@@ -397,7 +436,17 @@ fun AppTextButton(
             }
         }
         UiStyle.LiquidGlass -> {
-            if (isLiquidGlassSupported) {
+            if (LocalInsideLiquidChrome.current) {
+                InlineLiquidChromeButton(
+                    onClick = onClick,
+                    modifier = modifier,
+                    enabled = enabled,
+                    colors = colors,
+                    contentPadding = contentPadding,
+                    interactionSource = interactionSource,
+                    content = content,
+                )
+            } else if (isLiquidGlassSupported) {
                 LiquidButton(
                     onClick = onClick,
                     modifier = modifier.defaultMinSize(minHeight = 44.dp),
@@ -427,6 +476,60 @@ fun AppTextButton(
 enum class AppIconButtonStyle { Inline, Floating }
 
 val LocalAppIconButtonStyle = staticCompositionLocalOf { AppIconButtonStyle.Inline }
+
+/** 当按钮位于浮空玻璃工具条或顶栏胶囊内部时为 true，避免子按钮产生第二层不透明胶囊或双层折射。 */
+val LocalInsideLiquidChrome = staticCompositionLocalOf { false }
+
+@Composable
+private fun InlineLiquidChromeButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    colors: ButtonColors,
+    contentPadding: PaddingValues,
+    interactionSource: MutableInteractionSource?,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val containerColor = if (enabled) colors.containerColor else colors.disabledContainerColor
+    val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val hasVisibleContainer = containerColor != Color.Unspecified && containerColor.alpha > 0f
+    Row(
+        modifier = modifier
+            .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp)
+            .then(
+                if (hasVisibleContainer) {
+                    Modifier.background(containerColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            ).alpha(
+                if (enabled) {
+                    if (pressed) 0.62f else 1f
+                } else {
+                    0.38f
+                },
+            ).semantics {
+                role = Role.Button
+                if (!enabled) disabled()
+            }.clickable(
+                interactionSource = source,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ).padding(contentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                content()
+            }
+        }
+    }
+}
 
 @Composable
 fun AppIconButton(
@@ -641,7 +744,7 @@ fun AppFloatingActionButton(
                 enabled = true,
                 containerColor = containerColor,
                 contentColor = contentColor,
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(8.dp),
                 floating = true,
             ) {
                 content()

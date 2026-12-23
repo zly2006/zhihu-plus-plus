@@ -168,9 +168,20 @@ internal actual fun LiquidNavigationBar(
             Unit
         }
     }
+    val onTabReselected = remember {
+        { index: Int ->
+            currentItems
+                .getOrNull(index)
+                ?.takeIf { it.selected }
+                ?.onClick
+                ?.invoke()
+            Unit
+        }
+    }
     AndroidLiquidBottomTabs(
         selectedTabIndex = readSelection,
         onTabSelected = onDragSelection,
+        onTabReselected = onTabReselected,
         tabsCount = items.size,
         modifier = Modifier
             .padding(horizontal = 20.dp)
@@ -270,7 +281,7 @@ internal actual fun Modifier.liquidGlassSurface(
         shape = { shape },
         effects = {
             vibrancy()
-            blur(if (floating) 4.dp.toPx() else 8.dp.toPx())
+            blur(if (floating) 5.dp.toPx() else 8.dp.toPx())
             if (floating) lens(14.dp.toPx(), 24.dp.toPx())
         },
         highlight = { if (floating) Highlight.Default else null },

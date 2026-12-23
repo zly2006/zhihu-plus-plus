@@ -17,12 +17,15 @@
 
 package com.github.zly2006.zhihu.ui.article
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +45,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,9 +55,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.account.rememberZhihuAccountStore
@@ -160,42 +168,108 @@ fun ArticleActionsMenu(
     val readingPlaybackSpeed = loadReadingPlaybackSpeed(readingSettings)
     val hasReadingSession = readingPlayerState.hasSession
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
+
+    @Composable
+    fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
+        if (isLiquidGlass) {
+            val glassTokens = liquidGlassSemanticTokens()
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = glassTokens.contentSurface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(content = content)
+            }
+        } else {
+            Column(content = content)
+        }
+    }
+
+    @Composable
+    fun MenuItemDivider() {
+        if (isLiquidGlass) {
+            val glassTokens = liquidGlassSemanticTokens()
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 60.dp, end = 16.dp),
+                thickness = 0.5.dp,
+                color = glassTokens.separator,
+            )
+        } else {
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
 
     @Composable
     fun MenuActionButton(
         icon: @Composable () -> Unit,
         text: String,
         enabled: Boolean = true,
-        backgroundColor: Color = if (LocalUiStyle.current == UiStyle.LiquidGlass) {
-            liquidGlassSemanticTokens().contentSurface
+        iconTileColor: Color = liquidGlassSemanticTokens().settingIconBlue,
+        backgroundColor: Color = if (isLiquidGlass) {
+            Color.Transparent
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
-        contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        contentColor: Color = if (isLiquidGlass) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         onClick: () -> Unit,
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = enabled) { onClick() },
-            shape = RoundedCornerShape(12.dp),
-            color = if (enabled) backgroundColor else backgroundColor.copy(alpha = 0.5f),
-        ) {
+        if (isLiquidGlass) {
             androidx.compose.foundation.layout.Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    .alpha(if (enabled) 1f else 0.45f)
+                    .clickable(enabled = enabled) { onClick() }
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.size(24.dp)) {
-                    icon()
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconTileColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(modifier = Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                        icon()
+                    }
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
+                    color = contentColor,
                 )
+            }
+        } else {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = enabled) { onClick() },
+                shape = RoundedCornerShape(12.dp),
+                color = if (enabled) backgroundColor else backgroundColor.copy(alpha = 0.5f),
+            ) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.size(24.dp)) {
+                        icon()
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (enabled) contentColor else contentColor.copy(alpha = 0.5f),
+                    )
+                }
             }
         }
     }
@@ -205,12 +279,17 @@ fun ArticleActionsMenu(
         icon: ImageVector,
         text: String,
         enabled: Boolean = true,
-        backgroundColor: Color = if (LocalUiStyle.current == UiStyle.LiquidGlass) {
-            liquidGlassSemanticTokens().contentSurface
+        iconTileColor: Color = liquidGlassSemanticTokens().settingIconBlue,
+        backgroundColor: Color = if (isLiquidGlass) {
+            Color.Transparent
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
-        contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        contentColor: Color = if (isLiquidGlass) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         onClick: () -> Unit,
     ) {
         MenuActionButton(
@@ -218,11 +297,12 @@ fun ArticleActionsMenu(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = contentColor,
+                    tint = if (isLiquidGlass) Color.White else contentColor,
                 )
             },
             text = text,
             enabled = enabled,
+            iconTileColor = iconTileColor,
             backgroundColor = backgroundColor,
             contentColor = contentColor,
             onClick = onClick,
@@ -231,247 +311,267 @@ fun ArticleActionsMenu(
 
     @Composable
     fun Content() {
-        if (
-            article.type == ArticleType.Answer &&
+        val glassTokens = liquidGlassSemanticTokens()
+        val canEditAnswer = article.type == ArticleType.Answer &&
             accounts.session.login &&
             viewModel.authorId.isNotBlank() &&
             accounts.session.profile?.id == viewModel.authorId &&
             viewModel.questionId > 0
-        ) {
+        if (isLiquidGlass) {
+            Text(
+                text = "更多操作",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 6.dp, bottom = 12.dp),
+            )
+        }
+        MenuGroup {
+            if (canEditAnswer) {
+                MenuActionButton(
+                    icon = Icons.Filled.Edit,
+                    text = "编辑回答",
+                    iconTileColor = glassTokens.settingIconBlue,
+                    onClick = {
+                        onDismissRequest()
+                        navigator.onNavigate(
+                            WriteAnswer(
+                                questionId = viewModel.questionId,
+                                questionTitle = viewModel.title,
+                            ),
+                        )
+                    },
+                )
+                MenuItemDivider()
+            }
+
             MenuActionButton(
-                icon = Icons.Filled.Edit,
-                text = "编辑回答",
+                icon = {
+                    val iconTint = if (isLiquidGlass) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                    if (isReadingPlayerSupported && hasReadingSession) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.VolumeOff,
+                            contentDescription = null,
+                            tint = iconTint,
+                        )
+                    } else {
+                        when (ttsState) {
+                            TtsState.Initializing, TtsState.Uninitialized -> AppCircularProgressIndicator(
+                                modifier = Modifier.height(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+
+                            else -> Icon(
+                                if (!isReadingPlayerSupported && ttsState.isSpeaking) {
+                                    Icons.AutoMirrored.Filled.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Filled.VolumeUp
+                                },
+                                contentDescription = null,
+                                tint = iconTint,
+                            )
+                        }
+                    }
+                },
+                text = if (isReadingPlayerSupported) {
+                    if (hasReadingSession) "停止朗读" else "开始连续朗读"
+                } else if (ttsState.isSpeaking) {
+                    "停止朗读"
+                } else {
+                    "开始朗读"
+                },
+                iconTileColor = glassTokens.settingIconPurple,
+                enabled = if (isReadingPlayerSupported) {
+                    hasReadingSession || readingItem.hasReadableFields(readingPreferences)
+                } else {
+                    ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing)
+                },
                 onClick = {
                     onDismissRequest()
-                    navigator.onNavigate(
-                        WriteAnswer(
-                            questionId = viewModel.questionId,
-                            questionTitle = viewModel.title,
-                        ),
-                    )
-                },
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
-        MenuActionButton(
-            icon = {
-                if (isReadingPlayerSupported && hasReadingSession) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.VolumeOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    when (ttsState) {
-                        TtsState.Initializing, TtsState.Uninitialized -> AppCircularProgressIndicator(
-                            modifier = Modifier.height(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-
-                        else -> Icon(
-                            if (!isReadingPlayerSupported && ttsState.isSpeaking) {
-                                Icons.AutoMirrored.Filled.VolumeOff
-                            } else {
-                                Icons.AutoMirrored.Filled.VolumeUp
-                            },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
-            text = if (isReadingPlayerSupported) {
-                if (hasReadingSession) "停止朗读" else "开始连续朗读"
-            } else if (ttsState.isSpeaking) {
-                "停止朗读"
-            } else {
-                "开始朗读"
-            },
-            enabled = if (isReadingPlayerSupported) {
-                hasReadingSession || readingItem.hasReadableFields(readingPreferences)
-            } else {
-                ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing)
-            },
-            onClick = {
-                onDismissRequest()
-                if (isReadingPlayerSupported) {
-                    if (hasReadingSession) {
-                        readingPlayer.stop()
-                    } else {
-                        coroutineScope.launch {
-                            // Home feed mixes unrelated content; the question navigator owns answer order.
-                            val useQuestionAnswerOrder = article.type == ArticleType.Answer &&
-                                article.readingQueueSourceId?.startsWith("home:") == true
-                            val originQueue = ReadingQueueSourceRegistry.queueStartingAt(
-                                current = readingItem,
-                                sourceId = article.readingQueueSourceId.takeUnless { useQuestionAnswerOrder },
-                                limit = readingPreferences.queueLimit,
-                            )
-                            val queue = if (
-                                article.type == ArticleType.Answer &&
-                                (useQuestionAnswerOrder || originQueue.size < readingPreferences.queueLimit) &&
-                                readingPreferences.queueLimit > 1
-                            ) {
-                                val fallbackAfterCurrent = try {
-                                    val fallbackArticles = answerQueueFallbackProvider
-                                        ?.invoke(readingPreferences.queueLimit - 1)
-                                        ?: viewModel.answerNextIds.map { answerId ->
-                                            Article(
-                                                type = ArticleType.Answer,
-                                                id = answerId,
-                                                title = viewModel.title,
-                                            )
-                                        }
-                                    fallbackArticles.map { fallback ->
-                                        ReadingQueueItem(
-                                            contentType = ReadingContentType.Answer,
-                                            id = fallback.id,
-                                            title = fallback.title
-                                                .takeUnless { it == "loading..." }
-                                                .orEmpty()
-                                                .ifBlank { viewModel.title },
-                                            author = fallback.authorName
-                                                .takeUnless { it == "loading..." }
-                                                .orEmpty(),
-                                            questionId = viewModel.questionId.takeIf { it > 0 },
-                                        )
-                                    }
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (error: Exception) {
-                                    Log.w("ArticleActionsMenu", "Failed to load the remaining reading queue", error)
-                                    emptyList()
-                                }
-                                ReadingQueueSourceRegistry.queueStartingAt(
+                    if (isReadingPlayerSupported) {
+                        if (hasReadingSession) {
+                            readingPlayer.stop()
+                        } else {
+                            coroutineScope.launch {
+                                // Home feed mixes unrelated content; the question navigator owns answer order.
+                                val useQuestionAnswerOrder = article.type == ArticleType.Answer &&
+                                    article.readingQueueSourceId?.startsWith("home:") == true
+                                val originQueue = ReadingQueueSourceRegistry.queueStartingAt(
                                     current = readingItem,
                                     sourceId = article.readingQueueSourceId.takeUnless { useQuestionAnswerOrder },
                                     limit = readingPreferences.queueLimit,
-                                    fallbackAfterCurrent = fallbackAfterCurrent,
                                 )
-                            } else {
-                                originQueue
+                                val queue = if (
+                                    article.type == ArticleType.Answer &&
+                                    (useQuestionAnswerOrder || originQueue.size < readingPreferences.queueLimit) &&
+                                    readingPreferences.queueLimit > 1
+                                ) {
+                                    val fallbackAfterCurrent = try {
+                                        val fallbackArticles = answerQueueFallbackProvider
+                                            ?.invoke(readingPreferences.queueLimit - 1)
+                                            ?: viewModel.answerNextIds.map { answerId ->
+                                                Article(
+                                                    type = ArticleType.Answer,
+                                                    id = answerId,
+                                                    title = viewModel.title,
+                                                )
+                                            }
+                                        fallbackArticles.map { fallback ->
+                                            ReadingQueueItem(
+                                                contentType = ReadingContentType.Answer,
+                                                id = fallback.id,
+                                                title = fallback.title
+                                                    .takeUnless { it == "loading..." }
+                                                    .orEmpty()
+                                                    .ifBlank { viewModel.title },
+                                                author = fallback.authorName
+                                                    .takeUnless { it == "loading..." }
+                                                    .orEmpty(),
+                                                questionId = viewModel.questionId.takeIf { it > 0 },
+                                            )
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        Log.w("ArticleActionsMenu", "Failed to load the remaining reading queue", error)
+                                        emptyList()
+                                    }
+                                    ReadingQueueSourceRegistry.queueStartingAt(
+                                        current = readingItem,
+                                        sourceId = article.readingQueueSourceId.takeUnless { useQuestionAnswerOrder },
+                                        limit = readingPreferences.queueLimit,
+                                        fallbackAfterCurrent = fallbackAfterCurrent,
+                                    )
+                                } else {
+                                    originQueue
+                                }
+                                readingPlayer.start(
+                                    ReadingStartRequest(
+                                        queue = queue,
+                                        preferences = readingPreferences,
+                                        sourceId = article.readingQueueSourceId,
+                                        playbackSpeed = readingPlaybackSpeed,
+                                    ),
+                                )
                             }
-                            readingPlayer.start(
-                                ReadingStartRequest(
-                                    queue = queue,
-                                    preferences = readingPreferences,
-                                    sourceId = article.readingQueueSourceId,
-                                    playbackSpeed = readingPlaybackSpeed,
-                                ),
-                            )
                         }
-                    }
-                } else if (ttsState.isSpeaking) {
-                    toggleSpeech(viewModel.title, viewModel.content)
-                } else if (ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing)) {
-                    viewModel.viewModelScope.launch {
-                        try {
-                            withContext(Dispatchers.Default) {
-                                val textToRead = articleSpeechText(viewModel.title, viewModel.content)
-                                withContext(Dispatchers.Main) {
-                                    if (textToRead.isNotBlank()) {
-                                        toggleSpeech(viewModel.title, viewModel.content)
+                    } else if (ttsState.isSpeaking) {
+                        toggleSpeech(viewModel.title, viewModel.content)
+                    } else if (ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing)) {
+                        viewModel.viewModelScope.launch {
+                            try {
+                                withContext(Dispatchers.Default) {
+                                    val textToRead = articleSpeechText(viewModel.title, viewModel.content)
+                                    withContext(Dispatchers.Main) {
+                                        if (textToRead.isNotBlank()) {
+                                            toggleSpeech(viewModel.title, viewModel.content)
+                                        }
                                     }
                                 }
+                            } catch (e: Exception) {
+                                withContext(Dispatchers.Main) { Unit }
                             }
-                        } catch (e: Exception) {
-                            withContext(Dispatchers.Main) { Unit }
                         }
                     }
-                }
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.Filled.Share,
-            text = "分享",
-            onClick = {
-                onDismissRequest()
-                executeShareAction(
-                    ShareAction.Share,
-                    article,
-                    articleActionText(article, viewModel.questionId, viewModel.title, viewModel.authorName),
-                )
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.AutoMirrored.Filled.Comment,
-            text = "总结本文",
-            onClick = {
-                onDismissRequest()
-                onSummaryRequest()
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.Filled.Flag,
-            text = "标记疑似 AIGC",
-            onClick = {
-                onDismissRequest()
-                onAigcFlagRequest()
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.Filled.ContentCopy,
-            text = "复制链接",
-            onClick = {
-                onDismissRequest()
-                executeShareAction(
-                    ShareAction.CopyLink,
-                    article,
-                    articleActionText(article, viewModel.questionId, viewModel.title, viewModel.authorName),
-                )
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.Filled.FilterCenterFocus,
-            text = "进入沉浸式",
-            onClick = {
-                onDismissRequest()
-                onSetImmersiveDoubleTap()
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.Filled.GetApp,
-            text = "导出文章 (Markdown、图片、HTML、PDF)",
-            onClick = {
-                onDismissRequest()
-                onExportRequest()
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.Filled.Share,
-            text = "分享 Markdown 正文",
-            onClick = {
-                onDismissRequest()
-                executeShareAction(ShareAction.DirectShare, article, viewModel.convertToMarkdown())
-            },
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        MenuActionButton(
-            icon = Icons.Outlined.DesktopWindows,
-            text = "在电脑打开",
-            onClick = {
-                coroutineScope.launch {
-                    openArticleInBrowser(article)
+                },
+            )
+            MenuItemDivider()
+            MenuActionButton(
+                icon = Icons.Filled.FilterCenterFocus,
+                text = "进入沉浸式",
+                iconTileColor = glassTokens.settingIconTeal,
+                onClick = {
                     onDismissRequest()
-                }
-            },
-        )
+                    onSetImmersiveDoubleTap()
+                },
+            )
+            MenuItemDivider()
+            MenuActionButton(
+                icon = Icons.AutoMirrored.Filled.Comment,
+                text = "总结本文",
+                iconTileColor = glassTokens.settingIconBlue,
+                onClick = {
+                    onDismissRequest()
+                    onSummaryRequest()
+                },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        MenuGroup {
+            MenuActionButton(
+                icon = Icons.Filled.Share,
+                text = "分享",
+                iconTileColor = glassTokens.settingIconBlue,
+                onClick = {
+                    onDismissRequest()
+                    executeShareAction(
+                        ShareAction.Share,
+                        article,
+                        articleActionText(article, viewModel.questionId, viewModel.title, viewModel.authorName),
+                    )
+                },
+            )
+            MenuItemDivider()
+            MenuActionButton(
+                icon = Icons.Filled.ContentCopy,
+                text = "复制链接",
+                iconTileColor = glassTokens.settingIconNeutral,
+                onClick = {
+                    onDismissRequest()
+                    executeShareAction(
+                        ShareAction.CopyLink,
+                        article,
+                        articleActionText(article, viewModel.questionId, viewModel.title, viewModel.authorName),
+                    )
+                },
+            )
+            MenuItemDivider()
+            MenuActionButton(
+                icon = Icons.Filled.GetApp,
+                text = "导出文章 (Markdown、图片、HTML、PDF)",
+                iconTileColor = glassTokens.settingIconTeal,
+                onClick = {
+                    onDismissRequest()
+                    onExportRequest()
+                },
+            )
+            MenuItemDivider()
+            MenuActionButton(
+                icon = Icons.Filled.Share,
+                text = "分享 Markdown 正文",
+                iconTileColor = glassTokens.settingIconBlue,
+                onClick = {
+                    onDismissRequest()
+                    executeShareAction(ShareAction.DirectShare, article, viewModel.convertToMarkdown())
+                },
+            )
+            MenuItemDivider()
+            MenuActionButton(
+                icon = Icons.Outlined.DesktopWindows,
+                text = "在电脑打开",
+                iconTileColor = glassTokens.settingIconNeutral,
+                onClick = {
+                    coroutineScope.launch {
+                        openArticleInBrowser(article)
+                        onDismissRequest()
+                    }
+                },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        MenuGroup {
+            MenuActionButton(
+                icon = Icons.Filled.Flag,
+                text = "标记疑似 AIGC",
+                iconTileColor = glassTokens.settingIconOrange,
+                onClick = {
+                    onDismissRequest()
+                    onAigcFlagRequest()
+                },
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
     }
 
@@ -483,7 +583,8 @@ fun ArticleActionsMenu(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
                 Content()

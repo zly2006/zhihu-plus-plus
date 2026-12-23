@@ -63,6 +63,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -151,6 +153,7 @@ import com.github.zly2006.zhihu.ui.components.MyModalBottomSheet
 import com.github.zly2006.zhihu.ui.components.PaginatedList
 import com.github.zly2006.zhihu.ui.components.ProgressIndicatorFooter
 import com.github.zly2006.zhihu.ui.components.feedKeywordExtractionAvailable
+import com.github.zly2006.zhihu.ui.components.liquidTopBarScrollScrim
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_OPACITY
@@ -628,8 +631,21 @@ fun HomeScreen(
                         }
                     }
                 } else {
+                    val homeScrolledFraction by remember {
+                        derivedStateOf {
+                            if (listState.firstVisibleItemIndex > 0) {
+                                1f
+                            } else {
+                                (listState.firstVisibleItemScrollOffset / 120f).coerceIn(0f, 1f)
+                            }
+                        }
+                    }
                     val topBarSurfaceModifier = when (uiStyle) {
                         UiStyle.Miuix -> backdrop.chromeSurface(floating = false)
+                        UiStyle.LiquidGlass -> liquidTopBarScrollScrim(
+                            overlappedFraction = homeScrolledFraction,
+                            canvasColor = glassTokens.canvas,
+                        )
                         else -> Modifier
                     }
                     Surface(
@@ -1049,14 +1065,14 @@ fun HomeScreen(
                                 userMessages.showShortMessage("已复制调试数据")
                             },
                             preferenceName = "copyAll",
-                            bottomAvoidance = readingPlayerOverlayPadding,
+                            bottomAvoidance = readingPlayerOverlayPadding + 156.dp,
                         ) {
                             Icon(Icons.Default.CopyAll, contentDescription = "复制")
                         }
                     }
                     DraggableRefreshButton(
                         modifier = Modifier.testTag(HOME_REFRESH_BUTTON_TAG),
-                        bottomAvoidance = readingPlayerOverlayPadding,
+                        bottomAvoidance = readingPlayerOverlayPadding + 88.dp,
                         onClick = { viewModel.refresh(paginationEnvironment) },
                     ) {
                         if (viewModel.isLoading) {
@@ -1118,13 +1134,14 @@ fun HomeScreen(
                     slideOutVertically(animationSpec = tween(durationMillis = 120)) { it / 8 },
             ) {
                 val createMenuStyle = LocalUiStyle.current
+                val createMenuTokens = liquidGlassSemanticTokens()
                 Column(horizontalAlignment = Alignment.End) {
                     Surface(
                         modifier = Modifier
-                            .width(180.dp)
+                            .width(196.dp)
                             .testTag(HOME_CREATE_MENU_TAG),
                         shape = when (createMenuStyle) {
-                            UiStyle.LiquidGlass -> RoundedCornerShape(18.dp)
+                            UiStyle.LiquidGlass -> RoundedCornerShape(24.dp)
                             UiStyle.Miuix -> RoundedCornerShape(16.dp)
                             UiStyle.Material3 -> RoundedCornerShape(16.dp)
                         },
@@ -1139,36 +1156,80 @@ fun HomeScreen(
                             null
                         },
                         tonalElevation = if (createMenuStyle == UiStyle.Material3) 6.dp else 0.dp,
-                        shadowElevation = 6.dp,
+                        shadowElevation = if (createMenuStyle == UiStyle.LiquidGlass) 12.dp else 6.dp,
                     ) {
-                        Column {
+                        Column(
+                            modifier = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                Modifier.padding(vertical = 4.dp)
+                            } else {
+                                Modifier
+                            },
+                        ) {
                             AppDropdownMenuItem(
                                 modifier = Modifier.testTag(HOME_WRITE_QUESTION_BUTTON_TAG),
                                 text = { Text("提问题") },
                                 leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Default.HelpOutline, contentDescription = null)
+                                    Icon(
+                                        Icons.AutoMirrored.Default.HelpOutline,
+                                        contentDescription = null,
+                                        tint = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                            createMenuTokens.settingIconOrange
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
                                 },
                                 onClick = {
                                     showCreateMenu = false
                                     userMessages.showShortMessage("正在施工")
                                 },
                             )
+                            if (createMenuStyle == UiStyle.LiquidGlass) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                             AppDropdownMenuItem(
                                 modifier = Modifier.testTag(HOME_WRITE_ANSWER_BUTTON_TAG),
                                 text = { Text("写回答") },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                            createMenuTokens.settingIconBlue
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
                                 },
                                 onClick = {
                                     showCreateMenu = false
                                     userMessages.showShortMessage("正在施工")
                                 },
                             )
+                            if (createMenuStyle == UiStyle.LiquidGlass) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                             AppDropdownMenuItem(
                                 modifier = Modifier.testTag(HOME_WRITE_PIN_BUTTON_TAG),
                                 text = { Text("发想法") },
                                 leadingIcon = {
-                                    Icon(Icons.Default.MarkUnreadChatAlt, contentDescription = null)
+                                    Icon(
+                                        Icons.Default.MarkUnreadChatAlt,
+                                        contentDescription = null,
+                                        tint = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                            createMenuTokens.settingIconTeal
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
                                 },
                                 onClick = {
                                     showCreateMenu = false

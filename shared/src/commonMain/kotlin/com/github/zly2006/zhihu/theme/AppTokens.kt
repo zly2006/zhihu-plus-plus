@@ -183,7 +183,7 @@ fun liquidGlassSemanticTokens(): LiquidGlassSemanticTokens {
         groupedSurface = scheme.surfaceContainerLow,
         segmentedContainer = if (dark) Color(0xFF24252A) else Color(0xFFE8EBF1),
         segmentedSelectedSurface = if (dark) Color(0xFF3A3B43) else Color.White,
-        chromeTint = if (dark) Color(0xFF1C1C1E).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.42f),
+        chromeTint = if (dark) Color(0xFF1E1E22).copy(alpha = 0.72f) else Color(0xFFFAFAFA).copy(alpha = 0.80f),
         chromePressedTint = if (dark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.08f),
         separator = scheme.outlineVariant,
     )

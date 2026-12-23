@@ -17,13 +17,16 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import com.github.zly2006.zhihu.theme.LocalLiquidGlassOverlay
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
+import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -65,10 +69,12 @@ fun CreateCollectionDialog(
             },
         ) {
             val uiStyle = LocalUiStyle.current
-            CompositionLocalProvider(LocalLiquidGlassOverlay provides (uiStyle == UiStyle.LiquidGlass)) {
+            val isLiquidGlass = uiStyle == UiStyle.LiquidGlass
+            CompositionLocalProvider(LocalLiquidGlassOverlay provides isLiquidGlass) {
+                val glassTokens = liquidGlassSemanticTokens()
                 Surface(
                     shape = when (uiStyle) {
-                        UiStyle.LiquidGlass -> RoundedCornerShape(28.dp)
+                        UiStyle.LiquidGlass -> RoundedCornerShape(30.dp)
                         UiStyle.Miuix -> RoundedCornerShape(24.dp)
                         UiStyle.Material3 -> RoundedCornerShape(16.dp)
                     },
@@ -77,6 +83,8 @@ fun CreateCollectionDialog(
                         UiStyle.Miuix -> MiuixTheme.colorScheme.surfaceContainer
                         UiStyle.Material3 -> MaterialTheme.colorScheme.surface
                     },
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = if (isLiquidGlass) BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
@@ -144,27 +152,89 @@ fun CreateCollectionDialog(
                         }
 
                         // 按钮行
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            AppTextButton(
-                                onClick = onDismiss,
-                                enabled = !isSubmitting,
-                            ) {
-                                Text("取消")
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            AppButton(
-                                onClick = {
-                                    if (title.isNotBlank()) {
-                                        onConfirm(title.trim(), description.trim(), isPublic)
+                        if (isLiquidGlass) {
+                            CompositionLocalProvider(LocalInsideLiquidChrome provides true) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        shape = CircleShape,
+                                        color = glassTokens.segmentedContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.Center,
+                                            propagateMinConstraints = true,
+                                        ) {
+                                            AppTextButton(
+                                                onClick = onDismiss,
+                                                enabled = !isSubmitting,
+                                            ) {
+                                                Text("取消")
+                                            }
+                                        }
                                     }
-                                },
-                                enabled = title.isNotBlank() && !isSubmitting,
-                                modifier = Modifier.testTag(CREATE_COLLECTION_CONFIRM_TAG),
+                                    val canConfirm = title.isNotBlank() && !isSubmitting
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        shape = CircleShape,
+                                        color = if (canConfirm) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        },
+                                        contentColor = if (canConfirm) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.Center,
+                                            propagateMinConstraints = true,
+                                        ) {
+                                            AppTextButton(
+                                                onClick = {
+                                                    if (title.isNotBlank()) {
+                                                        onConfirm(title.trim(), description.trim(), isPublic)
+                                                    }
+                                                },
+                                                enabled = canConfirm,
+                                                modifier = Modifier.testTag(CREATE_COLLECTION_CONFIRM_TAG),
+                                            ) {
+                                                Text(if (isSubmitting) "创建中…" else "创建")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
                             ) {
-                                Text(if (isSubmitting) "创建中…" else "创建")
+                                AppTextButton(
+                                    onClick = onDismiss,
+                                    enabled = !isSubmitting,
+                                ) {
+                                    Text("取消")
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                AppButton(
+                                    onClick = {
+                                        if (title.isNotBlank()) {
+                                            onConfirm(title.trim(), description.trim(), isPublic)
+                                        }
+                                    },
+                                    enabled = title.isNotBlank() && !isSubmitting,
+                                    modifier = Modifier.testTag(CREATE_COLLECTION_CONFIRM_TAG),
+                                ) {
+                                    Text(if (isSubmitting) "创建中…" else "创建")
+                                }
                             }
                         }
                     }

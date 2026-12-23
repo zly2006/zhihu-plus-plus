@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
@@ -41,7 +42,6 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuBoxScope
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -69,8 +69,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import com.github.zly2006.zhihu.theme.LocalLiquidGlassOverlay
 import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.ThemeManager
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.isLiquidGlassSupported
+import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +92,7 @@ fun AppAlertDialog(
     textContentColor: Color = AlertDialogDefaults.textContentColor,
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties(),
+    isDestructive: Boolean = false,
 ) {
     when (LocalUiStyle.current) {
         UiStyle.Material3 -> {
@@ -155,6 +158,7 @@ fun AppAlertDialog(
         UiStyle.LiquidGlass -> {
             BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
                 CompositionLocalProvider(LocalLiquidGlassOverlay provides true) {
+                    val glassTokens = liquidGlassSemanticTokens()
                     LiquidGlassSurface(
                         shape = RoundedCornerShape(30.dp),
                         tint = Color.Unspecified,
@@ -181,19 +185,49 @@ fun AppAlertDialog(
                                     }
                                 }
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center,
-                                propagateMinConstraints = true,
-                            ) { confirmButton() }
-                            dismissButton?.let {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                    propagateMinConstraints = true,
-                                ) { it() }
+                            CompositionLocalProvider(LocalInsideLiquidChrome provides true) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    val isDark = ThemeManager.isDarkTheme()
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = CircleShape,
+                                        color = if (isDestructive) {
+                                            MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.24f else 0.14f)
+                                        } else {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        },
+                                        contentColor = if (isDestructive) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            contentAlignment = Alignment.Center,
+                                            propagateMinConstraints = true,
+                                        ) { confirmButton() }
+                                    }
+                                    dismissButton?.let {
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = CircleShape,
+                                            color = glassTokens.segmentedContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                contentAlignment = Alignment.Center,
+                                                propagateMinConstraints = true,
+                                            ) { it() }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -249,7 +283,7 @@ fun AppDropdownMenu(
     val resolvedShape = when (style) {
         UiStyle.Material3 -> shape
         UiStyle.Miuix -> RoundedCornerShape(16.dp)
-        UiStyle.LiquidGlass -> RoundedCornerShape(18.dp)
+        UiStyle.LiquidGlass -> RoundedCornerShape(22.dp)
     }
     val resolvedContainerColor = when (style) {
         UiStyle.Material3 -> containerColor
@@ -260,6 +294,7 @@ fun AppDropdownMenu(
         UiStyle.LiquidGlass -> border ?: BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         else -> border
     }
+    val resolvedShadow = if (style == UiStyle.LiquidGlass) 10.dp else shadowElevation
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -270,7 +305,7 @@ fun AppDropdownMenu(
         shape = resolvedShape,
         containerColor = resolvedContainerColor,
         tonalElevation = if (style == UiStyle.Material3) tonalElevation else 0.dp,
-        shadowElevation = shadowElevation,
+        shadowElevation = resolvedShadow,
         border = resolvedBorder,
         content = content,
     )
@@ -321,7 +356,7 @@ fun ExposedDropdownMenuBoxScope.AppExposedDropdownMenu(
     val resolvedShape = when (style) {
         UiStyle.Material3 -> shape
         UiStyle.Miuix -> RoundedCornerShape(16.dp)
-        UiStyle.LiquidGlass -> RoundedCornerShape(18.dp)
+        UiStyle.LiquidGlass -> RoundedCornerShape(22.dp)
     }
     val resolvedContainerColor = when (style) {
         UiStyle.Material3 -> containerColor
@@ -332,6 +367,7 @@ fun ExposedDropdownMenuBoxScope.AppExposedDropdownMenu(
         UiStyle.LiquidGlass -> border ?: BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         else -> border
     }
+    val resolvedShadow = if (style == UiStyle.LiquidGlass) 10.dp else shadowElevation
     ExposedDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -341,7 +377,7 @@ fun ExposedDropdownMenuBoxScope.AppExposedDropdownMenu(
         shape = resolvedShape,
         containerColor = resolvedContainerColor,
         tonalElevation = if (style == UiStyle.Material3) tonalElevation else 0.dp,
-        shadowElevation = shadowElevation,
+        shadowElevation = resolvedShadow,
         border = resolvedBorder,
         content = content,
     )

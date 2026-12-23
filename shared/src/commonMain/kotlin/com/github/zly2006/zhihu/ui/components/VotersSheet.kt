@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,17 +26,20 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -50,6 +54,7 @@ import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
+import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,41 +72,83 @@ fun VotersSheet(
 ) {
     if (!show) return
     MyModalBottomSheet(onDismissRequest = onDismissRequest) {
+        val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
+        val glassTokens = liquidGlassSemanticTokens()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(520.dp)
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp),
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
             )
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLiquidGlass) 0.dp else 4.dp),
             ) {
-                items(
+                itemsIndexed(
                     items = voters,
-                    key = { it.id },
-                ) { voter ->
-                    VoterRow(
-                        voter = voter,
-                        onClick = {
-                            onNavigate(
-                                Person(
-                                    id = voter.id,
-                                    urlToken = voter.urlToken,
-                                    name = voter.name,
-                                ),
-                            )
-                        },
-                    )
+                    key = { _, it -> it.id },
+                ) { index, voter ->
+                    if (isLiquidGlass) {
+                        val isFirst = index == 0
+                        val isLast = index == voters.lastIndex
+                        val rowShape = RoundedCornerShape(
+                            topStart = if (isFirst) 22.dp else 0.dp,
+                            topEnd = if (isFirst) 22.dp else 0.dp,
+                            bottomStart = if (isLast) 22.dp else 0.dp,
+                            bottomEnd = if (isLast) 22.dp else 0.dp,
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = rowShape,
+                            color = glassTokens.contentSurface,
+                        ) {
+                            Column {
+                                VoterRow(
+                                    voter = voter,
+                                    onClick = {
+                                        onNavigate(
+                                            Person(
+                                                id = voter.id,
+                                                urlToken = voter.urlToken,
+                                                name = voter.name,
+                                            ),
+                                        )
+                                    },
+                                )
+                                if (!isLast) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
+                                        thickness = 0.5.dp,
+                                        color = glassTokens.separator,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        VoterRow(
+                            voter = voter,
+                            onClick = {
+                                onNavigate(
+                                    Person(
+                                        id = voter.id,
+                                        urlToken = voter.urlToken,
+                                        name = voter.name,
+                                    ),
+                                )
+                            },
+                        )
+                    }
                 }
                 if (errorMessage != null) {
                     item("error") {
@@ -195,7 +242,8 @@ private fun VoterRow(
                 contentDescription = "${voter.name}的头像",
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape),
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             )
         },
         headlineContent = {

@@ -44,6 +44,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.UiStyle
 import kotlin.math.roundToInt
 
 @Composable
@@ -71,14 +73,20 @@ fun ColorPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
+            val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
+            val previewShape = RoundedCornerShape(if (isLiquidGlass) 18.dp else 8.dp)
             Column {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(80.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(previewShape)
                         .background(currentColor)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)),
+                        .border(
+                            width = if (isLiquidGlass) 0.5.dp else 1.dp,
+                            color = if (isLiquidGlass) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outline,
+                            shape = previewShape,
+                        ),
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -178,12 +186,16 @@ private fun PresetColor(
     color: Color,
     onSelect: (Color) -> Unit,
 ) {
+    val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
     Box(
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
             .background(color)
-            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-            .clickable { onSelect(color) },
+            .border(
+                width = if (isLiquidGlass) 0.5.dp else 1.dp,
+                color = if (isLiquidGlass) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outline,
+                shape = CircleShape,
+            ).clickable { onSelect(color) },
     )
 }

@@ -77,7 +77,7 @@ internal actual fun rememberLiquidGlassBackdrop(): UiBackdrop {
                     shape = { shape },
                     effects = {
                         vibrancy()
-                        blur(if (floating) 4.dp.toPx() else 8.dp.toPx())
+                        blur(if (floating) 6.dp.toPx() else 8.dp.toPx())
                         if (floating) lens(14.dp.toPx(), 24.dp.toPx())
                     },
                     highlight = { if (floating) Highlight.Default else null },

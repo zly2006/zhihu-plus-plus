@@ -481,7 +481,10 @@ fun FollowRecommendScreen(
             if (showRefreshFab) {
                 DraggableRefreshButton(
                     modifier = Modifier.testTag(FOLLOW_RECOMMEND_REFRESH_BUTTON_TAG),
-                    bottomAvoidance = if (LocalUiStyle.current == UiStyle.LiquidGlass) 96.dp else 0.dp,
+                    bottomAvoidance = maxOf(
+                        bottomPadding,
+                        if (LocalUiStyle.current == UiStyle.LiquidGlass) 96.dp else 0.dp,
+                    ),
                     onClick = {
                         viewModel.refresh(environment)
                     },
@@ -643,7 +646,10 @@ fun FollowDynamicScreen(
             if (showRefreshFab) {
                 DraggableRefreshButton(
                     modifier = Modifier.testTag(FOLLOW_DYNAMIC_REFRESH_BUTTON_TAG),
-                    bottomAvoidance = if (LocalUiStyle.current == UiStyle.LiquidGlass) 96.dp else 0.dp,
+                    bottomAvoidance = maxOf(
+                        bottomPadding,
+                        if (LocalUiStyle.current == UiStyle.LiquidGlass) 96.dp else 0.dp,
+                    ),
                     onClick = {
                         viewModel.refresh(environment)
                     },

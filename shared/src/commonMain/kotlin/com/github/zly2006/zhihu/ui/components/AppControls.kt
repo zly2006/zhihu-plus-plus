@@ -659,6 +659,7 @@ fun AppOutlinedTextField(
             )
         }
         UiStyle.LiquidGlass -> {
+            val glassTokens = liquidGlassSemanticTokens()
             StyledBasicTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -678,8 +679,8 @@ fun AppOutlinedTextField(
                 singleLine = singleLine,
                 maxLines = maxLines,
                 minLines = minLines,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                fieldShape = RoundedCornerShape(14.dp),
+                containerColor = glassTokens.segmentedContainer,
+                fieldShape = RoundedCornerShape(16.dp),
             )
         }
     }
@@ -762,11 +763,11 @@ fun AppOutlinedTextField(
                     enabled = enabled,
                     isError = isError,
                     focused = focused,
-                    fieldShape = RoundedCornerShape(if (isMiuix) 16.dp else 14.dp),
+                    fieldShape = RoundedCornerShape(16.dp),
                     containerColor = if (isMiuix) {
                         MiuixTheme.colorScheme.secondaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
+                        liquidGlassSemanticTokens().segmentedContainer
                     },
                     label = label,
                     supportingText = supportingText,
@@ -861,11 +862,11 @@ private fun StyledTextFieldContainer(
     supportingText: (@Composable () -> Unit)?,
     field: @Composable () -> Unit,
 ) {
-    val style = LocalUiStyle.current
+    val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
     val borderStroke = when {
         isError -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
         focused -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        style == UiStyle.LiquidGlass -> null
+        isLiquidGlass -> null
         else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

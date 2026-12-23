@@ -232,17 +232,18 @@ fun DraggablePageTurnButtons(
     val screenSize = LocalWindowInfo.current.containerSize
     val settings = rememberSettingsStore()
     val buttonSize = 56.dp
+    val horizontalMarginPx = with(density) { 16.dp.toPx() }
     val gap = 4.dp
     val columnHeight = buttonSize * 2 + gap
     val defaultY = with(density) { screenSize.height - columnHeight.toPx() - 80.dp.toPx() }
-    var offsetX by remember(preferenceName) { mutableFloatStateOf(settings.getFloat("$preferenceName-x", 0f)) }
+    var offsetX by remember(preferenceName) { mutableFloatStateOf(settings.getFloat("$preferenceName-x", horizontalMarginPx)) }
     var offsetY by remember(preferenceName) { mutableFloatStateOf(settings.getFloat("$preferenceName-y", defaultY)) }
 
     fun clampPositionToViewport() {
         with(density) {
-            val maxX = (screenSize.width - buttonSize.toPx()).coerceAtLeast(0f)
+            val maxX = (screenSize.width - buttonSize.toPx() - horizontalMarginPx).coerceAtLeast(horizontalMarginPx)
             val maxY = (screenSize.height - columnHeight.toPx()).coerceAtLeast(0f)
-            offsetX = offsetX.coerceIn(0f, maxX)
+            offsetX = offsetX.coerceIn(horizontalMarginPx, maxX)
             offsetY = offsetY.coerceIn(0f, maxY)
         }
     }
@@ -272,9 +273,9 @@ fun DraggablePageTurnButtons(
                         dragging = false
                         clampPositionToViewport()
                         offsetX = if (offsetX < screenSize.width / 2f) {
-                            0f
+                            horizontalMarginPx
                         } else {
-                            with(density) { (screenSize.width - buttonSize.toPx()).coerceAtLeast(0f) }
+                            with(density) { (screenSize.width - buttonSize.toPx() - horizontalMarginPx).coerceAtLeast(horizontalMarginPx) }
                         }
                         settings.putFloat("$preferenceName-x", offsetX)
                         settings.putFloat("$preferenceName-y", offsetY)

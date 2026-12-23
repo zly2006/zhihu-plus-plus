@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -79,23 +81,27 @@ fun CollectionDialogComponent(
         MyModalBottomSheet(
             onDismissRequest = onDismiss,
         ) {
+            val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
+            val glassTokens = liquidGlassSemanticTokens()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 // 标题
                 Text(
                     text = "选择收藏夹",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 14.dp),
                 )
 
                 // 收藏夹列表
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isLiquidGlass) 12.dp else 8.dp),
                 ) {
                     // 新建收藏夹按钮
                     item {
@@ -105,7 +111,7 @@ fun CollectionDialogComponent(
                                 .clickable {
                                     showCreateDialog = true
                                 },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(if (isLiquidGlass) 20.dp else 12.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
                         ) {
                             Row(
@@ -117,28 +123,59 @@ fun CollectionDialogComponent(
                                 Icon(
                                     imageVector = Icons.Filled.Add,
                                     contentDescription = "新建收藏夹",
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(24.dp),
+                                    tint = if (isLiquidGlass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp),
                                 )
-                                Spacer(modifier = Modifier.width(16.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = "新建收藏夹",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isLiquidGlass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
                                 )
                             }
                         }
                     }
 
-                    items(collections) { collection ->
-                        CollectionItem(
-                            collection = collection,
-                            onToggle = {
-                                onToggleFavorite(collection)
-                                onLoadCollections()
-                            },
-                        )
+                    if (isLiquidGlass && collections.isNotEmpty()) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                color = glassTokens.contentSurface,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ) {
+                                Column {
+                                    collections.forEachIndexed { index, collection ->
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                thickness = 0.5.dp,
+                                                color = glassTokens.separator,
+                                            )
+                                        }
+                                        CollectionItem(
+                                            collection = collection,
+                                            groupedInLiquidGlass = true,
+                                            onToggle = {
+                                                onToggleFavorite(collection)
+                                                onLoadCollections()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        items(collections) { collection ->
+                            CollectionItem(
+                                collection = collection,
+                                onToggle = {
+                                    onToggleFavorite(collection)
+                                    onLoadCollections()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -159,22 +196,14 @@ fun CollectionDialogComponent(
 @Composable
 private fun CollectionItem(
     collection: Collection,
+    groupedInLiquidGlass: Boolean = false,
     onToggle: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onToggle() },
-        shape = RoundedCornerShape(12.dp),
-        color = if (LocalUiStyle.current == UiStyle.LiquidGlass) {
-            liquidGlassSemanticTokens().contentSurface
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant
-        },
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable { onToggle() }
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -185,19 +214,20 @@ private fun CollectionItem(
                     text = collection.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (collection.description.isNotEmpty()) {
                     Text(
                         text = collection.description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
                 Text(
                     text = "${collection.itemCount} 篇内容",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -208,6 +238,21 @@ private fun CollectionItem(
                 tint = if (collection.isFavorited) Color(0xFFF57C00) else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
             )
+        }
+    }
+    if (groupedInLiquidGlass) {
+        rowContent()
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = if (LocalUiStyle.current == UiStyle.LiquidGlass) {
+                liquidGlassSemanticTokens().contentSurface
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+        ) {
+            rowContent()
         }
     }
 }

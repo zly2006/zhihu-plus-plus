@@ -27,16 +27,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -80,6 +84,9 @@ import com.github.zly2006.zhihu.navigation.WriteAnswer
 import com.github.zly2006.zhihu.platform.rememberPlainTextClipboard
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.UiStyle
+import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppCircularProgressIndicator
 import com.github.zly2006.zhihu.ui.components.AppIconButton
@@ -447,9 +454,12 @@ fun WriteAnswerScreen(
             sheetState = settingsSheetState,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
+            val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
+            val glassTokens = liquidGlassSemanticTokens()
             Text(
                 text = "回答设置",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
             Text(
@@ -458,17 +468,36 @@ fun WriteAnswerScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
-            Spacer(Modifier.height(16.dp))
-            SettingItemWithSwitch(
-                title = { Text("生成目录") },
-                description = {
-                    Text("适合长回答，知乎会根据标题生成目录结构。")
-                },
-                checked = tocEnabled,
-                onCheckedChange = { tocEnabled = it },
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
+            if (isLiquidGlass) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = glassTokens.contentSurface,
+                ) {
+                    SettingItemWithSwitch(
+                        title = { Text("生成目录") },
+                        description = {
+                            Text("适合长回答，知乎会根据标题生成目录结构。")
+                        },
+                        checked = tocEnabled,
+                        onCheckedChange = { tocEnabled = it },
+                    )
+                }
+            } else {
+                SettingItemWithSwitch(
+                    title = { Text("生成目录") },
+                    description = {
+                        Text("适合长回答，知乎会根据标题生成目录结构。")
+                    },
+                    checked = tocEnabled,
+                    onCheckedChange = { tocEnabled = it },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+            Spacer(Modifier.navigationBarsPadding().height(20.dp))
         }
     }
 
