@@ -118,6 +118,7 @@ fun Context.markHandledLinkIfNew(link: String): Boolean = runCatching {
     if (file.isFile && file.readText() == link) {
         false
     } else {
+        if (file.isDirectory) file.deleteRecursively()
         file.writeText(link)
         true
     }
