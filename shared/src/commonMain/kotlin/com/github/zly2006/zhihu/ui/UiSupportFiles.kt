@@ -48,7 +48,6 @@ import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.platform.rememberFileImporter
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
-import com.github.zly2006.zhihu.ui.subscreens.DUO3_TIQIAN_MARKDOWN_PREFERENCE_KEY
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel.CachedAnswerContent
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import com.github.zly2006.zhihu.viewmodel.filter.getContentFilterDatabase
@@ -131,7 +130,6 @@ fun PinHtmlContent(html: String) {
             modifier = Modifier.questionSelectionWorkaround(),
             selectable = true,
             enableScroll = false,
-            useTiqianRenderer = settings.getBoolean(DUO3_TIQIAN_MARKDOWN_PREFERENCE_KEY, false),
         )
     }
 }
@@ -200,7 +198,6 @@ fun QuestionDetailContent(
             modifier = Modifier.questionSelectionWorkaround(),
             selectable = true,
             enableScroll = false,
-            useTiqianRenderer = settings.getBoolean(DUO3_TIQIAN_MARKDOWN_PREFERENCE_KEY, false),
         )
     }
 }
