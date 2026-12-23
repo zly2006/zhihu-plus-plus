@@ -38,6 +38,7 @@ import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.ui.PREFERENCE_NAME
 import com.github.zly2006.zhihu.ui.components.OpenImageDialog
 import com.github.zly2006.zhihu.util.clipboardManager
+import com.github.zly2006.zhihu.util.markHandledLinkIfNew
 import com.github.zly2006.zhihu.util.luoTianYiUrlLauncher
 import com.github.zly2006.zhihu.util.saveImageToGallery
 import com.github.zly2006.zhihu.util.shareImage
@@ -168,7 +169,10 @@ actual fun rememberPlainTextClipboard(): PlainTextClipboard {
     val context = LocalContext.current
     return remember(context) {
         object : PlainTextClipboard {
-            override fun invoke(label: String, text: String) = context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
+            override fun invoke(label: String, text: String) {
+                context.markHandledLinkIfNew(text)
+                context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
+            }
         }
     }
 }

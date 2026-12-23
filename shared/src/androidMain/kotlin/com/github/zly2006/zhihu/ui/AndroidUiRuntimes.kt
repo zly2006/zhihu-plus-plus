@@ -318,12 +318,6 @@ object AndroidArticleNavigationHandoff {
     private var pendingContentIdentity: TrackedContentIdentity? = null
     private var pendingContentOpenFrom: String? = null
     private var pendingComment: CommentHolder? = null
-    var clipboardDestination: NavDestination? = null
-        private set
-
-    fun markClipboardDestination(destination: NavDestination) {
-        clipboardDestination = destination
-    }
 
     fun prepareComment(holder: CommentHolder) {
         pendingComment = holder

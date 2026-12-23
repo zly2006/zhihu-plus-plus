@@ -39,8 +39,8 @@ import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.nlp.KeywordAnalyzerCore
 import com.github.zly2006.zhihu.nlp.KeywordWithWeight
 import com.github.zly2006.zhihu.platform.androidUserMessageSink
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.util.clipboardManager
+import com.github.zly2006.zhihu.util.markHandledLinkIfNew
 import com.github.zly2006.zhihu.util.luoTianYiUrlLauncher
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordWeightExtractor
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
@@ -125,8 +125,8 @@ actual fun rememberShareActionExecutor(): ShareActionExecutor {
     return remember(context) {
         object : ShareActionExecutor {
             override fun invoke(action: ShareAction, content: NavDestination, shareText: String) {
+                context.markHandledLinkIfNew(shareText)
                 if (action == ShareAction.CopyLink) {
-                    AndroidArticleNavigationHandoff.markClipboardDestination(content)
                     context.clipboardManager.setPrimaryClip(ClipData.newPlainText("Link", shareText))
                     androidUserMessageSink(context).showShortMessage("已复制链接")
                 } else {

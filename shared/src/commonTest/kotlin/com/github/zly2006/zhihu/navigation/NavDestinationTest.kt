@@ -34,6 +34,8 @@ class NavDestinationTest {
             "https://www.zhihu.com/topic/19550517/unanswered" to Topic("19550517", section = "unanswered"),
             "zhihu://topic/19550517/newest" to Topic("19550517", section = "newest"),
             "https://www.zhihu.com/question/1/answer/42" to Article(type = ArticleType.Answer, id = 42),
+            "zhihu://question/12345" to Question(12345),
+            "zhihu://questions/12345" to Question(12345),
             "zhihu://comment/list/answer/42?anchor_comment_id=123456&is_child=false" to
                 CommentHolder("123456", Article(type = ArticleType.Answer, id = 42)),
             "zhihu://comment/list/article/43?anchor_comment_id=123457&is_child=false" to

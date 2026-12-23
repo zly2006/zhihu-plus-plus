@@ -107,3 +107,18 @@ fun luoTianYiUrlLauncher(context: Context, uri: Uri) {
 
 val Context.clipboardManager
     get() = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+
+/**
+ * 记录已处理的链接文本，并检查是否与上次记录重复。
+ *
+ * @return 若本次为新链接（或读取缓存文件失败）则写入缓存并返回 `true`；若与上次记录相同则返回 `false`。
+ */
+fun Context.markHandledLinkIfNew(link: String): Boolean = runCatching {
+    val file = java.io.File(cacheDir, "last_handled_link.txt")
+    if (file.isFile && file.readText() == link) {
+        false
+    } else {
+        file.writeText(link)
+        true
+    }
+}.getOrDefault(true)

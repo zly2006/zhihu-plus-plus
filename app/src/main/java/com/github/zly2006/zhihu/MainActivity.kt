@@ -87,6 +87,7 @@ import com.github.zly2006.zhihu.util.PowerSaveModeCompat
 import com.github.zly2006.zhihu.util.ZHIHU_WEB_ZSE93
 import com.github.zly2006.zhihu.util.clearShareImageCache
 import com.github.zly2006.zhihu.util.clipboardManager
+import com.github.zly2006.zhihu.util.markHandledLinkIfNew
 import com.github.zly2006.zhihu.util.enableEdgeToEdgeCompat
 import com.github.zly2006.zhihu.util.telemetry
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordSemanticMatcher
@@ -336,14 +337,13 @@ class MainActivity : ComponentActivity() {
                 // read clipboard
                 val clip = clipboardManager.primaryClip
                 if (clip != null && clip.itemCount > 0) {
-                    val text = clip.getItemAt(0).text
-                    if (text != null) {
+                    val text = clip.getItemAt(0).text?.toString()
+                    if (!text.isNullOrEmpty()) {
                         val regex = Regex("""https?://[-a-zA-Z0-9@:%_+.~#?&/=]*""")
                         val destination = regex.findAll(text).firstNotNullOfOrNull {
                             resolveContent(it.value)
                         }
-                        if (destination != null && destination != AndroidArticleNavigationHandoff.clipboardDestination) {
-                            AndroidArticleNavigationHandoff.markClipboardDestination(destination)
+                        if (destination != null && markHandledLinkIfNew(text)) {
                             navigate(destination, popup = true)
                         }
                     }
@@ -366,11 +366,11 @@ class MainActivity : ComponentActivity() {
         val forceNavigation = incomingIntent.getBooleanExtra(ContentReadingService.READING_NOTIFICATION_INTENT_EXTRA, false)
         incomingIntent.removeExtra(ContentReadingService.READING_NOTIFICATION_INTENT_EXTRA)
 
+        val rawUrl = data.toString()
         Log.i(TAG, "Intent data: $data")
-        val destination = resolveContent(data.toString())
+        val destination = resolveContent(rawUrl)
         if (destination != null) {
-            if (forceNavigation || destination != AndroidArticleNavigationHandoff.clipboardDestination) {
-                AndroidArticleNavigationHandoff.markClipboardDestination(destination)
+            if (forceNavigation || markHandledLinkIfNew(rawUrl)) {
                 navigate(destination, popup = true)
             }
         } else {
