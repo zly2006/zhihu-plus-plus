@@ -691,12 +691,14 @@ fun CommentScreen(
         }
     }
 
-    // 初始加载评论
+    // 初始加载评论；若上次加载失败且列表为空，重开面板时自动重新请求。
     LaunchedEffect(resolvedContent) {
         if (viewModel.article.commentThreadKey() != resolvedContent.commentThreadKey()) {
             error("Internal Error: Detected content mismatch")
         }
-        if (viewModel.errorMessage == null) {
+        if (viewModel.errorMessage != null && viewModel.allData.isEmpty()) {
+            viewModel.refresh(paginationEnvironment)
+        } else if (viewModel.errorMessage == null) {
             viewModel.loadMore(paginationEnvironment)
         }
     }

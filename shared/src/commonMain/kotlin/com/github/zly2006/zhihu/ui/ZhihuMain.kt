@@ -475,13 +475,14 @@ fun ZhihuMain(
         }
     }
 
+    val startPageIndex = pageIndexForDestination(startDestination)
     PlatformBackHandler(
         showMainNavigation &&
-            mainPagerState.currentPage != 0 &&
+            mainPagerState.currentPage != startPageIndex &&
             !showDetailPane,
     ) {
         coroutineScope.launch {
-            mainPagerState.animateScrollToPage(0)
+            mainPagerState.animateScrollToPage(startPageIndex)
         }
     }
 
