@@ -21,6 +21,7 @@ import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.platform.MapSettingsStore
 import com.github.zly2006.zhihu.ui.subscreens.SharedSystemUpdateStore
 import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
+import com.github.zly2006.zhihu.ui.subscreens.formatUpdateDownloadText
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -267,6 +268,29 @@ class GithubReleaseTest {
         } finally {
             client.close()
         }
+    }
+
+    @Test
+    fun downloadingStateComputesProgressAndFormatsButtonText() {
+        val unknownEmpty = SystemUpdateState.Downloading()
+        assertNull(unknownEmpty.progress)
+        assertEquals("下载中...", formatUpdateDownloadText(unknownEmpty))
+
+        val unknownPartial = SystemUpdateState.Downloading(downloadedBytes = (3.4 * 1024 * 1024).toLong(), totalBytes = null)
+        assertNull(unknownPartial.progress)
+        assertEquals("下载中 3.4 MB", formatUpdateDownloadText(unknownPartial))
+
+        val start = SystemUpdateState.Downloading(downloadedBytes = 0L, totalBytes = 10_000L)
+        assertEquals(0f, start.progress)
+        assertEquals("下载中 0%", formatUpdateDownloadText(start))
+
+        val halfway = SystemUpdateState.Downloading(downloadedBytes = 4_200L, totalBytes = 10_000L)
+        assertEquals(0.42f, halfway.progress)
+        assertEquals("下载中 42%", formatUpdateDownloadText(halfway))
+
+        val overflow = SystemUpdateState.Downloading(downloadedBytes = 12_000L, totalBytes = 10_000L)
+        assertEquals(1f, overflow.progress)
+        assertEquals("下载中 100%", formatUpdateDownloadText(overflow))
     }
 
     @Test

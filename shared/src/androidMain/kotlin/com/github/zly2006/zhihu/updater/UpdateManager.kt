@@ -30,11 +30,20 @@ import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateController
 import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.URI
 
 object UpdateManager {
+    private const val DOWNLOAD_BUFFER_SIZE = 16 * 1024
+    private const val PROGRESS_INTERVAL_MS = 100L
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 30_000
+
     private val store = SharedSystemUpdateStore()
     private var downloadedApkFile: File? = null
 
@@ -82,15 +91,34 @@ object UpdateManager {
                 )
                 return
             }
-            store.setState(SystemUpdateState.Downloading)
+            store.setState(SystemUpdateState.Downloading())
 
             val file = withContext(Dispatchers.IO) {
                 val apkFile = File(context.cacheDir, "update.apk")
-                URI(downloadUrl)
-                    .toURL()
-                    .openConnection()
-                    .getInputStream()
-                    .use { input -> apkFile.outputStream().use { output -> input.copyTo(output) } }
+                val connection = URI(downloadUrl).toURL().openConnection().apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                }
+                val totalBytes = connection.contentLengthLong.takeIf { it > 0L }
+                store.setState(SystemUpdateState.Downloading(downloadedBytes = 0L, totalBytes = totalBytes))
+                connection.getInputStream().use { input ->
+                    apkFile.outputStream().use { output ->
+                        copyStreamWithProgress(
+                            input = input,
+                            output = output,
+                            totalBytes = totalBytes,
+                            onProgress = { downloaded, total ->
+                                store.setState(
+                                    SystemUpdateState.Downloading(
+                                        downloadedBytes = downloaded,
+                                        totalBytes = total,
+                                    ),
+                                )
+                            },
+                            checkActive = { currentCoroutineContext().ensureActive() },
+                        )
+                    }
+                }
                 apkFile
             }
             downloadedApkFile = file
@@ -101,6 +129,40 @@ object UpdateManager {
         } catch (e: Exception) {
             store.setError(e.message ?: "Unknown error")
         }
+    }
+
+    internal inline fun copyStreamWithProgress(
+        input: InputStream,
+        output: OutputStream,
+        totalBytes: Long?,
+        bufferSize: Int = DOWNLOAD_BUFFER_SIZE,
+        minIntervalMs: Long = PROGRESS_INTERVAL_MS,
+        nowMillis: () -> Long = System::currentTimeMillis,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+        checkActive: () -> Unit = {},
+    ): Long {
+        val buffer = ByteArray(bufferSize)
+        var downloaded = 0L
+        var lastReportAt = nowMillis()
+        var lastReportedPercent = -1
+        while (true) {
+            checkActive()
+            val read = input.read(buffer)
+            if (read < 0) break
+            output.write(buffer, 0, read)
+            downloaded += read
+            val now = nowMillis()
+            val percent = totalBytes?.takeIf { it > 0L }?.let { ((downloaded * 100L) / it).toInt().coerceIn(0, 100) }
+            val shouldReport = (percent != null && percent != lastReportedPercent) ||
+                now - lastReportAt >= minIntervalMs
+            if (shouldReport) {
+                onProgress(downloaded, totalBytes)
+                lastReportAt = now
+                if (percent != null) lastReportedPercent = percent
+            }
+        }
+        onProgress(downloaded, totalBytes)
+        return downloaded
     }
 
     private fun installUpdate(context: Context) {

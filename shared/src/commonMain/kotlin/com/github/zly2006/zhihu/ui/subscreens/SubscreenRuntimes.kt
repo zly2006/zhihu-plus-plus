@@ -58,7 +58,13 @@ sealed interface SystemUpdateState {
         val opensExternally: Boolean = false,
     ) : SystemUpdateState
 
-    data object Downloading : SystemUpdateState
+    data class Downloading(
+        val downloadedBytes: Long = 0L,
+        val totalBytes: Long? = null,
+    ) : SystemUpdateState {
+        val progress: Float?
+            get() = totalBytes?.takeIf { it > 0L }?.let { (downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
+    }
 
     data object Downloaded : SystemUpdateState
 
