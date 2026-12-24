@@ -17,7 +17,7 @@
 
 package com.github.zly2006.zhihu.data
 
-import androidx.room.RoomDatabase
+import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 /**

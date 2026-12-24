@@ -67,15 +67,15 @@
     *;
 }
 
--keep class * extends androidx.room.RoomDatabase {
+-keep class * extends androidx.room3.RoomDatabase {
     *;
 }
 
--keep @androidx.room.Database class * {
+-keep @androidx.room3.Database class * {
     *;
 }
 
--keep @androidx.room.Dao class * {
+-keep @androidx.room3.Dao class * {
     *;
 }
 

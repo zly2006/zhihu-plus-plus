@@ -17,12 +17,14 @@
 
 package com.github.zly2006.zhihu.platform
 
-import platform.Foundation.NSBundle
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.readByteArray
 
 internal expect val nativeIsDesktop: Boolean
 
-internal val nativeAppVersionName: String
-    get() = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0.0.0"
+internal expect val nativeAppVersionName: String
 
 internal expect fun copyNativePlainText(text: String)
 
@@ -32,7 +34,31 @@ internal expect fun nativeAppPrivateDirectoryPath(): String
 
 internal expect fun nativeDownloadsDirectoryPath(): String
 
-internal fun nativeBundledResourcePath(relativePath: String): String? =
-    NSBundle.mainBundle.resourcePath?.let { resourceDirectory -> "$resourceDirectory/$relativePath" }
+internal expect fun nativeBundledResourcePath(relativePath: String): String?
 
 internal expect fun nativeSettingsStore(relativePath: String): SettingsStore
+
+internal fun readNativeFileBytes(filePath: String): ByteArray? {
+    val path = Path(filePath)
+    if (!SystemFileSystem.exists(path)) return null
+    return runCatching {
+        SystemFileSystem.source(path).buffered().use { it.readByteArray() }
+    }.getOrNull()
+}
+
+internal fun readNativeTextFile(filePath: String): String? =
+    readNativeFileBytes(filePath)?.decodeToString()
+
+internal fun writeNativeFileBytes(filePath: String, bytes: ByteArray): Boolean =
+    runCatching {
+        val path = Path(filePath)
+        path.parent?.let { parent ->
+            SystemFileSystem.createDirectories(parent, mustCreate = false)
+        }
+        SystemFileSystem.sink(path).buffered().use { it.write(bytes) }
+        true
+    }.getOrDefault(false)
+
+internal fun deleteNativeFile(filePath: String) {
+    runCatching { SystemFileSystem.delete(Path(filePath), mustExist = false) }
+}

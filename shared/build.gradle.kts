@@ -240,7 +240,7 @@ kotlin {
             implementation("org.jetbrains.compose.ui:ui-backhandler-desktop:1.11.1")
             implementation("androidx.navigationevent:navigationevent:1.0.1")
             implementation("io.coil-kt.coil3:coil-network-ktor3:3.5.0")
-            implementation("androidx.sqlite:sqlite-bundled:2.6.2")
+            implementation("androidx.sqlite:sqlite-bundled:2.7.0")
             implementation(compose.desktop.currentOs)
             implementation("com.google.zxing:core:3.5.4")
             implementation("io.ktor:ktor-client-cio:3.5.0")
@@ -254,7 +254,7 @@ kotlin {
             // 使用 compileOnly 避免将 JavaFX 传递给依赖 shared 的其他模块
             javafxModules.forEach { compileOnly("org.openjfx:$it:21.0.2:$fxClassifier") }
         }
-        macosMain.dependencies {
+        appleMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
         }
         jvmTest.dependencies {

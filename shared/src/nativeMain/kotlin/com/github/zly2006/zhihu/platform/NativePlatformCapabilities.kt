@@ -28,15 +28,8 @@ import com.github.zly2006.zhihu.account.ZhihuAccountStore
 import com.github.zly2006.zhihu.account.defaultNativeAccountStore
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import kotlinx.cinterop.BetaInteropApi
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
-import platform.Foundation.NSData
-import platform.Foundation.NSFileManager
-import platform.Foundation.dataWithBytes
 import kotlin.time.Clock
 
 @Composable
@@ -87,7 +80,6 @@ actual fun rememberImageSharer(): ImageSharer {
     }
 }
 
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private suspend fun saveNativeImageToDownloads(
     accountStore: ZhihuAccountStore,
     imageUrl: String,
@@ -102,21 +94,8 @@ private suspend fun saveNativeImageToDownloads(
         .substringAfterLast('.', "")
         .takeIf { it.length in 2..5 } ?: "jpg"
     val downloadsDirectory = nativeDownloadsDirectoryPath()
-    NSFileManager.defaultManager.createDirectoryAtPath(
-        downloadsDirectory,
-        withIntermediateDirectories = true,
-        attributes = null,
-        error = null,
-    )
     val filePath = "$downloadsDirectory/image_${Clock.System.now().toEpochMilliseconds()}.$extension"
-    val written = imageBytes.usePinned { pinned ->
-        NSFileManager.defaultManager.createFileAtPath(
-            filePath,
-            contents = NSData.dataWithBytes(pinned.addressOf(0), imageBytes.size.toULong()),
-            attributes = null,
-        )
-    }
-    check(written) { "无法写入 $filePath" }
+    check(writeNativeFileBytes(filePath, imageBytes)) { "无法写入 $filePath" }
     return filePath
 }
 

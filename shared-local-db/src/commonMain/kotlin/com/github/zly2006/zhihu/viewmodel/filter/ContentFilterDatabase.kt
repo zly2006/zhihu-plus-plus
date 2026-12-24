@@ -17,12 +17,12 @@
 
 package com.github.zly2006.zhihu.viewmodel.filter
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabase.Builder
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.migration.Migration
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabase.Builder
+import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.github.zly2006.zhihu.data.applyPlatformDriver
@@ -60,7 +60,7 @@ expect object ContentFilterDatabaseConstructor : RoomDatabaseConstructor<Content
 expect fun getContentFilterDatabase(): ContentFilterDatabase
 
 private val migration2To3 = object : Migration(2, 3) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL(
             """
             CREATE TABLE IF NOT EXISTS `blocked_content_records` (
@@ -89,7 +89,7 @@ private val migration2To3 = object : Migration(2, 3) {
 }
 
 private val migration3To4 = object : Migration(3, 4) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL(
             """
             CREATE TABLE IF NOT EXISTS `blocked_topics` (
@@ -103,7 +103,7 @@ private val migration3To4 = object : Migration(3, 4) {
 }
 
 private val migration4To5 = object : Migration(4, 5) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL(
             """
             CREATE TABLE IF NOT EXISTS `${BlockedFeedRecord.TABLE_NAME}` (
@@ -125,7 +125,7 @@ private val migration4To5 = object : Migration(4, 5) {
 }
 
 private val migration5To6 = object : Migration(5, 6) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL(
             """
             CREATE TABLE IF NOT EXISTS `${ContentOpenEvent.TABLE_NAME}` (
@@ -154,7 +154,7 @@ private val migration5To6 = object : Migration(5, 6) {
 }
 
 private val migration6To7 = object : Migration(6, 7) {
-    override fun migrate(connection: SQLiteConnection) {
+    override suspend fun migrate(connection: SQLiteConnection) {
         connection.execSQL(
             """
             CREATE TABLE IF NOT EXISTS `${BlockedQuestionAuthor.TABLE_NAME}` (

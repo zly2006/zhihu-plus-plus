@@ -36,26 +36,18 @@ import com.github.zly2006.zhihu.platform.nativeAppVersionName
 import com.github.zly2006.zhihu.platform.nativeBundledResourcePath
 import com.github.zly2006.zhihu.platform.nativeIsDesktop
 import com.github.zly2006.zhihu.platform.platformName
+import com.github.zly2006.zhihu.platform.readNativeFileBytes
 import com.github.zly2006.zhihu.platform.rememberExternalUrlOpener
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.platform.writeNativeFileBytes
 import com.github.zly2006.zhihu.viewmodel.NativePaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.NotificationEnvironment
 import com.github.zly2006.zhihu.viewmodel.filter.encodeBlocklistBackup
 import com.github.zly2006.zhihu.viewmodel.filter.getContentFilterDatabase
-import kotlinx.cinterop.BetaInteropApi
-import kotlinx.cinterop.ByteVar
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.readBytes
-import kotlinx.cinterop.reinterpret
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.create
-import platform.Foundation.dataUsingEncoding
 import org.jetbrains.skia.Image as SkiaImage
 
 @Composable
@@ -178,12 +170,6 @@ private fun nativeEmojiBytesByInlineKey(emojiKey: String): ByteArray? {
     return readNativeFileBytes(imagePath)
 }
 
-@OptIn(ExperimentalForeignApi::class)
-private fun readNativeFileBytes(filePath: String): ByteArray? {
-    val data = NSFileManager.defaultManager.contentsAtPath(filePath) ?: return null
-    return data.bytes?.reinterpret<ByteVar>()?.readBytes(data.length.toInt())
-}
-
 @Composable
 actual fun rememberHomeIsDebuggable(): Boolean = nativeIsDesktop
 
@@ -196,7 +182,6 @@ actual fun ZhihuHtmlWebViewContent(html: String): Unit = error("$platformName �
 actual val isLegacyWebViewSupported: Boolean = false
 
 @Composable
-@OptIn(BetaInteropApi::class, ExperimentalForeignApi::class)
 actual fun rememberBlocklistRuleExporter(): BlocklistRuleExporter {
     val database = remember { getContentFilterDatabase() }
     return remember(database) {
@@ -210,19 +195,7 @@ actual fun rememberBlocklistRuleExporter(): BlocklistRuleExporter {
                 )
                 val outputDirectory = nativeAppPrivateDirectoryPath()
                 val outputFile = "$outputDirectory/zhihupp_blocklist.json"
-                val fileManager = NSFileManager.defaultManager
-                if (!fileManager.fileExistsAtPath(outputDirectory)) {
-                    fileManager.createDirectoryAtPath(
-                        outputDirectory,
-                        withIntermediateDirectories = true,
-                        attributes = null,
-                        error = null,
-                    )
-                }
-                val data = checkNotNull(
-                    NSString.create(string = text).dataUsingEncoding(NSUTF8StringEncoding),
-                ) { "无法编码导出内容" }
-                check(fileManager.createFileAtPath(outputFile, contents = data, attributes = null)) {
+                check(writeNativeFileBytes(outputFile, text.encodeToByteArray())) {
                     "无法写入导出文件"
                 }
                 return "已导出到 $outputFile"

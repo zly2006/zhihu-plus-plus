@@ -17,12 +17,12 @@
 
 package com.github.zly2006.zhihu.viewmodel.local
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabase.Builder
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.TypeConverters
+import androidx.room3.ColumnTypeConverters
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabase.Builder
+import androidx.room3.RoomDatabaseConstructor
 import com.github.zly2006.zhihu.data.applyPlatformDriver
 import kotlinx.coroutines.Dispatchers
 
@@ -31,7 +31,7 @@ import kotlinx.coroutines.Dispatchers
     version = 5, // 增加版本号，因为添加了UserBehavior表
     exportSchema = false,
 )
-@TypeConverters(LocalDatabaseConverters::class)
+@ColumnTypeConverters(LocalDatabaseConverters::class)
 @ConstructedBy(LocalContentDatabaseConstructor::class)
 abstract class LocalContentDatabase : RoomDatabase() {
     abstract fun contentDao(): LocalContentDao

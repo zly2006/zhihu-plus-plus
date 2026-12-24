@@ -77,24 +77,27 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api("androidx.room:room-runtime:2.8.4")
+            api("androidx.room3:room3-runtime:3.0.2")
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        androidMain.dependencies {
+            implementation("androidx.sqlite:sqlite-framework:2.7.0")
+        }
         jvmMain.dependencies {
-            implementation("androidx.sqlite:sqlite-bundled:2.6.2")
+            implementation("androidx.sqlite:sqlite-bundled:2.7.0")
         }
         nativeMain.dependencies {
-            implementation("androidx.sqlite:sqlite-bundled:2.6.2")
+            implementation("androidx.sqlite:sqlite-bundled:2.7.0")
         }
     }
 }
 
 dependencies {
-    add("kspAndroid", "androidx.room:room-compiler:2.8.4")
-    add("kspJvm", "androidx.room:room-compiler:2.8.4")
-    add("kspMacosArm64", "androidx.room:room-compiler:2.8.4")
+    add("kspAndroid", "androidx.room3:room3-compiler:3.0.2")
+    add("kspJvm", "androidx.room3:room3-compiler:3.0.2")
+    add("kspMacosArm64", "androidx.room3:room3-compiler:3.0.2")
 }
