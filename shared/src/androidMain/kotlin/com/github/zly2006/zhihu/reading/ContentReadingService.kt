@@ -43,6 +43,7 @@ import androidx.core.app.ServiceCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.data.decodeZhihuCommentData
+import com.github.zly2006.zhihu.platform.androidActivityHost
 import com.github.zly2006.zhihu.util.Log
 import com.github.zly2006.zhihu.viewmodel.SharedAndroidPaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.getOrFetchContentDetail
@@ -1024,7 +1025,7 @@ class ContentReadingService : Service() {
             ReadingContentType.Question -> "https://www.zhihu.com/question/${item.id}"
         }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            setClassName(packageName, MAIN_ACTIVITY_CLASS_NAME)
+            setClass(this@ContentReadingService, androidActivityHost().mainActivityClass)
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(READING_NOTIFICATION_INTENT_EXTRA, true)
         }
@@ -1062,7 +1063,6 @@ class ContentReadingService : Service() {
         const val EXTRA_PLAYBACK_SPEED = "playback_speed"
 
         private const val TAG = "ContentReadingService"
-        private const val MAIN_ACTIVITY_CLASS_NAME = "com.github.zly2006.zhihu.MainActivity"
         const val READING_NOTIFICATION_INTENT_EXTRA = "com.github.zly2006.zhihu.reading.NOTIFICATION_CONTENT"
         private const val NOTIFICATION_CHANNEL_ID = "content_reading"
         private const val NOTIFICATION_ID = 2206

@@ -155,74 +155,47 @@ actual fun WebViewCustomFontSettings(
 }
 
 @Composable
-actual fun rememberSystemUpdateState(): StateFlow<SystemUpdateState> {
+actual fun rememberSystemUpdateController(): SystemUpdateController {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    return remember(scope) {
+    val stateFlow = remember(scope) {
         UpdateManager.updateState.map { it.toSystemUpdateState() }.stateIn(
             scope,
             SharingStarted.Eagerly,
             UpdateManager.updateState.value.toSystemUpdateState(),
         )
     }
-}
+    return remember(context, stateFlow) {
+        object : SystemUpdateController {
+            override val state: StateFlow<SystemUpdateState> = stateFlow
+            override val isApkInstallSupported: Boolean = true
 
-@Composable
-actual fun rememberSystemUpdateChecker(): SystemUpdateChecker {
-    val context = LocalContext.current
-    return remember(context) {
-        object : SystemUpdateChecker {
-            override suspend fun check() = UpdateManager.checkForUpdate(context)
-        }
-    }
-}
+            override suspend fun checkForUpdate() = UpdateManager.checkForUpdate(context)
 
-@Composable
-actual fun rememberSystemUpdateVersionSkipper(): SystemUpdateVersionSkipper {
-    val context = LocalContext.current
-    return remember(context) {
-        object : SystemUpdateVersionSkipper {
-            override fun skip(version: String) {
+            override fun skipVersion(version: String) {
                 UpdateManager.skipVersion(context, version)
                 UpdateManager.updateState.value = UpdateState.Latest
             }
-        }
-    }
-}
 
-@Composable
-actual fun rememberSystemUpdateDownloader(): SystemUpdateDownloader {
-    val context = LocalContext.current
-    return remember(context) {
-        object : SystemUpdateDownloader {
-            override suspend fun download(url: String) = UpdateManager.downloadUpdate(context, url)
-        }
-    }
-}
+            override suspend fun downloadUpdate(url: String) = UpdateManager.downloadUpdate(context, url)
 
-@Composable
-actual fun rememberDownloadedSystemUpdateInstaller(): DownloadedSystemUpdateInstaller {
-    val context = LocalContext.current
-    return remember(context) {
-        object : DownloadedSystemUpdateInstaller {
-            override suspend fun install() {
+            override suspend fun installDownloadedUpdate() {
                 val state = UpdateManager.updateState.value
                 if (state is UpdateState.Downloaded) {
                     UpdateManager.installUpdate(context, state.file)
                 }
             }
+
+            override fun resetState() {
+                UpdateManager.updateState.value = UpdateState.NoUpdate
+            }
+
+            override fun setError(message: String) {
+                UpdateManager.updateState.value = UpdateState.Error(message)
+            }
         }
     }
 }
-
-actual fun resetSystemUpdateState() {
-    UpdateManager.updateState.value = UpdateState.NoUpdate
-}
-
-actual fun setSystemUpdateError(message: String) {
-    UpdateManager.updateState.value = UpdateState.Error(message)
-}
-
-actual val isApkUpdateInstallSupported: Boolean = true
 
 private fun UpdateState.toSystemUpdateState(): SystemUpdateState = when (this) {
     UpdateState.NoUpdate -> SystemUpdateState.NoUpdate

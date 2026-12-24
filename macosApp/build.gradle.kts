@@ -24,7 +24,14 @@ plugins {
     kotlin("multiplatform")
     kotlin("plugin.compose")
     id("org.jetbrains.compose")
+    id("com.mikepenz.aboutlibraries.plugin")
     id("org.jlleitschuh.gradle.ktlint")
+}
+
+aboutLibraries {
+    export {
+        outputFile.set(layout.buildDirectory.file("generated/aboutLibraries/aboutlibraries.json"))
+    }
 }
 
 ktlint {
@@ -75,7 +82,7 @@ listOf("Debug", "Release").forEach { buildType ->
         tasks.register<Sync>("sync${buildType}MacosApp") {
             dependsOn(
                 "link${buildType}ExecutableMacosArm64",
-                ":app:prepareLibraryDefinitionsLiteDebug",
+                "exportLibraryDefinitions",
                 ":shared:macosArm64AggregateResources",
             )
             into(appDirectory)
@@ -100,10 +107,10 @@ listOf("Debug", "Release").forEach { buildType ->
             from(rootProject.file("misc/emojis")) {
                 into("Contents/Resources/misc/emojis")
             }
-            from(rootProject.file("desktopApp/src/main/resources/desktop-icon.png")) {
+            from(rootProject.file("misc/desktop-icon.png")) {
                 into("Contents/Resources")
             }
-            from(rootProject.file("app/build/generated/aboutLibraries/liteDebug/res/raw/aboutlibraries.json")) {
+            from(layout.buildDirectory.file("generated/aboutLibraries/aboutlibraries.json")) {
                 into("Contents/Resources")
             }
             from(sharedMacosResources) {

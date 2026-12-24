@@ -109,11 +109,7 @@ fun SystemAndUpdateSettingsScreen(
     setting: String? = null,
 ) {
     val settings = rememberSettingsStore()
-    val updateStateFlow = rememberSystemUpdateState()
-    val checkForUpdate = rememberSystemUpdateChecker()
-    val skipUpdateVersion = rememberSystemUpdateVersionSkipper()
-    val downloadUpdate = rememberSystemUpdateDownloader()
-    val installDownloadedUpdate = rememberDownloadedSystemUpdateInstaller()
+    val updateController = rememberSystemUpdateController()
     val openExternalUrl = rememberExternalUrlOpener()
     val navigator = LocalNavigator.current
     val highlightedSetting = setting.orEmpty()
@@ -156,7 +152,7 @@ fun SystemAndUpdateSettingsScreen(
                 .padding(innerPadding)
                 .padding(vertical = 16.dp),
         ) {
-            val updateState by updateStateFlow.collectAsState()
+            val updateState by updateController.state.collectAsState()
             val coroutineScope = rememberCoroutineScope()
             val showUpdateBanner = updateState is SystemUpdateState.UpdateAvailable ||
                 updateState is SystemUpdateState.Downloading ||
@@ -258,7 +254,7 @@ fun SystemAndUpdateSettingsScreen(
                                     runCatching {
                                         openExternalUrl(cnDownloadUrl)
                                     }.onFailure {
-                                        setSystemUpdateError(it.message ?: "无法打开浏览器")
+                                        updateController.setError(it.message ?: "无法打开浏览器")
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -280,11 +276,11 @@ fun SystemAndUpdateSettingsScreen(
                                 onClick = {
                                     val state = updateState
                                     if (state is SystemUpdateState.UpdateAvailable) {
-                                        skipUpdateVersion.skip(state.version)
+                                        updateController.skipVersion(state.version)
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
-                                enabled = updateState !is SystemUpdateState.Downloaded || isApkUpdateInstallSupported,
+                                enabled = updateState !is SystemUpdateState.Downloaded || updateController.isApkInstallSupported,
                             ) {
                                 Text("跳过此版本", Modifier.padding(0.dp, 4.dp))
                             }
@@ -293,8 +289,8 @@ fun SystemAndUpdateSettingsScreen(
                                 onClick = {
                                     coroutineScope.launch {
                                         when (val state = updateState) {
-                                            is SystemUpdateState.UpdateAvailable -> downloadUpdate.download(state.downloadUrl)
-                                            is SystemUpdateState.Downloaded -> installDownloadedUpdate.install()
+                                            is SystemUpdateState.UpdateAvailable -> updateController.downloadUpdate(state.downloadUrl)
+                                            is SystemUpdateState.Downloaded -> updateController.installDownloadedUpdate()
                                             else -> {}
                                         }
                                     }
@@ -305,7 +301,7 @@ fun SystemAndUpdateSettingsScreen(
                                     when (updateState) {
                                         is SystemUpdateState.UpdateAvailable -> "下载更新"
                                         is SystemUpdateState.Downloading -> "下载中..."
-                                        is SystemUpdateState.Downloaded -> if (isApkUpdateInstallSupported) {
+                                        is SystemUpdateState.Downloaded -> if (updateController.isApkInstallSupported) {
                                             "安装更新"
                                         } else {
                                             "暂不支持安装 APK 更新"
@@ -426,13 +422,13 @@ fun SystemAndUpdateSettingsScreen(
                         coroutineScope.launch {
                             when (updateState) {
                                 is SystemUpdateState.NoUpdate, is SystemUpdateState.Error -> {
-                                    checkForUpdate.check()
-                                    if (updateStateFlow.value is SystemUpdateState.UpdateAvailable) {
+                                    updateController.checkForUpdate()
+                                    if (updateController.state.value is SystemUpdateState.UpdateAvailable) {
                                         scrollState.animateScrollTo(0)
                                     }
                                 }
                                 SystemUpdateState.Latest -> {
-                                    resetSystemUpdateState()
+                                    updateController.resetState()
                                 }
                                 else -> { /* NOOP */ }
                             }

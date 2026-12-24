@@ -46,8 +46,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 
-private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
-
 @Composable
 actual fun rememberExternalUrlOpener(): ExternalUrlOpener {
     val context = LocalContext.current
@@ -65,7 +63,7 @@ actual fun rememberWebViewUrlOpener(): WebViewUrlOpener {
         object : WebViewUrlOpener {
             override fun invoke(url: String) {
                 context.startActivity(
-                    Intent(context, Class.forName(WEBVIEW_ACTIVITY_CLASS)).apply {
+                    Intent(context, context.androidActivityHost().webviewActivityClass).apply {
                         data = url.toUri()
                     },
                 )
@@ -107,7 +105,13 @@ actual fun rememberZhihuWebUrlOpener(): ZhihuWebUrlOpener {
     val context = LocalContext.current
     return remember(context) {
         object : ZhihuWebUrlOpener {
-            override fun invoke(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).setClassName(context, WEBVIEW_ACTIVITY_CLASS))
+            override fun invoke(url: String) =
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, url.toUri()).setClass(
+                        context,
+                        context.androidActivityHost().webviewActivityClass,
+                    ),
+                )
         }
     }
 }

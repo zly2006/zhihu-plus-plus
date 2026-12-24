@@ -19,7 +19,6 @@ package com.github.zly2006.zhihu.ui.subscreens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.github.zly2006.zhihu.account.ZhihuAccountStore
 import com.github.zly2006.zhihu.account.defaultNativeAccountStore
 import com.github.zly2006.zhihu.platform.nativeAppVersionName
 import com.github.zly2006.zhihu.platform.nativeBundledResourcePath
@@ -29,155 +28,29 @@ import com.github.zly2006.zhihu.platform.rememberExternalUrlOpener
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.NativeArticleSpeechController
 import com.github.zly2006.zhihu.ui.TtsState
-import com.github.zly2006.zhihu.updater.SemanticVersion
-import com.github.zly2006.zhihu.updater.extractGithubReleaseNotes
-import com.github.zly2006.zhihu.updater.fetchLatestZhihuRelease
-import com.github.zly2006.zhihu.updater.fetchNightlyZhihuRelease
 import com.mikepenz.aboutlibraries.Libs
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import platform.Foundation.NSFileManager
-
-private const val PREF_SKIPPED_VERSION = "skippedVersion"
 
 private val nativeSystemUpdateState = MutableStateFlow<SystemUpdateState>(SystemUpdateState.NoUpdate)
 
 @Composable
-actual fun rememberSystemUpdateState(): StateFlow<SystemUpdateState> = nativeSystemUpdateState
-
-@Composable
-actual fun rememberSystemUpdateChecker(): SystemUpdateChecker {
+actual fun rememberSystemUpdateController(): SystemUpdateController {
     val settings = rememberSettingsStore()
-    val accountStore = defaultNativeAccountStore
-    return remember(settings, accountStore) {
-        object : SystemUpdateChecker {
-            override suspend fun check() {
-                checkNativeUpdate(
-                    accountStore = accountStore,
-                    githubToken = settings.getStringOrNull("githubToken")?.takeIf { it.isNotBlank() },
-                    checkNightly = settings.getBoolean("checkNightlyUpdates", false),
-                    skippedVersion = settings.getStringOrNull(PREF_SKIPPED_VERSION),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-actual fun rememberSystemUpdateVersionSkipper(): SystemUpdateVersionSkipper {
-    val settings = rememberSettingsStore()
-    return remember(settings) {
-        object : SystemUpdateVersionSkipper {
-            override fun skip(version: String) {
-                settings.putString(PREF_SKIPPED_VERSION, version)
-                nativeSystemUpdateState.value = SystemUpdateState.Latest
-            }
-        }
-    }
-}
-
-@Composable
-actual fun rememberSystemUpdateDownloader(): SystemUpdateDownloader {
     val openExternalUrl = rememberExternalUrlOpener()
-    return remember(openExternalUrl) {
-        object : SystemUpdateDownloader {
-            override suspend fun download(url: String) {
-                try {
-                    require(url.isNotBlank()) { "下载链接为空" }
-                    openExternalUrl(url)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    nativeSystemUpdateState.value = SystemUpdateState.Error(error.message ?: "无法打开浏览器")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-actual fun rememberDownloadedSystemUpdateInstaller(): DownloadedSystemUpdateInstaller = remember {
-    object : DownloadedSystemUpdateInstaller {
-        override suspend fun install() {
-            nativeSystemUpdateState.value = SystemUpdateState.Error("$platformName 暂不支持 APK 更新安装")
-        }
-    }
-}
-
-actual fun resetSystemUpdateState() {
-    nativeSystemUpdateState.value = SystemUpdateState.NoUpdate
-}
-
-actual fun setSystemUpdateError(message: String) {
-    nativeSystemUpdateState.value = SystemUpdateState.Error(message)
-}
-
-actual val isApkUpdateInstallSupported: Boolean = false
-
-private suspend fun checkNativeUpdate(
-    accountStore: ZhihuAccountStore,
-    githubToken: String?,
-    checkNightly: Boolean,
-    skippedVersion: String?,
-) {
-    try {
-        nativeSystemUpdateState.value = SystemUpdateState.Checking
-        val currentVersion = SemanticVersion.fromString(nativeAppVersionName)
-        var latestResponse = fetchLatestZhihuRelease(accountStore.client.httpClient(), githubToken)
-        var latestVersion = latestResponse.tagName.takeIf { it.isNotBlank() }?.let(SemanticVersion::fromString)
-        var isNightly = false
-        var releaseNotes = latestResponse.body?.let(::extractGithubReleaseNotes)
-
-        if (checkNightly) {
-            try {
-                val nightlyResponse = fetchNightlyZhihuRelease(accountStore.client.httpClient(), githubToken)
-                if (nightlyResponse.tagName == "nightly") {
-                    latestResponse = nightlyResponse
-                    latestVersion = SemanticVersion(
-                        allComponents = listOf(999, 0, 0),
-                        preRelease = "nightly",
-                        build = "",
-                    )
-                    isNightly = true
-                    releaseNotes = nightlyResponse.body?.let(::extractGithubReleaseNotes)
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // Stable release metadata remains usable when the optional nightly lookup fails.
-            }
-        }
-
-        val version = latestVersion
-        if (version != null && version > currentVersion) {
-            val versionString = version.toString()
-            if (skippedVersion != versionString) {
-                nativeSystemUpdateState.value = SystemUpdateState.UpdateAvailable(
-                    version = versionString,
-                    isNightly = isNightly,
-                    releaseNotes = releaseNotes,
-                    downloadUrl = latestResponse.htmlUrl ?: latestResponse.assets
-                        .firstOrNull()
-                        ?.browserDownloadUrl
-                        .orEmpty(),
-                    cnDownloadUrl = latestResponse.assets.firstOrNull()?.cnDownloadUrl,
-                )
-            } else {
-                nativeSystemUpdateState.value = SystemUpdateState.Latest
-            }
-        } else {
-            nativeSystemUpdateState.value = SystemUpdateState.Latest
-        }
-    } catch (error: CancellationException) {
-        nativeSystemUpdateState.value = SystemUpdateState.NoUpdate
-        throw error
-    } catch (error: Exception) {
-        nativeSystemUpdateState.value = SystemUpdateState.Error(error.message ?: "Unknown error")
+    val accountStore = defaultNativeAccountStore
+    return remember(settings, openExternalUrl, accountStore) {
+        ExternalSystemUpdateController(
+            state = nativeSystemUpdateState,
+            settings = settings,
+            currentVersionProvider = { nativeAppVersionName },
+            httpClientProvider = { accountStore.client.httpClient() },
+            openExternalUrl = openExternalUrl::invoke,
+        )
     }
 }
 

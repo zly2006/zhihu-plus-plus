@@ -71,6 +71,7 @@ import com.github.zly2006.zhihu.data.fetchHighestQualityZhihuVideoUrl
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Video
 import com.github.zly2006.zhihu.navigation.resolveContent
+import com.github.zly2006.zhihu.platform.androidActivityHost
 import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.theme.ThemeManager
 import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
@@ -88,9 +89,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 
-private const val MAIN_ACTIVITY_CLASS = "com.github.zly2006.zhihu.MainActivity"
-private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
-
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
@@ -98,18 +96,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 private fun Context.navigateInMainActivity(destination: NavDestination, fallbackUri: android.net.Uri? = null) {
-    val activity = findActivity()
-    if (activity?.javaClass?.name == MAIN_ACTIVITY_CLASS) {
-        runCatching {
-            activity.javaClass
-                .getMethod("navigate", NavDestination::class.java, Boolean::class.javaPrimitiveType)
-                .invoke(activity, destination, false)
-        }.onSuccess {
-            return
-        }
-    }
-    val intent = Intent(Intent.ACTION_VIEW, fallbackUri).setClassName(this, MAIN_ACTIVITY_CLASS)
-    startActivity(intent)
+    val host = androidActivityHost()
+    if (host.navigateIfMainActivity(findActivity(), destination)) return
+    startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).setClass(this, host.mainActivityClass))
 }
 
 /**
@@ -635,18 +624,21 @@ fun WebView.setupUpWebviewClient(onPageFinished: ((String) -> Unit)? = null) {
                 if (destination != null) {
                     context.navigateInMainActivity(destination, request.url)
                 } else {
-                    val intent = Intent(Intent.ACTION_VIEW, request.url).setClassName(context, WEBVIEW_ACTIVITY_CLASS)
+                    val intent = Intent(Intent.ACTION_VIEW, request.url).setClass(
+                        context,
+                        context.androidActivityHost().webviewActivityClass,
+                    )
                     context.startActivity(intent)
                 }
                 return true
             }
+            val webviewActivityClass = context.androidActivityHost().webviewActivityClass
             if (request.url.host!!.endsWith("zhihu.com") &&
                 view.context
                     .findActivity()
-                    ?.javaClass
-                    ?.name != WEBVIEW_ACTIVITY_CLASS
+                    ?.javaClass != webviewActivityClass
             ) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, request.url).setClassName(context, WEBVIEW_ACTIVITY_CLASS))
+                context.startActivity(Intent(Intent.ACTION_VIEW, request.url).setClass(context, webviewActivityClass))
                 return true
             }
             if (!request.url.host!!.endsWith("zhihu.com")) {

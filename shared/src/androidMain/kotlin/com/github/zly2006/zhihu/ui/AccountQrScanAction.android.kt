@@ -23,9 +23,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.github.zly2006.zhihu.platform.androidActivityHost
 import com.github.zly2006.zhihu.platform.rememberZhihuWebUrlOpener
 
-private const val SCANNER_ACTIVITY = "com.github.zly2006.zhihu.QRCodeScanActivity"
 private const val SCAN_RESULT_KEY = "scan_result"
 private const val LOGIN_QR_PREFIX = "https://www.zhihu.com/account/scan/login/"
 
@@ -39,5 +39,5 @@ actual fun rememberAccountQrScanAction(): (() -> Unit)? {
             openWebView(scannedUrl)
         }
     }
-    return { launcher.launch(Intent().setClassName(context, SCANNER_ACTIVITY)) }
+    return { launcher.launch(Intent(context, context.androidActivityHost().qrCodeScanActivityClass)) }
 }

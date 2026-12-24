@@ -1,4 +1,5 @@
-import org.gradle.jvm.tasks.Jar
+import org.gradle.api.tasks.bundling.Jar
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -9,7 +10,14 @@ plugins {
     kotlin("jvm")
     id("org.jetbrains.compose")
     kotlin("plugin.compose")
+    id("com.mikepenz.aboutlibraries.plugin")
     id("org.jlleitschuh.gradle.ktlint")
+}
+
+aboutLibraries {
+    export {
+        outputFile.set(layout.buildDirectory.file("generated/aboutLibraries/aboutlibraries.json"))
+    }
 }
 
 ktlint {
@@ -107,6 +115,12 @@ fun currentDesktopNativeExcludes(): List<String> {
         skikoNatives.filterNot { it.contains(skikoTarget) }
 }
 
+tasks.named<ProcessResources>("processResources") {
+    dependsOn("exportLibraryDefinitions")
+    from(layout.buildDirectory.file("generated/aboutLibraries/aboutlibraries.json"))
+    from(rootProject.file("misc/desktop-icon.png"))
+}
+
 tasks.withType<Jar>().configureEach {
     if (name == "packageReleaseUberJarForCurrentOS") {
         exclude(currentDesktopNativeExcludes())
@@ -151,7 +165,7 @@ compose.desktop {
             )
 
             linux {
-                iconFile.set(project.file("src/main/resources/desktop-icon.png"))
+                iconFile.set(rootProject.file("misc/desktop-icon.png"))
             }
             windows {
                 iconFile.set(project.file("desktop-icon.ico"))

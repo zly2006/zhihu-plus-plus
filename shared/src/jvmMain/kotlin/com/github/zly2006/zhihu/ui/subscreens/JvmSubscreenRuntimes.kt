@@ -23,145 +23,25 @@ import com.github.zly2006.zhihu.desktop.defaultDesktopAccountStore
 import com.github.zly2006.zhihu.desktop.openDesktopExternalUrl
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
-import com.github.zly2006.zhihu.updater.SemanticVersion
-import com.github.zly2006.zhihu.updater.extractGithubReleaseNotes
-import com.github.zly2006.zhihu.updater.fetchLatestZhihuRelease
-import com.github.zly2006.zhihu.updater.fetchNightlyZhihuRelease
 import com.mikepenz.aboutlibraries.Libs
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.util.Properties
 
-internal val desktopSystemUpdateState = MutableStateFlow<SystemUpdateState>(SystemUpdateState.NoUpdate)
+private val desktopSystemUpdateState = MutableStateFlow<SystemUpdateState>(SystemUpdateState.NoUpdate)
 
 @Composable
-actual fun rememberSystemUpdateState(): StateFlow<SystemUpdateState> = desktopSystemUpdateState
-
-@Composable
-actual fun rememberSystemUpdateChecker(): SystemUpdateChecker {
+actual fun rememberSystemUpdateController(): SystemUpdateController {
     val settings = rememberSettingsStore()
     val accountStore = defaultDesktopAccountStore
     return remember(settings, accountStore) {
-        object : SystemUpdateChecker {
-            override suspend fun check() {
-                checkDesktopUpdate(
-                    client = accountStore.client.httpClient(),
-                    githubToken = settings.getStringOrNull("githubToken")?.takeIf { it.isNotBlank() },
-                    checkNightly = settings.getBoolean("checkNightlyUpdates", false),
-                    skippedVersion = settings.getStringOrNull(PREF_SKIPPED_VERSION),
-                    state = desktopSystemUpdateState,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-actual fun rememberSystemUpdateVersionSkipper(): SystemUpdateVersionSkipper {
-    val settings = rememberSettingsStore()
-    return remember(settings) {
-        object : SystemUpdateVersionSkipper {
-            override fun skip(version: String) {
-                settings.putString(PREF_SKIPPED_VERSION, version)
-                desktopSystemUpdateState.value = SystemUpdateState.Latest
-            }
-        }
-    }
-}
-
-@Composable
-actual fun rememberSystemUpdateDownloader(): SystemUpdateDownloader = remember {
-    object : SystemUpdateDownloader {
-        override suspend fun download(url: String) {
-            runCatching {
-                if (url.isBlank()) {
-                    error("下载链接为空")
-                }
-                openDesktopExternalUrl(url)
-            }.onFailure {
-                desktopSystemUpdateState.value = SystemUpdateState.Error(it.message ?: "无法打开浏览器")
-            }
-        }
-    }
-}
-
-@Composable
-actual fun rememberDownloadedSystemUpdateInstaller(): DownloadedSystemUpdateInstaller = remember {
-    object : DownloadedSystemUpdateInstaller {
-        override suspend fun install() {
-            desktopSystemUpdateState.value = SystemUpdateState.Error("$platformName 暂不支持 APK 更新安装")
-        }
-    }
-}
-
-actual fun resetSystemUpdateState() {
-    desktopSystemUpdateState.value = SystemUpdateState.NoUpdate
-}
-
-actual fun setSystemUpdateError(message: String) {
-    desktopSystemUpdateState.value = SystemUpdateState.Error(message)
-}
-
-actual val isApkUpdateInstallSupported: Boolean = false
-
-private const val PREF_SKIPPED_VERSION = "skippedVersion"
-
-private suspend fun checkDesktopUpdate(
-    client: HttpClient,
-    githubToken: String?,
-    checkNightly: Boolean,
-    skippedVersion: String?,
-    state: MutableStateFlow<SystemUpdateState>,
-) {
-    try {
-        state.value = SystemUpdateState.Checking
-        val currentVersion = SemanticVersion.fromString(desktopVersionName())
-        var latestResponse = fetchLatestZhihuRelease(client, githubToken)
-        var latestVersion = latestResponse.tagName.takeIf { it.isNotBlank() }?.let { SemanticVersion.fromString(it) }
-        var isNightly = false
-        var releaseNotes = latestResponse.body?.let(::extractGithubReleaseNotes)
-
-        if (checkNightly) {
-            runCatching {
-                fetchNightlyZhihuRelease(client, githubToken)
-            }.onSuccess { nightlyResponse ->
-                if (nightlyResponse.tagName == "nightly") {
-                    latestResponse = nightlyResponse
-                    latestVersion = SemanticVersion(
-                        allComponents = listOf(999, 0, 0),
-                        preRelease = "nightly",
-                        build = "",
-                    )
-                    isNightly = true
-                    releaseNotes = nightlyResponse.body?.let(::extractGithubReleaseNotes)
-                }
-            }
-        }
-
-        val version = latestVersion
-        if (version != null && version > currentVersion) {
-            val versionString = version.toString()
-            if (skippedVersion != versionString) {
-                state.value = SystemUpdateState.UpdateAvailable(
-                    version = versionString,
-                    isNightly = isNightly,
-                    releaseNotes = releaseNotes,
-                    downloadUrl = latestResponse.htmlUrl ?: latestResponse.assets
-                        .firstOrNull()
-                        ?.browserDownloadUrl
-                        .orEmpty(),
-                    cnDownloadUrl = latestResponse.assets.firstOrNull()?.cnDownloadUrl,
-                )
-            } else {
-                state.value = SystemUpdateState.Latest
-            }
-        } else {
-            state.value = SystemUpdateState.Latest
-        }
-    } catch (e: Exception) {
-        state.value = SystemUpdateState.Error(e.message ?: "Unknown error")
+        ExternalSystemUpdateController(
+            state = desktopSystemUpdateState,
+            settings = settings,
+            currentVersionProvider = ::desktopVersionName,
+            httpClientProvider = { accountStore.client.httpClient() },
+            openExternalUrl = ::openDesktopExternalUrl,
+        )
     }
 }
 
@@ -203,29 +83,14 @@ actual fun rememberOpenSourceLicensesLibraries(): Libs = remember {
 @Composable
 actual fun rememberShowFullVariantLicenses(): Boolean = false
 
-private fun loadDesktopAboutLibrariesJson(): String? {
-    val resourceJson = Thread
+private fun loadDesktopAboutLibrariesJson(): String? =
+    Thread
         .currentThread()
         .contextClassLoader
         ?.getResourceAsStream("aboutlibraries.json")
         ?.bufferedReader()
         ?.use { it.readText() }
-    if (!resourceJson.isNullOrBlank()) {
-        return resourceJson
-    }
-
-    return listOf(
-        "app/build/generated/aboutLibraries/liteDebug/res/raw/aboutlibraries.json",
-        "app/build/generated/aboutLibraries/fullDebug/res/raw/aboutlibraries.json",
-        "app/build/intermediates/packaged_res/liteDebug/packageLiteDebugResources/raw/aboutlibraries.json",
-        "app/build/intermediates/packaged_res/fullDebug/packageFullDebugResources/raw/aboutlibraries.json",
-    ).firstNotNullOfOrNull { path ->
-        File(path)
-            .takeIf { it.isFile }
-            ?.readText()
-            ?.takeIf { it.isNotBlank() }
-    }
-}
+        ?.takeIf { it.isNotBlank() }
 
 actual val isWebViewCustomFontSupported: Boolean = false
 
