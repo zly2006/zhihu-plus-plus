@@ -19,31 +19,36 @@ package com.github.zly2006.zhihu.ui
 
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CommentHolder
-import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
 import com.github.zly2006.zhihu.navigation.Home
+import com.github.zly2006.zhihu.navigation.LayerRole
 import com.github.zly2006.zhihu.navigation.Login
 import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.NavDestination
+import com.github.zly2006.zhihu.navigation.NavMotionState
 import com.github.zly2006.zhihu.navigation.PaneSlot
 import com.github.zly2006.zhihu.navigation.Pin
-import com.github.zly2006.zhihu.navigation.ProjectedZhihuPanes
+import com.github.zly2006.zhihu.navigation.ProjectedPanes
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Search
+import com.github.zly2006.zhihu.navigation.StackTransitionKind
+import com.github.zly2006.zhihu.navigation.StackTransitionState
 import com.github.zly2006.zhihu.navigation.Video
 import com.github.zly2006.zhihu.navigation.WriteAnswer
 import com.github.zly2006.zhihu.navigation.ZhihuNavController
+import com.github.zly2006.zhihu.navigation.ZhihuNavEntry
+import com.github.zly2006.zhihu.navigation.buildRenderedLayers
 import com.github.zly2006.zhihu.navigation.isDetailPaneDestination
 import com.github.zly2006.zhihu.navigation.projectZhihuPanes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -114,7 +119,7 @@ class AdaptiveListDetailTest {
         val poppedEntry = controller.currentEntry
         assertEquals(listOf(MainTabs, answerA, question1, answerB, question2, answerC), controller.currentBackStack.map { it.destination })
 
-        val single = assertIs<ProjectedZhihuPanes.SinglePane>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = false))
+        val single = assertIs<ProjectedPanes.SinglePane<ZhihuNavEntry>>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = false))
         assertEquals(answerC, single.top.destination)
         assertEquals(question2, single.previous?.destination)
 
@@ -141,14 +146,14 @@ class AdaptiveListDetailTest {
         val answerC = Article(type = ArticleType.Answer, id = 30L)
 
         // [MainTabs] -> DualPane(MainTabs | null)
-        val rootPane = assertIs<ProjectedZhihuPanes.DualPane>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
+        val rootPane = assertIs<ProjectedPanes.DualPane<ZhihuNavEntry>>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
         assertEquals(MainTabs, rootPane.left.destination)
         assertNull(rootPane.right)
         assertNull(rootPane.backTargetPane)
 
         // [MainTabs, A] -> DualPane(MainTabs | A), back peels Right -> null
         controller.navigate(answerA)
-        val withA = assertIs<ProjectedZhihuPanes.DualPane>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
+        val withA = assertIs<ProjectedPanes.DualPane<ZhihuNavEntry>>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
         assertEquals(MainTabs, withA.left.destination)
         assertEquals(answerA, withA.right?.destination)
         assertEquals(PaneSlot.Right, withA.backTargetPane)
@@ -157,7 +162,7 @@ class AdaptiveListDetailTest {
         // [MainTabs, A, Q] -> DualPane(Q | A), back peels Left -> MainTabs while keeping A
         controller.navigate(questionQ)
         val qEntry = controller.currentEntry
-        val withQ = assertIs<ProjectedZhihuPanes.DualPane>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
+        val withQ = assertIs<ProjectedPanes.DualPane<ZhihuNavEntry>>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
         assertEquals(questionQ, withQ.left.destination)
         assertEquals(answerA, withQ.right?.destination)
         assertEquals(PaneSlot.Left, withQ.backTargetPane)
@@ -165,7 +170,7 @@ class AdaptiveListDetailTest {
 
         // [MainTabs, A, Q, B] -> DualPane(Q | B), back peels Right -> A
         controller.navigate(answerB, source = questionQ, replaceDetailTailFromEntryId = qEntry.id)
-        val withB = assertIs<ProjectedZhihuPanes.DualPane>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
+        val withB = assertIs<ProjectedPanes.DualPane<ZhihuNavEntry>>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
         assertEquals(questionQ, withB.left.destination)
         assertEquals(answerB, withB.right?.destination)
         assertEquals(PaneSlot.Right, withB.backTargetPane)
@@ -181,13 +186,13 @@ class AdaptiveListDetailTest {
         val controller = ZhihuNavController()
         controller.navigate(Article(type = ArticleType.Answer, id = 1L))
         controller.navigate(WriteAnswer(questionId = 2L))
-        val writePane = assertIs<ProjectedZhihuPanes.SinglePane>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
+        val writePane = assertIs<ProjectedPanes.SinglePane<ZhihuNavEntry>>(projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true))
         assertEquals(WriteAnswer(questionId = 2L), writePane.top.destination)
 
         controller.popBackStack()
         controller.navigate(Login)
         controller.navigate(Account.SystemAndUpdateSettings("allowTelemetry"), source = Login)
-        val telemetryPane = assertIs<ProjectedZhihuPanes.SinglePane>(
+        val telemetryPane = assertIs<ProjectedPanes.SinglePane<ZhihuNavEntry>>(
             projectZhihuPanes(controller.currentBackStack, isLargeLandscape = true),
         )
         assertEquals(Account.SystemAndUpdateSettings("allowTelemetry"), telemetryPane.top.destination)
@@ -233,13 +238,15 @@ class AdaptiveListDetailTest {
         val answer1 = Article(type = ArticleType.Answer, id = 42L)
         controller.navigate(CommentHolder("999", answer1))
         assertEquals(answer1, controller.currentDestination)
-        assertEquals("999", CommentNavigationHandoff.consumeCommentId(answer1))
-        assertEquals(ContentOpenFrom.HOME_FEED, ContentOpenEventSupport.consumePendingOpenFrom(answer1))
+        assertEquals("999", controller.currentEntry.consumeInitialCommentId())
+        assertNull(controller.currentEntry.consumeInitialCommentId())
+        assertEquals(ContentOpenFrom.HOME_FEED, controller.currentEntry.openFrom)
 
         val answer2 = Article(type = ArticleType.Answer, id = 43L)
         controller.replaceTop(answer2, source = answer1)
         assertEquals(listOf(MainTabs, answer2), controller.currentBackStack.map { it.destination })
-        assertEquals(ContentOpenFrom.ANSWER_SWITCH, ContentOpenEventSupport.consumePendingOpenFrom(answer2))
+        assertNull(controller.currentEntry.consumeInitialCommentId())
+        assertEquals(ContentOpenFrom.ANSWER_SWITCH, controller.currentEntry.openFrom)
 
         controller.navigate(Video(777L), source = answer2)
         assertEquals(Video(777L) to answer2, videoCallback)
@@ -251,5 +258,211 @@ class AdaptiveListDetailTest {
         controller.navigate(MainTabs)
         assertEquals(listOf(MainTabs), controller.currentBackStack.map { it.destination })
         assertEquals(Home, controller.pendingMainTabTarget)
+    }
+
+    @Test
+    fun predictiveBackCommitIsContinuousMonotonicAndNeverRescalesUp() {
+        val article = Article(type = ArticleType.Answer, id = 10L)
+        val width = 1080f
+        val height = 2400f
+        val eps = 1e-4f
+
+        for (edge in listOf(0, 1)) {
+            val expectedDir = if (edge == 1) -1f else 1f
+            for (d0 in listOf(0.15f, 0.50f, 0.85f)) {
+                val dragTransform = computeLayerTransform(
+                    role = LayerRole.PeelingDrag,
+                    destination = article,
+                    widthPx = width,
+                    heightPx = height,
+                    dragProgress = d0,
+                    swipeEdge = edge,
+                    transition = null,
+                    transitionProgress = 1f,
+                )
+                val commitTransition = StackTransitionState<ZhihuNavEntry>(
+                    id = 1L,
+                    kind = StackTransitionKind.Pop,
+                    predictiveStartProgress = d0,
+                    predictiveCommitEdge = edge,
+                )
+                val commitStart = computeLayerTransform(
+                    role = LayerRole.LeavingTransition,
+                    destination = article,
+                    widthPx = width,
+                    heightPx = height,
+                    dragProgress = 0f,
+                    swipeEdge = edge,
+                    transition = commitTransition,
+                    transitionProgress = 0f,
+                )
+
+                // 松手首帧必须与拖拽末帧完全连续（零跳变）
+                assertEquals(dragTransform.translationX, commitStart.translationX, eps)
+                assertEquals(dragTransform.scale, commitStart.scale, eps)
+                assertEquals(dragTransform.alpha, commitStart.alpha, eps)
+                assertEquals(dragTransform.cornerRadiusDp, commitStart.cornerRadiusDp, eps)
+                assertEquals(dragTransform.shadowElevationDp, commitStart.shadowElevationDp, eps)
+
+                // 整个正式返回阶段：缩放锁定不再回弹变大，位移严格沿同一 swipeEdge 方向单调外移，透明度单调下降
+                var prevAbsX = kotlin.math.abs(commitStart.translationX)
+                var prevAlpha = commitStart.alpha
+                for (step in 1..10) {
+                    val p = step / 10f
+                    val t = computeLayerTransform(
+                        role = LayerRole.LeavingTransition,
+                        destination = article,
+                        widthPx = width,
+                        heightPx = height,
+                        dragProgress = 0f,
+                        swipeEdge = edge,
+                        transition = commitTransition,
+                        transitionProgress = p,
+                    )
+                    assertEquals(dragTransform.scale, t.scale, eps)
+                    assertTrue(t.translationX * expectedDir >= 0f)
+                    assertTrue(kotlin.math.abs(t.translationX) >= prevAbsX - eps)
+                    assertTrue(t.alpha <= prevAlpha + eps)
+                    prevAbsX = kotlin.math.abs(t.translationX)
+                    prevAlpha = t.alpha
+                }
+
+                // 底层露出页同样严格连续且全程不缩放
+                val underDrag = computeLayerTransform(
+                    role = LayerRole.UnderneathDrag,
+                    destination = MainTabs,
+                    widthPx = width,
+                    heightPx = height,
+                    dragProgress = d0,
+                    swipeEdge = edge,
+                    transition = null,
+                    transitionProgress = 1f,
+                )
+                val underCommitStart = computeLayerTransform(
+                    role = LayerRole.SettlingAfterDrag,
+                    destination = MainTabs,
+                    widthPx = width,
+                    heightPx = height,
+                    dragProgress = 0f,
+                    swipeEdge = edge,
+                    transition = commitTransition,
+                    transitionProgress = 0f,
+                )
+                val underCommitEnd = computeLayerTransform(
+                    role = LayerRole.SettlingAfterDrag,
+                    destination = MainTabs,
+                    widthPx = width,
+                    heightPx = height,
+                    dragProgress = 0f,
+                    swipeEdge = edge,
+                    transition = commitTransition,
+                    transitionProgress = 1f,
+                )
+                assertEquals(1f, underDrag.scale, eps)
+                assertEquals(underDrag.translationX, underCommitStart.translationX, eps)
+                assertEquals(1f, underCommitStart.scale, eps)
+                assertEquals(0f, underCommitEnd.translationX, eps)
+                assertEquals(1f, underCommitEnd.scale, eps)
+            }
+        }
+
+        // 非预测返回（普通返回按钮）：全程保持原始比例不缩放
+        val normalPop = StackTransitionState<ZhihuNavEntry>(id = 2L, kind = StackTransitionKind.Pop)
+        for (p in listOf(0f, 0.5f, 1f)) {
+            val t = computeLayerTransform(
+                role = LayerRole.LeavingTransition,
+                destination = article,
+                widthPx = width,
+                heightPx = height,
+                dragProgress = 0f,
+                swipeEdge = 0,
+                transition = normalPop,
+                transitionProgress = p,
+            )
+            assertEquals(1f, t.scale, eps)
+            assertEquals(width * p, t.translationX, eps)
+        }
+    }
+
+    @Test
+    fun navMotionStateCommitPopAndFinishTransitionNeverFlashFullScaleOrAlpha() {
+        val controller = ZhihuNavController()
+        val motion = NavMotionState(
+            initialStack = controller.currentBackStack,
+            initialIsLargeLandscape = false,
+            projectPanes = ::projectZhihuPanes,
+            computeTransform = { role, entry, widthPx, heightPx, dragProgress, swipeEdge, transition, transitionProgress ->
+                computeLayerTransform(
+                    role = role,
+                    destination = entry.destination,
+                    widthPx = widthPx,
+                    heightPx = heightPx,
+                    dragProgress = dragProgress,
+                    swipeEdge = swipeEdge,
+                    transition = transition,
+                    transitionProgress = transitionProgress,
+                )
+            },
+        )
+        controller.onBackStackChanged = { prev, curr ->
+            motion.onStackChanged(prev, curr, isLargeLandscape = false)
+        }
+        val answerA = Article(type = ArticleType.Answer, id = 318L)
+        val width = 1080f
+        val height = 2400f
+        val eps = 1e-4f
+
+        for (attempt in 1..2) {
+            for (edge in listOf(1, 0)) {
+                controller.navigate(answerA)
+                val pushId = assertNotNull(motion.activeTransition?.id)
+                motion.finishTransition(pushId)
+
+                val mainEntry = controller.currentBackStack.first()
+                val articleEntry = controller.currentBackStack.last()
+
+                // 模拟预测性返回拖到 0.45f
+                motion.onSwipeEdge(edge)
+                motion.updatePredictiveDrag(
+                    backStack = controller.currentBackStack,
+                    isLargeLandscape = false,
+                    progress = 0.45f,
+                )
+                val dragArticle = motion.computeTransformForEntry(articleEntry, width, height)
+                val dragMain = motion.computeTransformForEntry(mainEntry, width, height)
+                val dragScrim = motion.computeScrimAlphaForEntry(mainEntry.id)
+                assertEquals(1f - 0.10f * 0.45f, dragArticle.scale, eps)
+
+                // 松手原子提交：popBackStack 通过 onBackStackChanged 在同一 Snapshot 内原子切换状态
+                assertTrue(controller.popBackStack())
+
+                val beforeRecomposeArticle = motion.computeTransformForEntry(articleEntry, width, height)
+                val beforeRecomposeMain = motion.computeTransformForEntry(mainEntry, width, height)
+                val beforeRecomposeScrim = motion.computeScrimAlphaForEntry(mainEntry.id)
+
+                assertEquals(dragArticle.scale, beforeRecomposeArticle.scale, eps)
+                assertEquals(dragArticle.translationX, beforeRecomposeArticle.translationX, eps)
+                assertEquals(dragArticle.alpha, beforeRecomposeArticle.alpha, eps)
+                assertEquals(dragArticle.cornerRadiusDp, beforeRecomposeArticle.cornerRadiusDp, eps)
+                assertEquals(dragMain.translationX, beforeRecomposeMain.translationX, eps)
+                assertEquals(1f, beforeRecomposeMain.scale, eps)
+                assertEquals(dragScrim, beforeRecomposeScrim, eps)
+
+                // 退场动画结束：finishTransition 置空 activeTransition 后、下一帧卸载前，
+                // 已出栈的 articleEntry 必须保持 alpha = 0f（绝不闪现 0% 正常态）
+                val commitTransitionId = assertNotNull(motion.activeTransition?.id)
+                motion.finishTransition(commitTransitionId)
+                assertNull(motion.activeTransition)
+
+                val afterFinishBeforeUnmount = motion.computeTransformForEntry(articleEntry, width, height)
+                assertEquals(0f, afterFinishBeforeUnmount.alpha, eps)
+
+                // 仍在栈内的首页保持正常可见
+                val afterFinishMain = motion.computeTransformForEntry(mainEntry, width, height)
+                assertEquals(1f, afterFinishMain.alpha, eps)
+                assertEquals(1f, afterFinishMain.scale, eps)
+                assertEquals(0f, afterFinishMain.translationX, eps)
+            }
+        }
     }
 }

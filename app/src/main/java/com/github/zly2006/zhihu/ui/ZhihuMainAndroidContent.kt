@@ -42,11 +42,16 @@ fun AndroidZhihuMain(navController: ZhihuNavController) {
         navController = navController,
         enableLandscapeListDetail = true,
         isListDetailCapable = isTablet,
-        preferenceState = rememberAndroidZhihuMainPreferenceState(),
+        preferenceState = rememberZhihuMainPreferenceState(),
         isDarkTheme = com.github.zly2006.zhihu.theme.ThemeManager.isDarkTheme,
         articleContent = { article, navEntry ->
             val viewModel: ArticleViewModel = viewModel(navEntry) {
-                ArticleViewModel(article, activity.httpClient, androidUserMessageSink(activity)) { onPause ->
+                ArticleViewModel(
+                    article = article,
+                    httpClient = activity.httpClient,
+                    userMessages = androidUserMessageSink(activity),
+                    openFrom = navEntry.openFrom,
+                ) { onPause ->
                     navEntry.lifecycle.addObserver(object : DefaultLifecycleObserver {
                         override fun onPause(owner: LifecycleOwner) {
                             onPause()

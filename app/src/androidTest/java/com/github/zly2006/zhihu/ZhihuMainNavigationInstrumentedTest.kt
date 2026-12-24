@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
@@ -93,7 +92,7 @@ import com.github.zly2006.zhihu.ui.components.LocalPageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnCommand
 import com.github.zly2006.zhihu.ui.components.PageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.READING_QUEUE_SHEET_TAG
-import com.github.zly2006.zhihu.ui.rememberAndroidZhihuMainPreferenceState
+import com.github.zly2006.zhihu.ui.rememberZhihuMainPreferenceState
 import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEMS_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.START_DESTINATION_PREFERENCE_KEY
@@ -187,7 +186,7 @@ class ZhihuMainNavigationInstrumentedTest {
         var openFrom: String? = null
         composeRule.runOnIdle {
             composeRule.activity.navigate(article)
-            openFrom = ContentOpenEventSupport.consumePendingOpenFrom(article)
+            openFrom = composeRule.activity.navController.currentEntry.openFrom
         }
 
         assertEquals(ContentOpenFrom.HOME_FEED, openFrom)
@@ -636,7 +635,7 @@ class ZhihuMainNavigationInstrumentedTest {
                     navController = navController,
                     enableLandscapeListDetail = true,
                     isListDetailCapable = isListDetailCapable,
-                    preferenceState = rememberAndroidZhihuMainPreferenceState(),
+                    preferenceState = rememberZhihuMainPreferenceState(),
                     isDarkTheme = ThemeManager.isDarkTheme,
                     articleContent = { article, _ ->
                         val navigator = LocalNavigator.current

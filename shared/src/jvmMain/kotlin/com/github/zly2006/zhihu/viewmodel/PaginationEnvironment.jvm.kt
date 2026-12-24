@@ -31,6 +31,7 @@ import com.github.zly2006.zhihu.desktop.defaultDesktopAccountStore
 import com.github.zly2006.zhihu.desktop.desktopZhihuDataFile
 import com.github.zly2006.zhihu.desktop.desktopZhihuDownloadsDir
 import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
+import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
@@ -182,22 +183,12 @@ class DesktopPaginationEnvironment(
         questionId: Long?,
         openFrom: String,
     ) {
-        val resolvedOpenFrom = openFrom.ifBlank {
-            ContentOpenEventSupport.consumePendingOpenFrom(destination)
-        }
         ContentOpenEventSupport.recordOpenEvent(
             database = contentFilterDb,
             destination = destination,
             questionId = questionId,
-            openFrom = resolvedOpenFrom.ifBlank { "unknown" },
+            openFrom = openFrom.ifBlank { ContentOpenFrom.UNKNOWN },
         )
-    }
-
-    override suspend fun recordOpenEvent(
-        destination: Article,
-        questionId: Long?,
-    ) {
-        recordContentOpenEvent(destination, questionId)
     }
 
     override suspend fun applyForegroundHomeFeedFilter(items: List<FeedDisplayItem>): List<FeedDisplayItem> {

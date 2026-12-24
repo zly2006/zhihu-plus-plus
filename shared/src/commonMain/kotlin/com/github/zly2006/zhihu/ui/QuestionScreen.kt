@@ -95,7 +95,9 @@ import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.Feed
 import com.github.zly2006.zhihu.data.decodeQuestionContentDetail
 import com.github.zly2006.zhihu.data.target
+import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.LocalNavigator
+import com.github.zly2006.zhihu.navigation.LocalZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Topic
 import com.github.zly2006.zhihu.navigation.WriteAnswer
@@ -151,6 +153,7 @@ const val QUESTION_STATS_TAG = "question_stats"
 private suspend fun loadQuestion(
     environment: ContentLoadEnvironment,
     question: Question,
+    openFrom: String,
 ): DataHolder.Question? {
     environment.addReadHistory(question.questionId.toString(), "question")
     val include =
@@ -160,7 +163,7 @@ private suspend fun loadQuestion(
             ?: return null
     val questionData = decodeQuestionContentDetail(jsonObject)
     environment.postHistoryDestination(Question(question.questionId, questionData.title))
-    environment.recordContentOpenEvent(destination = question, questionId = question.questionId)
+    environment.recordContentOpenEvent(destination = question, questionId = question.questionId, openFrom = openFrom)
     return questionData
 }
 
@@ -180,6 +183,7 @@ fun QuestionScreen(
     val executeShareAction = rememberShareActionExecutor()
     val openZhihuWebUrl = rememberZhihuWebUrlOpener()
     val navigator = LocalNavigator.current
+    val openFrom = LocalZhihuNavEntry.current?.openFrom ?: ContentOpenFrom.UNKNOWN
     val viewModel: QuestionFeedViewModel = viewModel(key = "question_${question.questionId}") {
         QuestionFeedViewModel(question.questionId)
     }
@@ -222,7 +226,7 @@ fun QuestionScreen(
         }
         if (viewModel.questionDetail != null) return@LaunchedEffect
         try {
-            val questionData = loadQuestion(paginationEnvironment, question)
+            val questionData = loadQuestion(paginationEnvironment, question, openFrom)
             if (questionData != null) {
                 viewModel.questionDetail = questionData
             } else {

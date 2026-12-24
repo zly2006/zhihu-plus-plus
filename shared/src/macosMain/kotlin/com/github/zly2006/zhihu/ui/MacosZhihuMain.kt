@@ -22,12 +22,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.account.defaultNativeAccountStore
-import com.github.zly2006.zhihu.data.fetchHighestQualityZhihuVideoUrl
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.Daily
@@ -39,27 +37,11 @@ import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.Search
 import com.github.zly2006.zhihu.navigation.rememberZhihuNavController
-import com.github.zly2006.zhihu.navigation.resolveVideoSourceParams
-import com.github.zly2006.zhihu.platform.platformBottomBarItemLimit
 import com.github.zly2006.zhihu.platform.rememberExternalUrlOpener
-import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.theme.ThemeManager
-import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEMS_PREFERENCE_KEY
-import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY
-import com.github.zly2006.zhihu.ui.subscreens.COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY
-import com.github.zly2006.zhihu.ui.subscreens.LANDSCAPE_LIST_DETAIL_PREFERENCE_KEY
-import com.github.zly2006.zhihu.ui.subscreens.START_DESTINATION_PREFERENCE_KEY
-import com.github.zly2006.zhihu.ui.subscreens.bottomBarItemOrderFromPreference
-import com.github.zly2006.zhihu.ui.subscreens.defaultBottomBarSelectionKeys
 import com.github.zly2006.zhihu.ui.subscreens.navDestinationFromName
-import com.github.zly2006.zhihu.ui.subscreens.normalizeBottomBarSelection
-import com.github.zly2006.zhihu.ui.subscreens.resolveValidStartDestinationKey
-import com.github.zly2006.zhihu.util.signZhihuFetchRequest
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * macOS Kotlin/Native 主界面入口。
@@ -70,41 +52,17 @@ import kotlinx.coroutines.withContext
 fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
     val accountStore = defaultNativeAccountStore
     val accounts by accountStore.accountsState.collectAsState()
-    val accountSession = accounts.session
-    val httpClient = remember(accountStore, accountSession) { accountStore.client.httpClient() }
-    val coroutineScope = rememberCoroutineScope()
+    val httpClient = remember(accountStore, accounts.session) { accountStore.client.httpClient() }
     val openExternalUrl = rememberExternalUrlOpener()
     val userMessages = rememberUserMessageSink()
-    val preferenceState = rememberMacosZhihuMainPreferenceState()
+    val preferenceState = rememberZhihuMainPreferenceState()
     var currentMainTabDestination by remember { mutableStateOf(preferenceState.startDestination) }
     val navController = rememberZhihuNavController(
-        onVideoNavigate = { video, source ->
-            val (contentId, contentType) = resolveVideoSourceParams(source) ?: run {
-                userMessages.showMessage("无法打开视频：未知的内容类型")
-                return@rememberZhihuNavController
-            }
-            coroutineScope.launch {
-                val cookies = accountStore.session.cookies
-                val videoUrl = withContext(Dispatchers.Default) {
-                    runCatching {
-                        fetchHighestQualityZhihuVideoUrl(
-                            httpClient = httpClient,
-                            videoId = video.id.toString(),
-                            contentId = contentId,
-                            contentType = contentType,
-                            xsrfToken = cookies["_xsrf"],
-                        ) {
-                            signZhihuFetchRequest(cookies)
-                        }
-                    }.getOrNull()
-                }
-                if (videoUrl == null) {
-                    userMessages.showMessage("获取视频链接失败")
-                } else {
-                    openExternalUrl(videoUrl)
-                }
-            }
-        },
+        onVideoNavigate = rememberExternalZhihuVideoHandler(
+            httpClient = httpClient,
+            cookiesProvider = { accountStore.session.cookies },
+            openUrl = openExternalUrl::invoke,
+        ),
     )
 
     val content: @Composable (Modifier) -> Unit = { modifier ->
@@ -119,7 +77,7 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
             onCurrentMainTabDestinationChange = { currentMainTabDestination = it },
             articleContent = { article: Article, navEntry ->
                 val articleViewModel: ArticleViewModel = viewModel(navEntry) {
-                    ArticleViewModel(article, httpClient, userMessages)
+                    ArticleViewModel(article, httpClient, userMessages, openFrom = navEntry.openFrom)
                 }
                 ArticleScreen(article, articleViewModel)
             },
@@ -131,9 +89,7 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
     } else {
         val navigationItems = preferenceState.selectedBottomBarItemKeys.mapNotNull { destinationName ->
             val destination = navDestinationFromName(destinationName)
-            val action = {
-                navController.navigateToMainTab(destination, clearBackStack = true)
-            }
+            val action = { navController.navigateToMainTab(destination, clearBackStack = true) }
             when (destination) {
                 Home -> MacosWindowNavigationItem(Home.name, "首页", "house", "内容", Home == currentMainTabDestination, action)
                 Follow -> MacosWindowNavigationItem(Follow.name, "关注", "person.2", "内容", Follow == currentMainTabDestination, action)
@@ -170,59 +126,11 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
             MacosWindowChrome(
                 navigationItems = navigationItems,
                 trailingToolbarItems = listOf(
-                    MacosWindowToolbarItem(
-                        identifier = "search",
-                        label = "搜索",
-                        systemSymbolName = "magnifyingglass",
-                        action = { navController.navigate(Search()) },
-                    ),
-                    MacosWindowToolbarItem(
-                        identifier = "notifications",
-                        label = "通知",
-                        systemSymbolName = "bell",
-                        action = { navController.navigate(Notification) },
-                    ),
+                    MacosWindowToolbarItem("search", "搜索", "magnifyingglass") { navController.navigate(Search()) },
+                    MacosWindowToolbarItem("notifications", "通知", "bell") { navController.navigate(Notification) },
                 ),
             ),
             content,
-        )
-    }
-}
-
-@Composable
-private fun rememberMacosZhihuMainPreferenceState(): ZhihuMainPreferenceState {
-    val settings = rememberSettingsStore()
-    val allBottomBarItemKeys = remember {
-        listOf(Home.name, Follow.name, HotList.name, Daily.name, OnlineHistory.name, MyCollections.name, Account.name)
-    }
-    return rememberZhihuMainPreferenceState {
-        val duo3HomeAccount = settings.getBoolean("duo3_home_account", false)
-        val selectedKeys = normalizeBottomBarSelection(
-            settings.getStringSet(
-                BOTTOM_BAR_ITEMS_PREFERENCE_KEY,
-                defaultBottomBarSelectionKeys(duo3HomeAccount, platformBottomBarItemLimit),
-            ),
-            duo3HomeAccount,
-            enforceMinimumSelection = true,
-            maximumSelection = platformBottomBarItemLimit,
-        )
-        val orderedSelectedKeys = bottomBarItemOrderFromPreference(
-            settings.getStringOrNull(BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY),
-            selectedKeys,
-        )
-        ZhihuMainPreferenceSnapshot(
-            duo3HomeAccount = duo3HomeAccount,
-            tapToScrollToTopEnabled = settings.getBoolean("bottomBarTapScrollToTop", true),
-            autoHideBottomBar = settings.getBoolean("autoHideBottomBar", false),
-            collectionDirectBrowseEnabled = settings.getBoolean(COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY, false),
-            landscapeListDetailEnabled = settings.getBoolean(LANDSCAPE_LIST_DETAIL_PREFERENCE_KEY, true),
-            selectedBottomBarItemKeys = orderedSelectedKeys,
-            startDestination = navDestinationFromName(
-                resolveValidStartDestinationKey(
-                    settings.getString(START_DESTINATION_PREFERENCE_KEY, Home.name),
-                    orderedSelectedKeys.ifEmpty { allBottomBarItemKeys.filter { it in selectedKeys } },
-                ),
-            ),
         )
     }
 }

@@ -252,29 +252,6 @@ data class CommentHolder(
     val article: NavDestination,
 ) : NavDestination
 
-object CommentNavigationHandoff {
-    private var pendingComment: CommentHolder? = null
-
-    fun prepareComment(holder: CommentHolder) {
-        pendingComment = holder
-    }
-
-    fun resolveDestination(route: NavDestination): NavDestination {
-        if (route is CommentHolder) {
-            pendingComment = route
-            return route.article
-        }
-        if (pendingComment?.article != route) pendingComment = null
-        return route
-    }
-
-    fun consumeCommentId(destination: NavDestination): String? {
-        val holder = pendingComment?.takeIf { it.article == destination } ?: return null
-        pendingComment = null
-        return holder.commentId
-    }
-}
-
 @Serializable
 data class SegmentCommentHolder(
     val contentId: String,

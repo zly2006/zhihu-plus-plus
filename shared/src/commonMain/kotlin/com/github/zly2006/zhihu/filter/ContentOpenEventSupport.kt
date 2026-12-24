@@ -50,25 +50,6 @@ object ContentOpenFrom {
 }
 
 object ContentOpenEventSupport {
-    private var pendingOpenIdentity: TrackedContentIdentity? = null
-    private var pendingOpenFrom: String? = null
-
-    fun preparePendingOpen(
-        destination: NavDestination,
-        openFrom: String,
-    ) {
-        val identity = toTrackedContentIdentity(destination)
-        pendingOpenIdentity = identity
-        pendingOpenFrom = openFrom.takeIf { identity != null }
-    }
-
-    fun consumePendingOpenFrom(destination: NavDestination): String {
-        val identity = toTrackedContentIdentity(destination) ?: return ContentOpenFrom.UNKNOWN
-        if (identity != pendingOpenIdentity) return ContentOpenFrom.UNKNOWN
-        pendingOpenIdentity = null
-        return pendingOpenFrom.also { pendingOpenFrom = null } ?: ContentOpenFrom.UNKNOWN
-    }
-
     fun toTrackedContentIdentity(destination: NavDestination): TrackedContentIdentity? = when (destination) {
         is Article -> {
             val type = when (destination.type) {

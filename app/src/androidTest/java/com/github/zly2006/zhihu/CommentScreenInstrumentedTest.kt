@@ -46,7 +46,6 @@ import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CommentHolder
-import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Navigator
@@ -138,13 +137,12 @@ class CommentScreenInstrumentedTest {
             urlPrefix = "https://www.zhihu.com/api/v4/comment_v5/comment/liked-root-comment/child_comment",
             commentId = "other-child-comment",
         )
-        CommentNavigationHandoff.prepareComment(CommentHolder("liked-child-comment", ROOT_ARTICLE))
-
         composeRule.setScreenContent {
             CommentScreenComponent(
                 showComments = false,
                 onDismiss = {},
                 content = ROOT_ARTICLE,
+                initialCommentId = "liked-child-comment",
             )
         }
 

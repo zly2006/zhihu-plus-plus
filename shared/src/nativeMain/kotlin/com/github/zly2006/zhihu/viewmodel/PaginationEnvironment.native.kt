@@ -27,7 +27,6 @@ import com.github.zly2006.zhihu.data.LocalHistoryStore
 import com.github.zly2006.zhihu.data.target
 import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
-import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.notification.nativeNotificationSettingsStore
@@ -154,17 +153,13 @@ internal class NativePaginationEnvironment(
         questionId: Long?,
         openFrom: String,
     ) {
-        val resolvedOpenFrom = openFrom.ifBlank { ContentOpenEventSupport.consumePendingOpenFrom(destination) }
         ContentOpenEventSupport.recordOpenEvent(
             database = contentFilterDatabase,
             destination = destination,
             questionId = questionId,
-            openFrom = resolvedOpenFrom.ifBlank { ContentOpenFrom.UNKNOWN },
+            openFrom = openFrom.ifBlank { ContentOpenFrom.UNKNOWN },
         )
     }
-
-    override suspend fun recordOpenEvent(destination: Article, questionId: Long?) =
-        recordContentOpenEvent(destination, questionId)
 
     override suspend fun applyForegroundHomeFeedFilter(items: List<FeedDisplayItem>): List<FeedDisplayItem> {
         val settings = settingsStore.toFeedFilterSettings()

@@ -303,22 +303,12 @@ open class SharedAndroidPaginationEnvironment(
         questionId: Long?,
         openFrom: String,
     ) {
-        val resolvedOpenFrom = openFrom.ifBlank {
-            ContentOpenEventSupport.consumePendingOpenFrom(destination)
-        }
         ContentOpenEventSupport.recordOpenEvent(
             database = getContentFilterDatabase(context),
             destination = destination,
             questionId = questionId,
-            openFrom = resolvedOpenFrom.ifBlank { "unknown" },
+            openFrom = openFrom.ifBlank { "unknown" },
         )
-    }
-
-    override suspend fun recordOpenEvent(
-        destination: ArticleDestination,
-        questionId: Long?,
-    ) {
-        recordContentOpenEvent(destination, questionId)
     }
 
     override suspend fun applyForegroundHomeFeedFilter(items: List<FeedDisplayItem>): List<FeedDisplayItem> {

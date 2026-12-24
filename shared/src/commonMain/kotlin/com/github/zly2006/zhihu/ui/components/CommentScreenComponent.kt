@@ -45,7 +45,7 @@ import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.CommentHolder
-import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
+import com.github.zly2006.zhihu.navigation.LocalZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.Typography
@@ -65,11 +65,14 @@ fun CommentScreenComponent(
     onDismiss: () -> Unit,
     content: NavDestination,
     isZhPlusAuthorContent: Boolean = false,
+    initialCommentId: String? = null,
 ) {
     val settings = rememberSettingsStore()
-    val initialPendingCommentId = remember(content) { CommentNavigationHandoff.consumeCommentId(content) }
-    var pendingCommentId by remember(content) {
-        mutableStateOf(initialPendingCommentId)
+    val navEntry = LocalZhihuNavEntry.current
+    var pendingCommentId by remember(content, navEntry?.id, initialCommentId) {
+        mutableStateOf(
+            initialCommentId ?: navEntry?.takeIf { it.destination == content }?.consumeInitialCommentId(),
+        )
     }
     val commentsVisible = showComments || pendingCommentId != null
     var authorCommentPolicyAcknowledged by remember {

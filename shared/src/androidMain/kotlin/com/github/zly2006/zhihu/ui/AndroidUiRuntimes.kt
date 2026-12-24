@@ -315,20 +315,23 @@ actual fun QuestionDetailWebViewContent(
     }
 }
 
+private var statusBarsHiddenByArticleImmersive = false
+
 @Composable
 actual fun ArticleImmersiveModeEffect(immersive: Boolean) {
     val context = LocalContext.current
     val window = remember(context) { (context as? Activity)?.window }
     LaunchedEffect(window, immersive) {
-        window?.let { w ->
-            val ctrl = WindowInsetsControllerCompat(w, w.decorView)
-            if (immersive) {
-                ctrl.hide(WindowInsetsCompat.Type.statusBars())
-                ctrl.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                ctrl.show(WindowInsetsCompat.Type.statusBars())
-            }
+        val w = window ?: return@LaunchedEffect
+        val ctrl = WindowInsetsControllerCompat(w, w.decorView)
+        if (immersive) {
+            ctrl.hide(WindowInsetsCompat.Type.statusBars())
+            ctrl.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            statusBarsHiddenByArticleImmersive = true
+        } else if (statusBarsHiddenByArticleImmersive) {
+            ctrl.show(WindowInsetsCompat.Type.statusBars())
+            statusBarsHiddenByArticleImmersive = false
         }
     }
 }
@@ -338,9 +341,11 @@ actual fun LeaveImmersiveModeCleanup() {
     val context = LocalContext.current
     val window = remember(context) { (context as? Activity)?.window }
     LaunchedEffect(window) {
+        if (!statusBarsHiddenByArticleImmersive) return@LaunchedEffect
         window?.let { w ->
             WindowInsetsControllerCompat(w, w.decorView)
                 .show(WindowInsetsCompat.Type.statusBars())
+            statusBarsHiddenByArticleImmersive = false
         }
     }
 }

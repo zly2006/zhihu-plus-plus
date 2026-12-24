@@ -44,6 +44,7 @@ import com.github.zly2006.zhihu.data.VoteUpState
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.decodeZhihuCommentData
 import com.github.zly2006.zhihu.data.officialBadge
+import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.markdown.htmlToMdAst
 import com.github.zly2006.zhihu.markdown.toMarkdown
 import com.github.zly2006.zhihu.navigation.Article
@@ -105,6 +106,7 @@ class ArticleViewModel(
     private val userMessages: UserMessageSink = object : UserMessageSink {
         override fun showShortMessage(message: String) = Unit
     },
+    private val openFrom: String = ContentOpenFrom.UNKNOWN,
     registerOnPause: (((() -> Unit) -> Unit))? = null,
 ) : ViewModel() {
     var permissionRequestCount by mutableIntStateOf(0)
@@ -311,7 +313,7 @@ class ArticleViewModel(
                                     questionId = answer.question.id,
                                 ),
                             )
-                            environment.recordOpenEvent(article, answer.question.id)
+                            environment.recordContentOpenEvent(article, answer.question.id, openFrom)
                             withContext(Dispatchers.Main.immediate) {
                                 // 设置问题回答导航器（如果当前不是收藏夹导航器）
                                 if (sharedData.navigator !is CollectionAnswerNavigator) {
@@ -392,7 +394,7 @@ class ArticleViewModel(
                                     authorUrlToken = article.author.urlToken,
                                 ),
                             )
-                            environment.recordOpenEvent(this@ArticleViewModel.article, null)
+                            environment.recordContentOpenEvent(this@ArticleViewModel.article, null, openFrom)
                         } else {
                             content = "<h1>你似乎来到了没有知识存在的荒原</h1>"
                             Log.e("ArticleViewModel", "Article not found")

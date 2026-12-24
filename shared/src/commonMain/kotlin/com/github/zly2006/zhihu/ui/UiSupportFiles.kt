@@ -30,29 +30,57 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.data.DataHolder
+import com.github.zly2006.zhihu.data.fetchHighestQualityZhihuVideoUrl
 import com.github.zly2006.zhihu.markdown.RenderMarkdown
+import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.AnswerNavigator
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
+import com.github.zly2006.zhihu.navigation.Daily
+import com.github.zly2006.zhihu.navigation.Follow
+import com.github.zly2006.zhihu.navigation.Home
+import com.github.zly2006.zhihu.navigation.HotList
+import com.github.zly2006.zhihu.navigation.MyCollections
+import com.github.zly2006.zhihu.navigation.NavDestination
+import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.TopLevelDestination
+import com.github.zly2006.zhihu.navigation.Video
+import com.github.zly2006.zhihu.navigation.resolveVideoSourceParams
 import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.UserMessageSink
+import com.github.zly2006.zhihu.platform.platformBottomBarItemLimit
 import com.github.zly2006.zhihu.platform.rememberFileImporter
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
+import com.github.zly2006.zhihu.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEMS_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.subscreens.COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.subscreens.LANDSCAPE_LIST_DETAIL_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.subscreens.START_DESTINATION_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.subscreens.bottomBarItemOrderFromPreference
+import com.github.zly2006.zhihu.ui.subscreens.defaultBottomBarSelectionKeys
+import com.github.zly2006.zhihu.ui.subscreens.navDestinationFromName
+import com.github.zly2006.zhihu.ui.subscreens.normalizeBottomBarSelection
+import com.github.zly2006.zhihu.ui.subscreens.resolveValidStartDestinationKey
+import com.github.zly2006.zhihu.util.signZhihuFetchRequest
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel.CachedAnswerContent
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
 import com.github.zly2006.zhihu.viewmodel.filter.getContentFilterDatabase
 import com.github.zly2006.zhihu.viewmodel.filter.importBlocklistBackupFromJsonText
 import com.github.zly2006.zhihu.viewmodel.getOrFetchContentDetail
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -346,6 +374,87 @@ class ZhihuMainPreferenceState(
 fun rememberZhihuMainPreferenceState(
     readSnapshot: () -> ZhihuMainPreferenceSnapshot,
 ): ZhihuMainPreferenceState = remember { ZhihuMainPreferenceState(readSnapshot) }
+
+/**
+ * 基于共享 [SettingsStore] 读取主壳偏好快照（跨平台复用，保证底栏与启动页设置语义一致）。
+ */
+@Composable
+fun rememberZhihuMainPreferenceState(): ZhihuMainPreferenceState {
+    val settings = rememberSettingsStore()
+    val allBottomBarItemKeys = remember {
+        listOf(Home.name, Follow.name, HotList.name, Daily.name, OnlineHistory.name, MyCollections.name, Account.name)
+    }
+    return rememberZhihuMainPreferenceState {
+        val duo3HomeAccount = settings.getBoolean("duo3_home_account", false)
+        val selectedKeys = normalizeBottomBarSelection(
+            settings.getStringSet(
+                BOTTOM_BAR_ITEMS_PREFERENCE_KEY,
+                defaultBottomBarSelectionKeys(duo3HomeAccount, platformBottomBarItemLimit),
+            ),
+            duo3HomeAccount,
+            enforceMinimumSelection = true,
+            maximumSelection = platformBottomBarItemLimit,
+        )
+        val orderedSelectedKeys = bottomBarItemOrderFromPreference(
+            settings.getStringOrNull(BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY),
+            selectedKeys,
+        )
+        ZhihuMainPreferenceSnapshot(
+            duo3HomeAccount = duo3HomeAccount,
+            tapToScrollToTopEnabled = settings.getBoolean("bottomBarTapScrollToTop", true),
+            autoHideBottomBar = settings.getBoolean("autoHideBottomBar", false),
+            collectionDirectBrowseEnabled = settings.getBoolean(COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY, false),
+            landscapeListDetailEnabled = settings.getBoolean(LANDSCAPE_LIST_DETAIL_PREFERENCE_KEY, true),
+            selectedBottomBarItemKeys = orderedSelectedKeys,
+            startDestination = navDestinationFromName(
+                resolveValidStartDestinationKey(
+                    settings.getString(START_DESTINATION_PREFERENCE_KEY, Home.name),
+                    orderedSelectedKeys.ifEmpty { allBottomBarItemKeys.filter { it in selectedKeys } },
+                ),
+            ),
+        )
+    }
+}
+
+@Composable
+internal fun rememberExternalZhihuVideoHandler(
+    httpClient: HttpClient,
+    cookiesProvider: () -> Map<String, String>,
+    openUrl: (String) -> Unit,
+    fetchDispatcher: CoroutineDispatcher = Dispatchers.Default,
+): (Video, NavDestination?) -> Unit {
+    val coroutineScope = rememberCoroutineScope()
+    val userMessages = rememberUserMessageSink()
+    return { video, source ->
+        val params = resolveVideoSourceParams(source)
+        if (params == null) {
+            userMessages.showMessage("无法打开视频：未知的内容类型")
+        } else {
+            val (contentId, contentType) = params
+            coroutineScope.launch {
+                val cookies = cookiesProvider()
+                val videoUrl = withContext(fetchDispatcher) {
+                    runCatching {
+                        fetchHighestQualityZhihuVideoUrl(
+                            httpClient = httpClient,
+                            videoId = video.id.toString(),
+                            contentId = contentId,
+                            contentType = contentType,
+                            xsrfToken = cookies["_xsrf"],
+                        ) {
+                            signZhihuFetchRequest(cookies)
+                        }
+                    }.getOrNull()
+                }
+                if (videoUrl == null) {
+                    userMessages.showMessage("获取视频链接失败")
+                } else {
+                    openUrl(videoUrl)
+                }
+            }
+        }
+    }
+}
 
 data class AccountSettingsAccountState(
     val login: Boolean = false,

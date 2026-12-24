@@ -59,7 +59,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,7 +101,7 @@ import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
-import com.github.zly2006.zhihu.navigation.ProjectedZhihuPanes
+import com.github.zly2006.zhihu.navigation.ProjectedPanes
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Search
 import com.github.zly2006.zhihu.navigation.SegmentCommentHolder
@@ -219,12 +218,12 @@ fun ZhihuMain(
     val density = LocalDensity.current
     val currentOnMainTabDestinationChange by rememberUpdatedState(onCurrentMainTabDestinationChange)
 
-    val backStack by navController.backStack.collectAsState()
+    val backStack = navController.currentBackStack
     val currentEntry = backStack.last()
     val projected = remember(backStack, isLargeLandscape) {
         projectZhihuPanes(backStack, isLargeLandscape)
     }
-    val selectedContentDestination = (projected as? ProjectedZhihuPanes.DualPane)
+    val selectedContentDestination = (projected as? ProjectedPanes.DualPane)
         ?.right
         ?.destination
         ?.takeIf { it.isReadingDestination() }
@@ -437,7 +436,7 @@ fun ZhihuMain(
             settings.getFloat(LANDSCAPE_LIST_PANE_RATIO_KEY, DEFAULT_LIST_PANE_RATIO),
         )
     }
-    val listPaneWidth = if (projected is ProjectedZhihuPanes.DualPane) {
+    val listPaneWidth = if (projected is ProjectedPanes.DualPane) {
         normalizedListPaneWidth(containerWidth, listPaneRatio)
     } else {
         containerWidth
@@ -641,7 +640,7 @@ fun ZhihuMain(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(
-                    start = if (projected is ProjectedZhihuPanes.DualPane && projected.right != null) {
+                    start = if (projected is ProjectedPanes.DualPane && projected.right != null) {
                         listPaneWidth + LIST_DETAIL_DIVIDER_WIDTH
                     } else {
                         0.dp
