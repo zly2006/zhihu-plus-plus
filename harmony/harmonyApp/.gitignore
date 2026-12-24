@@ -1,0 +1,11 @@
+.hvigor/
+oh_modules/
+**/oh_modules/
+build/
+**/build/
+entry/.cxx/
+entry/libs/
+entry/src/main/cpp/include/
+build-profile.json5
+local.properties
+.idea/

@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Zhihu++ HarmonyOS entry module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Zhihu++ HarmonyOS main ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Zhihu++"
+    },
+    {
+      "name": "vibrate_permission_reason",
+      "value": "用于点赞、切换等交互时的轻量系统触感反馈"
+    }
+  ]
+}

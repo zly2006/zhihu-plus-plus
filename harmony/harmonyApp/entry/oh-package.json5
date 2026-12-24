@@ -1,0 +1,12 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Zhihu++ HarmonyOS entry HAP module.",
+  "main": "",
+  "author": "zly2006",
+  "license": "AGPL-3.0",
+  "dependencies": {
+    "libentry.so": "file:./src/main/cpp/types/libentry",
+    "@cpf-kmp-cmp/compose": "1.12.0-0.1.0"
+  }
+}

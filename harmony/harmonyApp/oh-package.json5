@@ -1,0 +1,6 @@
+{
+  "modelVersion": "6.0.0",
+  "description": "Zhihu++ HarmonyOS dual-track ArkTS shell hosting CPF-KMP-CMP libkn.so.",
+  "dependencies": {},
+  "devDependencies": {}
+}

@@ -1,0 +1,150 @@
+package com.github.zly2006.zhihu.platform
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import com.github.zly2006.zhihu.account.ZhihuAccountStore
+import com.github.zly2006.zhihu.account.defaultNativeAccountStore
+import io.ktor.client.call.body
+import io.ktor.client.request.get
+import kotlinx.coroutines.launch
+import kotlinx.io.files.Path
+import kotlin.time.Clock
+
+@Composable
+actual fun rememberSystemUrlOpener(): SystemUrlOpener = remember {
+    object : SystemUrlOpener {
+        override fun invoke(url: String) {
+            OhosHostBridge.openUrl(url, mode = "system")
+        }
+    }
+}
+
+@Composable
+actual fun rememberZhihuWebUrlOpener(): ZhihuWebUrlOpener = remember {
+    object : ZhihuWebUrlOpener {
+        override fun invoke(url: String) {
+            OhosHostBridge.openUrl(url, mode = "webview")
+        }
+    }
+}
+
+@Composable
+actual fun rememberImagePreviewOpener(): ImagePreviewOpener = rememberExternalUrlOpener()
+
+@Composable
+actual fun rememberImageSaver(): ImageSaver {
+    val scope = rememberCoroutineScope()
+    val userMessages = rememberUserMessageSink()
+    val accountStore = defaultNativeAccountStore
+    return remember(scope, userMessages, accountStore) {
+        object : ImageSaver {
+            override fun invoke(url: String) {
+                scope.launch {
+                    runCatching {
+                        saveOhosImage(accountStore, url)
+                    }.onSuccess { filePath ->
+                        if (OhosHostBridge.saveImageToGallery(filePath)) {
+                            OhosHostBridge.triggerHaptic("confirm")
+                        } else {
+                            userMessages.showShortMessage("已保存图片: $filePath")
+                        }
+                    }.onFailure { error ->
+                        userMessages.showShortMessage("保存失败: ${error.message}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+actual fun rememberImageSharer(): ImageSharer {
+    val userMessages = rememberUserMessageSink()
+    return remember(userMessages) {
+        object : ImageSharer {
+            override fun invoke(url: String) {
+                runCatching {
+                    if (!OhosHostBridge.shareTextOrUrl("分享图片", url)) {
+                        copyNativePlainText(url)
+                        userMessages.showShortMessage("已复制图片链接")
+                    }
+                }.onFailure { error ->
+                    userMessages.showShortMessage("分享失败: ${error.message}")
+                }
+            }
+        }
+    }
+}
+
+private suspend fun saveOhosImage(
+    accountStore: ZhihuAccountStore,
+    imageUrl: String,
+): String {
+    val imageBytes = accountStore.client
+        .httpClient()
+        .get(imageUrl)
+        .body<ByteArray>()
+    val extension = imageUrl
+        .substringBefore('?')
+        .substringAfterLast('/')
+        .substringAfterLast('.', "")
+        .takeIf { it.length in 2..5 } ?: "jpg"
+    val downloadsDirectory = nativeDownloadsDirectoryPath()
+    val filePath = "$downloadsDirectory/image_${Clock.System.now().toEpochMilliseconds()}.$extension"
+    check(writeNativeFileBytes(filePath, imageBytes)) { "无法写入 $filePath" }
+    return filePath
+}
+
+@Composable
+actual fun rememberPlainTextClipboard(): PlainTextClipboard = remember {
+    object : PlainTextClipboard {
+        override fun invoke(label: String, text: String) {
+            copyNativePlainText(text)
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Suppress("DEPRECATION")
+@Composable
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) =
+    BackHandler(enabled = enabled, onBack = onBack)
+
+@Composable
+actual fun PlatformPredictiveBackHandler(
+    enabled: Boolean,
+    onProgress: (Float) -> Unit,
+    onCancel: () -> Unit,
+    onBack: () -> Unit,
+    onSwipeEdge: (Int) -> Unit,
+) = PlatformBackHandler(enabled = enabled, onBack = onBack)
+
+@Composable
+actual fun rememberSettingsStore(): SettingsStore = remember { nativeSettingsStore("settings.properties") }
+
+actual fun Modifier.exportTestTagsForUiAutomation(): Modifier = this
+
+@Composable
+actual fun rememberAppPrivateDirectory(): Path = remember { Path(nativeAppPrivateDirectoryPath()) }
+
+actual val isLiteVariant: Boolean = false
+
+actual val isJvm: Boolean = false
+
+actual val isNative: Boolean = true
+
+actual val isBlocklistNlpSupported: Boolean = false
+
+actual val isSentenceSimilaritySupported: Boolean = false
+
+actual val isArticleHtmlExportSupported: Boolean = false
+
+actual val isArticleImageExportSupported: Boolean = false
+
+actual val isPageTurnSupported: Boolean = false
+
+actual val isAnswerSwipeSupported: Boolean = true
