@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Scrim
@@ -88,11 +87,6 @@ fun MyModalBottomSheet(
             containerColor
         }
     }
-    val resolvedContentColor = if (uiStyle == UiStyle.LiquidGlass && containerColor == BottomSheetDefaults.ContainerColor) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        contentColor
-    }
     val bottomSheetShape = if (settings.getBoolean(DISABLE_BOTTOM_SHEET_ROUNDED_CORNERS_PREFERENCE_KEY, false)) {
         RectangleShape
     } else if (shape == BottomSheetDefaults.ExpandedShape) {
@@ -147,7 +141,7 @@ fun MyModalBottomSheet(
             sheetGesturesEnabled = sheetGesturesEnabled,
             shape = bottomSheetShape,
             containerColor = resolvedContainerColor,
-            contentColor = resolvedContentColor,
+            contentColor = contentColor,
             tonalElevation = tonalElevation,
             scrimColor = scrimColor,
             dragHandle = resolvedDragHandle,
@@ -199,7 +193,7 @@ fun MyModalBottomSheet(
                 backHandlerEnabled = properties.shouldDismissOnBackPress,
                 shape = bottomSheetShape,
                 containerColor = resolvedContainerColor,
-                contentColor = resolvedContentColor,
+                contentColor = contentColor,
                 tonalElevation = tonalElevation,
                 dragHandle = resolvedDragHandle,
                 contentWindowInsets = contentWindowInsets,
