@@ -23,21 +23,27 @@ import com.github.zly2006.zhihu.desktop.defaultDesktopAccountStore
 import com.github.zly2006.zhihu.desktop.openDesktopExternalUrl
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
+import com.github.zly2006.zhihu.updater.resolveDesktopReleaseTarget
 import com.mikepenz.aboutlibraries.Libs
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.util.Properties
 
-private val desktopSystemUpdateState = MutableStateFlow<SystemUpdateState>(SystemUpdateState.NoUpdate)
+private val desktopSystemUpdateStore = SharedSystemUpdateStore()
 
 @Composable
 actual fun rememberSystemUpdateController(): SystemUpdateController {
     val settings = rememberSettingsStore()
     val accountStore = defaultDesktopAccountStore
-    return remember(settings, accountStore) {
-        ExternalSystemUpdateController(
-            state = desktopSystemUpdateState,
+    val target = remember {
+        resolveDesktopReleaseTarget(
+            osName = System.getProperty("os.name").orEmpty(),
+            osArch = System.getProperty("os.arch").orEmpty(),
+        )
+    }
+    return remember(settings, accountStore, target) {
+        desktopSystemUpdateStore.externalController(
             settings = settings,
+            target = target,
             currentVersionProvider = ::desktopVersionName,
             httpClientProvider = { accountStore.client.httpClient() },
             openExternalUrl = ::openDesktopExternalUrl,

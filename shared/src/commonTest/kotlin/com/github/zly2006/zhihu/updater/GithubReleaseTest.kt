@@ -18,9 +18,23 @@
 package com.github.zly2006.zhihu.updater
 
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.platform.MapSettingsStore
+import com.github.zly2006.zhihu.ui.subscreens.SharedSystemUpdateStore
+import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -32,7 +46,7 @@ class GithubReleaseTest {
             "[夸克下载](https://pan.quark.cn/s/abc123)",
             "<https://pan.quark.cn/s/abc123>",
         )) {
-            val info = GithubRelease(body = body).extractAndroidDownloadInfo(true)
+            val info = GithubRelease(body = body).extractDownloadInfo(ReleaseDownloadTarget.AndroidLite)
             assertEquals("https://pan.quark.cn/s/abc123", info.browserDownloadUrl)
             assertNull(info.cnDownloadUrl)
             assertTrue(info.opensExternally)
@@ -42,7 +56,7 @@ class GithubReleaseTest {
     @Test
     fun missingApkAndQuarkLinkFails() {
         assertFailsWith<IllegalStateException> {
-            GithubRelease(body = "https://example.com/s/abc123").extractAndroidDownloadInfo(true)
+            GithubRelease(body = "https://example.com/s/abc123").extractDownloadInfo(ReleaseDownloadTarget.AndroidLite)
         }
     }
 
@@ -51,8 +65,208 @@ class GithubReleaseTest {
         val lite = GithubAsset("app-lite.apk", "application/vnd.android.package-archive", "https://example.com/lite.apk", "https://example.com/mirror")
         val full = lite.copy(name = "app-full.apk", browserDownloadUrl = "https://example.com/full.apk")
         val release = GithubRelease(body = "https://pan.quark.cn/s/abc123", assets = listOf(full, lite))
-        assertEquals(AndroidReleaseDownloadInfo(lite.browserDownloadUrl, lite.cnDownloadUrl), release.extractAndroidDownloadInfo(true))
-        assertEquals(AndroidReleaseDownloadInfo(full.browserDownloadUrl, full.cnDownloadUrl), release.extractAndroidDownloadInfo(false))
+        assertEquals(
+            ReleaseDownloadInfo(lite.browserDownloadUrl, lite.cnDownloadUrl),
+            release.extractDownloadInfo(ReleaseDownloadTarget.AndroidLite),
+        )
+        assertEquals(
+            ReleaseDownloadInfo(full.browserDownloadUrl, full.cnDownloadUrl),
+            release.extractDownloadInfo(ReleaseDownloadTarget.AndroidFull),
+        )
+    }
+
+    @Test
+    fun desktopSelectsPlatformInstallerInsteadOfFirstMappingAsset() {
+        // Regression test for https://github.com/zly2006/zhihu-plus-plus/issues/874
+        val release = realisticMultiPlatformRelease(tagName = "0.32.2", htmlUrl = null)
+
+        assertEquals(
+            ReleaseDownloadInfo(
+                browserDownloadUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/download/0.32.2/zhihu++-desktop-windows-x64.msi",
+                cnDownloadUrl = "https://cn.example/zhihu++-desktop-windows-x64.msi",
+                opensExternally = true,
+            ),
+            release.extractDownloadInfo(ReleaseDownloadTarget.WindowsX64),
+        )
+        assertEquals(
+            ReleaseDownloadInfo(
+                browserDownloadUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/download/0.32.2/zhihu++-desktop-linux-x64.AppImage",
+                cnDownloadUrl = "https://cn.example/zhihu++-desktop-linux-x64.AppImage",
+                opensExternally = true,
+            ),
+            release.extractDownloadInfo(ReleaseDownloadTarget.LinuxX64),
+        )
+        assertEquals(
+            ReleaseDownloadInfo(
+                browserDownloadUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/download/0.32.2/zhihu++-desktop-macos-arm64.app.zip",
+                cnDownloadUrl = "https://cn.example/zhihu++-desktop-macos-arm64.app.zip",
+                opensExternally = true,
+            ),
+            release.extractDownloadInfo(ReleaseDownloadTarget.MacosArm64),
+        )
+        assertEquals(
+            ReleaseDownloadInfo(
+                browserDownloadUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/download/0.32.2/zhihu++-lite.apk",
+                cnDownloadUrl = "https://cn.example/zhihu++-lite.apk",
+                opensExternally = false,
+            ),
+            release.extractDownloadInfo(ReleaseDownloadTarget.AndroidLite),
+        )
+    }
+
+    @Test
+    fun desktopFallsBackToReleasePageWhenNoMatchingAssetExists() {
+        val mappingOnlyRelease = GithubRelease(
+            tagName = "0.32.2",
+            htmlUrl = null,
+            assets = listOf(
+                GithubAsset(
+                    name = "mapping-lite.zip",
+                    contentType = "application/zip",
+                    browserDownloadUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/download/0.32.2/mapping-lite.zip",
+                    cnDownloadUrl = "https://cn.example/mapping-lite.zip",
+                ),
+            ),
+        )
+
+        for (target in listOf(
+            ReleaseDownloadTarget.WindowsX64,
+            ReleaseDownloadTarget.LinuxX64,
+            ReleaseDownloadTarget.MacosArm64,
+            ReleaseDownloadTarget.Other,
+        )) {
+            assertEquals(
+                ReleaseDownloadInfo(
+                    browserDownloadUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/tag/0.32.2",
+                    cnDownloadUrl = null,
+                    opensExternally = true,
+                ),
+                mappingOnlyRelease.extractDownloadInfo(target),
+            )
+        }
+
+        val multiPlatformRelease = realisticMultiPlatformRelease(
+            tagName = "0.32.2",
+            htmlUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/tag/0.32.2",
+        )
+        assertEquals(
+            ReleaseDownloadInfo(
+                browserDownloadUrl = "https://github.com/zly2006/zhihu-plus-plus/releases/tag/0.32.2",
+                cnDownloadUrl = null,
+                opensExternally = true,
+            ),
+            multiPlatformRelease.extractDownloadInfo(ReleaseDownloadTarget.MacosX64),
+        )
+    }
+
+    @Test
+    fun resolvesDesktopReleaseTargetFromOsAndArch() {
+        assertEquals(ReleaseDownloadTarget.WindowsX64, resolveDesktopReleaseTarget("Windows 11", "amd64"))
+        assertEquals(ReleaseDownloadTarget.WindowsArm64, resolveDesktopReleaseTarget("Windows 11", "aarch64"))
+        assertEquals(ReleaseDownloadTarget.LinuxX64, resolveDesktopReleaseTarget("Linux", "x86_64"))
+        assertEquals(ReleaseDownloadTarget.LinuxArm64, resolveDesktopReleaseTarget("Linux", "aarch64"))
+        assertEquals(ReleaseDownloadTarget.MacosArm64, resolveDesktopReleaseTarget("Mac OS X", "aarch64"))
+        assertEquals(ReleaseDownloadTarget.MacosX64, resolveDesktopReleaseTarget("Mac OS X", "x86_64"))
+        assertEquals(ReleaseDownloadTarget.Other, resolveDesktopReleaseTarget("FreeBSD", "amd64"))
+    }
+
+    @Test
+    fun sharedStoreChecksWindowsMsiAndRespectsAutoCheckThrottleAndSkip() = runTest {
+        var nowMillis = 1_700_000_000_000L
+        val store = SharedSystemUpdateStore(nowMillisProvider = { nowMillis })
+        val settings = MapSettingsStore(mutableMapOf())
+        val releaseJson = ZhihuJson.json.encodeToString(
+            GithubRelease.serializer(),
+            realisticMultiPlatformRelease(tagName = "0.32.2", htmlUrl = null),
+        )
+        val client = mockReleaseClient(latestJson = releaseJson)
+        try {
+            assertTrue(
+                store.autoCheckForUpdate(
+                    settings = settings,
+                    client = client,
+                    currentVersionName = "0.32.1",
+                    target = ReleaseDownloadTarget.WindowsX64,
+                ),
+            )
+            val available = assertIs<SystemUpdateState.UpdateAvailable>(store.state.value)
+            assertEquals("0.32.2", available.version)
+            assertEquals(
+                "https://github.com/zly2006/zhihu-plus-plus/releases/download/0.32.2/zhihu++-desktop-windows-x64.msi",
+                available.downloadUrl,
+            )
+            assertEquals("https://cn.example/zhihu++-desktop-windows-x64.msi", available.cnDownloadUrl)
+            assertTrue(available.opensExternally)
+
+            // Auto check within 3 hours is throttled when no GitHub token is configured.
+            store.resetState()
+            nowMillis += 60_000L
+            assertFalse(
+                store.autoCheckForUpdate(
+                    settings = settings,
+                    client = client,
+                    currentVersionName = "0.32.1",
+                    target = ReleaseDownloadTarget.WindowsX64,
+                ),
+            )
+            assertEquals(SystemUpdateState.NoUpdate, store.state.value)
+
+            // Skipping hides future auto-check prompts, while manual check still surfaces the update.
+            store.skipVersion(settings, "0.32.2")
+            assertEquals(SystemUpdateState.Latest, store.state.value)
+            nowMillis += SharedSystemUpdateStore.AUTO_CHECK_INTERVAL_MILLIS
+            assertFalse(
+                store.autoCheckForUpdate(
+                    settings = settings,
+                    client = client,
+                    currentVersionName = "0.32.1",
+                    target = ReleaseDownloadTarget.WindowsX64,
+                ),
+            )
+            assertEquals(SystemUpdateState.Latest, store.state.value)
+
+            assertTrue(
+                store.checkForUpdate(
+                    settings = settings,
+                    client = client,
+                    currentVersionName = "0.32.1",
+                    target = ReleaseDownloadTarget.WindowsX64,
+                ),
+            )
+            assertIs<SystemUpdateState.UpdateAvailable>(store.state.value)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun sharedStoreFallsBackToStableWhenNightlyRequestFails() = runTest {
+        val store = SharedSystemUpdateStore(nowMillisProvider = { 10_000_000L })
+        val settings = MapSettingsStore(mutableMapOf(SharedSystemUpdateStore.PREF_CHECK_NIGHTLY to true))
+        val releaseJson = ZhihuJson.json.encodeToString(
+            GithubRelease.serializer(),
+            realisticMultiPlatformRelease(tagName = "0.32.2", htmlUrl = null),
+        )
+        val client = mockReleaseClient(latestJson = releaseJson, nightlyStatus = HttpStatusCode.InternalServerError)
+        try {
+            assertTrue(
+                store.checkForUpdate(
+                    settings = settings,
+                    client = client,
+                    currentVersionName = "0.32.1",
+                    target = ReleaseDownloadTarget.MacosArm64,
+                ),
+            )
+            val available = assertIs<SystemUpdateState.UpdateAvailable>(store.state.value)
+            assertFalse(available.isNightly)
+            assertEquals("0.32.2", available.version)
+            assertEquals(
+                "https://github.com/zly2006/zhihu-plus-plus/releases/download/0.32.2/zhihu++-desktop-macos-arm64.app.zip",
+                available.downloadUrl,
+            )
+        } finally {
+            client.close()
+        }
     }
 
     @Test
@@ -97,5 +311,71 @@ class GithubReleaseTest {
         )
 
         assertEquals("* Added shared updater logic\n* Fixed something", notes)
+    }
+
+    private fun realisticMultiPlatformRelease(
+        tagName: String,
+        htmlUrl: String?,
+    ): GithubRelease {
+        val base = "https://github.com/zly2006/zhihu-plus-plus/releases/download/$tagName"
+        return GithubRelease(
+            tagName = tagName,
+            htmlUrl = htmlUrl,
+            body = "## What's Changed\n* Fix desktop updater\n**Full Changelog**: https://github.com/zly2006/zhihu-plus-plus/compare",
+            assets = listOf(
+                GithubAsset("mapping-lite.zip", "application/zip", "$base/mapping-lite.zip", "https://cn.example/mapping-lite.zip"),
+                GithubAsset(
+                    "zhihu++-desktop-linux-x64.AppImage",
+                    "application/octet-stream",
+                    "$base/zhihu++-desktop-linux-x64.AppImage",
+                    "https://cn.example/zhihu++-desktop-linux-x64.AppImage",
+                ),
+                GithubAsset(
+                    "zhihu++-desktop-macos-arm64.app.zip",
+                    "application/zip",
+                    "$base/zhihu++-desktop-macos-arm64.app.zip",
+                    "https://cn.example/zhihu++-desktop-macos-arm64.app.zip",
+                ),
+                GithubAsset(
+                    "zhihu++-desktop-windows-x64.msi",
+                    "application/x-msi",
+                    "$base/zhihu++-desktop-windows-x64.msi",
+                    "https://cn.example/zhihu++-desktop-windows-x64.msi",
+                ),
+                GithubAsset(
+                    "zhihu++-full.apk",
+                    "application/vnd.android.package-archive",
+                    "$base/zhihu++-full.apk",
+                    "https://cn.example/zhihu++-full.apk",
+                ),
+                GithubAsset(
+                    "zhihu++-lite.apk",
+                    "application/vnd.android.package-archive",
+                    "$base/zhihu++-lite.apk",
+                    "https://cn.example/zhihu++-lite.apk",
+                ),
+            ),
+        )
+    }
+
+    private fun mockReleaseClient(
+        latestJson: String,
+        nightlyJson: String = "",
+        nightlyStatus: HttpStatusCode = HttpStatusCode.OK,
+    ): HttpClient = HttpClient(
+        MockEngine { request ->
+            val headers = headersOf(HttpHeaders.ContentType, "application/json")
+            when (request.url.toString()) {
+                ZHIHU_PLUS_PLUS_REDEN_LATEST_RELEASE_URL,
+                ZHIHU_PLUS_PLUS_GITHUB_LATEST_RELEASE_URL,
+                -> respond(latestJson, HttpStatusCode.OK, headers)
+                ZHIHU_PLUS_PLUS_GITHUB_NIGHTLY_RELEASE_URL -> respond(nightlyJson, nightlyStatus, headers)
+                else -> respond("", HttpStatusCode.NotFound, headers)
+            }
+        },
+    ) {
+        install(ContentNegotiation) {
+            json(ZhihuJson.json)
+        }
     }
 }

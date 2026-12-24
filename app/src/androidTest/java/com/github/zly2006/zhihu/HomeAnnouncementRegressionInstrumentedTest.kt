@@ -67,7 +67,7 @@ class HomeAnnouncementRegressionInstrumentedTest {
         composeRule.setScreenContent {}
         composeRule.resetAppPreferences()
         composeRule.activity.runOnUiThread {
-            UpdateManager.updateState.value = UpdateManager.UpdateState.NoUpdate
+            UpdateManager.resetState()
             ViewModelProvider(composeRule.activity)[HomeFeedViewModel::class.java].apply {
                 allData.clear()
                 debugData.clear()

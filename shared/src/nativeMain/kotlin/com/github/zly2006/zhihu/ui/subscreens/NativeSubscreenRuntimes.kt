@@ -28,25 +28,26 @@ import com.github.zly2006.zhihu.platform.rememberExternalUrlOpener
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.NativeArticleSpeechController
 import com.github.zly2006.zhihu.ui.TtsState
+import com.github.zly2006.zhihu.updater.ReleaseDownloadTarget
 import com.mikepenz.aboutlibraries.Libs
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
-import kotlinx.coroutines.flow.MutableStateFlow
 import platform.Foundation.NSFileManager
 
-private val nativeSystemUpdateState = MutableStateFlow<SystemUpdateState>(SystemUpdateState.NoUpdate)
+private val nativeSystemUpdateStore = SharedSystemUpdateStore()
 
 @Composable
 actual fun rememberSystemUpdateController(): SystemUpdateController {
     val settings = rememberSettingsStore()
     val openExternalUrl = rememberExternalUrlOpener()
     val accountStore = defaultNativeAccountStore
-    return remember(settings, openExternalUrl, accountStore) {
-        ExternalSystemUpdateController(
-            state = nativeSystemUpdateState,
+    val target = if (nativeIsDesktop) ReleaseDownloadTarget.MacosArm64 else ReleaseDownloadTarget.Other
+    return remember(settings, openExternalUrl, accountStore, target) {
+        nativeSystemUpdateStore.externalController(
             settings = settings,
+            target = target,
             currentVersionProvider = { nativeAppVersionName },
             httpClientProvider = { accountStore.client.httpClient() },
             openExternalUrl = openExternalUrl::invoke,

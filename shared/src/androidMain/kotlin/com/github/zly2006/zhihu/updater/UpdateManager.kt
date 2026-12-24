@@ -25,195 +25,56 @@ import androidx.core.net.toUri
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.platform.isLiteVariant
-import com.github.zly2006.zhihu.updater.GithubAsset
-import com.github.zly2006.zhihu.updater.GithubRelease
-import com.github.zly2006.zhihu.updater.SemanticVersion
-import com.github.zly2006.zhihu.updater.UpdateManager.UpdateState.Downloading
-import com.github.zly2006.zhihu.updater.extractGithubReleaseNotes
-import com.github.zly2006.zhihu.updater.fetchLatestZhihuRelease
-import com.github.zly2006.zhihu.updater.fetchNightlyZhihuRelease
-import io.ktor.client.call.body
-import io.ktor.client.request.get
+import com.github.zly2006.zhihu.ui.subscreens.SharedSystemUpdateStore
+import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateController
+import com.github.zly2006.zhihu.ui.subscreens.SystemUpdateState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URI
 
 object UpdateManager {
-    private const val AUTO_CHECK_INTERVAL_MILLIS = 3 * 60 * 60 * 1000L
+    private val store = SharedSystemUpdateStore()
+    private var downloadedApkFile: File? = null
 
-    /**
-     * 自动检查更新要跳过的版本
-     */
-    private const val PREF_SKIPPED_VERSION = "skippedVersion"
-    private const val PREF_LAST_UPDATE_CHECK = "lastUpdateCheck"
-
-    sealed class UpdateState {
-        object NoUpdate : UpdateState()
-
-        object Checking : UpdateState()
-
-        object Latest : UpdateState()
-
-        data class UpdateAvailable(
-            val version: SemanticVersion,
-            val isNightly: Boolean = false,
-            val releaseNotes: String?,
-            val downloadUrl: String,
-            val cnDownloadUrl: String?,
-            val opensExternally: Boolean = false,
-        ) : UpdateState()
-
-        object Downloading : UpdateState()
-
-        data class Downloaded(
-            val file: File,
-        ) : UpdateState()
-
-        data class Error(
-            val message: String,
-        ) : UpdateState()
-    }
-
-    val updateState = MutableStateFlow<UpdateState>(UpdateState.NoUpdate)
-
-    private fun getGitHubToken(context: Context): String? = androidSettingsStore(context).getStringOrNull("githubToken")?.takeIf { it.isNotBlank() }
+    private val androidReleaseTarget: ReleaseDownloadTarget
+        get() = if (isLiteVariant) ReleaseDownloadTarget.AndroidLite else ReleaseDownloadTarget.AndroidFull
 
     private fun Context.versionName(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName
     }.getOrNull() ?: "0.0.0"
 
-    /**
-     * 设置跳过的版本
-     */
-    fun skipVersion(context: Context, version: String) {
-        androidSettingsStore(context).putString(PREF_SKIPPED_VERSION, version)
-    }
+    fun resetState() = store.resetState()
 
-    /**
-     * 检查是否需要进行自动更新检查（避免频繁检查）
-     */
-    private fun shouldPerformAutoCheck(context: Context): Boolean {
-        val settings = androidSettingsStore(context)
-        return (System.currentTimeMillis() - settings.getLong(PREF_LAST_UPDATE_CHECK, 0)) >= AUTO_CHECK_INTERVAL_MILLIS
-    }
-
-    suspend fun getLatestVersion(context: Context): GithubRelease {
-        val client = androidZhihuAccountStore(context).client.httpClient()
-        return fetchLatestZhihuRelease(client, getGitHubToken(context))
-    }
+    internal fun controller(context: Context): SystemUpdateController = store.controller(
+        settings = androidSettingsStore(context),
+        target = androidReleaseTarget,
+        currentVersionProvider = { context.versionName() },
+        httpClientProvider = { androidZhihuAccountStore(context).client.httpClient() },
+        isApkInstallSupported = true,
+        onDownload = { url -> downloadUpdate(context, url) },
+        onInstall = { installUpdate(context) },
+    )
 
     /**
      * 自动检查更新（在应用启动时调用）
      */
     suspend fun autoCheckForUpdate(context: Context): Boolean {
-        if (!shouldPerformAutoCheck(context) && getGitHubToken(context) == null) return false
-        Log.i("UpdateManager", "Performing auto update check")
-
-        try {
-            updateState.value = UpdateState.Checking
-            androidSettingsStore(context).putLong(PREF_LAST_UPDATE_CHECK, System.currentTimeMillis())
-
-            val currentVersion = SemanticVersion.fromString(context.versionName())
-            val skippedVersion = androidSettingsStore(context).getStringOrNull(PREF_SKIPPED_VERSION)
-
-            var latestVersion: SemanticVersion?
-
-            // 检查正式版本
-            val latestResponse = getLatestVersion(context)
-            Log.i("UpdateManager", "Latest version response: $latestResponse")
-            latestVersion = latestResponse.tagName.takeIf { it.isNotBlank() }?.let { SemanticVersion.fromString(it) }
-            val latestDownloadInfo = latestResponse.extractAndroidDownloadInfo(isLiteVariant)
-
-            if (latestVersion != null && latestVersion > currentVersion) {
-                val versionString = latestVersion.toString()
-                // 检查是否是被跳过的版本
-                if (skippedVersion != versionString) {
-                    updateState.value = UpdateState.UpdateAvailable(
-                        latestVersion,
-                        false,
-                        latestResponse.body?.let(::extractGithubReleaseNotes),
-                        latestDownloadInfo.browserDownloadUrl,
-                        latestDownloadInfo.cnDownloadUrl,
-                        latestDownloadInfo.opensExternally,
-                    )
-                    return true // 有可用更新且未被跳过
-                } else {
-                    updateState.value = UpdateState.Latest
-                }
-            } else {
-                updateState.value = UpdateState.Latest
-            }
-        } catch (e: Exception) {
-            Log.e("UpdateManager", "Error checking for updates", e)
-            updateState.value = UpdateState.Error(e.message ?: "Unknown error")
+        val foundUpdate = store.autoCheckForUpdate(
+            settings = androidSettingsStore(context),
+            client = androidZhihuAccountStore(context).client.httpClient(),
+            currentVersionName = context.versionName(),
+            target = androidReleaseTarget,
+        )
+        (store.state.value as? SystemUpdateState.Error)?.let { error ->
+            Log.e("UpdateManager", "Error checking for updates: ${error.message}")
         }
-
-        return false
+        return foundUpdate
     }
 
-    suspend fun checkForUpdate(context: Context) {
-        try {
-            updateState.value = UpdateState.Checking
-            androidSettingsStore(context).putLong(PREF_LAST_UPDATE_CHECK, System.currentTimeMillis())
-
-            val client = androidZhihuAccountStore(context).client.httpClient()
-            val currentVersion = SemanticVersion.fromString(context.versionName())
-            val checkNightly = androidSettingsStore(context).getBoolean("checkNightlyUpdates", false)
-
-            var latestVersion: SemanticVersion?
-            var isNightly = false
-            var releaseNotes: String?
-
-            // 检查正式版本
-            val latestResponse = getLatestVersion(context)
-            latestVersion = latestResponse.tagName.takeIf { it.isNotBlank() }?.let { SemanticVersion.fromString(it) }
-            releaseNotes = latestResponse.body?.let(::extractGithubReleaseNotes)
-            var downloadInfo = latestResponse.extractAndroidDownloadInfo(isLiteVariant)
-
-            // 如果启用了nightly检查，也检查nightly版本
-            if (checkNightly) {
-                try {
-                    val nightlyResponse = fetchNightlyZhihuRelease(client, getGitHubToken(context))
-
-                    // 如果nightly版本比正式版本新，则使用nightly版本
-                    if (nightlyResponse.tagName == "nightly") {
-                        latestVersion = SemanticVersion(
-                            allComponents = listOf(999, 0, 0),
-                            preRelease = "nightly",
-                            build = "",
-                        )
-                        isNightly = true
-                        releaseNotes = nightlyResponse.body?.let(::extractGithubReleaseNotes)
-                        downloadInfo = nightlyResponse.extractAndroidDownloadInfo(isLiteVariant)
-                    }
-                } catch (e: Exception) {
-                    // nightly版本检查失败时，继续使用正式版本
-                    Log.e("UpdateManager", "Failed to check nightly release", e)
-                }
-            }
-
-            if (latestVersion != null && latestVersion > currentVersion) {
-                updateState.value = UpdateState.UpdateAvailable(
-                    latestVersion,
-                    isNightly,
-                    releaseNotes,
-                    downloadInfo.browserDownloadUrl,
-                    downloadInfo.cnDownloadUrl,
-                    downloadInfo.opensExternally,
-                )
-            } else {
-                updateState.value = UpdateState.Latest
-            }
-        } catch (e: Exception) {
-            updateState.value = UpdateState.Error(e.message ?: "Unknown error")
-        }
-    }
-
-    suspend fun downloadUpdate(context: Context, downloadUrl: String) {
-        val state = updateState.value
-        if (state !is UpdateState.UpdateAvailable) return
+    private suspend fun downloadUpdate(context: Context, downloadUrl: String) {
+        val state = store.state.value as? SystemUpdateState.UpdateAvailable ?: return
         try {
             if (state.opensExternally) {
                 context.startActivity(
@@ -221,7 +82,7 @@ object UpdateManager {
                 )
                 return
             }
-            updateState.value = Downloading
+            store.setState(SystemUpdateState.Downloading)
 
             val file = withContext(Dispatchers.IO) {
                 val apkFile = File(context.cacheDir, "update.apk")
@@ -232,13 +93,19 @@ object UpdateManager {
                     .use { input -> apkFile.outputStream().use { output -> input.copyTo(output) } }
                 apkFile
             }
-            updateState.value = UpdateState.Downloaded(file)
+            downloadedApkFile = file
+            store.setState(SystemUpdateState.Downloaded)
+        } catch (e: CancellationException) {
+            store.setState(state)
+            throw e
         } catch (e: Exception) {
-            updateState.value = UpdateState.Error(e.message ?: "Unknown error")
+            store.setError(e.message ?: "Unknown error")
         }
     }
 
-    fun installUpdate(context: Context, file: File) {
+    private fun installUpdate(context: Context) {
+        if (store.state.value !is SystemUpdateState.Downloaded) return
+        val file = downloadedApkFile?.takeIf { it.isFile } ?: return
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.provider",

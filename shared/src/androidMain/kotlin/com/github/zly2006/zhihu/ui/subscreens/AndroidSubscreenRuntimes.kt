@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -43,16 +42,11 @@ import com.github.zly2006.zhihu.reading.AndroidReadingPlayerBridge
 import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
 import com.github.zly2006.zhihu.ui.rememberArticleTtsState
 import com.github.zly2006.zhihu.updater.UpdateManager
-import com.github.zly2006.zhihu.updater.UpdateManager.UpdateState
 import com.github.zly2006.zhihu.util.ContinuousUsageReminderManager
 import com.github.zly2006.zhihu.util.PowerSaveModeCompat
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import java.io.File
 
 @Composable
@@ -157,60 +151,7 @@ actual fun WebViewCustomFontSettings(
 @Composable
 actual fun rememberSystemUpdateController(): SystemUpdateController {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val stateFlow = remember(scope) {
-        UpdateManager.updateState.map { it.toSystemUpdateState() }.stateIn(
-            scope,
-            SharingStarted.Eagerly,
-            UpdateManager.updateState.value.toSystemUpdateState(),
-        )
-    }
-    return remember(context, stateFlow) {
-        object : SystemUpdateController {
-            override val state: StateFlow<SystemUpdateState> = stateFlow
-            override val isApkInstallSupported: Boolean = true
-
-            override suspend fun checkForUpdate() = UpdateManager.checkForUpdate(context)
-
-            override fun skipVersion(version: String) {
-                UpdateManager.skipVersion(context, version)
-                UpdateManager.updateState.value = UpdateState.Latest
-            }
-
-            override suspend fun downloadUpdate(url: String) = UpdateManager.downloadUpdate(context, url)
-
-            override suspend fun installDownloadedUpdate() {
-                val state = UpdateManager.updateState.value
-                if (state is UpdateState.Downloaded) {
-                    UpdateManager.installUpdate(context, state.file)
-                }
-            }
-
-            override fun resetState() {
-                UpdateManager.updateState.value = UpdateState.NoUpdate
-            }
-
-            override fun setError(message: String) {
-                UpdateManager.updateState.value = UpdateState.Error(message)
-            }
-        }
-    }
-}
-
-private fun UpdateState.toSystemUpdateState(): SystemUpdateState = when (this) {
-    UpdateState.NoUpdate -> SystemUpdateState.NoUpdate
-    UpdateState.Checking -> SystemUpdateState.Checking
-    UpdateState.Latest -> SystemUpdateState.Latest
-    is UpdateState.UpdateAvailable -> SystemUpdateState.UpdateAvailable(
-        version = version.toString(),
-        isNightly = isNightly,
-        releaseNotes = releaseNotes,
-        downloadUrl = downloadUrl,
-        cnDownloadUrl = cnDownloadUrl,
-    )
-    UpdateState.Downloading -> SystemUpdateState.Downloading
-    is UpdateState.Downloaded -> SystemUpdateState.Downloaded
-    is UpdateState.Error -> SystemUpdateState.Error(message)
+    return remember(context) { UpdateManager.controller(context) }
 }
 
 @Composable
