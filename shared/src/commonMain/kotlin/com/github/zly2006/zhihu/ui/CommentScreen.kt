@@ -1583,7 +1583,7 @@ private fun CommentItem(
                     val fontSizePercent = remember { settings.getInt(PREF_FONT_SIZE, 100) }
                     val lineHeightPercent = remember { settings.getInt(PREF_LINE_HEIGHT, 160) }
                     SelectionContainer(
-                        modifier = Modifier.commentSelectionWorkaround(),
+                        modifier = Modifier.platformTextSelectionWorkaround(),
                     ) {
                         Text(
                             text = string,

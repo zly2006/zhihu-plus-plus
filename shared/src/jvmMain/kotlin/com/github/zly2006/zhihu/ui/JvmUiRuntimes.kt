@@ -193,8 +193,6 @@ actual fun rememberCommentEmojis(): List<CommentEmoji> = remember {
 actual fun commentEmojiInlineKey(placeholder: String): String? =
     desktopEmojiMapping()[placeholder]?.let { fileName -> "emoji_$fileName" }
 
-actual fun Modifier.commentSelectionWorkaround(): Modifier = this
-
 private fun desktopEmojiFileByInlineKey(emojiKey: String): File? {
     val fileName = emojiKey.removePrefix("emoji_")
     return desktopProjectRoots()
@@ -263,7 +261,7 @@ actual fun ArticleWebViewContent(
     onDoubleTap: () -> Unit,
 ): Unit = error("$platformName 暂不支持文章 WebView 渲染")
 
-actual fun Modifier.articleMarkdownSelectionWorkaround(): Modifier = this
+actual fun Modifier.platformTextSelectionWorkaround(): Modifier = this
 
 /**
  * 桌面端不支持 WebView
@@ -289,8 +287,6 @@ actual fun QuestionDetailWebViewContent(
 ) {
     error("$platformName 暂不支持问题详情 WebView 渲染")
 }
-
-actual fun Modifier.questionSelectionWorkaround(): Modifier = this
 
 @Composable
 actual fun ArticleImmersiveModeEffect(immersive: Boolean) = Unit

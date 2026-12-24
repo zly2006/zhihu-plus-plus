@@ -33,6 +33,22 @@ class ZhihuFetchSignatureTest {
     }
 
     @Test
+    fun hmacSha1HexMatchesRfc2202Vectors() {
+        assertEquals(
+            "de7c9b85b8b78aa6bc8a7a36f70a90701c9db4d9",
+            hmacSha1Hex("key", "The quick brown fox jumps over the lazy dog"),
+        )
+        assertEquals(
+            "b617318655057264e28bc0b6fb378c8ef146be00",
+            hmacSha1Hex("\u000b".repeat(20), "Hi There"),
+        )
+        assertEquals(
+            "4bf1083f02c9f7526fb777f94c01cf47bccaf3c6",
+            hmacSha1Hex("a".repeat(80), "long-key-test"),
+        )
+    }
+
+    @Test
     fun createZse96HeaderUsesZhihuPrefix() {
         val header = ZhihuFetchSignature.createZse96Header(
             zse93 = "101_3_3.0",

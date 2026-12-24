@@ -346,7 +346,7 @@ private fun PrivateMessageBubble(
                             text = displayText,
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier
-                                .commentSelectionWorkaround()
+                                .platformTextSelectionWorkaround()
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                         )
                     }

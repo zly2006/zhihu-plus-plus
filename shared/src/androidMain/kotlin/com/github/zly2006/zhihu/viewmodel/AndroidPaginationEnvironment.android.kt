@@ -102,7 +102,6 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.util.UUID
 import com.github.zly2006.zhihu.navigation.Article as ArticleDestination
-import com.github.zly2006.zhihu.util.buildArticleExportHtml as buildAndroidArticleExportHtml
 import io.ktor.http.ContentType as KtorContentType
 
 interface AndroidContextPaginationEnvironment : PaginationEnvironment {
@@ -476,7 +475,6 @@ open class SharedAndroidPaginationEnvironment(
         return ResolvedCollectionHtmlExportItem(
             htmlFileName = buildArticleExportFileName(content, "html"),
             htmlContent = buildOfflineArticleExportHtml(
-                context = context,
                 content = content,
                 includeAppAttribution = true,
                 httpClient = exportHttpClient,
@@ -541,28 +539,6 @@ open class SharedAndroidPaginationEnvironment(
     ) {
         context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
     }
-
-    override fun buildArticleExportHtml(
-        content: DataHolder.Content,
-        includeAppAttribution: Boolean,
-        extraSectionsHtml: String,
-    ): String = buildAndroidArticleExportHtml(
-        context = context,
-        content = content,
-        includeAppAttribution = includeAppAttribution,
-        extraSectionsHtml = extraSectionsHtml,
-    )
-
-    override suspend fun buildOfflineArticleExportHtml(
-        content: DataHolder.Content,
-        includeAppAttribution: Boolean,
-        httpClient: HttpClient,
-    ): String = buildOfflineArticleExportHtml(
-        context = context,
-        content = content,
-        includeAppAttribution = includeAppAttribution,
-        httpClient = httpClient,
-    )
 
     override fun saveImageToMediaStore(
         displayName: String,
@@ -632,13 +608,6 @@ open class SharedAndroidPaginationEnvironment(
             )
         }
     }
-
-    override fun loadExportAssetText(fileName: String): String =
-        context.assets.open(fileName).use { inputStream ->
-            inputStream.bufferedReader().use { reader ->
-                reader.readText()
-            }
-        }
 }
 
 class SharedAndroidNotificationEnvironment(

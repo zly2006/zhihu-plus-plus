@@ -39,7 +39,6 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-const val ARTICLE_EXPORT_TEMPLATE_ASSET = "article_export_template.html"
 const val ARTICLE_EXPORT_GITHUB_URL = "https://github.com/zly2006/zhihu-plus-plus"
 private const val ARTICLE_EXPORT_IMAGE_FETCH_CONCURRENCY = 6
 
@@ -189,78 +188,18 @@ fun buildArticleExportData(
 }
 
 fun buildArticleExportHtml(
-    loadAssetText: (String) -> String,
-    exportData: ArticleExportData,
-    extraSectionsHtml: String = "",
-): String = renderArticleExportHtml(
-    template = loadAssetText(ARTICLE_EXPORT_TEMPLATE_ASSET),
-    exportData = exportData,
-    extraSectionsHtml = extraSectionsHtml,
-)
-
-fun buildArticleExportHtml(
-    loadAssetText: (String) -> String,
-    content: DataHolder.Content,
-    includeAppAttribution: Boolean,
-    extraSectionsHtml: String = "",
-): String = buildArticleExportHtml(
-    loadAssetText = loadAssetText,
-    exportData = buildArticleExportData(
-        content = content,
-        includeAppAttribution = includeAppAttribution,
-    ),
-    extraSectionsHtml = extraSectionsHtml,
-)
-
-suspend fun buildOfflineArticleExportHtml(
-    loadAssetText: (String) -> String,
-    exportData: ArticleExportData,
-    httpClient: HttpClient,
-    includeImages: Boolean = true,
-    extraSectionsHtml: String = "",
-    useOriginalOnImageFetchFailure: Boolean = false,
-): String = inlineArticleExportImagesInHtml(
-    html = buildArticleExportHtml(
-        loadAssetText = loadAssetText,
-        exportData = exportData,
-        extraSectionsHtml = extraSectionsHtml,
-    ),
-    includeImages = includeImages,
-    useOriginalOnImageFetchFailure = useOriginalOnImageFetchFailure,
-) { imageUrl ->
-    fetchArticleExportImageDataUrl(httpClient, imageUrl)
-}
-
-suspend fun buildOfflineArticleExportHtml(
-    loadAssetText: (String) -> String,
-    content: DataHolder.Content,
-    includeAppAttribution: Boolean,
-    httpClient: HttpClient,
-    includeImages: Boolean = true,
-    extraSectionsHtml: String = "",
-    useOriginalOnImageFetchFailure: Boolean = false,
-): String = buildOfflineArticleExportHtml(
-    loadAssetText = loadAssetText,
-    exportData = buildArticleExportData(
-        content = content,
-        includeAppAttribution = includeAppAttribution,
-    ),
-    httpClient = httpClient,
-    includeImages = includeImages,
-    extraSectionsHtml = extraSectionsHtml,
-    useOriginalOnImageFetchFailure = useOriginalOnImageFetchFailure,
-)
-
-fun renderArticleExportHtml(
-    template: String,
     exportData: ArticleExportData,
     extraSectionsHtml: String = "",
 ): String {
-    if (template.isBlank()) {
-        return prepareArticleExportContentHtml(exportData.content) + extraSectionsHtml
-    }
-
-    val footerPlaceholders = buildArticleExportFooterPlaceholders(exportData.footerData)
+    val footerData = exportData.footerData
+    val publishedDate = footerData.createdEpochSeconds
+        .takeIf { it > 0L }
+        ?.let { "发布日期：" + formatArticleExportDate(it * 1000L) }
+        .orEmpty()
+    val editedDate = footerData.updatedEpochSeconds
+        .takeIf { it > 0L && it != footerData.createdEpochSeconds }
+        ?.let { "编辑日期：" + formatArticleExportDate(it * 1000L) }
+        .orEmpty()
     val authorAvatarHtml = exportData.authorAvatarSrc
         .takeIf { it.isNotBlank() }
         ?.let {
@@ -272,32 +211,75 @@ fun renderArticleExportHtml(
             />
             """.trimIndent()
         } ?: "<div class=\"author-avatar author-avatar-placeholder\"></div>"
-
     val authorBioHtml = exportData.authorBio
         .takeIf { it.isNotBlank() }
         ?.let { "<div class=\"author-bio\">${escapeArticleExportHtml(it)}</div>" }
         .orEmpty()
 
-    val placeholders = mapOf(
-        "{{title}}" to escapeArticleExportHtml(exportData.title),
-        "{{authorAvatar}}" to authorAvatarHtml,
-        "{{authorName}}" to escapeArticleExportHtml(exportData.authorName),
-        "{{authorBio}}" to authorBioHtml,
-        "{{voteCount}}" to exportData.voteUpCount.toString(),
-        "{{commentCount}}" to exportData.commentCount.toString(),
-        "{{bodyHtml}}" to prepareArticleExportContentHtml(exportData.content),
-        "{{extraSections}}" to extraSectionsHtml,
-        "{{exportedDate}}" to footerPlaceholders.exportedDate,
-        "{{publishedDate}}" to footerPlaceholders.publishedDate,
-        "{{editedDate}}" to footerPlaceholders.editedDate,
-        "{{editedDateClass}}" to footerPlaceholders.editedDateClass,
-        "{{appAttributionClass}}" to footerPlaceholders.appAttributionClass,
-        "{{githubUrl}}" to escapeArticleExportHtml(footerPlaceholders.githubUrl),
+    return renderArticleExportHtmlDocument(
+        title = escapeArticleExportHtml(exportData.title),
+        authorAvatarHtml = authorAvatarHtml,
+        authorName = escapeArticleExportHtml(exportData.authorName),
+        authorBioHtml = authorBioHtml,
+        voteCount = exportData.voteUpCount,
+        commentCount = exportData.commentCount,
+        bodyHtml = prepareArticleExportContentHtml(exportData.content),
+        extraSectionsHtml = extraSectionsHtml,
+        exportedDate = "导出日期：" + formatArticleExportDate(footerData.exportEpochMillis),
+        publishedDate = publishedDate,
+        editedDate = editedDate,
+        editedDateClass = if (editedDate.isBlank()) "export-footer-line is-hidden" else "export-footer-line",
+        appAttributionClass = if (footerData.includeAppAttribution) "export-credit" else "export-credit is-hidden",
+        githubUrl = escapeArticleExportHtml(footerData.githubUrl),
     )
-    return placeholders.entries.fold(template) { html, entry ->
-        html.replace(entry.key, entry.value)
-    }
 }
+
+fun buildArticleExportHtml(
+    content: DataHolder.Content,
+    includeAppAttribution: Boolean,
+    extraSectionsHtml: String = "",
+): String = buildArticleExportHtml(
+    exportData = buildArticleExportData(
+        content = content,
+        includeAppAttribution = includeAppAttribution,
+    ),
+    extraSectionsHtml = extraSectionsHtml,
+)
+
+suspend fun buildOfflineArticleExportHtml(
+    exportData: ArticleExportData,
+    httpClient: HttpClient,
+    includeImages: Boolean = true,
+    extraSectionsHtml: String = "",
+    useOriginalOnImageFetchFailure: Boolean = false,
+): String = inlineArticleExportImagesInHtml(
+    html = buildArticleExportHtml(
+        exportData = exportData,
+        extraSectionsHtml = extraSectionsHtml,
+    ),
+    includeImages = includeImages,
+    useOriginalOnImageFetchFailure = useOriginalOnImageFetchFailure,
+) { imageUrl ->
+    fetchArticleExportImageDataUrl(httpClient, imageUrl)
+}
+
+suspend fun buildOfflineArticleExportHtml(
+    content: DataHolder.Content,
+    includeAppAttribution: Boolean,
+    httpClient: HttpClient,
+    includeImages: Boolean = true,
+    extraSectionsHtml: String = "",
+    useOriginalOnImageFetchFailure: Boolean = false,
+): String = buildOfflineArticleExportHtml(
+    exportData = buildArticleExportData(
+        content = content,
+        includeAppAttribution = includeAppAttribution,
+    ),
+    httpClient = httpClient,
+    includeImages = includeImages,
+    extraSectionsHtml = extraSectionsHtml,
+    useOriginalOnImageFetchFailure = useOriginalOnImageFetchFailure,
+)
 
 @OptIn(ExperimentalEncodingApi::class)
 suspend fun fetchArticleExportImageDataUrl(
@@ -531,35 +513,6 @@ fun escapeArticleExportHtml(text: String): String = buildString(text.length) {
             else -> append(char)
         }
     }
-}
-
-private data class ArticleExportFooterPlaceholders(
-    val exportedDate: String,
-    val publishedDate: String,
-    val editedDate: String,
-    val editedDateClass: String,
-    val appAttributionClass: String,
-    val githubUrl: String,
-)
-
-private fun buildArticleExportFooterPlaceholders(footerData: ArticleExportFooterData): ArticleExportFooterPlaceholders {
-    val publishedDate = footerData.createdEpochSeconds
-        .takeIf { it > 0L }
-        ?.let { "发布日期：" + formatArticleExportDate(it * 1000L) }
-        .orEmpty()
-    val editedDate = footerData.updatedEpochSeconds
-        .takeIf { it > 0L && it != footerData.createdEpochSeconds }
-        ?.let { "编辑日期：" + formatArticleExportDate(it * 1000L) }
-        .orEmpty()
-
-    return ArticleExportFooterPlaceholders(
-        exportedDate = "导出日期：" + formatArticleExportDate(footerData.exportEpochMillis),
-        publishedDate = publishedDate,
-        editedDate = editedDate,
-        editedDateClass = if (editedDate.isBlank()) "export-footer-line is-hidden" else "export-footer-line",
-        appAttributionClass = if (footerData.includeAppAttribution) "export-credit" else "export-credit is-hidden",
-        githubUrl = footerData.githubUrl,
-    )
 }
 
 private fun extractArticleExportImageUrl(image: Element): String? =

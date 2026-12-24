@@ -114,7 +114,7 @@ internal fun JsonObject?.booleanCompat(vararg keys: String): Boolean {
  * 想法正文的 HTML 渲染入口。
  *
  * 根据当前 WebView 设置选择平台 WebView 或 Compose Markdown 渲染。这样想法页、问题详情和文章页可以共享同一条“正文渲染模式”
- * 语义，避免用户打开 WebView 后只有部分内容类型生效；提椠 Markdown 开关同理，对这些内容类型一并生效。
+ * 语义，避免用户打开 WebView 后只有部分内容类型生效。
  */
 @Composable
 fun PinHtmlContent(html: String) {
@@ -127,7 +127,7 @@ fun PinHtmlContent(html: String) {
         Spacer(Modifier.height(10.dp))
         RenderMarkdown(
             html = html,
-            modifier = Modifier.questionSelectionWorkaround(),
+            modifier = Modifier.platformTextSelectionWorkaround(),
             selectable = true,
             enableScroll = false,
         )
@@ -172,7 +172,7 @@ expect fun ArticleWebViewContent(
 )
 
 /** 过滤部分设备文本选择菜单中的非预期系统项。 */
-expect fun Modifier.articleMarkdownSelectionWorkaround(): Modifier
+expect fun Modifier.platformTextSelectionWorkaround(): Modifier
 
 /**
  * 问题描述正文的渲染入口。
@@ -195,7 +195,7 @@ fun QuestionDetailContent(
     } else {
         RenderMarkdown(
             html = html,
-            modifier = Modifier.questionSelectionWorkaround(),
+            modifier = Modifier.platformTextSelectionWorkaround(),
             selectable = true,
             enableScroll = false,
         )
@@ -405,8 +405,6 @@ expect fun rememberCommentEmojis(): List<CommentEmoji>
 
 expect fun commentEmojiInlineKey(placeholder: String): String?
 
-expect fun Modifier.commentSelectionWorkaround(): Modifier
-
 @Composable
 fun rememberBlocklistRuleImporter(
     userMessages: UserMessageSink,
@@ -454,5 +452,3 @@ expect fun ArticleImmersiveModeEffect(immersive: Boolean)
  */
 @Composable
 expect fun LeaveImmersiveModeCleanup()
-
-expect fun Modifier.questionSelectionWorkaround(): Modifier

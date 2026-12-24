@@ -25,22 +25,10 @@ import kotlin.test.assertFailsWith
 
 class ArticleExportCommonUtilsTest {
     @Test
-    fun renderArticleExportHtmlKeepsTemplatePlaceholdersAndNormalizesBody() {
-        val html = renderArticleExportHtml(
-            template =
-                """
-                <article>
-                    <h1>{{title}}</h1>
-                    {{authorAvatar}}
-                    <div class="author">{{authorName}}</div>
-                    {{authorBio}}
-                    <div class="body">{{bodyHtml}}</div>
-                    <footer>{{publishedDate}}|{{editedDate}}|{{appAttributionClass}}|{{githubUrl}}</footer>
-                    {{extraSections}}
-                </article>
-                """.trimIndent(),
+    fun buildArticleExportHtmlEscapesFieldsAndNormalizesBody() {
+        val html = buildArticleExportHtml(
             exportData = ArticleExportData(
-                title = "A&B",
+                title = "A&B {{githubUrl}}",
                 authorName = "作者",
                 authorBio = "<bio>",
                 authorAvatarSrc = "//pic.example/avatar.jpg",
@@ -62,7 +50,7 @@ class ArticleExportCommonUtilsTest {
             extraSectionsHtml = "<section>extra</section>",
         )
 
-        assertContains(html, "<h1>A&amp;B</h1>")
+        assertContains(html, "<h1 class=\"title\">A&amp;B {{githubUrl}}</h1>")
         assertContains(html, "src=\"https://pic.example/avatar.jpg\"")
         assertContains(html, "<div class=\"author-bio\">&lt;bio&gt;</div>")
         assertContains(html, "src=\"https://pic.example/original.jpg\"")
@@ -73,20 +61,15 @@ class ArticleExportCommonUtilsTest {
     }
 
     @Test
-    fun buildArticleExportHtmlCentralizesAssetLoadingAndContentMapping() {
-        val loadedAssets = mutableListOf<String>()
+    fun buildArticleExportHtmlUsesBundledTemplateAndMapsContent() {
         val html = buildArticleExportHtml(
-            loadAssetText = { fileName ->
-                loadedAssets += fileName
-                "<h1>{{title}}</h1><main>{{bodyHtml}}</main>{{extraSections}}"
-            },
             content = sampleArticleContent(),
             includeAppAttribution = true,
             extraSectionsHtml = "<aside>comments</aside>",
         )
 
-        assertEquals(listOf(ARTICLE_EXPORT_TEMPLATE_ASSET), loadedAssets)
-        assertContains(html, "<h1>导出公共路径</h1>")
+        assertContains(html, "<!DOCTYPE html>")
+        assertContains(html, "<h1 class=\"title\">导出公共路径</h1>")
         assertContains(html, "<p>正文</p>")
         assertContains(html, "<aside>comments</aside>")
     }

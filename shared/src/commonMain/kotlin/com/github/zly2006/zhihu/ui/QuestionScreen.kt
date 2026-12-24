@@ -418,7 +418,7 @@ private fun QuestionHeaderSection(
     onShowComments: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SelectionContainer(modifier = Modifier.questionSelectionWorkaround()) {
+        SelectionContainer(modifier = Modifier.platformTextSelectionWorkaround()) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,

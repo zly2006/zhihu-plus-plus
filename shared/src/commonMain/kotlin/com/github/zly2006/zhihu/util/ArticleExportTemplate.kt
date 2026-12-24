@@ -1,4 +1,38 @@
-<!DOCTYPE html>
+/*
+ * Zhihu++ - Free & Ad-Free Zhihu client for all platforms.
+ * Copyright (C) 2024-2026, zly2006 <i@zly2006.me>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation (version 3 only).
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package com.github.zly2006.zhihu.util
+
+internal fun renderArticleExportHtmlDocument(
+    title: String,
+    authorAvatarHtml: String,
+    authorName: String,
+    authorBioHtml: String,
+    voteCount: Int,
+    commentCount: Int,
+    bodyHtml: String,
+    extraSectionsHtml: String,
+    exportedDate: String,
+    publishedDate: String,
+    editedDate: String,
+    editedDateClass: String,
+    appAttributionClass: String,
+    githubUrl: String,
+): String = """<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -240,12 +274,12 @@
 </head>
 <body>
     <main class="page">
-        <h1 class="title">{{title}}</h1>
+        <h1 class="title">$title</h1>
         <section class="author-card">
-            {{authorAvatar}}
+            $authorAvatarHtml
             <div>
-                <div class="author-name">{{authorName}}</div>
-                {{authorBio}}
+                <div class="author-name">$authorName</div>
+                $authorBioHtml
             </div>
         </section>
         <section class="stats">
@@ -267,7 +301,7 @@
                         stroke-linejoin="round"
                     />
                 </svg>
-                <span class="stat-chip-value">{{voteCount}}</span>
+                <span class="stat-chip-value">$voteCount</span>
             </div>
             <div class="stat-chip">
                 <svg
@@ -287,21 +321,22 @@
                         stroke-linejoin="round"
                     />
                 </svg>
-                <span class="stat-chip-value">{{commentCount}}</span>
+                <span class="stat-chip-value">$commentCount</span>
             </div>
         </section>
         <article class="content RichContent-inner">
-            {{bodyHtml}}
+            $bodyHtml
         </article>
-        {{extraSections}}
+        $extraSectionsHtml
         <footer class="export-footer">
-            <div class="export-footer-line">{{exportedDate}}</div>
-            <div class="export-footer-line">{{publishedDate}}</div>
-            <div class="{{editedDateClass}}">{{editedDate}}</div>
-            <p class="{{appAttributionClass}}">
-                本回答使用<span class="export-credit-brand">知乎++</span>导出，这是一个完全开源的去广告免费知乎第三方客户端，请点个star吧！（GitHub地址：{{githubUrl}}）
+            <div class="export-footer-line">$exportedDate</div>
+            <div class="export-footer-line">$publishedDate</div>
+            <div class="$editedDateClass">$editedDate</div>
+            <p class="$appAttributionClass">
+                本回答使用<span class="export-credit-brand">知乎++</span>导出，这是一个完全开源的去广告免费知乎第三方客户端，请点个star吧！（GitHub地址：$githubUrl）
             </p>
         </footer>
     </main>
 </body>
 </html>
+"""

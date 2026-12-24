@@ -125,7 +125,7 @@ actual fun ArticleWebViewContent(
     onDoubleTap: () -> Unit,
 ): Unit = error("$platformName 暂不支持文章 WebView 渲染")
 
-actual fun Modifier.articleMarkdownSelectionWorkaround(): Modifier = this
+actual fun Modifier.platformTextSelectionWorkaround(): Modifier = this
 
 @Composable
 actual fun rememberCommentEmojiInlineContent(emojiKeys: Set<String>): Map<String, InlineTextContent> =
@@ -166,8 +166,6 @@ actual fun rememberCommentEmojis(): List<CommentEmoji> = remember {
 
 actual fun commentEmojiInlineKey(placeholder: String): String? =
     nativeEmojiMapping[placeholder]?.let { fileName -> "emoji_$fileName" }
-
-actual fun Modifier.commentSelectionWorkaround(): Modifier = this
 
 private val nativeEmojiMapping: Map<String, String> by lazy {
     val mappingPath = nativeBundledResourcePath("misc/emoji_mapping.json") ?: return@lazy emptyMap()
@@ -239,8 +237,6 @@ actual fun rememberBlocklistRuleExporter(): BlocklistRuleExporter {
 @Composable
 actual fun QuestionDetailWebViewContent(questionId: Long, html: String): Unit =
     error("$platformName 暂不支持问题详情 WebView 渲染")
-
-actual fun Modifier.questionSelectionWorkaround(): Modifier = this
 
 @Composable
 actual fun ArticleImmersiveModeEffect(immersive: Boolean) = Unit

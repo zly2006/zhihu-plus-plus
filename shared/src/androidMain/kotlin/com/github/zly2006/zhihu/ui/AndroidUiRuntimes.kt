@@ -73,8 +73,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
-
 @Composable
 actual fun rememberAppVersionInfo(): String = LocalContext.current.zhihuVersionInfo()
 
@@ -217,7 +215,7 @@ actual fun ArticleWebViewContent(
     }
 }
 
-actual fun Modifier.articleMarkdownSelectionWorkaround(): Modifier = fuckHonorService()
+actual fun Modifier.platformTextSelectionWorkaround(): Modifier = fuckHonorService()
 
 @Composable
 actual fun rememberHomeIsDebuggable(): Boolean {
@@ -300,8 +298,6 @@ actual fun commentEmojiInlineKey(placeholder: String): String? {
     return "emoji_$emojiFileName"
 }
 
-actual fun Modifier.commentSelectionWorkaround(): Modifier = fuckHonorService()
-
 @Composable
 actual fun rememberNotificationEnvironment(
     settingsStore: NotificationSettingsStore,
@@ -361,8 +357,6 @@ actual fun QuestionDetailWebViewContent(
         )
     }
 }
-
-actual fun Modifier.questionSelectionWorkaround(): Modifier = fuckHonorService()
 
 @Composable
 actual fun ArticleImmersiveModeEffect(immersive: Boolean) {

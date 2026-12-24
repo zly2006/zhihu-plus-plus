@@ -77,6 +77,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
 import kotlin.reflect.KType
+import com.github.zly2006.zhihu.util.buildArticleExportHtml as buildSharedArticleExportHtml
+import com.github.zly2006.zhihu.util.buildOfflineArticleExportHtml as buildSharedOfflineArticleExportHtml
 
 abstract class PaginationViewModel<T : Any>(
     val dataType: KType,
@@ -461,19 +463,25 @@ interface ArticleExportEnvironment {
 
     fun requestImageExportPermission() = Unit
 
-    fun loadExportAssetText(fileName: String): String = ""
-
     fun buildArticleExportHtml(
         content: DataHolder.Content,
         includeAppAttribution: Boolean,
         extraSectionsHtml: String,
-    ): String = ""
+    ): String = buildSharedArticleExportHtml(
+        content = content,
+        includeAppAttribution = includeAppAttribution,
+        extraSectionsHtml = extraSectionsHtml,
+    )
 
     suspend fun buildOfflineArticleExportHtml(
         content: DataHolder.Content,
         includeAppAttribution: Boolean,
         httpClient: HttpClient,
-    ): String = ""
+    ): String = buildSharedOfflineArticleExportHtml(
+        content = content,
+        includeAppAttribution = includeAppAttribution,
+        httpClient = httpClient,
+    )
 
     fun saveHtmlToDownloads(
         displayName: String,

@@ -1165,7 +1165,7 @@ fun ArticleScreen(
                             if (viewModel.previewContent.isNotBlank() && !(useWebView && isLegacyWebViewSupported)) {
                                 RenderMarkdown(
                                     html = viewModel.previewContent,
-                                    modifier = Modifier.testTag("article_preview").articleMarkdownSelectionWorkaround(),
+                                    modifier = Modifier.testTag("article_preview").platformTextSelectionWorkaround(),
                                     scrollState = scrollState,
                                     selectable = true,
                                     enableScroll = false,
@@ -1275,7 +1275,7 @@ fun ArticleScreen(
                                     html = viewModel.content,
                                     modifier = Modifier
                                         .testTag("article_content")
-                                        .articleMarkdownSelectionWorkaround(),
+                                        .platformTextSelectionWorkaround(),
                                     scrollState = scrollState,
                                     selectable = true,
                                     enableScroll = false,

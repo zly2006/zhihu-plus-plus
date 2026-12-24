@@ -40,11 +40,8 @@ fun Modifier.fuckHonorService(): Modifier = this.filterTextContextMenuComponents
         resolveInfo.isAccessible = true
         val info = resolveInfo.get(it.onClick) as ResolveInfo
         val packageName = info.activityInfo.packageName
-        if (blacklist.any { it in packageName }) {
-            // 黑名单过滤
-            return@filterTextContextMenuComponents false
-        }
-        return@filterTextContextMenuComponents true
+        // 黑名单过滤
+        return@filterTextContextMenuComponents blacklist.none { it in packageName }
     } catch (_: Exception) {
         return@filterTextContextMenuComponents true
     }

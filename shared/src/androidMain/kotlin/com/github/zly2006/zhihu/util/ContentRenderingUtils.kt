@@ -35,74 +35,12 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.em
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
-import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.platform.androidUserMessageSink
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpHeaders
 import java.io.OutputStream
-
-fun buildArticleExportHtml(
-    context: Context,
-    exportData: ArticleExportData,
-    extraSectionsHtml: String = "",
-): String = buildArticleExportHtml(
-    loadAssetText = { fileName -> loadArticleExportAssetText(context, fileName) },
-    exportData = exportData,
-    extraSectionsHtml = extraSectionsHtml,
-)
-
-fun buildArticleExportHtml(
-    context: Context,
-    content: DataHolder.Content,
-    includeAppAttribution: Boolean,
-    extraSectionsHtml: String = "",
-): String = buildArticleExportHtml(
-    loadAssetText = { fileName -> loadArticleExportAssetText(context, fileName) },
-    content = content,
-    includeAppAttribution = includeAppAttribution,
-    extraSectionsHtml = extraSectionsHtml,
-)
-
-suspend fun buildOfflineArticleExportHtml(
-    context: Context,
-    exportData: ArticleExportData,
-    httpClient: HttpClient,
-    includeImages: Boolean = true,
-    extraSectionsHtml: String = "",
-): String = buildOfflineArticleExportHtml(
-    loadAssetText = { fileName -> loadArticleExportAssetText(context, fileName) },
-    exportData = exportData,
-    httpClient = httpClient,
-    includeImages = includeImages,
-    extraSectionsHtml = extraSectionsHtml,
-)
-
-suspend fun buildOfflineArticleExportHtml(
-    context: Context,
-    content: DataHolder.Content,
-    includeAppAttribution: Boolean,
-    httpClient: HttpClient,
-    includeImages: Boolean = true,
-    extraSectionsHtml: String = "",
-): String = buildOfflineArticleExportHtml(
-    loadAssetText = { fileName -> loadArticleExportAssetText(context, fileName) },
-    content = content,
-    includeAppAttribution = includeAppAttribution,
-    httpClient = httpClient,
-    includeImages = includeImages,
-    extraSectionsHtml = extraSectionsHtml,
-)
-
-private fun loadArticleExportAssetText(
-    context: Context,
-    fileName: String,
-): String = context.assets.open(fileName).use { inputStream ->
-    inputStream.bufferedReader().use { reader ->
-        reader.readText()
-    }
-}
 
 fun saveBitmapToGallery(
     context: Context,

@@ -211,7 +211,6 @@ kotlin {
                 implementation("androidx.activity:activity-compose:1.13.0")
                 implementation("androidx.browser:browser:1.10.0")
                 implementation("androidx.core:core-ktx:1.19.0")
-                implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.11.0")
                 implementation("androidx.media:media:1.7.1")
                 implementation("io.github.kyant0:backdrop:1.0.6")
                 implementation("io.github.kyant0:shapes:1.2.1")

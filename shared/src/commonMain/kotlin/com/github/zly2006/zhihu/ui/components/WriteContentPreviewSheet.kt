@@ -42,7 +42,7 @@ import com.github.zly2006.zhihu.markdown.RenderMarkdown
 import com.github.zly2006.zhihu.markdown.RenderMarkdownText
 import com.github.zly2006.zhihu.ui.ZhihuHtmlWebViewContent
 import com.github.zly2006.zhihu.ui.isLegacyWebViewSupported
-import com.github.zly2006.zhihu.ui.questionSelectionWorkaround
+import com.github.zly2006.zhihu.ui.platformTextSelectionWorkaround
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +98,7 @@ fun WriteContentPreviewSheet(
                     html != null -> {
                         RenderMarkdown(
                             html = html,
-                            modifier = Modifier.fillMaxSize().questionSelectionWorkaround(),
+                            modifier = Modifier.fillMaxSize().platformTextSelectionWorkaround(),
                             selectable = true,
                             enableScroll = true,
                         )
@@ -131,7 +131,7 @@ fun WriteContentPreviewSheet(
                                     .fillMaxSize()
                                     .padding(horizontal = 16.dp)
                                     .padding(top = 8.dp)
-                                    .questionSelectionWorkaround(),
+                                    .platformTextSelectionWorkaround(),
                             selectable = true,
                             enableScroll = true,
                         )

@@ -19,33 +19,11 @@ package com.github.zly2006.zhihu.util
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import java.io.File
-import java.io.FileNotFoundException
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ArticleExportHtmlTest {
-    @Test
-    fun exportTemplateAssetContainsPreviewPlaceholders() {
-        val template = loadExportTemplateAsset()
-
-        assertTrue(template.isNotBlank(), "导出模板需要保存在 assets 下，便于预览")
-        assertTrue(template.contains("{{title}}"))
-        assertTrue(template.contains("{{authorAvatar}}"))
-        assertTrue(template.contains("{{authorName}}"))
-        assertTrue(template.contains("{{authorBio}}"))
-        assertTrue(template.contains("{{voteCount}}"))
-        assertTrue(template.contains("{{commentCount}}"))
-        assertTrue(template.contains("{{bodyHtml}}"))
-        assertTrue(template.contains("{{exportedDate}}"))
-        assertTrue(template.contains("{{publishedDate}}"))
-        assertTrue(template.contains("{{editedDate}}"))
-        assertTrue(template.contains("{{editedDateClass}}"))
-        assertTrue(template.contains("{{appAttributionClass}}"))
-        assertTrue(template.contains("{{githubUrl}}"))
-    }
-
     @Test
     fun exportHtmlContainsRequiredArticleMetadata() {
         val html = createExportHtml(
@@ -300,31 +278,17 @@ class ArticleExportHtmlTest {
             updatedEpochSeconds = 1_774_000_800,
             includeAppAttribution = true,
         ),
-    ): String {
-        val template = loadExportTemplateAsset()
-        return renderArticleExportHtml(
-            template = template,
-            exportData = ArticleExportData(
-                title = title,
-                authorName = authorName,
-                authorBio = authorBio,
-                authorAvatarSrc = authorAvatarSrc,
-                voteUpCount = voteUpCount,
-                commentCount = commentCount,
-                content = content,
-                footerData = footerData,
-            ),
-            extraSectionsHtml = extraSectionsHtml,
-        )
-    }
-
-    private fun loadExportTemplateAsset(): String {
-        val templateFile = listOf(
-            File("../app/src/main/assets/article_export_template.html"),
-            File("app/src/main/assets/article_export_template.html"),
-            File("src/main/assets/article_export_template.html"),
-        ).firstOrNull(File::exists)
-            ?: throw FileNotFoundException("article_export_template.html")
-        return templateFile.readText()
-    }
+    ): String = buildArticleExportHtml(
+        exportData = ArticleExportData(
+            title = title,
+            authorName = authorName,
+            authorBio = authorBio,
+            authorAvatarSrc = authorAvatarSrc,
+            voteUpCount = voteUpCount,
+            commentCount = commentCount,
+            content = content,
+            footerData = footerData,
+        ),
+        extraSectionsHtml = extraSectionsHtml,
+    )
 }

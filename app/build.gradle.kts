@@ -28,7 +28,6 @@ plugins {
     id("com.mikepenz.aboutlibraries.plugin.android")
     kotlin("plugin.serialization")
     kotlin("plugin.compose")
-    id("kotlin-parcelize")
     id("org.jlleitschuh.gradle.ktlint")
 }
 
@@ -123,7 +122,6 @@ android {
         jvmToolchain(17)
     }
     buildFeatures {
-        viewBinding = true
         buildConfig = true
         compose = true
     }
@@ -182,10 +180,8 @@ tasks.withType<Test>().configureEach {
 
 val ktor = "3.5.0"
 val coil = "3.5.0"
-val aboutLibraries = "15.0.0"
 val composeVersion = "1.11.1"
 val jetbrainsLifecycleVersion = "2.10.0"
-val androidxLifecycleVersion = "2.11.0"
 
 // Force material3 to 1.10.0-alpha05，与 shared 模块保持一致。
 // 根因：shared 模块 commonMain 通过 material-kolor 的 strictly 约束解析到 1.10.0-alpha05，
@@ -207,22 +203,11 @@ configurations.configureEach {
 dependencies {
     implementation(project(":shared"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("io.ktor:ktor-client-core-jvm:$ktor")
     implementation("io.ktor:ktor-client-android:$ktor")
-    implementation("io.ktor:ktor-client-content-negotiation-jvm:$ktor")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
-    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
-    implementation("androidx.browser:browser:1.10.0")
-
-    implementation("me.zly2006.markdown:markdown-renderer:${property("markdown.version")}")
 
     implementation("io.coil-kt.coil3:coil-compose:$coil")
-    implementation("io.coil-kt.coil3:coil-network-ktor3-android:$coil")
-    implementation("io.coil-kt.coil3:coil-gif:$coil")
-    // implementation("io.coil-kt.coil3:coil-svg:$coil")
-    implementation("me.saket.telephoto:zoomable-image-coil3:0.19.0")
-
-    implementation("com.materialkolor:material-kolor:4.1.1")
 
     // ZXing for QR code scanning
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
@@ -231,8 +216,6 @@ dependencies {
     // Lifecycle (JetBrains KMP versions)
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:$jetbrainsLifecycleVersion")
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:$jetbrainsLifecycleVersion")
-    // LiveData is Android-specific, keep androidx
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:$androidxLifecycleVersion")
     // Navigation (JetBrains KMP version)
     //noinspection GradleDependency
     implementation("org.jetbrains.androidx.navigation:navigation-compose:2.9.2")
@@ -252,20 +235,17 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.00"))
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("com.mikepenz:aboutlibraries-compose-m3:$aboutLibraries")
     "fullImplementation"(project(":sentence_embeddings"))
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.06.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("me.zly2006.markdown:markdown-renderer:${property("markdown.version")}")
 
     // HanLP for Chinese NLP
     "fullImplementation"("com.hankcs:hanlp:portable-1.8.6")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("io.ktor:ktor-client-cio:$ktor")
-    testImplementation("io.ktor:ktor-client-content-negotiation:$ktor")
-    testImplementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
     //noinspection GradleDependency
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")

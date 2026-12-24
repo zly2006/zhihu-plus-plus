@@ -74,7 +74,6 @@ import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
 import javax.swing.JEditorPane
 import javax.swing.SwingUtilities
-import com.github.zly2006.zhihu.util.buildArticleExportHtml as buildSharedArticleExportHtml
 import com.github.zly2006.zhihu.util.buildOfflineArticleExportHtml as buildSharedOfflineArticleExportHtml
 import io.ktor.http.ContentType as KtorContentType
 
@@ -299,34 +298,11 @@ class DesktopPaginationEnvironment(
 
     override fun requestImageExportPermission() = Unit
 
-    override fun loadExportAssetText(fileName: String): String =
-        javaClass.classLoader
-            ?.getResourceAsStream(fileName)
-            ?.bufferedReader()
-            ?.use { it.readText() }
-            ?: sequenceOf(
-                File("app/src/main/assets", fileName),
-                File(System.getProperty("user.dir"), "app/src/main/assets/$fileName"),
-            ).firstOrNull { it.isFile }?.readText()
-            ?: ""
-
-    override fun buildArticleExportHtml(
-        content: DataHolder.Content,
-        includeAppAttribution: Boolean,
-        extraSectionsHtml: String,
-    ): String = buildSharedArticleExportHtml(
-        loadAssetText = ::loadExportAssetText,
-        content = content,
-        includeAppAttribution = includeAppAttribution,
-        extraSectionsHtml = extraSectionsHtml,
-    )
-
     override suspend fun buildOfflineArticleExportHtml(
         content: DataHolder.Content,
         includeAppAttribution: Boolean,
         httpClient: HttpClient,
     ): String = buildSharedOfflineArticleExportHtml(
-        loadAssetText = ::loadExportAssetText,
         content = content,
         includeAppAttribution = includeAppAttribution,
         httpClient = httpClient,
@@ -409,7 +385,6 @@ class DesktopPaginationEnvironment(
                     skippedCount++
                 } else {
                     val htmlContent = buildSharedOfflineArticleExportHtml(
-                        loadAssetText = ::loadExportAssetText,
                         content = content,
                         includeAppAttribution = true,
                         httpClient = exportHttpClient,
