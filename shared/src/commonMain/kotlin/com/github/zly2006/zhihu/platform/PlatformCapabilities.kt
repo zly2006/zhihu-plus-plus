@@ -188,4 +188,5 @@ expect fun PlatformPredictiveBackHandler(
     onProgress: (Float) -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
+    onSwipeEdge: (Int) -> Unit = {},
 )

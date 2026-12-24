@@ -59,7 +59,6 @@ import com.github.zly2006.zhihu.navigation.requestLoginNavigation
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.platform.androidUserMessageSink
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.util.HttpStatusException
 import com.github.zly2006.zhihu.util.ResolvedCollectionHtmlExportItem
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
@@ -305,7 +304,7 @@ open class SharedAndroidPaginationEnvironment(
         openFrom: String,
     ) {
         val resolvedOpenFrom = openFrom.ifBlank {
-            AndroidArticleNavigationHandoff.consumeContentOpenFrom(destination)
+            ContentOpenEventSupport.consumePendingOpenFrom(destination)
         }
         ContentOpenEventSupport.recordOpenEvent(
             database = getContentFilterDatabase(context),

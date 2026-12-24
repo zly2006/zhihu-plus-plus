@@ -121,4 +121,15 @@ class ContentOpenEventSupportTest {
             partition.nextCandidates,
         )
     }
+
+    @Test
+    fun prepareAndConsumePendingOpenMatchesDestinationOnce() {
+        val answer = Article(type = ArticleType.Answer, id = 501L)
+        val other = Article(type = ArticleType.Answer, id = 502L)
+
+        ContentOpenEventSupport.preparePendingOpen(answer, ContentOpenFrom.HOME_FEED)
+        assertEquals(ContentOpenFrom.UNKNOWN, ContentOpenEventSupport.consumePendingOpenFrom(other))
+        assertEquals(ContentOpenFrom.HOME_FEED, ContentOpenEventSupport.consumePendingOpenFrom(answer))
+        assertEquals(ContentOpenFrom.UNKNOWN, ContentOpenEventSupport.consumePendingOpenFrom(answer))
+    }
 }

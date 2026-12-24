@@ -31,13 +31,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.core.content.edit
-import androidx.navigation.NavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.Home
 import com.github.zly2006.zhihu.navigation.Search
+import com.github.zly2006.zhihu.navigation.ZhihuNavController
 import com.github.zly2006.zhihu.reading.AndroidReadingPlayerBridge
 import com.github.zly2006.zhihu.reading.ContentReadingService
 import com.github.zly2006.zhihu.reading.ReadingContentType
@@ -150,7 +150,7 @@ class ReadingPlayerUiInstrumentedTest {
      */
     @Test
     fun leavingDetailCompactsTheExpandedPlayer() {
-        lateinit var navController: NavHostController
+        lateinit var navController: ZhihuNavController
         composeRule.setZhihuMainContent { navController = it }
         composeRule.runOnIdle {
             navController.navigate(Article(type = ArticleType.Answer, id = 987654L))
@@ -171,7 +171,7 @@ class ReadingPlayerUiInstrumentedTest {
      */
     @Test
     fun changingThePlayingItemReplacesTheVisibleReadingDetail() {
-        lateinit var navController: NavHostController
+        lateinit var navController: ZhihuNavController
         composeRule.setZhihuMainContent { navController = it }
         composeRule.runOnIdle {
             navController.navigate(Article(type = ArticleType.Answer, id = PLAYER_STATE.queue.first().id))

@@ -248,6 +248,7 @@ actual fun PlatformPredictiveBackHandler(
     onProgress: (Float) -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
+    onSwipeEdge: (Int) -> Unit,
 ) = PlatformBackHandler(enabled = enabled, onBack = onBack)
 
 actual val isLiteVariant: Boolean = false

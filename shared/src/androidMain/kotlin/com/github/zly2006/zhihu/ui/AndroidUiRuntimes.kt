@@ -37,11 +37,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.fleeksoft.ksoup.Ksoup
-import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
-import com.github.zly2006.zhihu.filter.ContentOpenFrom
-import com.github.zly2006.zhihu.filter.TrackedContentIdentity
 import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
@@ -304,26 +300,6 @@ actual fun rememberNotificationEnvironment(
     }
     DisposableEffect(environment) { onDispose { environment.close() } }
     return environment
-}
-
-object AndroidArticleNavigationHandoff {
-    private var pendingContentIdentity: TrackedContentIdentity? = null
-    private var pendingContentOpenFrom: String? = null
-
-    fun prepareContentOpen(
-        destination: NavDestination,
-        openFrom: String,
-    ) {
-        pendingContentIdentity = ContentOpenEventSupport.toTrackedContentIdentity(destination)
-        pendingContentOpenFrom = openFrom.takeIf { pendingContentIdentity != null }
-    }
-
-    fun consumeContentOpenFrom(destination: NavDestination): String {
-        val identity = ContentOpenEventSupport.toTrackedContentIdentity(destination) ?: return ContentOpenFrom.UNKNOWN
-        if (identity != pendingContentIdentity) return ContentOpenFrom.UNKNOWN
-        pendingContentIdentity = null
-        return pendingContentOpenFrom.also { pendingContentOpenFrom = null } ?: ContentOpenFrom.UNKNOWN
-    }
 }
 
 @Composable

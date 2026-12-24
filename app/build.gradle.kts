@@ -216,9 +216,6 @@ dependencies {
     // Lifecycle (JetBrains KMP versions)
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:$jetbrainsLifecycleVersion")
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:$jetbrainsLifecycleVersion")
-    // Navigation (JetBrains KMP version)
-    //noinspection GradleDependency
-    implementation("org.jetbrains.androidx.navigation:navigation-compose:2.9.2")
 
     implementation("androidx.webkit:webkit:1.16.0")
     implementation("androidx.activity:activity-compose:1.13.0")

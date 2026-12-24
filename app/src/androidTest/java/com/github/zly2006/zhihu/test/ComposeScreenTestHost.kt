@@ -29,14 +29,14 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.github.zly2006.zhihu.MainActivity
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Navigator
 import com.github.zly2006.zhihu.navigation.TopLevelDestination
+import com.github.zly2006.zhihu.navigation.ZhihuNavController
+import com.github.zly2006.zhihu.navigation.rememberZhihuNavController
 import com.github.zly2006.zhihu.theme.ZhihuTheme
 import com.github.zly2006.zhihu.ui.AndroidZhihuMain
 import java.util.concurrent.CopyOnWriteArrayList
@@ -98,13 +98,16 @@ fun MainActivityComposeRule.setScreenContent(
 }
 
 fun MainActivityComposeRule.setZhihuMainContent(
-    onNavControllerReady: (NavHostController) -> Unit = {},
+    onNavControllerReady: (ZhihuNavController) -> Unit = {},
 ) {
     activity.setContent { }
     waitForIdle()
     activity.setContent {
         ZhihuTheme {
-            val navController = rememberNavController()
+            val navController = rememberZhihuNavController(
+                onRouteAccepted = activity.history::add,
+                onVideoNavigate = activity::openVideo,
+            )
             LaunchedEffect(navController) {
                 activity.navController = navController
                 onNavControllerReady(navController)

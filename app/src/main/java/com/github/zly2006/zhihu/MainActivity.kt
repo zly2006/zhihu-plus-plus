@@ -30,16 +30,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
@@ -49,21 +43,12 @@ import coil3.request.crossfade
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.data.AccountData
 import com.github.zly2006.zhihu.data.LocalHistoryStore
-import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
-import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.navigation.ArticleType
-import com.github.zly2006.zhihu.navigation.CollectionContent
-import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
-import com.github.zly2006.zhihu.navigation.History
-import com.github.zly2006.zhihu.navigation.Home
-import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.navigation.Notification
-import com.github.zly2006.zhihu.navigation.Pin
-import com.github.zly2006.zhihu.navigation.Question
-import com.github.zly2006.zhihu.navigation.TopLevelDestination
 import com.github.zly2006.zhihu.navigation.Video
+import com.github.zly2006.zhihu.navigation.ZhihuNavController
+import com.github.zly2006.zhihu.navigation.rememberZhihuNavController
 import com.github.zly2006.zhihu.navigation.resolveContent
+import com.github.zly2006.zhihu.navigation.resolveVideoSourceParams
 import com.github.zly2006.zhihu.nlp.KeywordWeightExtractor
 import com.github.zly2006.zhihu.nlp.NLPService
 import com.github.zly2006.zhihu.nlp.NlpServiceKeywordSemanticMatcher
@@ -73,7 +58,6 @@ import com.github.zly2006.zhihu.platform.androidUserMessageSink
 import com.github.zly2006.zhihu.reading.ContentReadingService
 import com.github.zly2006.zhihu.theme.AndroidThemeSettings
 import com.github.zly2006.zhihu.theme.ZhihuTheme
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.ui.AndroidZhihuMain
 import com.github.zly2006.zhihu.ui.components.LocalPageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnCommand
@@ -109,13 +93,10 @@ class MainActivity : ComponentActivity() {
             .client
             .httpClient()
 
-    /** 主返回栈控制器，承载 MainTabs 主壳和单栏页面。 */
-    lateinit var navController: NavHostController
+    /** 统一单栈导航控制器，承载全应用逻辑返回栈。 */
+    lateinit var navController: ZhihuNavController
     private lateinit var continuousUsageReminderManager: ContinuousUsageReminderManager
     private val pageTurnDispatcher = PageTurnDispatcher()
-    private var currentMainTabOpenFrom: String? = null
-    var mainTabNavigationTarget by mutableStateOf<TopLevelDestination?>(null)
-        private set
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -215,7 +196,10 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            navController = rememberNavController()
+            navController = rememberZhihuNavController(
+                onRouteAccepted = history::add,
+                onVideoNavigate = ::openVideo,
+            )
             ZhihuTheme {
                 CompositionLocalProvider(LocalPageTurnDispatcher provides pageTurnDispatcher) {
                     Box(Modifier.semantics { testTagsAsResourceId = true }) {
@@ -406,144 +390,33 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * 通过主返回栈打开页面；popup 可替换当前外部跳转页面。
+     * 通过统一逻辑栈打开页面；popup 可清空历史栈后直接打开外部跳转目标。
      *
      * @param route 要打开的页面
      * @param popup 是否替换当前外部跳转页面
      */
     fun navigate(route: NavDestination, popup: Boolean = false) {
-        navigate(route, navController, popup)
+        navController.navigate(route, popup = popup)
     }
 
-    /**
-     * 通过 [targetController] 打开页面；分屏时该控制器属于右侧详情栏。
-     *
-     * @param route 要在目标栏中打开的页面
-     * @param targetController 持有目标页面返回栈的控制器
-     */
-    fun navigateIn(route: NavDestination, targetController: NavHostController) {
-        navigate(route, targetController, popup = false)
-    }
-
-    /**
-     * 通过指定返回栈打开页面。主控制器承载主壳和列表，详情控制器承载大屏右侧内容。
-     */
-    private fun navigate(
-        route: NavDestination,
-        targetController: NavHostController,
-        popup: Boolean,
-    ) {
-        val targetRoute = CommentNavigationHandoff.resolveDestination(route)
-        preparePendingContentOpen(targetRoute, targetController)
-        history.add(targetRoute)
-        if (targetRoute is Video) {
-            val current = runCatching {
-                targetController.currentBackStackEntry?.toRoute<Article>()
-            }.getOrNull() ?: runCatching {
-                targetController.currentBackStackEntry?.toRoute<Question>()
-            }.getOrNull()
-            if (current == null) {
-                androidUserMessageSink(this).showShortMessage("无法打开视频：未知的内容类型")
-                return
-            }
-            val (contentId, contentType) = when (current) {
-                is Article -> {
-                    current.id.toString() to when (current.type) {
-                        ArticleType.Answer -> "answer"
-                        ArticleType.Article -> "article"
-                    }
-                }
-                is Question -> {
-                    current.questionId.toString() to "question"
-                }
-                else -> error("Unsupported content type for video: $current")
-            }
-            CoroutineScope(Dispatchers.Main).launch {
-                val videoUrl = getHighestQualityVideoUrl(this@MainActivity, httpClient, targetRoute.id.toString(), contentId, contentType)
-                if (videoUrl == null) {
-                    androidUserMessageSink(this@MainActivity).showShortMessage("获取视频链接失败")
-                    return@launch
-                }
-                startActivity(
-                    Intent(this@MainActivity, VideoPlayerActivity::class.java).apply {
-                        putExtra("video_url", videoUrl)
-                        putExtra("video_id", targetRoute.id)
-                    },
-                )
-            }
+    internal fun openVideo(video: Video, source: NavDestination?) {
+        val (contentId, contentType) = resolveVideoSourceParams(source) ?: run {
+            androidUserMessageSink(this).showShortMessage("无法打开视频：未知的内容类型")
             return
         }
-        if (targetRoute == MainTabs) {
-            mainTabNavigationTarget = Home
-            navigateToMainTabs()
-            return
-        }
-        targetController.navigate(targetRoute) {
-            // A secondary NavHost scopes content ViewModels by back-stack entry. Reusing
-            // the same Article destination here keeps the old entry-scoped article alive
-            // when a different feed item is selected.
-            launchSingleTop = popup
-            if (popup) {
-                popUpTo(MainTabs) {
-                    // clear the back stack and viewModels
-                    saveState = true
-                }
+        CoroutineScope(Dispatchers.Main).launch {
+            val videoUrl = getHighestQualityVideoUrl(this@MainActivity, httpClient, video.id.toString(), contentId, contentType)
+            if (videoUrl == null) {
+                androidUserMessageSink(this@MainActivity).showShortMessage("获取视频链接失败")
+                return@launch
             }
+            startActivity(
+                Intent(this@MainActivity, VideoPlayerActivity::class.java).apply {
+                    putExtra("video_url", videoUrl)
+                    putExtra("video_id", video.id)
+                },
+            )
         }
-    }
-
-    /** [sourceController] 提供触发导航的来源页面，用于记录内容打开来源。 */
-    private fun preparePendingContentOpen(
-        target: NavDestination,
-        sourceController: NavHostController,
-    ) {
-        val openFrom = if (
-            runCatching { navController.currentBackStackEntry?.toRoute<MainTabs>() }.getOrNull() != null
-        ) {
-            currentMainTabOpenFrom
-        } else {
-            null
-        }
-            ?: ContentOpenEventSupport.inferOpenFrom(currentContentOpenSource(sourceController), target)
-        AndroidArticleNavigationHandoff.prepareContentOpen(target, openFrom)
-    }
-
-    private fun navigateToMainTabs() {
-        navController.navigate(MainTabs) {
-            launchSingleTop = true
-            restoreState = true
-            popUpTo(MainTabs) {
-                saveState = true
-            }
-        }
-    }
-
-    fun setCurrentMainTabOpenFrom(openFrom: String?) {
-        currentMainTabOpenFrom = openFrom
-    }
-
-    fun consumeMainTabNavigationTarget(destination: TopLevelDestination) {
-        if (mainTabNavigationTarget == destination) {
-            mainTabNavigationTarget = null
-        }
-    }
-
-    /** 从指定返回栈的当前页面读取内容打开来源，支持右侧详情栏。 */
-    private fun currentContentOpenSource(controller: NavHostController = navController): NavDestination? {
-        val currentEntry = controller.currentBackStackEntry
-        return runCatching {
-            currentEntry?.toRoute<Article>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<Question>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<Pin>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<CollectionContent>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<History>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<Notification>()
-        }.getOrNull()
     }
 
     override fun onDestroy() {

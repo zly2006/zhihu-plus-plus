@@ -288,9 +288,11 @@ actual fun PlatformPredictiveBackHandler(
     onProgress: (Float) -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
+    onSwipeEdge: (Int) -> Unit,
 ) = PredictiveBackHandler(enabled = enabled) { progress ->
     try {
         progress.collect { backEvent ->
+            onSwipeEdge(backEvent.swipeEdge)
             onProgress(backEvent.progress)
         }
         onBack()

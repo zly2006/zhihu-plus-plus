@@ -103,14 +103,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.compose.currentBackStackEntryAsState
 import coil3.compose.AsyncImage
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.VoteUpState
 import com.github.zly2006.zhihu.markdown.RenderMarkdown
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
+import com.github.zly2006.zhihu.navigation.LocalIsZhihuNavEntryActive
 import com.github.zly2006.zhihu.navigation.LocalNavigator
+import com.github.zly2006.zhihu.navigation.LocalZhihuNavController
+import com.github.zly2006.zhihu.navigation.LocalZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Topic
 import com.github.zly2006.zhihu.platform.PlatformBackHandler
@@ -206,9 +208,8 @@ fun ArticleScreen(
     val readingPlayerOverlayPadding = LocalReadingPlayerOverlayPadding.current
     val readingPlayerOverlayOffsetState = LocalReadingPlayerOverlayOffsetState.current
     val environment = rememberPaginationEnvironment(allowGuestAccess = false)
-    val articleNavController = LocalArticleNavController.current
-    val backStackEntry by articleNavController?.currentBackStackEntryAsState()
-        ?: remember { mutableStateOf(null) }
+    val articleNavController = LocalZhihuNavController.current
+    val isNavEntryActive = LocalIsZhihuNavEntryActive.current
 
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
@@ -277,7 +278,7 @@ fun ArticleScreen(
         scrollState = scrollState,
         autoHide = autoHideArticleBottomBar,
         scrollDeltaThreshold = with(density) { ScrollThresholdDp.toPx() },
-        showSlot = backStackEntry?.hasRoute(Article::class) == true || articleNavController == null,
+        showSlot = isNavEntryActive || articleNavController == null,
         navigationBarHeightPx = density.run {
             WindowInsets.navigationBars
                 .asPaddingValues()
@@ -320,7 +321,8 @@ fun ArticleScreen(
             .takeIf { article.type == ArticleType.Answer && pageTurnSwitchAnswer },
     )
     val hapticFeedback = LocalHapticFeedback.current
-    val readingPlayerOverlayRouteId = articleNavController?.currentBackStackEntry?.id
+    val readingPlayerOverlayRouteId = LocalZhihuNavEntry.current?.id
+        ?: articleNavController?.currentEntry?.id
         ?: article.readingQueueSourceId
         ?: "${article.type}:${article.id}"
     DisposableEffect(readingPlayerOverlayOffsetState, readingPlayerOverlayRouteId, usesVerticalAnswerSwitch) {

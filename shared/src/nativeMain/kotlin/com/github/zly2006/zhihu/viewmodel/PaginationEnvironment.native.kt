@@ -27,7 +27,6 @@ import com.github.zly2006.zhihu.data.LocalHistoryStore
 import com.github.zly2006.zhihu.data.target
 import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
-import com.github.zly2006.zhihu.filter.TrackedContentIdentity
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
@@ -59,34 +58,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import io.ktor.http.ContentType as KtorContentType
-
-private var nativePendingContentOpenIdentity: TrackedContentIdentity? = null
-private var nativePendingContentOpenFrom: String? = null
-
-internal fun prepareNativePendingContentOpen(
-    target: NavDestination,
-    currentMainTabOpenFrom: String?,
-    source: NavDestination?,
-) {
-    val identity = ContentOpenEventSupport.toTrackedContentIdentity(target)
-    if (identity == null) {
-        nativePendingContentOpenIdentity = null
-        nativePendingContentOpenFrom = null
-        return
-    }
-    nativePendingContentOpenIdentity = identity
-    nativePendingContentOpenFrom = currentMainTabOpenFrom
-        ?: ContentOpenEventSupport.inferOpenFrom(source, target)
-}
-
-private fun consumeNativePendingContentOpenFrom(destination: NavDestination): String {
-    val identity = ContentOpenEventSupport.toTrackedContentIdentity(destination) ?: return ContentOpenFrom.UNKNOWN
-    if (identity != nativePendingContentOpenIdentity) return ContentOpenFrom.UNKNOWN
-    val openFrom = nativePendingContentOpenFrom ?: ContentOpenFrom.UNKNOWN
-    nativePendingContentOpenIdentity = null
-    nativePendingContentOpenFrom = null
-    return openFrom
-}
 
 @Composable
 actual fun rememberPaginationEnvironment(allowGuestAccess: Boolean): PaginationEnvironment =
@@ -183,7 +154,7 @@ internal class NativePaginationEnvironment(
         questionId: Long?,
         openFrom: String,
     ) {
-        val resolvedOpenFrom = openFrom.ifBlank { consumeNativePendingContentOpenFrom(destination) }
+        val resolvedOpenFrom = openFrom.ifBlank { ContentOpenEventSupport.consumePendingOpenFrom(destination) }
         ContentOpenEventSupport.recordOpenEvent(
             database = contentFilterDatabase,
             destination = destination,

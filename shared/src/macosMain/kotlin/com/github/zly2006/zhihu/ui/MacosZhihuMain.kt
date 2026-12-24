@@ -17,14 +17,6 @@
 
 package com.github.zly2006.zhihu.ui
 
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,31 +26,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import com.github.zly2006.zhihu.account.defaultNativeAccountStore
 import com.github.zly2006.zhihu.data.fetchHighestQualityZhihuVideoUrl
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.navigation.ArticleType
-import com.github.zly2006.zhihu.navigation.CollectionContent
-import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
 import com.github.zly2006.zhihu.navigation.Daily
 import com.github.zly2006.zhihu.navigation.Follow
-import com.github.zly2006.zhihu.navigation.History
 import com.github.zly2006.zhihu.navigation.Home
 import com.github.zly2006.zhihu.navigation.HotList
-import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.MyCollections
-import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.OnlineHistory
-import com.github.zly2006.zhihu.navigation.Pin
-import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Search
-import com.github.zly2006.zhihu.navigation.TopLevelDestination
-import com.github.zly2006.zhihu.navigation.Video
+import com.github.zly2006.zhihu.navigation.rememberZhihuNavController
+import com.github.zly2006.zhihu.navigation.resolveVideoSourceParams
 import com.github.zly2006.zhihu.platform.platformBottomBarItemLimit
 import com.github.zly2006.zhihu.platform.rememberExternalUrlOpener
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
@@ -76,8 +57,6 @@ import com.github.zly2006.zhihu.ui.subscreens.normalizeBottomBarSelection
 import com.github.zly2006.zhihu.ui.subscreens.resolveValidStartDestinationKey
 import com.github.zly2006.zhihu.util.signZhihuFetchRequest
 import com.github.zly2006.zhihu.viewmodel.ArticleViewModel
-import com.github.zly2006.zhihu.viewmodel.prepareNativePendingContentOpen
-import com.github.zly2006.zhihu.viewmodel.sharedArticleAnswerSwitchState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,12 +64,10 @@ import kotlinx.coroutines.withContext
 /**
  * macOS Kotlin/Native 主界面入口。
  *
- * 窗口宿主只调用这个入口；所有页面、布局和导航图仍由共享 [ZhihuMain] 提供。
+ * 窗口宿主只调用这个入口；所有页面、布局和统一单栈导航仍由共享 [ZhihuMain] 提供。
  */
 @Composable
 fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
-    /** 主返回栈控制器，承载 MainTabs 主壳和单栏页面。 */
-    val navController = rememberNavController()
     val accountStore = defaultNativeAccountStore
     val accounts by accountStore.accountsState.collectAsState()
     val accountSession = accounts.session
@@ -99,156 +76,47 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
     val openExternalUrl = rememberExternalUrlOpener()
     val userMessages = rememberUserMessageSink()
     val preferenceState = rememberMacosZhihuMainPreferenceState()
-    var mainTabNavigationTarget by remember { mutableStateOf<TopLevelDestination?>(null) }
-    var currentMainTabOpenFrom by remember { mutableStateOf<String?>(null) }
     var currentMainTabDestination by remember { mutableStateOf(preferenceState.startDestination) }
-
-    fun navigateToMainTabs(clearRouteStack: Boolean = false) {
-        navController.navigate(MainTabs) {
-            launchSingleTop = true
-            restoreState = !clearRouteStack
-            popUpTo(MainTabs) {
-                saveState = !clearRouteStack
+    val navController = rememberZhihuNavController(
+        onVideoNavigate = { video, source ->
+            val (contentId, contentType) = resolveVideoSourceParams(source) ?: run {
+                userMessages.showMessage("无法打开视频：未知的内容类型")
+                return@rememberZhihuNavController
             }
-        }
-    }
-
-    /**
-     * 从指定返回栈的当前页面读取内容打开来源，支持右侧详情栏。
-     *
-     * @param controller 提供来源页面的返回栈控制器
-     */
-    fun currentContentOpenSource(controller: NavHostController = navController): NavDestination? {
-        val currentEntry = controller.currentBackStackEntry
-        return runCatching {
-            currentEntry?.toRoute<Article>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<Question>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<Pin>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<CollectionContent>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<History>()
-        }.getOrNull() ?: runCatching {
-            currentEntry?.toRoute<Notification>()
-        }.getOrNull()
-    }
-
-    /**
-     * 通过 [targetController] 指定的主返回栈或详情返回栈打开 [route]。
-     *
-     * @param route 要打开的页面
-     * @param targetController 持有目标页面返回栈的控制器
-     */
-    fun navigate(route: NavDestination, targetController: NavHostController = navController) {
-        when (val targetRoute = CommentNavigationHandoff.resolveDestination(route)) {
-            is Video -> {
-                val current = runCatching {
-                    targetController.currentBackStackEntry?.toRoute<Article>()
-                }.getOrNull() ?: runCatching {
-                    targetController.currentBackStackEntry?.toRoute<Question>()
-                }.getOrNull()
-                if (current == null) {
-                    userMessages.showMessage("无法打开视频：未知的内容类型")
-                    return
+            coroutineScope.launch {
+                val cookies = accountStore.session.cookies
+                val videoUrl = withContext(Dispatchers.Default) {
+                    runCatching {
+                        fetchHighestQualityZhihuVideoUrl(
+                            httpClient = httpClient,
+                            videoId = video.id.toString(),
+                            contentId = contentId,
+                            contentType = contentType,
+                            xsrfToken = cookies["_xsrf"],
+                        ) {
+                            signZhihuFetchRequest(cookies)
+                        }
+                    }.getOrNull()
                 }
-                val (contentId, contentType) = when (current) {
-                    is Article -> current.id.toString() to when (current.type) {
-                        ArticleType.Answer -> "answer"
-                        ArticleType.Article -> "article"
-                    }
-                    is Question -> current.questionId.toString() to "question"
-                    else -> return
-                }
-                coroutineScope.launch {
-                    val cookies = accountStore.session.cookies
-                    val videoUrl = withContext(Dispatchers.Default) {
-                        runCatching {
-                            fetchHighestQualityZhihuVideoUrl(
-                                httpClient = httpClient,
-                                videoId = targetRoute.id.toString(),
-                                contentId = contentId,
-                                contentType = contentType,
-                                xsrfToken = cookies["_xsrf"],
-                            ) {
-                                signZhihuFetchRequest(cookies)
-                            }
-                        }.getOrNull()
-                    }
-                    if (videoUrl == null) {
-                        userMessages.showMessage("获取视频链接失败")
-                    } else {
-                        openExternalUrl(videoUrl)
-                    }
+                if (videoUrl == null) {
+                    userMessages.showMessage("获取视频链接失败")
+                } else {
+                    openExternalUrl(videoUrl)
                 }
             }
-            MainTabs -> {
-                mainTabNavigationTarget = Home
-                navigateToMainTabs()
-            }
-            else -> {
-                prepareNativePendingContentOpen(
-                    target = targetRoute,
-                    currentMainTabOpenFrom = if (
-                        runCatching { navController.currentBackStackEntry?.toRoute<MainTabs>() }.getOrNull() != null
-                    ) {
-                        currentMainTabOpenFrom
-                    } else {
-                        null
-                    },
-                    source = currentContentOpenSource(targetController),
-                )
-                targetController.navigate(targetRoute)
-            }
-        }
-    }
+        },
+    )
 
     val content: @Composable (Modifier) -> Unit = { modifier ->
         ZhihuMain(
             modifier = modifier,
             navController = navController,
-            mainTabNavigationTarget = mainTabNavigationTarget,
-            navigate = ::navigate,
-            navigateContent = { destination, targetController -> navigate(destination, targetController) },
             enableLandscapeListDetail = true,
-            setCurrentMainTabOpenFrom = { currentMainTabOpenFrom = it },
-            consumeMainTabNavigationTarget = { destination ->
-                if (mainTabNavigationTarget == destination) {
-                    mainTabNavigationTarget = null
-                }
-            },
             preferenceState = preferenceState,
             isDarkTheme = ThemeManager.isDarkTheme(),
             showMainNavigationBar = windowChrome == null,
             showHomeTopActions = windowChrome == null,
             onCurrentMainTabDestinationChange = { currentMainTabDestination = it },
-            articleEnterTransition = {
-                when (sharedArticleAnswerSwitchState.answerTransitionDirection) {
-                    ArticleAnswerTransitionDirection.VERTICAL_NEXT ->
-                        slideInVertically(tween(300)) { it } + fadeIn(tween(300))
-                    ArticleAnswerTransitionDirection.VERTICAL_PREVIOUS ->
-                        slideInVertically(tween(300)) { -it } + fadeIn(tween(300))
-                    ArticleAnswerTransitionDirection.HORIZONTAL_NEXT ->
-                        slideInHorizontally(tween(300)) { it } + fadeIn(tween(300))
-                    ArticleAnswerTransitionDirection.HORIZONTAL_PREVIOUS ->
-                        slideInHorizontally(tween(300)) { -it } + fadeIn(tween(300))
-                    else -> slideInHorizontally(tween(300)) { it }
-                }
-            },
-            articleExitTransition = {
-                when (sharedArticleAnswerSwitchState.answerTransitionDirection) {
-                    ArticleAnswerTransitionDirection.VERTICAL_NEXT ->
-                        slideOutVertically(tween(300)) { -it } + fadeOut(tween(300))
-                    ArticleAnswerTransitionDirection.VERTICAL_PREVIOUS ->
-                        slideOutVertically(tween(300)) { it } + fadeOut(tween(300))
-                    ArticleAnswerTransitionDirection.HORIZONTAL_NEXT ->
-                        slideOutHorizontally(tween(300)) { -it } + fadeOut(tween(300))
-                    ArticleAnswerTransitionDirection.HORIZONTAL_PREVIOUS ->
-                        slideOutHorizontally(tween(300)) { it } + fadeOut(tween(300))
-                    else -> ExitTransition.None
-                }
-            },
             articleContent = { article: Article, navEntry ->
                 val articleViewModel: ArticleViewModel = viewModel(navEntry) {
                     ArticleViewModel(article, httpClient, userMessages)
@@ -264,8 +132,7 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
         val navigationItems = preferenceState.selectedBottomBarItemKeys.mapNotNull { destinationName ->
             val destination = navDestinationFromName(destinationName)
             val action = {
-                mainTabNavigationTarget = destination
-                navigateToMainTabs(clearRouteStack = true)
+                navController.navigateToMainTab(destination, clearBackStack = true)
             }
             when (destination) {
                 Home -> MacosWindowNavigationItem(Home.name, "首页", "house", "内容", Home == currentMainTabDestination, action)
@@ -307,13 +174,13 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
                         identifier = "search",
                         label = "搜索",
                         systemSymbolName = "magnifyingglass",
-                        action = { navigate(Search()) },
+                        action = { navController.navigate(Search()) },
                     ),
                     MacosWindowToolbarItem(
                         identifier = "notifications",
                         label = "通知",
                         systemSymbolName = "bell",
-                        action = { navigate(Notification) },
+                        action = { navController.navigate(Notification) },
                     ),
                 ),
             ),

@@ -17,36 +17,25 @@
 
 package com.github.zly2006.zhihu.ui
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -70,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,8 +67,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -92,54 +80,46 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.rememberLifecycleOwner
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import com.github.zly2006.zhihu.account.LoginScreen
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.navigation.ArticleType
-import com.github.zly2006.zhihu.navigation.ArticleTypeNavType
 import com.github.zly2006.zhihu.navigation.CollectionContent
 import com.github.zly2006.zhihu.navigation.Collections
+import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.Daily
-import com.github.zly2006.zhihu.navigation.EmptyDetail
 import com.github.zly2006.zhihu.navigation.Follow
 import com.github.zly2006.zhihu.navigation.History
 import com.github.zly2006.zhihu.navigation.Home
 import com.github.zly2006.zhihu.navigation.HotList
-import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.Login
 import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.MyCollections
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.navigation.Navigator
 import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
+import com.github.zly2006.zhihu.navigation.ProjectedZhihuPanes
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Search
+import com.github.zly2006.zhihu.navigation.SegmentCommentHolder
 import com.github.zly2006.zhihu.navigation.SentenceSimilarityTest
 import com.github.zly2006.zhihu.navigation.TopLevelDestination
 import com.github.zly2006.zhihu.navigation.Topic
 import com.github.zly2006.zhihu.navigation.Video
 import com.github.zly2006.zhihu.navigation.WriteAnswer
 import com.github.zly2006.zhihu.navigation.WritePin
+import com.github.zly2006.zhihu.navigation.ZhihuNavController
+import com.github.zly2006.zhihu.navigation.ZhihuNavEntry
+import com.github.zly2006.zhihu.navigation.isAccountDetailDestination
+import com.github.zly2006.zhihu.navigation.isDetailPaneDestination
+import com.github.zly2006.zhihu.navigation.isListPaneDestination
+import com.github.zly2006.zhihu.navigation.isReadingDestination
 import com.github.zly2006.zhihu.navigation.loginNavigationRequestFlow
+import com.github.zly2006.zhihu.navigation.projectZhihuPanes
 import com.github.zly2006.zhihu.platform.PlatformBackHandler
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
@@ -169,8 +149,6 @@ import com.github.zly2006.zhihu.ui.subscreens.SettingsSearchScreen
 import com.github.zly2006.zhihu.ui.subscreens.SystemAndUpdateSettingsScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.reflect.KClass
-import kotlin.reflect.typeOf
 
 private sealed class MainTabPage(
     val bottomDestination: TopLevelDestination,
@@ -192,41 +170,24 @@ private sealed class MainTabPage(
 }
 
 internal val LocalReadingPlayerOverlayPadding = staticCompositionLocalOf { 0.dp }
-internal val LocalArticleNavController = staticCompositionLocalOf<NavHostController?> { null }
 
 /**
  * Zhihu++ 的共享应用主壳。
  *
- * 这个 composable 是顶层体验的唯一所有者：渲染可配置底部导航栏，承载横向主 tab pager，向子页面提供 [LocalNavigator]，
- * 并注册跨平台共享的 typed [NavDestination] route。设计上把顶层 tab 收在 [MainTabs] 内部，而不是把每个 tab
- * 都作为独立 NavHost 页面 push，这样 tab 重选、回到顶部、顶/底栏自动隐藏和持久化 tab 选择都能使用同一套状态模型。
- *
- * 用户可见的主壳设置通过 [preferenceState] 流入。设置页退出时只 reload 这份状态，不重建 NavHost，从而在应用底栏和主题相关变更时
- * 保留已加载页面、返回栈和滚动位置。
- *
- * [navController] 是主内容 NavHost 的控制器；[navigate] 负责把目标交给平台主导航入口。
- * [navigateContent] 可将目标交给指定的内容控制器，用于横屏列表/详情布局的右侧 NavHost；未提供平台实现时会回退到 [navigate]。
- *
- * @param navController 主内容 NavHost；顶层 tab 和默认内容页使用它维护返回栈。
- * @param navigate 平台主导航入口，负责处理顶层 tab 与外部导航。
- * @param navigateContent 指定内容 NavHost 的导航入口；大屏列表/详情布局通过它打开右侧内容。
+ * 主壳通过唯一的 [ZhihuNavController] 维护全应用单条逻辑返回栈，并由 [ZhihuNavHost] 按窗口尺寸
+ * 投影为单栏或左右双栏布局。顶层 tab 收拢在 [MainTabs] 内部，由主 pager 承载；设置页退出时仅 reload
+ * [preferenceState]，不重建导航宿主。
  */
 @OptIn(ExperimentalFoundationApi::class)
-@Suppress("RestrictedApi")
 @Composable
 fun ZhihuMain(
     modifier: Modifier = Modifier,
-    navController: NavHostController,
-    mainTabNavigationTarget: TopLevelDestination?,
-    navigate: (NavDestination) -> Unit,
-    navigateContent: (NavDestination, NavHostController) -> Unit = { destination, _ -> navigate(destination) },
+    navController: ZhihuNavController,
     enableLandscapeListDetail: Boolean = false,
     isListDetailCapable: Boolean = true,
-    setCurrentMainTabOpenFrom: (String?) -> Unit,
-    consumeMainTabNavigationTarget: (TopLevelDestination) -> Unit,
     preferenceState: ZhihuMainPreferenceState,
     isDarkTheme: Boolean,
-    articleContent: @Composable (Article, NavBackStackEntry) -> Unit,
+    articleContent: @Composable (Article, ZhihuNavEntry) -> Unit,
     showMainNavigationBar: Boolean = true,
     showHomeTopActions: Boolean = true,
     onCurrentMainTabDestinationChange: (TopLevelDestination) -> Unit = {},
@@ -236,8 +197,6 @@ fun ZhihuMain(
     blocklistSettingsNlpContent: @Composable (onNavigateBack: () -> Unit) -> Unit = {
         error("$platformName 暂不支持 NLP 智能屏蔽设置")
     },
-    articleEnterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null,
-    articleExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null,
 ) = BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val containerWidth = maxWidth
     val isLargeLandscape = canShowLandscapeListDetail(
@@ -248,7 +207,6 @@ fun ZhihuMain(
         height = maxHeight,
     )
     val bottomPadding = ScaffoldDefaults.contentWindowInsets.asPaddingValues().calculateBottomPadding()
-    val duo3HomeAccount = preferenceState.duo3HomeAccount
     val tapToScrollToTopEnabled = preferenceState.tapToScrollToTopEnabled
     val autoHideBottomBar = preferenceState.autoHideBottomBar
     val collectionDirectBrowseEnabled = preferenceState.collectionDirectBrowseEnabled
@@ -258,71 +216,50 @@ fun ZhihuMain(
     val readingPlayer = rememberReadingPlayerController()
     val readingPlayerState by readingPlayer.state
     val settings = rememberSettingsStore()
+    val density = LocalDensity.current
+    val currentOnMainTabDestinationChange by rememberUpdatedState(onCurrentMainTabDestinationChange)
 
-    /** 右侧详情独立持有返回栈；栏内导航保留上级，从左侧重新选项时清空。 */
-    val paneStateHolder = rememberSaveableStateHolder()
-    val detailNavController = rememberNavController()
-    val detailEntry by detailNavController.currentBackStackEntryAsState()
-    val selectedContentDestination = detailEntry.readingDestinationOrNull()
-    val hasOpenSecondaryDetail = detailEntry?.destination?.hasRoute<EmptyDetail>() == false
+    val backStack by navController.backStack.collectAsState()
+    val currentEntry = backStack.last()
+    val projected = remember(backStack, isLargeLandscape) {
+        projectZhihuPanes(backStack, isLargeLandscape)
+    }
+    val selectedContentDestination = (projected as? ProjectedZhihuPanes.DualPane)
+        ?.right
+        ?.destination
+        ?.takeIf { it.isReadingDestination() }
+    val isOnlyOnMainTabs = projected.activeEntries.singleOrNull()?.destination == MainTabs
+
     var showReadingQueue by remember { mutableStateOf(false) }
     var isReadingPlayerExpandedByUser by remember { mutableStateOf(false) }
     var readingPlayerHeightPx by remember { mutableIntStateOf(0) }
     val readingPlayerOverlayOffsetState = remember { ReadingPlayerOverlayOffsetState() }
-    val density = LocalDensity.current
-    val currentOnMainTabDestinationChange by rememberUpdatedState(onCurrentMainTabDestinationChange)
-
-    val navEntry by navController.currentBackStackEntryAsState()
-    val showMainNavigation = navEntry?.destination?.hasRoute<MainTabs>() == true
-    val isListPaneContext = navEntry.isListPaneDestination()
-    // 窄屏从详情进入主栈页面时隐藏详情；返回原列表项后恢复同一详情和页面状态。
-    var detailOwnerEntryId by rememberSaveable { mutableStateOf<String?>(null) }
-    val showListDetail = isLargeLandscape && isListPaneContext
-    val showDetailPane = hasOpenSecondaryDetail &&
-        (showListDetail || navEntry?.id == detailOwnerEntryId)
-    val hasOpenDetail = showDetailPane && selectedContentDestination != null
-    val useSecondaryContentNavigation = enableLandscapeListDetail && isListPaneContext
-    val detailLifecycleOwner = rememberLifecycleOwner(
-        maxLifecycle = if (showListDetail || showDetailPane) Lifecycle.State.RESUMED else Lifecycle.State.CREATED,
-    )
-    val listLifecycleOwner = rememberLifecycleOwner(
-        maxLifecycle = if (showDetailPane && !showListDetail) Lifecycle.State.CREATED else Lifecycle.State.RESUMED,
-    )
-
-    LaunchedEffect(isLargeLandscape, navEntry) {
-        if (showListDetail) detailOwnerEntryId = navEntry?.id
-    }
-
-    fun openListDetail(destination: NavDestination) {
-        detailOwnerEntryId = navController.currentBackStackEntry?.id
-        detailNavController.popBackStack(detailNavController.graph.startDestinationId, inclusive = false)
-        navigateContent(destination, detailNavController)
-    }
 
     fun openReadingDestination(destination: NavDestination, onlyIfReading: Boolean = false) {
-        val current = if (hasOpenDetail) selectedContentDestination else navEntry.readingDestinationOrNull()
+        val current = projected.activeEntries
+            .lastOrNull { it.destination.isReadingDestination() }
+            ?.destination
         if (current == destination || (onlyIfReading && current == null)) return
-        val opensInDetail = useSecondaryContentNavigation && destination.isDetailPaneDestination()
-        if (hasOpenDetail) {
-            if (opensInDetail) {
-                detailNavController.popBackStack()
-            } else {
-                detailNavController.popBackStack(detailNavController.graph.startDestinationId, inclusive = false)
+        val stack = navController.currentBackStack
+        val topDest = stack.last().destination
+        val opensInDetail = enableLandscapeListDetail && destination.isDetailPaneDestination()
+        when {
+            opensInDetail && topDest.isListPaneDestination() -> {
+                navController.navigate(destination, source = topDest)
             }
-        } else if (current != null && !opensInDetail) {
-            navController.popBackStack()
-        }
-        if (opensInDetail) {
-            detailOwnerEntryId = navController.currentBackStackEntry?.id
-            navigateContent(destination, detailNavController)
-        } else {
-            navigate(destination)
+            topDest.isDetailPaneDestination() && stack.getOrNull(stack.lastIndex - 1)?.destination == destination -> {
+                navController.popBackStack()
+            }
+            topDest.isReadingDestination() -> {
+                navController.replaceTop(destination, source = topDest)
+            }
+            else -> {
+                navController.navigate(destination, source = topDest)
+            }
         }
     }
-    val isOnReadingDetail = hasOpenDetail ||
-        navEntry?.destination?.hasRoute<Article>() == true ||
-        navEntry?.destination?.hasRoute<Question>() == true ||
-        navEntry?.destination?.hasRoute<Pin>() == true
+
+    val isOnReadingDetail = projected.activeEntries.any { it.destination.isReadingDestination() }
     val isReadingPlayerExpanded = readingPlayerState.hasSession &&
         (isOnReadingDetail || isReadingPlayerExpandedByUser)
     val shouldCompactPlayerOnBackgroundInteraction by rememberUpdatedState(
@@ -354,9 +291,8 @@ fun ZhihuMain(
     }
 
     // 离开文章页时恢复系统状态栏（只在实际切换时触发）
-    val isOnArticle = (hasOpenDetail && detailEntry?.destination?.hasRoute<Article>() == true) ||
-        navEntry?.destination?.hasRoute<Article>() == true
-    LaunchedEffect(navEntry) {
+    val isOnArticle = projected.activeEntries.any { it.destination is Article }
+    LaunchedEffect(currentEntry.id) {
         isReadingPlayerExpandedByUser = false
         if (!isOnArticle) readingPlayerOverlayOffsetState.clearRoute()
     }
@@ -369,8 +305,8 @@ fun ZhihuMain(
     }
 
     var scrollToTopTrigger by remember { mutableIntStateOf(0) }
-    // 滚动时自动隐藏底部导航栏
     var isBottomBarVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(currentEntry.id) { isBottomBarVisible = true }
     val bottomBarScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -426,21 +362,12 @@ fun ZhihuMain(
     val coroutineScope = rememberCoroutineScope()
 
     var currentMainTabDestination by remember { mutableStateOf(startDestination) }
-    val isAccountSurface = currentMainTabDestination == Account
-
-    PlatformBackHandler(enabled = navEntry != null && !showMainNavigation && !showDetailPane) {
-        navController.popBackStack()
-    }
-    PlatformBackHandler(enabled = showDetailPane) {
-        detailNavController.popBackStack()
-    }
 
     fun navigateTopLevel(destination: TopLevelDestination) {
-        if (destination == Account && hasOpenDetail) {
-            detailNavController.popBackStack(
-                detailNavController.graph.startDestinationId,
-                inclusive = false,
-            )
+        if (destination == Account) {
+            navController.popSecondaryAboveMainTabs { it.isDetailPaneDestination() }
+        } else {
+            navController.popSecondaryAboveMainTabs { it.isAccountDetailDestination() }
         }
         val targetPage = pageIndexForDestination(destination)
         coroutineScope.launch {
@@ -450,48 +377,41 @@ fun ZhihuMain(
 
     LaunchedEffect(navController) {
         loginNavigationRequestFlow.collect {
-            navController.navigate(Login) {
-                launchSingleTop = true
-            }
+            navController.navigate(Login, launchSingleTop = true)
         }
     }
 
     LaunchedEffect(mainPagerState.currentPage, mainTabPages) {
         mainTabPages.getOrNull(mainPagerState.currentPage)?.bottomDestination?.let { destination ->
             currentMainTabDestination = destination
-            setCurrentMainTabOpenFrom(destination.openFrom)
+            navController.currentMainTabOpenFrom = destination.openFrom
             currentOnMainTabDestinationChange(destination)
         }
     }
 
-    LaunchedEffect(currentMainTabDestination, navEntry) {
-        if (isAccountSurface && hasOpenDetail) {
-            // A reading detail belongs to the feed that opened it. Do not carry it into
-            // the account split pane when the user switches tabs.
-            detailNavController.popBackStack(
-                detailNavController.graph.startDestinationId,
-                inclusive = false,
-            )
+    LaunchedEffect(currentMainTabDestination) {
+        if (currentMainTabDestination == Account) {
+            // 阅读详情归属于打开它的信息流，切到账号页时不保留到设置分栏中。
+            navController.popSecondaryAboveMainTabs { it.isDetailPaneDestination() }
+        } else {
+            navController.popSecondaryAboveMainTabs { it.isAccountDetailDestination() }
         }
     }
 
     val startPageIndex = pageIndexForDestination(startDestination)
     PlatformBackHandler(
-        showMainNavigation &&
-            mainPagerState.currentPage != startPageIndex &&
-            !showDetailPane,
+        enabled = isOnlyOnMainTabs && mainPagerState.currentPage != startPageIndex,
     ) {
         coroutineScope.launch {
             mainPagerState.animateScrollToPage(startPageIndex)
         }
     }
 
-    LaunchedEffect(mainTabNavigationTarget, mainTabPages) {
-        mainTabNavigationTarget?.let { destination ->
-            // 平台适配层会把旧的顶层 route 请求映射到 MainTabs。这里消费该请求，
-            // 让 deeplink 等调用方仍能选中 Home/Follow 等 tab，而不是把旧 route 压入返回栈。
+    val pendingMainTabTarget = navController.pendingMainTabTarget
+    LaunchedEffect(pendingMainTabTarget, mainTabPages) {
+        pendingMainTabTarget?.let { destination ->
             mainPagerState.scrollToPage(pageIndexForDestination(destination))
-            consumeMainTabNavigationTarget(destination)
+            navController.consumePendingMainTabTarget(destination)
         }
     }
 
@@ -517,54 +437,10 @@ fun ZhihuMain(
             settings.getFloat(LANDSCAPE_LIST_PANE_RATIO_KEY, DEFAULT_LIST_PANE_RATIO),
         )
     }
-
-    @Composable
-    fun DetailPane(modifier: Modifier) {
-        CompositionLocalProvider(
-            LocalLifecycleOwner provides detailLifecycleOwner,
-            LocalArticleNavController provides detailNavController,
-            LocalNavigator provides Navigator(
-                onNavigate = { destination ->
-                    if (
-                        destination is Video || destination.isDetailPaneDestination() || destination.isAccountDetailDestination()
-                    ) {
-                        navigateContent(destination, detailNavController)
-                    } else {
-                        navigate(destination)
-                    }
-                },
-                onNavigateBack = detailNavController::popBackStack,
-                onNavigateTopLevel = ::navigateTopLevel,
-            ),
-            LocalSelectedContentDestination provides selectedContentDestination,
-            LocalReadingPlayerOverlayPadding provides readingPlayerOverlayPadding,
-            LocalReadingPlayerOverlayOffsetState provides readingPlayerOverlayOffsetState,
-        ) {
-            NavHost(
-                navController = detailNavController,
-                startDestination = EmptyDetail,
-                modifier = modifier.testTag("detail_pane"),
-                enterTransition = { slideInHorizontally(tween(300)) { it } },
-                exitTransition = { ExitTransition.None },
-                popEnterTransition = { EnterTransition.None },
-                popExitTransition = { slideOutHorizontally(tween(300)) { it } + fadeOut(tween(300)) },
-            ) {
-                composable<EmptyDetail> {
-                    EmptyDetailPane()
-                }
-                composable<Article>(
-                    typeMap = mapOf(typeOf<ArticleType>() to ArticleTypeNavType),
-                    enterTransition = articleEnterTransition,
-                    exitTransition = articleExitTransition,
-                ) { entry ->
-                    articleContent(entry.toRoute(), entry)
-                }
-                composable<Pin> { entry ->
-                    PinScreen(entry.toRoute())
-                }
-                accountSettings(reloadBottomBarPreferences, blocklistSettingsNlpContent)
-            }
-        }
+    val listPaneWidth = if (projected is ProjectedZhihuPanes.DualPane) {
+        normalizedListPaneWidth(containerWidth, listPaneRatio)
+    } else {
+        containerWidth
     }
 
     val overlayUiStyle = LocalUiStyle.current
@@ -574,334 +450,188 @@ fun ZhihuMain(
     )
 
     Box(Modifier.fillMaxSize()) {
-        val listPaneWidth = if (showListDetail) {
-            normalizedListPaneWidth(containerWidth, listPaneRatio)
-        } else {
-            containerWidth
-        }
-        val listPaneModifier = if (showListDetail) {
-            Modifier.width(listPaneWidth).fillMaxHeight().align(Alignment.CenterStart)
-        } else {
-            Modifier.fillMaxSize()
-        }
-        LaunchedEffect(navEntry, isLargeLandscape, hasOpenSecondaryDetail, isListPaneContext) {
-            val directReadingDestination = navEntry.readingDestinationOrNull()?.takeIf { it.isDetailPaneDestination() }
-            if (enableLandscapeListDetail && directReadingDestination != null) {
-                navController.popBackStack()
-                if (navController.currentBackStackEntry == null) navController.navigate(MainTabs)
-                detailOwnerEntryId = navController.currentBackStackEntry?.id
-                detailNavController.popBackStack(detailNavController.graph.startDestinationId, inclusive = false)
-                // 平台入口已经处理历史、评论交接等副作用，这里只转移页面归属。
-                detailNavController.navigate(directReadingDestination)
-            }
-        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(overlayBackdrop.source),
         ) {
-            CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
-                if (showListDetail || !showDetailPane) {
-                    paneStateHolder.SaveableStateProvider("list") {
-                        AppScaffold(
-                            modifier = listPaneModifier
-                                .testTag("list_pane")
-                                .nestedScroll(bottomBarScrollConnection),
-                            bottomBar = {
-                                if (showMainNavigationBar && navEntry != null) {
-                                    // 页面切换时重置底部导航栏可见状态
-                                    LaunchedEffect(navEntry) { isBottomBarVisible = true }
-                                    val currentBottomDestination = mainTabPages
-                                        .getOrNull(mainPagerState.targetPage)
-                                        ?.bottomDestination
-                                    AnimatedVisibility(
-                                        visible = showMainNavigation && (!autoHideBottomBar || isBottomBarVisible),
-                                        enter = slideInVertically(tween(200)) { it },
-                                        exit = slideOutVertically(tween(200)) { it },
-                                    ) {
-                                        AppMainNavigationBar(
-                                            items = bottomBarItems.map { (destination, label, icon) ->
-                                                val selected = currentBottomDestination?.let { it::class == destination::class } == true
-                                                val unselectedIcon = when (destination) {
-                                                    Home -> Icons.Outlined.Home
-                                                    Follow -> Icons.Outlined.Group
-                                                    HotList -> Icons.Outlined.Whatshot
-                                                    Daily -> Icons.Outlined.Newspaper
-                                                    OnlineHistory -> Icons.Outlined.History
-                                                    MyCollections -> Icons.Outlined.Bookmarks
-                                                    Account -> Icons.Outlined.ManageAccounts
-                                                    else -> icon
-                                                }
-                                                AppNavigationItem(
-                                                    label = label,
-                                                    icon = icon,
-                                                    unselectedIcon = unselectedIcon,
-                                                    selected = selected,
-                                                    tag = "nav_tab_${destination.name.lowercase()}",
-                                                    onClick = {
-                                                        isReadingPlayerExpandedByUser = false
-                                                        if (!selected) {
-                                                            navigateTopLevel(destination)
-                                                        } else if (tapToScrollToTopEnabled) {
-                                                            scrollToTopTrigger++
-                                                        }
-                                                    },
-                                                )
-                                            },
-                                            bottomPadding = bottomPadding,
-                                            isDarkTheme = isDarkTheme,
-                                        )
-                                    }
-                                }
-                            },
-                        ) { scaffoldPadding ->
-                            // 非 Liquid Glass 模式下底部栏不透明，外层统一裁剪底部可见区域，子页面只消费剩余内边距。
-                            val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-                            val isLiquidGlass = overlayUiStyle == UiStyle.LiquidGlass
-                            val innerPadding = if (isLiquidGlass) {
-                                scaffoldPadding
-                            } else {
-                                PaddingValues(
-                                    start = scaffoldPadding.calculateStartPadding(layoutDirection),
-                                    top = scaffoldPadding.calculateTopPadding(),
-                                    end = scaffoldPadding.calculateEndPadding(layoutDirection),
+            CompositionLocalProvider(
+                LocalUiBackdrop provides NoOpUiBackdrop,
+                LocalSelectedContentDestination provides selectedContentDestination,
+                LocalReadingPlayerOverlayPadding provides readingPlayerOverlayPadding,
+                LocalReadingPlayerOverlayOffsetState provides readingPlayerOverlayOffsetState,
+            ) {
+                ZhihuNavHost(
+                    navController = navController,
+                    isLargeLandscape = isLargeLandscape,
+                    listPaneWidth = listPaneWidth,
+                    isAccountMainTab = currentMainTabDestination == Account,
+                    onDragDivider = { deltaPx ->
+                        val usableWidthPx = with(density) {
+                            (containerWidth - LIST_DETAIL_DIVIDER_WIDTH).toPx()
+                        }
+                        if (usableWidthPx > 0f) {
+                            listPaneRatio = (listPaneRatio + deltaPx / usableWidthPx).coerceIn(0f, 1f)
+                        }
+                    },
+                    onAdjustDividerBy = { ratioDelta ->
+                        listPaneRatio = (listPaneRatio + ratioDelta).coerceIn(0f, 1f)
+                    },
+                    onDragDividerStopped = {
+                        val normalizedWidth = normalizedListPaneWidth(containerWidth, listPaneRatio)
+                        listPaneRatio = normalizedWidth.value /
+                            (containerWidth - LIST_DETAIL_DIVIDER_WIDTH).value
+                        settings.putFloat(LANDSCAPE_LIST_PANE_RATIO_KEY, listPaneRatio)
+                    },
+                    onNavigateTopLevel = ::navigateTopLevel,
+                    modifier = Modifier.pointerInput(Unit) {
+                        while (true) {
+                            awaitPointerEventScope {
+                                awaitFirstDown(
+                                    requireUnconsumed = false,
+                                    pass = PointerEventPass.Initial,
                                 )
+                                while (
+                                    awaitPointerEvent(PointerEventPass.Final)
+                                        .changes
+                                        .any { it.pressed }
+                                ) {
+                                    // 等手势完成后再重组，避免取消同一次背景点击或滚动。
+                                }
                             }
-                            CompositionLocalProvider(
-                                LocalLifecycleOwner provides listLifecycleOwner,
-                                LocalArticleNavController provides navController,
-                                LocalNavigator provides Navigator(
-                                    onNavigate = { destination ->
-                                        if (
-                                            useSecondaryContentNavigation &&
-                                            (
-                                                destination.isDetailPaneDestination() ||
-                                                    (showListDetail && currentMainTabDestination == Account && destination.isAccountDetailDestination())
-                                            )
+                            if (shouldCompactPlayerOnBackgroundInteraction) {
+                                delay(100)
+                                isReadingPlayerExpandedByUser = false
+                            }
+                        }
+                    },
+                ) { entry ->
+                    when (val destination = entry.destination) {
+                        MainTabs -> {
+                            AppScaffold(
+                                modifier = Modifier.nestedScroll(bottomBarScrollConnection),
+                                bottomBar = {
+                                    if (showMainNavigationBar) {
+                                        val currentBottomDestination = mainTabPages
+                                            .getOrNull(mainPagerState.targetPage)
+                                            ?.bottomDestination
+                                        AnimatedVisibility(
+                                            visible = !autoHideBottomBar || isBottomBarVisible,
+                                            enter = slideInVertically(tween(200)) { it },
+                                            exit = slideOutVertically(tween(200)) { it },
                                         ) {
-                                            openListDetail(destination)
-                                        } else {
-                                            navigate(destination)
+                                            AppMainNavigationBar(
+                                                items = bottomBarItems.map { (tabDestination, label, icon) ->
+                                                    val selected = currentBottomDestination?.let {
+                                                        it::class == tabDestination::class
+                                                    } == true
+                                                    val unselectedIcon = when (tabDestination) {
+                                                        Home -> Icons.Outlined.Home
+                                                        Follow -> Icons.Outlined.Group
+                                                        HotList -> Icons.Outlined.Whatshot
+                                                        Daily -> Icons.Outlined.Newspaper
+                                                        OnlineHistory -> Icons.Outlined.History
+                                                        MyCollections -> Icons.Outlined.Bookmarks
+                                                        Account -> Icons.Outlined.ManageAccounts
+                                                        else -> icon
+                                                    }
+                                                    AppNavigationItem(
+                                                        label = label,
+                                                        icon = icon,
+                                                        unselectedIcon = unselectedIcon,
+                                                        selected = selected,
+                                                        tag = "nav_tab_${tabDestination.name.lowercase()}",
+                                                        onClick = {
+                                                            isReadingPlayerExpandedByUser = false
+                                                            if (!selected) {
+                                                                navigateTopLevel(tabDestination)
+                                                            } else if (tapToScrollToTopEnabled) {
+                                                                scrollToTopTrigger++
+                                                            }
+                                                        },
+                                                    )
+                                                },
+                                                bottomPadding = bottomPadding,
+                                                isDarkTheme = isDarkTheme,
+                                            )
                                         }
-                                    },
-                                    onNavigateBack = navController::popBackStack,
-                                    onNavigateTopLevel = ::navigateTopLevel,
-                                ),
-                                LocalReadingPlayerOverlayPadding provides readingPlayerOverlayPadding,
-                                LocalReadingPlayerOverlayOffsetState provides readingPlayerOverlayOffsetState,
-                                LocalSelectedContentDestination provides selectedContentDestination,
-                            ) {
-                                NavHost(
-                                    navController,
+                                    }
+                                },
+                            ) { scaffoldPadding ->
+                                val layoutDirection = LocalLayoutDirection.current
+                                val isLiquidGlass = overlayUiStyle == UiStyle.LiquidGlass
+                                val innerPadding = if (isLiquidGlass) {
+                                    scaffoldPadding
+                                } else {
+                                    PaddingValues(
+                                        start = scaffoldPadding.calculateStartPadding(layoutDirection),
+                                        top = scaffoldPadding.calculateTopPadding(),
+                                        end = scaffoldPadding.calculateEndPadding(layoutDirection),
+                                    )
+                                }
+                                Box(
                                     modifier = Modifier
+                                        .fillMaxSize()
                                         .then(
                                             if (isLiquidGlass) {
                                                 Modifier
                                             } else {
                                                 Modifier.padding(bottom = scaffoldPadding.calculateBottomPadding())
                                             },
-                                        ).pointerInput(Unit) {
-                                            while (true) {
-                                                awaitPointerEventScope {
-                                                    awaitFirstDown(
-                                                        requireUnconsumed = false,
-                                                        pass = PointerEventPass.Initial,
-                                                    )
-                                                    while (
-                                                        awaitPointerEvent(PointerEventPass.Final)
-                                                            .changes
-                                                            .any { it.pressed }
-                                                    ) {
-                                                        // 等手势完成后再重组，避免取消同一次背景点击或滚动。
-                                                    }
-                                                }
-                                                if (shouldCompactPlayerOnBackgroundInteraction) {
-                                                    delay(100)
-                                                    isReadingPlayerExpandedByUser = false
-                                                }
-                                            }
-                                        },
-                                    startDestination = MainTabs,
-                                    enterTransition = {
-                                        slideInHorizontally(tween(300)) { it }
-                                    },
-                                    exitTransition = {
-                                        ExitTransition.None
-                                    },
-                                    popEnterTransition = {
-                                        EnterTransition.None
-                                    },
-                                    popExitTransition = {
-                                        slideOutHorizontally(tween(300)) { it } + fadeOut(tween(300))
-                                    },
+                                        ),
                                 ) {
-                                    composable<MainTabs> {
-                                        MainTabsPager(
-                                            pagerState = mainPagerState,
-                                            pages = mainTabPages,
-                                            scrollToTopTrigger = scrollToTopTrigger,
-                                            innerPadding = innerPadding,
-                                            collectionDirectBrowseEnabled = collectionDirectBrowseEnabled,
-                                            showHomeTopActions = showHomeTopActions,
-                                        )
-                                    }
-                                    composable<Login> {
-                                        LoginScreen(
-                                            onLoginComplete = { navController.popBackStack() },
-                                            onOpenTelemetrySettings = {
-                                                navController.navigate(Account.SystemAndUpdateSettings("allowTelemetry"))
-                                            },
-                                        )
-                                    }
-                                    composable<Question> { navEntry ->
-                                        val question: Question = navEntry.toRoute()
-                                        QuestionScreen(question)
-                                    }
-                                    composable<Topic> { navEntry ->
-                                        TopicScreen(navEntry.toRoute())
-                                    }
-                                    composable<WriteAnswer> { navEntry ->
-                                        val args: WriteAnswer = navEntry.toRoute()
-                                        WriteAnswerScreen(args)
-                                    }
-                                    composable<WritePin> { navEntry ->
-                                        WritePinScreen(navEntry.toRoute())
-                                    }
-                                    composable<Article>(
-                                        typeMap = mapOf(typeOf<ArticleType>() to ArticleTypeNavType),
-                                        enterTransition = articleEnterTransition,
-                                        exitTransition = articleExitTransition,
-                                    ) { navEntry ->
-                                        val article: Article = navEntry.toRoute()
-                                        // 启用自适应导航时由 effect 转交详情栈，不创建会抢先消费一次性交接数据的临时页面。
-                                        if (!enableLandscapeListDetail) articleContent(article, navEntry)
-                                    }
-                                    composable<HotList> {
-                                        HotListScreen(innerPadding)
-                                    }
-                                    composable<Follow> {
-                                        FollowScreen(
-                                            scrollToTopTrigger = scrollToTopTrigger,
-                                            innerPadding = innerPadding,
-                                            parentPagerState = mainPagerState,
-                                        )
-                                    }
-                                    composable<Daily> {
-                                        DailyScreen()
-                                    }
-                                    composable<History> {
-                                        LegacyLocalHistoryScreen(innerPadding)
-                                    }
-                                    composable<OnlineHistory> {
-                                        OnlineHistoryScreen()
-                                    }
-                                    composable<Account> {
-                                        AccountSettingScreen(innerPadding)
-                                    }
-                                    composable<Search>(
-                                        enterTransition = {
-                                            if (initialState.destination.hasRoute<Search>()) {
-                                                EnterTransition.None
-                                            } else {
-                                                fadeIn(animationSpec = tween(durationMillis = 240)) +
-                                                    slideInVertically(animationSpec = tween(durationMillis = 280)) { it / 16 } +
-                                                    scaleIn(
-                                                        animationSpec = tween(durationMillis = 280),
-                                                        initialScale = 0.985f,
-                                                    )
-                                            }
-                                        },
-                                        popExitTransition = {
-                                            if (targetState.destination.hasRoute<Search>()) {
-                                                ExitTransition.None
-                                            } else {
-                                                fadeOut(animationSpec = tween(durationMillis = 180)) +
-                                                    slideOutVertically(animationSpec = tween(durationMillis = 220)) { it / 20 } +
-                                                    scaleOut(
-                                                        animationSpec = tween(durationMillis = 220),
-                                                        targetScale = 0.985f,
-                                                    )
-                                            }
-                                        },
-                                    ) { navEntry ->
-                                        val search: Search = navEntry.toRoute()
-                                        SearchScreen(search)
-                                    }
-                                    composable<Collections> { navEntry ->
-                                        val data: Collections = navEntry.toRoute()
-                                        CollectionScreen(
-                                            urlToken = data.userToken,
-                                            contentPadding = innerPadding,
-                                        )
-                                    }
-                                    composable<CollectionContent> { navEntry ->
-                                        val content: CollectionContent = navEntry.toRoute()
-                                        CollectionContentScreen(content.collectionId)
-                                    }
-                                    composable<Person> { navEntry ->
-                                        val person: Person = navEntry.toRoute()
-                                        PeopleScreen(person)
-                                    }
-                                    composable<Pin> { navEntry ->
-                                        val pin: Pin = navEntry.toRoute()
-                                        if (!enableLandscapeListDetail) PinScreen(pin)
-                                    }
-                                    accountSettings(reloadBottomBarPreferences, blocklistSettingsNlpContent)
-                                    composable<Notification> {
-                                        NotificationScreen()
-                                    }
-                                    composable<Notification.Entry> { navEntry ->
-                                        val entry: Notification.Entry = navEntry.toRoute()
-                                        NotificationTimelineScreen(entry.entryName, entry.title)
-                                    }
-                                    composable<Notification.Invitations> {
-                                        NotificationTimelineScreen("invite", "邀请回答")
-                                    }
-                                    composable<Notification.Message> { navEntry ->
-                                        PrivateMessageScreen(navEntry.toRoute())
-                                    }
-                                    composable<Notification.NotificationSettings> { navEntry ->
-                                        NotificationSettingsScreen(
-                                            setting = navEntry.toRoute<Notification.NotificationSettings>().setting,
-                                        )
-                                    }
-                                    composable<SentenceSimilarityTest> {
-                                        sentenceSimilarityContent()
-                                    }
+                                    MainTabsPager(
+                                        pagerState = mainPagerState,
+                                        pages = mainTabPages,
+                                        scrollToTopTrigger = scrollToTopTrigger,
+                                        innerPadding = innerPadding,
+                                        collectionDirectBrowseEnabled = collectionDirectBrowseEnabled,
+                                        showHomeTopActions = showHomeTopActions,
+                                    )
                                 }
                             }
                         }
-                    }
-                }
-
-                if (showListDetail || showDetailPane || detailEntry == null) {
-                    paneStateHolder.SaveableStateProvider("detail") {
-                        // 尺寸变化只调整同一宿主的布局；隐藏时保存整个导航子树，独立弹窗也随页面离开组合。
-                        Row(if (showListDetail || showDetailPane) Modifier.fillMaxSize() else Modifier.size(0.dp)) {
-                            if (showListDetail) {
-                                Spacer(Modifier.width(listPaneWidth))
-                                ListDetailDivider(
-                                    onDrag = { deltaPx ->
-                                        val usableWidthPx = with(density) {
-                                            (containerWidth - LIST_DETAIL_DIVIDER_WIDTH).toPx()
-                                        }
-                                        if (usableWidthPx > 0f) {
-                                            listPaneRatio = (listPaneRatio + deltaPx / usableWidthPx).coerceIn(0f, 1f)
-                                        }
-                                    },
-                                    onAdjustBy = { ratioDelta ->
-                                        listPaneRatio = (listPaneRatio + ratioDelta).coerceIn(0f, 1f)
-                                    },
-                                    onDragStopped = {
-                                        val normalizedWidth = normalizedListPaneWidth(containerWidth, listPaneRatio)
-                                        listPaneRatio = normalizedWidth.value /
-                                            (containerWidth - LIST_DETAIL_DIVIDER_WIDTH).value
-                                        settings.putFloat(LANDSCAPE_LIST_PANE_RATIO_KEY, listPaneRatio)
-                                    },
+                        Login -> LoginScreen(
+                            onLoginComplete = { navController.popBackStack() },
+                            onOpenTelemetrySettings = {
+                                navController.navigate(
+                                    Account.SystemAndUpdateSettings("allowTelemetry"),
+                                    source = Login,
                                 )
-                            }
-                            DetailPane(Modifier.weight(1f).fillMaxSize())
-                        }
+                            },
+                        )
+                        is Question -> QuestionScreen(destination)
+                        is Topic -> TopicScreen(destination)
+                        is WriteAnswer -> WriteAnswerScreen(destination)
+                        is WritePin -> WritePinScreen(destination)
+                        is Article -> articleContent(destination, entry)
+                        History -> AppScaffold { padding -> LegacyLocalHistoryScreen(padding) }
+                        is Search -> SearchScreen(destination)
+                        is Collections -> CollectionScreen(urlToken = destination.userToken)
+                        is CollectionContent -> CollectionContentScreen(destination.collectionId)
+                        is Person -> PeopleScreen(destination)
+                        is Pin -> PinScreen(destination)
+                        Account.RecommendSettings.Blocklist -> BlocklistSettingsScreen(blocklistSettingsNlpContent)
+                        Account.RecommendSettings.BlockedFeedHistory -> BlockedFeedHistoryScreen()
+                        is Account.AppearanceSettings -> AppearanceSettingsScreen(
+                            setting = destination.setting,
+                            onExit = reloadBottomBarPreferences,
+                        )
+                        is Account.RecommendSettings -> ContentFilterSettingsScreen(destination.setting)
+                        Account.IdentityManagement -> IdentityManagementScreen()
+                        is Account.SystemAndUpdateSettings -> SystemAndUpdateSettingsScreen(setting = destination.setting)
+                        Account.ReadingSettings -> ReadingSettingsScreen()
+                        Account.SettingsSearch -> SettingsSearchScreen()
+                        Account.OpenSourceLicenses -> OpenSourceLicensesScreen()
+                        Account.DeveloperSettings -> DeveloperSettingsScreen()
+                        Account.DeveloperSettings.ColorScheme -> ColorSchemeScreen()
+                        Notification -> NotificationScreen()
+                        is Notification.Entry -> NotificationTimelineScreen(destination.entryName, destination.title)
+                        Notification.Invitations -> NotificationTimelineScreen("invite", "邀请回答")
+                        is Notification.Message -> PrivateMessageScreen(destination)
+                        is Notification.NotificationSettings -> NotificationSettingsScreen(setting = destination.setting)
+                        SentenceSimilarityTest -> sentenceSimilarityContent()
+                        is CommentHolder, is SegmentCommentHolder, is Video -> Unit
                     }
                 }
             }
@@ -911,9 +641,13 @@ fun ZhihuMain(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(
-                    start = if (showListDetail && showDetailPane) listPaneWidth + LIST_DETAIL_DIVIDER_WIDTH else 0.dp,
+                    start = if (projected is ProjectedZhihuPanes.DualPane && projected.right != null) {
+                        listPaneWidth + LIST_DETAIL_DIVIDER_WIDTH
+                    } else {
+                        0.dp
+                    },
                     bottom = bottomPadding + 16.dp + if (
-                        !showDetailPane && showMainNavigation && showMainNavigationBar && (!autoHideBottomBar || isBottomBarVisible)
+                        isOnlyOnMainTabs && showMainNavigationBar && (!autoHideBottomBar || isBottomBarVisible)
                     ) {
                         64.dp
                     } else {
@@ -980,8 +714,8 @@ fun ZhihuMain(
             onOpenSettings = {
                 showReadingQueue = false
                 isReadingPlayerExpandedByUser = false
-                if (navEntry?.destination?.hasRoute<Account.ReadingSettings>() != true) {
-                    navigate(Account.ReadingSettings)
+                if (navController.currentDestination != Account.ReadingSettings) {
+                    navController.navigate(Account.ReadingSettings)
                 }
             },
         )
@@ -1083,94 +817,3 @@ private val TopLevelDestination.openFrom: String?
         OnlineHistory -> ContentOpenFrom.HISTORY
         else -> null
     }
-
-internal fun NavBackStackEntry?.hasRoute(cls: KClass<out NavDestination>): Boolean {
-    val dest = this?.destination ?: return false
-    return dest.hierarchy.any { it.hasRoute(cls) }
-}
-
-private fun NavBackStackEntry?.readingDestinationOrNull(): NavDestination? = when {
-    this?.destination?.hasRoute<Article>() == true -> runCatching { toRoute<Article>() }.getOrNull()
-    this?.destination?.hasRoute<Pin>() == true -> runCatching { toRoute<Pin>() }.getOrNull()
-    this?.destination?.hasRoute<Question>() == true -> runCatching { toRoute<Question>() }.getOrNull()
-    else -> null
-}
-
-private fun NavDestination.isAccountDetailDestination(): Boolean = when (this) {
-    is Account.AppearanceSettings,
-    Account.ReadingSettings,
-    is Account.RecommendSettings,
-    Account.RecommendSettings.Blocklist,
-    Account.RecommendSettings.BlockedFeedHistory,
-    Account.IdentityManagement,
-    is Account.SystemAndUpdateSettings,
-    Account.SettingsSearch,
-    Account.OpenSourceLicenses,
-    Account.DeveloperSettings,
-    Account.DeveloperSettings.ColorScheme,
-    -> true
-    else -> false
-}
-
-private fun NavBackStackEntry?.isListPaneDestination(): Boolean = when {
-    this == null -> false
-    destination.hasRoute<MainTabs>() -> true
-    destination.hasRoute<Search>() -> true
-    destination.hasRoute<History>() -> true
-    destination.hasRoute<Collections>() -> true
-    destination.hasRoute<CollectionContent>() -> true
-    destination.hasRoute<Question>() -> true
-    destination.hasRoute<Person>() -> true
-    destination.hasRoute<Topic>() -> true
-    destination.hasRoute<Notification>() -> true
-    destination.hasRoute<Notification.Entry>() -> true
-    destination.hasRoute<Notification.Invitations>() -> true
-    destination.hasRoute<Account.RecommendSettings.BlockedFeedHistory>() -> true
-    else -> false
-}
-
-private fun NavGraphBuilder.accountSettings(
-    reloadPreferences: () -> Unit,
-    nlpContent: @Composable (onNavigateBack: () -> Unit) -> Unit,
-) {
-    composable<Account.RecommendSettings.Blocklist> {
-        BlocklistSettingsScreen(nlpContent)
-    }
-    composable<Account.RecommendSettings.BlockedFeedHistory> {
-        BlockedFeedHistoryScreen()
-    }
-    composable<Account.AppearanceSettings> { entry ->
-        val args = entry.toRoute<Account.AppearanceSettings>()
-        AppearanceSettingsScreen(
-            setting = args.setting,
-            onExit = reloadPreferences,
-        )
-    }
-    composable<Account.RecommendSettings> { entry ->
-        val args = entry.toRoute<Account.RecommendSettings>()
-        ContentFilterSettingsScreen(args.setting)
-    }
-    composable<Account.IdentityManagement> {
-        IdentityManagementScreen()
-    }
-    composable<Account.SystemAndUpdateSettings> { entry ->
-        SystemAndUpdateSettingsScreen(
-            setting = entry.toRoute<Account.SystemAndUpdateSettings>().setting,
-        )
-    }
-    composable<Account.ReadingSettings> {
-        ReadingSettingsScreen()
-    }
-    composable<Account.SettingsSearch> {
-        SettingsSearchScreen()
-    }
-    composable<Account.OpenSourceLicenses> {
-        OpenSourceLicensesScreen()
-    }
-    composable<Account.DeveloperSettings> {
-        DeveloperSettingsScreen()
-    }
-    composable<Account.DeveloperSettings.ColorScheme> {
-        ColorSchemeScreen()
-    }
-}

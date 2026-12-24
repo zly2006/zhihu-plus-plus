@@ -31,8 +31,6 @@ import com.github.zly2006.zhihu.desktop.defaultDesktopAccountStore
 import com.github.zly2006.zhihu.desktop.desktopZhihuDataFile
 import com.github.zly2006.zhihu.desktop.desktopZhihuDownloadsDir
 import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
-import com.github.zly2006.zhihu.filter.ContentOpenFrom
-import com.github.zly2006.zhihu.filter.TrackedContentIdentity
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
@@ -78,35 +76,6 @@ import com.github.zly2006.zhihu.util.buildOfflineArticleExportHtml as buildShare
 import io.ktor.http.ContentType as KtorContentType
 
 private val desktopContentFilterDb = getContentFilterDatabase()
-private var desktopPendingContentOpenIdentity: TrackedContentIdentity? = null
-private var desktopPendingContentOpenFrom: String? = null
-
-internal fun prepareDesktopPendingContentOpen(
-    target: NavDestination,
-    currentMainTabOpenFrom: String?,
-    source: NavDestination?,
-) {
-    val identity = ContentOpenEventSupport.toTrackedContentIdentity(target)
-    if (identity == null) {
-        desktopPendingContentOpenIdentity = null
-        desktopPendingContentOpenFrom = null
-        return
-    }
-    desktopPendingContentOpenIdentity = identity
-    desktopPendingContentOpenFrom = currentMainTabOpenFrom
-        ?: ContentOpenEventSupport.inferOpenFrom(source, target)
-}
-
-private fun consumeDesktopPendingContentOpenFrom(destination: NavDestination): String {
-    val identity = ContentOpenEventSupport.toTrackedContentIdentity(destination) ?: return ContentOpenFrom.UNKNOWN
-    if (identity != desktopPendingContentOpenIdentity) {
-        return ContentOpenFrom.UNKNOWN
-    }
-    val openFrom = desktopPendingContentOpenFrom ?: ContentOpenFrom.UNKNOWN
-    desktopPendingContentOpenIdentity = null
-    desktopPendingContentOpenFrom = null
-    return openFrom
-}
 
 class DesktopPaginationEnvironment(
     override val notificationSettingsStore: NotificationSettingsStore = desktopNotificationSettingsStore(),
@@ -214,7 +183,7 @@ class DesktopPaginationEnvironment(
         openFrom: String,
     ) {
         val resolvedOpenFrom = openFrom.ifBlank {
-            consumeDesktopPendingContentOpenFrom(destination)
+            ContentOpenEventSupport.consumePendingOpenFrom(destination)
         }
         ContentOpenEventSupport.recordOpenEvent(
             database = contentFilterDb,
