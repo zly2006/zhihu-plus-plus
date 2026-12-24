@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.navigation
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class NavDestinationTest {
     @Test
@@ -75,5 +76,20 @@ class NavDestinationTest {
         )
 
         assertEquals(destination, decoded)
+    }
+
+    @Test
+    fun commentNavigationHandoffUnwrapsCommentHolderAndConsumesOnce() {
+        val answer = Article(type = ArticleType.Answer, id = 42)
+        val otherAnswer = Article(type = ArticleType.Answer, id = 99)
+
+        assertEquals(answer, CommentNavigationHandoff.resolveDestination(CommentHolder("123456", answer)))
+        assertNull(CommentNavigationHandoff.consumeCommentId(otherAnswer))
+        assertEquals("123456", CommentNavigationHandoff.consumeCommentId(answer))
+        assertNull(CommentNavigationHandoff.consumeCommentId(answer))
+
+        CommentNavigationHandoff.resolveDestination(CommentHolder("789", answer))
+        assertEquals(otherAnswer, CommentNavigationHandoff.resolveDestination(otherAnswer))
+        assertNull(CommentNavigationHandoff.consumeCommentId(answer))
     }
 }

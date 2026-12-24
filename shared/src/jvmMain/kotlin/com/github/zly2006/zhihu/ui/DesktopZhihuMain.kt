@@ -43,6 +43,7 @@ import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CollectionContent
+import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
 import com.github.zly2006.zhihu.navigation.Daily
 import com.github.zly2006.zhihu.navigation.Follow
 import com.github.zly2006.zhihu.navigation.History
@@ -137,7 +138,7 @@ fun DesktopZhihuMain() {
      * @param targetController 持有目标页面返回栈的控制器
      */
     fun navigate(route: NavDestination, targetController: NavHostController = navController) {
-        when (route) {
+        when (val targetRoute = CommentNavigationHandoff.resolveDestination(route)) {
             is Video -> {
                 val current = runCatching {
                     targetController.currentBackStackEntry?.toRoute<Article>()
@@ -162,7 +163,7 @@ fun DesktopZhihuMain() {
                         runCatching {
                             fetchHighestQualityZhihuVideoUrl(
                                 httpClient = httpClient,
-                                videoId = route.id.toString(),
+                                videoId = targetRoute.id.toString(),
                                 contentId = contentId,
                                 contentType = contentType,
                                 xsrfToken = cookies["_xsrf"],
@@ -184,7 +185,7 @@ fun DesktopZhihuMain() {
             }
             else -> {
                 prepareDesktopPendingContentOpen(
-                    target = route,
+                    target = targetRoute,
                     currentMainTabOpenFrom = if (
                         runCatching { navController.currentBackStackEntry?.toRoute<MainTabs>() }.getOrNull() != null
                     ) {
@@ -194,7 +195,7 @@ fun DesktopZhihuMain() {
                     },
                     source = currentContentOpenSource(targetController),
                 )
-                targetController.navigate(route)
+                targetController.navigate(targetRoute)
             }
         }
     }

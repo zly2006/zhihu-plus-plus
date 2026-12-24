@@ -53,7 +53,7 @@ import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CollectionContent
-import com.github.zly2006.zhihu.navigation.CommentHolder
+import com.github.zly2006.zhihu.navigation.CommentNavigationHandoff
 import com.github.zly2006.zhihu.navigation.History
 import com.github.zly2006.zhihu.navigation.Home
 import com.github.zly2006.zhihu.navigation.MainTabs
@@ -433,15 +433,10 @@ class MainActivity : ComponentActivity() {
         targetController: NavHostController,
         popup: Boolean,
     ) {
-        if (route is CommentHolder) {
-            AndroidArticleNavigationHandoff.prepareComment(route)
-            navigate(route.article, targetController, popup)
-            return
-        }
-        AndroidArticleNavigationHandoff.clearCommentUnless(route)
-        preparePendingContentOpen(route, targetController)
-        history.add(route)
-        if (route is Video) {
+        val targetRoute = CommentNavigationHandoff.resolveDestination(route)
+        preparePendingContentOpen(targetRoute, targetController)
+        history.add(targetRoute)
+        if (targetRoute is Video) {
             val current = runCatching {
                 targetController.currentBackStackEntry?.toRoute<Article>()
             }.getOrNull() ?: runCatching {
@@ -464,7 +459,7 @@ class MainActivity : ComponentActivity() {
                 else -> error("Unsupported content type for video: $current")
             }
             CoroutineScope(Dispatchers.Main).launch {
-                val videoUrl = getHighestQualityVideoUrl(this@MainActivity, httpClient, route.id.toString(), contentId, contentType)
+                val videoUrl = getHighestQualityVideoUrl(this@MainActivity, httpClient, targetRoute.id.toString(), contentId, contentType)
                 if (videoUrl == null) {
                     androidUserMessageSink(this@MainActivity).showShortMessage("获取视频链接失败")
                     return@launch
@@ -472,18 +467,18 @@ class MainActivity : ComponentActivity() {
                 startActivity(
                     Intent(this@MainActivity, VideoPlayerActivity::class.java).apply {
                         putExtra("video_url", videoUrl)
-                        putExtra("video_id", route.id)
+                        putExtra("video_id", targetRoute.id)
                     },
                 )
             }
             return
         }
-        if (route == MainTabs) {
+        if (targetRoute == MainTabs) {
             mainTabNavigationTarget = Home
             navigateToMainTabs()
             return
         }
-        targetController.navigate(route) {
+        targetController.navigate(targetRoute) {
             // A secondary NavHost scopes content ViewModels by back-stack entry. Reusing
             // the same Article destination here keeps the old entry-scoped article alive
             // when a different feed item is selected.

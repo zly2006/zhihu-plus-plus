@@ -41,7 +41,6 @@ import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.filter.TrackedContentIdentity
 import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.platform.androidSettingsStore
@@ -172,9 +171,6 @@ actual fun rememberArticleBrowserOpener(): ArticleBrowserOpener {
         }
     }
 }
-
-@Composable
-actual fun consumePendingCommentId(content: NavDestination): String? = remember(content) { AndroidArticleNavigationHandoff.consumeCommentId(content) }
 
 @Composable
 actual fun ArticleWebViewContent(
@@ -313,21 +309,6 @@ actual fun rememberNotificationEnvironment(
 object AndroidArticleNavigationHandoff {
     private var pendingContentIdentity: TrackedContentIdentity? = null
     private var pendingContentOpenFrom: String? = null
-    private var pendingComment: CommentHolder? = null
-
-    fun prepareComment(holder: CommentHolder) {
-        pendingComment = holder
-    }
-
-    fun clearCommentUnless(destination: NavDestination) {
-        if (pendingComment?.article != destination) pendingComment = null
-    }
-
-    fun consumeCommentId(destination: NavDestination): String? {
-        val holder = pendingComment?.takeIf { it.article == destination } ?: return null
-        pendingComment = null
-        return holder.commentId
-    }
 
     fun prepareContentOpen(
         destination: NavDestination,
