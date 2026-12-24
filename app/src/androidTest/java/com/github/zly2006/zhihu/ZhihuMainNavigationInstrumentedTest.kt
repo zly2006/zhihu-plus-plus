@@ -57,9 +57,6 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.Account
@@ -71,9 +68,11 @@ import com.github.zly2006.zhihu.navigation.Home
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.MyCollections
+import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.Video
+import com.github.zly2006.zhihu.navigation.rememberZhihuNavController
 import com.github.zly2006.zhihu.reading.AndroidReadingPlayerBridge
 import com.github.zly2006.zhihu.reading.ReadingContentType
 import com.github.zly2006.zhihu.reading.ReadingPlaybackStatus
@@ -84,7 +83,6 @@ import com.github.zly2006.zhihu.test.resetAppPreferences
 import com.github.zly2006.zhihu.test.setZhihuMainContent
 import com.github.zly2006.zhihu.theme.ThemeManager
 import com.github.zly2006.zhihu.theme.ZhihuTheme
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.ui.AndroidZhihuMain
 import com.github.zly2006.zhihu.ui.FOLLOW_SCREEN_PAGER_TAG
 import com.github.zly2006.zhihu.ui.PREFERENCE_NAME
@@ -94,7 +92,7 @@ import com.github.zly2006.zhihu.ui.components.LocalPageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.PageTurnCommand
 import com.github.zly2006.zhihu.ui.components.PageTurnDispatcher
 import com.github.zly2006.zhihu.ui.components.READING_QUEUE_SHEET_TAG
-import com.github.zly2006.zhihu.ui.rememberAndroidZhihuMainPreferenceState
+import com.github.zly2006.zhihu.ui.rememberZhihuMainPreferenceState
 import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ITEMS_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.START_DESTINATION_PREFERENCE_KEY
@@ -188,7 +186,7 @@ class ZhihuMainNavigationInstrumentedTest {
         var openFrom: String? = null
         composeRule.runOnIdle {
             composeRule.activity.navigate(article)
-            openFrom = AndroidArticleNavigationHandoff.consumeContentOpenFrom(article)
+            openFrom = composeRule.activity.navController.currentEntry.openFrom
         }
 
         assertEquals(ContentOpenFrom.HOME_FEED, openFrom)
@@ -374,9 +372,9 @@ class ZhihuMainNavigationInstrumentedTest {
      */
     @Test
     fun detailVideoUsesArticleController() {
-        var videoSource: Article? = null
-        composeRule.launchZhihuMainWithFakeArticle(width = { 1000.dp }, onVideo = { controller ->
-            videoSource = runCatching { controller.currentBackStackEntry?.toRoute<Article>() }.getOrNull()
+        var videoSource: NavDestination? = null
+        composeRule.launchZhihuMainWithFakeArticle(width = { 1000.dp }, onVideo = { source ->
+            videoSource = source
         })
         val article = Article(type = ArticleType.Answer, id = 318L)
         composeRule.runOnIdle { composeRule.activity.navigate(article) }
@@ -469,6 +467,81 @@ class ZhihuMainNavigationInstrumentedTest {
     }
 
     /**
+     * Contract: https://github.com/zly2006/zhihu-plus-plus/issues/857
+     * 窄屏下从 首页 -> 回答A -> 问题Q -> 回答B 嵌套跳转后，连续返回必须按 B -> Q -> A -> 首页 逐级回退。
+     */
+    @Test
+    fun portraitNestedQuestionAndAnswerBackUnwindsInOrder() {
+        composeRule.launchZhihuMainWithFakeArticle(width = { 400.dp })
+        val answerA = Article(type = ArticleType.Answer, id = 101L)
+        val answerB = Article(type = ArticleType.Answer, id = 202L)
+
+        composeRule.runOnIdle { composeRule.activity.navigate(answerA) }
+        composeRule.onNodeWithTag("article_id_101").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("article_question_link").performClick()
+        composeRule.onNodeWithTag(QUESTION_SCREEN_LIST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag("article_id_101").assertDoesNotExist()
+
+        composeRule.runOnIdle { composeRule.activity.navigate(answerB) }
+        composeRule.onNodeWithTag("article_id_202").assertIsDisplayed()
+        composeRule.onNodeWithTag(QUESTION_SCREEN_LIST_TAG).assertDoesNotExist()
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag(QUESTION_SCREEN_LIST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag("article_id_202").assertDoesNotExist()
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag("article_id_101").assertIsDisplayed()
+        composeRule.onNodeWithTag(QUESTION_SCREEN_LIST_TAG).assertDoesNotExist()
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag("article_id_101").assertDoesNotExist()
+        composeRule.waitUntilTabSelected("nav_tab_home")
+    }
+
+    /**
+     * 宽屏双栏从 回答A 打开 问题Q 后，逻辑栈顶为左栏的 问题Q；
+     * 第一次返回必须先弹出左栏 问题Q（右栏 回答A 保持不动），第二次返回再弹出右栏 回答A 露出空详情占位。
+     */
+    @Test
+    fun landscapeBackPopsNewerLeftQuestionBeforeOlderRightArticle() {
+        composeRule.launchZhihuMainWithFakeArticle(width = { 1000.dp })
+        composeRule.runOnIdle { composeRule.activity.navigate(Article(type = ArticleType.Answer, id = 318L)) }
+        composeRule.onNodeWithTag("article_question_link").performClick()
+        composeRule.onNodeWithTag(QUESTION_SCREEN_LIST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag("article_id_318").assertIsDisplayed()
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag(QUESTION_SCREEN_LIST_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag("article_id_318").assertIsDisplayed()
+        composeRule.waitUntilTabSelected("nav_tab_home")
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag("article_id_318").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_pane_empty").assertIsDisplayed()
+    }
+
+    /**
+     * 非分栏设备（手机）即使处于宽屏横屏，也严格走纯单栈投影，不渲染 EmptyDetailPane 占位。
+     */
+    @Test
+    fun phoneUsesPureSingleStackWithoutEmptyDetailPane() {
+        composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        composeRule.launchZhihuMainWithFakeArticle(
+            isListDetailCapable = false,
+        )
+        composeRule.onNodeWithTag("detail_pane_empty").assertDoesNotExist()
+        composeRule.runOnIdle { composeRule.activity.navigate(Article(type = ArticleType.Answer, id = 318L)) }
+        composeRule.onNodeWithTag("article_id_318").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_pane_empty").assertDoesNotExist()
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.onNodeWithTag("article_id_318").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_pane_empty").assertDoesNotExist()
+        composeRule.waitUntilTabSelected("nav_tab_home")
+    }
+
+    /**
      * Regression: 编程式翻页（Page Down 键、翻页悬浮按钮、音量键翻页）不触发“滚动时自动隐藏底部导航栏”。
      * Fixed by: https://github.com/zly2006/zhihu-plus-plus/pull/760
      */
@@ -489,8 +562,12 @@ class ZhihuMainNavigationInstrumentedTest {
         composeRule.waitForIdle()
         composeRule.activity.setContent {
             ZhihuTheme {
+                val navController = rememberZhihuNavController(
+                    onRouteAccepted = composeRule.activity.history::add,
+                    onVideoNavigate = composeRule.activity::openVideo,
+                )
                 CompositionLocalProvider(LocalPageTurnDispatcher provides dispatcher) {
-                    AndroidZhihuMain(navController = rememberNavController())
+                    AndroidZhihuMain(navController = navController)
                 }
             }
         }
@@ -529,7 +606,8 @@ class ZhihuMainNavigationInstrumentedTest {
 
     private fun MainActivityComposeRule.launchZhihuMainWithFakeArticle(
         width: (() -> Dp)? = null,
-        onVideo: ((NavHostController) -> Unit)? = null,
+        isListDetailCapable: Boolean = true,
+        onVideo: ((NavDestination?) -> Unit)? = null,
     ) {
         activity.getSharedPreferences(PREFERENCE_NAME, android.content.Context.MODE_PRIVATE).edit(commit = true) {
             putString(START_DESTINATION_PREFERENCE_KEY, Home.name)
@@ -543,26 +621,23 @@ class ZhihuMainNavigationInstrumentedTest {
         waitForIdle()
         activity.setContent {
             ZhihuTheme {
-                val navController = rememberNavController()
+                val navController = rememberZhihuNavController(
+                    onRouteAccepted = activity.history::add,
+                    onVideoNavigate = { video, source ->
+                        if (onVideo != null) onVideo(source) else activity.openVideo(video, source)
+                    },
+                )
                 LaunchedEffect(navController) {
                     activity.navController = navController
                 }
                 ZhihuMain(
                     modifier = width?.let { Modifier.requiredSize(it(), 600.dp) } ?: Modifier,
                     navController = navController,
-                    mainTabNavigationTarget = activity.mainTabNavigationTarget,
-                    navigate = { destination ->
-                        if (destination is Video && onVideo != null) onVideo(navController) else activity.navigate(destination)
-                    },
-                    navigateContent = { destination, controller ->
-                        if (destination is Video && onVideo != null) onVideo(controller) else activity.navigateIn(destination, controller)
-                    },
                     enableLandscapeListDetail = true,
-                    setCurrentMainTabOpenFrom = activity::setCurrentMainTabOpenFrom,
-                    consumeMainTabNavigationTarget = activity::consumeMainTabNavigationTarget,
-                    preferenceState = rememberAndroidZhihuMainPreferenceState(),
+                    isListDetailCapable = isListDetailCapable,
+                    preferenceState = rememberZhihuMainPreferenceState(),
                     isDarkTheme = ThemeManager.isDarkTheme,
-                    articleContent = { _, _ ->
+                    articleContent = { article, _ ->
                         val navigator = LocalNavigator.current
                         var expanded by rememberSaveable { mutableStateOf(false) }
                         var dialogVisible by rememberSaveable { mutableStateOf(false) }
@@ -578,6 +653,7 @@ class ZhihuMainNavigationInstrumentedTest {
                             )
                         }
                         Column(Modifier.fillMaxSize().testTag("article_content")) {
+                            Text("article-${article.id}", modifier = Modifier.testTag("article_id_${article.id}"))
                             Button(onClick = { dialogVisible = true }, modifier = Modifier.testTag("article_dialog")) {
                                 Text("打开窗口")
                             }

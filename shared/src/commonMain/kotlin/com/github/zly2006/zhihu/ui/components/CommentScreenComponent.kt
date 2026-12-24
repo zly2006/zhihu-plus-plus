@@ -45,12 +45,12 @@ import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.CommentHolder
+import com.github.zly2006.zhihu.navigation.LocalZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.Typography
 import com.github.zly2006.zhihu.ui.CommentScreen
 import com.github.zly2006.zhihu.ui.commentThreadKey
-import com.github.zly2006.zhihu.ui.consumePendingCommentId
 import com.github.zly2006.zhihu.viewmodel.CommentItem
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -65,11 +65,14 @@ fun CommentScreenComponent(
     onDismiss: () -> Unit,
     content: NavDestination,
     isZhPlusAuthorContent: Boolean = false,
+    initialCommentId: String? = null,
 ) {
     val settings = rememberSettingsStore()
-    val initialPendingCommentId = consumePendingCommentId(content)
-    var pendingCommentId by remember(content) {
-        mutableStateOf(initialPendingCommentId)
+    val navEntry = LocalZhihuNavEntry.current
+    var pendingCommentId by remember(content, navEntry?.id, initialCommentId) {
+        mutableStateOf(
+            initialCommentId ?: navEntry?.takeIf { it.destination == content }?.consumeInitialCommentId(),
+        )
     }
     val commentsVisible = showComments || pendingCommentId != null
     var authorCommentPolicyAcknowledged by remember {

@@ -110,9 +110,6 @@ actual fun rememberNotificationEnvironment(
 ): NotificationEnvironment = remember(settingsStore) { NativePaginationEnvironment(notificationSettingsStore = settingsStore) }
 
 @Composable
-actual fun consumePendingCommentId(content: com.github.zly2006.zhihu.navigation.NavDestination): String? = null
-
-@Composable
 actual fun ArticleWebViewContent(
     article: Article,
     html: String,

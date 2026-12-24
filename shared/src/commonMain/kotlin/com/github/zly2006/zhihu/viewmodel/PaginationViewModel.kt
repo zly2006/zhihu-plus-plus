@@ -38,7 +38,6 @@ import com.github.zly2006.zhihu.data.ZhihuPaging
 import com.github.zly2006.zhihu.data.fetchZhihuContentDetail
 import com.github.zly2006.zhihu.data.getOrFetchContentDetail
 import com.github.zly2006.zhihu.navigation.AnswerNavigator
-import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.ui.ArticleAnswerSwitchState
@@ -393,11 +392,6 @@ interface ContentOpenEnvironment {
         destination: NavDestination,
         questionId: Long? = null,
         openFrom: String = "",
-    ) = Unit
-
-    suspend fun recordOpenEvent(
-        destination: Article,
-        questionId: Long?,
     ) = Unit
 }
 

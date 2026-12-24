@@ -45,10 +45,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
-import com.github.zly2006.zhihu.navigation.Pin
 import org.jetbrains.compose.resources.painterResource
 import zhihu.shared.generated.resources.Res
 import zhihu.shared.generated.resources.ic_launcher_foreground
@@ -60,12 +57,6 @@ internal val MIN_DETAIL_PANE_WIDTH = 480.dp
 internal val LIST_DETAIL_DIVIDER_WIDTH = 16.dp
 
 internal val LocalSelectedContentDestination = compositionLocalOf<NavDestination?> { null }
-
-internal fun NavDestination.isDetailPaneDestination(): Boolean = when (this) {
-    is Article, is Pin -> true
-    is CommentHolder -> article.isDetailPaneDestination()
-    else -> false
-}
 
 internal fun canShowLandscapeListDetail(
     enabled: Boolean,

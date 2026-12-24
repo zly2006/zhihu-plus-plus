@@ -59,7 +59,6 @@ import com.github.zly2006.zhihu.navigation.requestLoginNavigation
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.platform.androidUserMessageSink
-import com.github.zly2006.zhihu.ui.AndroidArticleNavigationHandoff
 import com.github.zly2006.zhihu.util.HttpStatusException
 import com.github.zly2006.zhihu.util.ResolvedCollectionHtmlExportItem
 import com.github.zly2006.zhihu.util.buildArticleExportFileName
@@ -304,22 +303,12 @@ open class SharedAndroidPaginationEnvironment(
         questionId: Long?,
         openFrom: String,
     ) {
-        val resolvedOpenFrom = openFrom.ifBlank {
-            AndroidArticleNavigationHandoff.consumeContentOpenFrom(destination)
-        }
         ContentOpenEventSupport.recordOpenEvent(
             database = getContentFilterDatabase(context),
             destination = destination,
             questionId = questionId,
-            openFrom = resolvedOpenFrom.ifBlank { "unknown" },
+            openFrom = openFrom.ifBlank { "unknown" },
         )
-    }
-
-    override suspend fun recordOpenEvent(
-        destination: ArticleDestination,
-        questionId: Long?,
-    ) {
-        recordContentOpenEvent(destination, questionId)
     }
 
     override suspend fun applyForegroundHomeFeedFilter(items: List<FeedDisplayItem>): List<FeedDisplayItem> {

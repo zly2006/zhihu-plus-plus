@@ -73,9 +73,11 @@ import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.decodePinContentDetail
 import com.github.zly2006.zhihu.data.officialBadge
+import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.LocalNavigator
+import com.github.zly2006.zhihu.navigation.LocalZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
@@ -180,13 +182,14 @@ private suspend fun submitPinPollVote(
 private suspend fun loadPinDetail(
     environment: ContentLoadEnvironment,
     pin: Pin,
+    openFrom: String,
 ): DataHolder.Pin {
     environment.addReadHistory(pin.id.toString(), "pin")
     val jsonObject = environment.fetchJson("https://www.zhihu.com/api/v4/pins/${pin.id}?include=topics", "")
         ?: error("想法详情为空")
     val content = decodePinContentDetail(jsonObject)
     environment.postHistoryDestination(pin.copy(authorName = content.author.name))
-    environment.recordContentOpenEvent(destination = pin)
+    environment.recordContentOpenEvent(destination = pin, openFrom = openFrom)
     return content
 }
 
@@ -207,6 +210,7 @@ fun PinScreen(
     pin: Pin,
 ) {
     val navigator = LocalNavigator.current
+    val openFrom = LocalZhihuNavEntry.current?.openFrom ?: ContentOpenFrom.UNKNOWN
     val coroutineScope = rememberCoroutineScope()
     val paginationEnvironment = rememberPaginationEnvironment(allowGuestAccess = false)
 
@@ -229,7 +233,7 @@ fun PinScreen(
         errorMessage = null
         pinContent = null
         try {
-            val loadedPin = loadPinDetail(paginationEnvironment, pin)
+            val loadedPin = loadPinDetail(paginationEnvironment, pin, openFrom)
             pinContent = loadedPin
             isLiked = loadedPin.virtuals.booleanCompat("isLiked", "is_liked")
             likeCount = loadedPin.likeCount
@@ -504,6 +508,7 @@ private fun PinContent(
     onPollVote: (pollId: String, optionId: String) -> Unit,
 ) {
     val navigator = LocalNavigator.current
+    val openFrom = LocalZhihuNavEntry.current?.openFrom ?: ContentOpenFrom.UNKNOWN
     val readingPlayerOverlayPadding = LocalReadingPlayerOverlayPadding.current
     val openExternalUrl = rememberExternalUrlOpener()
 

@@ -37,12 +37,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.fleeksoft.ksoup.Ksoup
-import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
-import com.github.zly2006.zhihu.filter.ContentOpenFrom
-import com.github.zly2006.zhihu.filter.TrackedContentIdentity
 import com.github.zly2006.zhihu.navigation.Article
-import com.github.zly2006.zhihu.navigation.CommentHolder
-import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.notification.NotificationSettingsStore
 import com.github.zly2006.zhihu.platform.androidSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
@@ -172,9 +167,6 @@ actual fun rememberArticleBrowserOpener(): ArticleBrowserOpener {
         }
     }
 }
-
-@Composable
-actual fun consumePendingCommentId(content: NavDestination): String? = remember(content) { AndroidArticleNavigationHandoff.consumeCommentId(content) }
 
 @Composable
 actual fun ArticleWebViewContent(
@@ -310,41 +302,6 @@ actual fun rememberNotificationEnvironment(
     return environment
 }
 
-object AndroidArticleNavigationHandoff {
-    private var pendingContentIdentity: TrackedContentIdentity? = null
-    private var pendingContentOpenFrom: String? = null
-    private var pendingComment: CommentHolder? = null
-
-    fun prepareComment(holder: CommentHolder) {
-        pendingComment = holder
-    }
-
-    fun clearCommentUnless(destination: NavDestination) {
-        if (pendingComment?.article != destination) pendingComment = null
-    }
-
-    fun consumeCommentId(destination: NavDestination): String? {
-        val holder = pendingComment?.takeIf { it.article == destination } ?: return null
-        pendingComment = null
-        return holder.commentId
-    }
-
-    fun prepareContentOpen(
-        destination: NavDestination,
-        openFrom: String,
-    ) {
-        pendingContentIdentity = ContentOpenEventSupport.toTrackedContentIdentity(destination)
-        pendingContentOpenFrom = openFrom.takeIf { pendingContentIdentity != null }
-    }
-
-    fun consumeContentOpenFrom(destination: NavDestination): String {
-        val identity = ContentOpenEventSupport.toTrackedContentIdentity(destination) ?: return ContentOpenFrom.UNKNOWN
-        if (identity != pendingContentIdentity) return ContentOpenFrom.UNKNOWN
-        pendingContentIdentity = null
-        return pendingContentOpenFrom.also { pendingContentOpenFrom = null } ?: ContentOpenFrom.UNKNOWN
-    }
-}
-
 @Composable
 actual fun QuestionDetailWebViewContent(
     questionId: Long,
@@ -358,20 +315,23 @@ actual fun QuestionDetailWebViewContent(
     }
 }
 
+private var statusBarsHiddenByArticleImmersive = false
+
 @Composable
 actual fun ArticleImmersiveModeEffect(immersive: Boolean) {
     val context = LocalContext.current
     val window = remember(context) { (context as? Activity)?.window }
     LaunchedEffect(window, immersive) {
-        window?.let { w ->
-            val ctrl = WindowInsetsControllerCompat(w, w.decorView)
-            if (immersive) {
-                ctrl.hide(WindowInsetsCompat.Type.statusBars())
-                ctrl.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                ctrl.show(WindowInsetsCompat.Type.statusBars())
-            }
+        val w = window ?: return@LaunchedEffect
+        val ctrl = WindowInsetsControllerCompat(w, w.decorView)
+        if (immersive) {
+            ctrl.hide(WindowInsetsCompat.Type.statusBars())
+            ctrl.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            statusBarsHiddenByArticleImmersive = true
+        } else if (statusBarsHiddenByArticleImmersive) {
+            ctrl.show(WindowInsetsCompat.Type.statusBars())
+            statusBarsHiddenByArticleImmersive = false
         }
     }
 }
@@ -381,9 +341,11 @@ actual fun LeaveImmersiveModeCleanup() {
     val context = LocalContext.current
     val window = remember(context) { (context as? Activity)?.window }
     LaunchedEffect(window) {
+        if (!statusBarsHiddenByArticleImmersive) return@LaunchedEffect
         window?.let { w ->
             WindowInsetsControllerCompat(w, w.decorView)
                 .show(WindowInsetsCompat.Type.statusBars())
+            statusBarsHiddenByArticleImmersive = false
         }
     }
 }

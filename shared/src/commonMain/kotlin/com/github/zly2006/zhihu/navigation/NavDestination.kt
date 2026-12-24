@@ -44,10 +44,6 @@ interface TopLevelDestination {
 @Serializable
 data object MainTabs : NavDestination
 
-/** Internal start destination for the secondary reading pane. */
-@Serializable
-data object EmptyDetail : NavDestination
-
 @Serializable
 data object Login : NavDestination
 
@@ -395,6 +391,59 @@ fun NavDestination.withReadingQueueSource(sourceId: String?): NavDestination = w
     is Pin -> copy(readingQueueSourceId = sourceId)
     is Question -> copy(readingQueueSourceId = sourceId)
     else -> this
+}
+
+internal fun NavDestination.isDetailPaneDestination(): Boolean = when (this) {
+    is Article, is Pin -> true
+    is CommentHolder -> article.isDetailPaneDestination()
+    else -> false
+}
+
+internal fun NavDestination.isAccountDetailDestination(): Boolean = when (this) {
+    is Account.AppearanceSettings,
+    Account.ReadingSettings,
+    is Account.RecommendSettings,
+    Account.RecommendSettings.Blocklist,
+    Account.RecommendSettings.BlockedFeedHistory,
+    Account.IdentityManagement,
+    is Account.SystemAndUpdateSettings,
+    Account.SettingsSearch,
+    Account.OpenSourceLicenses,
+    Account.DeveloperSettings,
+    Account.DeveloperSettings.ColorScheme,
+    -> true
+    else -> false
+}
+
+internal fun NavDestination.isSecondaryPaneDestination(): Boolean =
+    isDetailPaneDestination() || isAccountDetailDestination()
+
+internal fun NavDestination.isListPaneDestination(): Boolean = when (this) {
+    MainTabs,
+    is Search,
+    History,
+    is Collections,
+    is CollectionContent,
+    is Question,
+    is Person,
+    is Topic,
+    Notification,
+    is Notification.Entry,
+    Notification.Invitations,
+    -> true
+    else -> false
+}
+
+internal fun NavDestination.isReadingDestination(): Boolean =
+    this is Article || this is Pin || this is Question
+
+fun resolveVideoSourceParams(source: NavDestination?): Pair<String, String>? = when (source) {
+    is Article -> source.id.toString() to when (source.type) {
+        ArticleType.Answer -> "answer"
+        ArticleType.Article -> "article"
+    }
+    is Question -> source.questionId.toString() to "question"
+    else -> null
 }
 
 fun resolveContent(url: String): NavDestination? = runCatching { resolveContent(Url(url)) }.getOrNull()
