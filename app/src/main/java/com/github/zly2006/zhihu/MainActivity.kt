@@ -22,6 +22,7 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
@@ -144,6 +145,24 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdgeCompat()
         super.onCreate(savedInstanceState)
+        // 荣耀 MagicOS 9（Android 15 / API 35）预测性返回进度死锁 workaround。
+        // 原因：ViewRootImpl.setView() 首次 attach DecorView 时会置位 PRIVATE_FLAG_APP_PROGRESS_GENERATION_ALLOWED (0x80)
+        // 却不回写 PhoneWindow.mWindowAttributes；荣耀 system_server 沿用了 AOSP BackAnimationController 的
+        // isAppProgressGenerationAllowed() 跳过 Binder 进度分发，但边缘手势又是非 SPY 的 GestureNavLeft/Right 窗口，
+        // 会吃掉全部 ACTION_MOVE 并发送 ACTION_CANCEL，导致全屏主窗口始终收不到进度（maxProgress = 0.0）。
+        // 在首次 attach 后重设一次 window.attributes，会经 ViewRootImpl.setLayoutParams() -> copyFrom() 清掉 0x80 位，
+        // 迫使系统回退走 Binder 逐帧回调 onBackProgressed（与独立窗口 Dialog 行为一致）。
+        // 边界：仅限定 Android 15+ (SDK >= 35) 且荣耀设备；其他厂商机型未经实测，不确定行为或潜在副作用，暂不扩大范围。
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+            (Build.MANUFACTURER.equals("HONOR", ignoreCase = true) || Build.BRAND.equals("HONOR", ignoreCase = true))
+        ) {
+            window.decorView.post {
+                if (!isDestroyed && !isFinishing) {
+                    window.attributes = window.attributes
+                }
+            }
+        }
         clearShareImageCache(this)
         continuousUsageReminderManager = ContinuousUsageReminderManager(this)
         AccountData.loadData(this)
