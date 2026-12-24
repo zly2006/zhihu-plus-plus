@@ -20,6 +20,7 @@ package com.github.zly2006.zhihu.ui
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -51,13 +52,16 @@ fun AndroidZhihuMain(navController: ZhihuNavController) {
                     httpClient = activity.httpClient,
                     userMessages = androidUserMessageSink(activity),
                     openFrom = navEntry.openFrom,
-                ) { onPause ->
-                    navEntry.lifecycle.addObserver(object : DefaultLifecycleObserver {
-                        override fun onPause(owner: LifecycleOwner) {
-                            onPause()
-                        }
-                    })
+                )
+            }
+            DisposableEffect(navEntry, viewModel) {
+                val observer = object : DefaultLifecycleObserver {
+                    override fun onPause(owner: LifecycleOwner) {
+                        viewModel.rememberedScrollYSync = false
+                    }
                 }
+                navEntry.lifecycle.addObserver(observer)
+                onDispose { navEntry.lifecycle.removeObserver(observer) }
             }
             ArticleScreen(article, viewModel)
         },

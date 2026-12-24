@@ -68,6 +68,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -96,7 +97,6 @@ import com.github.zly2006.zhihu.navigation.HotList
 import com.github.zly2006.zhihu.navigation.Login
 import com.github.zly2006.zhihu.navigation.MainTabs
 import com.github.zly2006.zhihu.navigation.MyCollections
-import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.OnlineHistory
 import com.github.zly2006.zhihu.navigation.Person
@@ -115,7 +115,6 @@ import com.github.zly2006.zhihu.navigation.ZhihuNavController
 import com.github.zly2006.zhihu.navigation.ZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.isAccountDetailDestination
 import com.github.zly2006.zhihu.navigation.isDetailPaneDestination
-import com.github.zly2006.zhihu.navigation.isListPaneDestination
 import com.github.zly2006.zhihu.navigation.isReadingDestination
 import com.github.zly2006.zhihu.navigation.loginNavigationRequestFlow
 import com.github.zly2006.zhihu.navigation.projectZhihuPanes
@@ -233,30 +232,7 @@ fun ZhihuMain(
     var isReadingPlayerExpandedByUser by remember { mutableStateOf(false) }
     var readingPlayerHeightPx by remember { mutableIntStateOf(0) }
     val readingPlayerOverlayOffsetState = remember { ReadingPlayerOverlayOffsetState() }
-
-    fun openReadingDestination(destination: NavDestination, onlyIfReading: Boolean = false) {
-        val current = projected.activeEntries
-            .lastOrNull { it.destination.isReadingDestination() }
-            ?.destination
-        if (current == destination || (onlyIfReading && current == null)) return
-        val stack = navController.currentBackStack
-        val topDest = stack.last().destination
-        val opensInDetail = enableLandscapeListDetail && destination.isDetailPaneDestination()
-        when {
-            opensInDetail && topDest.isListPaneDestination() -> {
-                navController.navigate(destination, source = topDest)
-            }
-            topDest.isDetailPaneDestination() && stack.getOrNull(stack.lastIndex - 1)?.destination == destination -> {
-                navController.popBackStack()
-            }
-            topDest.isReadingDestination() -> {
-                navController.replaceTop(destination, source = topDest)
-            }
-            else -> {
-                navController.navigate(destination, source = topDest)
-            }
-        }
-    }
+    val latestIsLargeLandscape by rememberUpdatedState(isLargeLandscape)
 
     val isOnReadingDetail = projected.activeEntries.any { it.destination.isReadingDestination() }
     val isReadingPlayerExpanded = readingPlayerState.hasSession &&
@@ -285,7 +261,12 @@ fun ZhihuMain(
         val itemChanged = previousReadingItemKey != null && previousReadingItemKey != currentItemKey
         previousReadingItemKey = currentItemKey
         if (itemChanged && currentItem != null) {
-            openReadingDestination(currentItem.toDestination(readingPlayerState.sourceId), onlyIfReading = true)
+            withFrameNanos { }
+            navController.openReadingDestination(
+                destination = currentItem.toDestination(readingPlayerState.sourceId),
+                isLargeLandscape = latestIsLargeLandscape,
+                onlyIfReading = true,
+            )
         }
     }
 
@@ -708,7 +689,10 @@ fun ZhihuMain(
                     readingPlayer.playAt(index)
                 }
                 showReadingQueue = false
-                openReadingDestination(item.toDestination(readingPlayerState.sourceId))
+                navController.openReadingDestination(
+                    destination = item.toDestination(readingPlayerState.sourceId),
+                    isLargeLandscape = latestIsLargeLandscape,
+                )
             },
             onOpenSettings = {
                 showReadingQueue = false

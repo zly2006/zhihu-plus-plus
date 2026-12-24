@@ -29,6 +29,8 @@
     *;
 }
 
+-keepnames class ** implements com.github.zly2006.zhihu.navigation.NavDestination
+
 -keep class io.ktor.client.engine.cio.CIOEngineContainer {
     *;
 }

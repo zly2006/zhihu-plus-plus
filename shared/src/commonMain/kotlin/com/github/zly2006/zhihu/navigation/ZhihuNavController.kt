@@ -29,13 +29,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 /**
  * 知乎业务返回栈中的单个页面条目，复用通用 [NavBackStackEntry] 并附带本次跳转上下文。
@@ -46,12 +50,35 @@ class ZhihuNavEntry internal constructor(
     destination: NavDestination,
     val openFrom: String = ContentOpenFrom.UNKNOWN,
     initialCommentId: String? = null,
-) : NavBackStackEntry<NavDestination>(id = id, destination = destination) {
-    private var pendingCommentId: String? = initialCommentId
+    viewModelStoreProvider: ((String) -> ViewModelStore)? = null,
+    onClearViewModelStore: ((String) -> Unit)? = null,
+) : NavBackStackEntry<NavDestination>(
+        id = id,
+        destination = destination,
+        viewModelStoreProvider = viewModelStoreProvider,
+        onClearViewModelStore = onClearViewModelStore,
+    ) {
+    internal var pendingCommentId: String? = initialCommentId
+        private set
 
     /** 一次性取出本次跳转附带的评论锚点 ID（如通知点击评论），不依赖全局单例。 */
     fun consumeInitialCommentId(): String? = pendingCommentId.also { pendingCommentId = null }
 }
+
+@Serializable
+internal data class SavedZhihuNavEntry(
+    val id: String,
+    val destination: NavDestination,
+    val openFrom: String = ContentOpenFrom.UNKNOWN,
+    val pendingCommentId: String? = null,
+)
+
+@Serializable
+internal data class SavedZhihuNavState(
+    val controllerId: String,
+    val nextEntryNumber: Long,
+    val entries: List<SavedZhihuNavEntry>,
+)
 
 internal fun projectZhihuPanes(
     backStack: List<ZhihuNavEntry>,
@@ -97,20 +124,44 @@ private fun projectWidePanes(backStack: List<ZhihuNavEntry>): Pair<ZhihuNavEntry
  * 窄屏投影为单栏、宽屏横屏投影为左右双栏，彻底消除双 NavHost 同步与返回露白问题。
  */
 @Stable
-class ZhihuNavController(
-    initialDestinations: List<NavDestination> = listOf(MainTabs),
+class ZhihuNavController internal constructor(
+    savedState: SavedZhihuNavState,
+    private val viewModelStoreHost: NavBackStackViewModelStore? = null,
     onRouteAccepted: (NavDestination) -> Unit = {},
     onVideoNavigate: (Video, NavDestination?) -> Unit = { _, _ -> },
 ) {
+    constructor(
+        initialDestinations: List<NavDestination> = listOf(MainTabs),
+        onRouteAccepted: (NavDestination) -> Unit = {},
+        onVideoNavigate: (Video, NavDestination?) -> Unit = { _, _ -> },
+    ) : this(
+        savedState = createFreshState(initialDestinations),
+        viewModelStoreHost = null,
+        onRouteAccepted = onRouteAccepted,
+        onVideoNavigate = onVideoNavigate,
+    )
+
+    internal val controllerId: String = savedState.controllerId
     internal var onRouteAccepted: (NavDestination) -> Unit = onRouteAccepted
     internal var onVideoNavigate: (Video, NavDestination?) -> Unit = onVideoNavigate
     internal var hostAttached: Boolean = false
     internal var onBackStackChanged: ((List<ZhihuNavEntry>, List<ZhihuNavEntry>) -> Unit)? = null
 
-    private var nextEntryNumber = 0L
+    private var nextEntryNumber: Long = maxOf(
+        savedState.nextEntryNumber,
+        savedState.entries.size.toLong(),
+        savedState.entries.mapNotNull { it.id.substringAfterLast(':').toLongOrNull() }.maxOrNull() ?: 0L,
+    )
     private val pendingDestroyEntries = mutableMapOf<String, ZhihuNavEntry>()
-    private val initialStack = initialDestinations.ifEmpty { listOf(MainTabs) }.map(::createEntry)
+    private val initialStack = savedState.entries.map(::instantiateEntry)
     private val _backStack = MutableStateFlow(initialStack)
+
+    init {
+        viewModelStoreHost?.retainForPrefix(
+            prefix = "$controllerId:",
+            activeEntryIds = initialStack.mapTo(mutableSetOf()) { it.id },
+        )
+    }
 
     val backStack: StateFlow<List<ZhihuNavEntry>> = _backStack.asStateFlow()
     var currentBackStack: List<ZhihuNavEntry> by mutableStateOf(initialStack)
@@ -151,10 +202,56 @@ class ZhihuNavController(
     fun replaceTop(
         route: NavDestination,
         source: NavDestination? = null,
+    ) = replaceEntry(currentEntry.id, route, source)
+
+    /** 原子替换栈中指定条目，用于同题切答与宽屏右栏听读切歌（支持替换非栈顶但可见的右栏条目）。 */
+    fun replaceEntry(
+        entryId: String,
+        route: NavDestination,
+        source: NavDestination? = null,
     ) {
-        val prepared = prepareRoute(route, source) ?: return
         val stack = currentBackStack
-        updateBackStack((if (stack.size > 1) stack.dropLast(1) else stack) + createEntry(prepared))
+        val index = stack.indexOfLast { it.id == entryId }
+        if (index < 0) {
+            navigate(route, source = source)
+            return
+        }
+        val prepared = prepareRoute(route, source ?: stack[index].destination) ?: return
+        updateBackStack(
+            buildList(stack.size) {
+                addAll(stack.subList(0, index))
+                add(createEntry(prepared))
+                addAll(stack.subList(index + 1, stack.size))
+            },
+        )
+    }
+
+    /** 听读队列切项或手动点击队列项时的统一单栈路由规则。 */
+    fun openReadingDestination(
+        destination: NavDestination,
+        isLargeLandscape: Boolean,
+        onlyIfReading: Boolean = false,
+    ) {
+        val stack = currentBackStack
+        val projected = projectZhihuPanes(stack, isLargeLandscape)
+        val isReading = projected.activeEntries.any { it.destination.isReadingDestination() }
+        if ((onlyIfReading && !isReading) || projected.activeEntries.any { it.destination == destination }) return
+        val topDest = stack.last().destination
+        when {
+            stack.getOrNull(stack.lastIndex - 1)?.destination == destination -> popBackStack()
+            isLargeLandscape && destination.isDetailPaneDestination() -> {
+                val rightReading = (projected as? ProjectedPanes.DualPane)
+                    ?.right
+                    ?.takeIf { it.destination.isReadingDestination() }
+                if (rightReading != null) {
+                    replaceEntry(rightReading.id, destination, source = rightReading.destination)
+                } else {
+                    navigate(destination, source = topDest)
+                }
+            }
+            topDest.isReadingDestination() -> replaceTop(destination, source = topDest)
+            else -> navigate(destination, source = topDest)
+        }
     }
 
     fun popBackStack(): Boolean {
@@ -196,14 +293,35 @@ class ZhihuNavController(
         return toDestroy.map { it.id }
     }
 
-    internal fun clear() {
+    /**
+     * 组合退出时清理：已出栈待回收条目彻底销毁；仍在栈上的条目如由宿主 [NavBackStackViewModelStore]
+     * 托管，则只结束本次组合的 [Lifecycle] 并保留其 [ViewModelStore] 供配置变更重建后认领。
+     */
+    internal fun disposeComposition() {
         pendingDestroyEntries.values.forEach(ZhihuNavEntry::destroy)
         pendingDestroyEntries.clear()
-        _backStack.value.forEach(ZhihuNavEntry::destroy)
+        if (viewModelStoreHost != null) {
+            _backStack.value.forEach(ZhihuNavEntry::destroyLifecycleOnly)
+        } else {
+            _backStack.value.forEach(ZhihuNavEntry::destroy)
+        }
     }
 
-    internal fun serializeDestinations(): String =
-        ZhihuJson.json.encodeToString(ListSerializer(NavDestination.serializer()), _backStack.value.map { it.destination })
+    internal fun serializeState(): String = ZhihuJson.json.encodeToString(
+        SavedZhihuNavState.serializer(),
+        SavedZhihuNavState(
+            controllerId = controllerId,
+            nextEntryNumber = nextEntryNumber,
+            entries = _backStack.value.map { entry ->
+                SavedZhihuNavEntry(
+                    id = entry.id,
+                    destination = entry.destination,
+                    openFrom = entry.openFrom,
+                    pendingCommentId = entry.pendingCommentId,
+                )
+            },
+        ),
+    )
 
     private data class PreparedNavigation(
         val destination: NavDestination,
@@ -220,6 +338,9 @@ class ZhihuNavController(
         val anchorIndex = stack.indexOfLast { it.id == anchorEntryId }
         val canReplaceTail = anchorIndex >= 0 && stack.drop(anchorIndex + 1).all { it.destination.isSecondaryPaneDestination() }
         if (!canReplaceTail) return stack + createEntry(prepared)
+        if (!forceFresh && anchorIndex == stack.lastIndex && stack.getOrNull(anchorIndex - 1)?.destination == prepared.destination) {
+            return stack
+        }
         if (!forceFresh && anchorIndex + 1 == stack.lastIndex && stack.last().destination == prepared.destination) return stack
         return stack.take(anchorIndex + 1) + createEntry(prepared)
     }
@@ -269,23 +390,62 @@ class ZhihuNavController(
         }
     }
 
-    private fun createEntry(prepared: PreparedNavigation): ZhihuNavEntry = ZhihuNavEntry(
-        id = "nav_${++nextEntryNumber}",
-        destination = prepared.destination,
-        openFrom = prepared.openFrom,
-        initialCommentId = prepared.initialCommentId,
+    private fun instantiateEntry(saved: SavedZhihuNavEntry): ZhihuNavEntry = ZhihuNavEntry(
+        id = saved.id,
+        destination = saved.destination,
+        openFrom = saved.openFrom,
+        initialCommentId = saved.pendingCommentId,
+        viewModelStoreProvider = viewModelStoreHost?.let { host -> host::getOrCreate },
+        onClearViewModelStore = viewModelStoreHost?.let { host -> host::clearEntry },
     )
 
-    private fun createEntry(destination: NavDestination): ZhihuNavEntry =
-        ZhihuNavEntry(id = "nav_${++nextEntryNumber}", destination = destination)
+    private fun createEntry(prepared: PreparedNavigation): ZhihuNavEntry = instantiateEntry(
+        SavedZhihuNavEntry(
+            id = "$controllerId:${++nextEntryNumber}",
+            destination = prepared.destination,
+            openFrom = prepared.openFrom,
+            pendingCommentId = prepared.initialCommentId,
+        ),
+    )
 
     companion object {
-        internal fun deserializeDestinations(
+        internal fun createFreshState(initialDestinations: List<NavDestination>): SavedZhihuNavState {
+            val controllerId = Random.nextLong().toULong().toString(36)
+            val destinations = initialDestinations.ifEmpty { listOf(MainTabs) }
+            val entries = destinations.mapIndexed { index, destination ->
+                SavedZhihuNavEntry(
+                    id = "$controllerId:${index + 1}",
+                    destination = destination,
+                )
+            }
+            return SavedZhihuNavState(
+                controllerId = controllerId,
+                nextEntryNumber = entries.size.toLong(),
+                entries = entries,
+            )
+        }
+
+        internal fun restore(
             raw: String,
             fallbackStart: NavDestination = MainTabs,
-        ): List<NavDestination> = runCatching {
-            ZhihuJson.json.decodeFromString(ListSerializer(NavDestination.serializer()), raw)
-        }.getOrNull()?.takeIf { it.isNotEmpty() } ?: listOf(fallbackStart)
+            viewModelStoreHost: NavBackStackViewModelStore? = null,
+            onRouteAccepted: (NavDestination) -> Unit = {},
+            onVideoNavigate: (Video, NavDestination?) -> Unit = { _, _ -> },
+        ): ZhihuNavController = ZhihuNavController(
+            savedState = deserializeState(raw, fallbackStart),
+            viewModelStoreHost = viewModelStoreHost,
+            onRouteAccepted = onRouteAccepted,
+            onVideoNavigate = onVideoNavigate,
+        )
+
+        internal fun deserializeState(
+            raw: String,
+            fallbackStart: NavDestination = MainTabs,
+        ): SavedZhihuNavState = runCatching {
+            ZhihuJson.json.decodeFromString(SavedZhihuNavState.serializer(), raw)
+        }.getOrNull()
+            ?.takeIf { it.controllerId.isNotBlank() && it.entries.isNotEmpty() }
+            ?: createFreshState(listOf(fallbackStart))
     }
 }
 
@@ -295,19 +455,36 @@ fun rememberZhihuNavController(
     onRouteAccepted: (NavDestination) -> Unit = {},
     onVideoNavigate: (Video, NavDestination?) -> Unit = { _, _ -> },
 ): ZhihuNavController {
+    val hostViewModelStoreOwner = LocalViewModelStoreOwner.current
+    val viewModelStoreHost = hostViewModelStoreOwner?.let { owner ->
+        viewModel(viewModelStoreOwner = owner) { NavBackStackViewModelStore() }
+    }
     val controller = rememberSaveable(
         saver = Saver<ZhihuNavController, String>(
-            save = { it.serializeDestinations() },
-            restore = { ZhihuNavController(ZhihuNavController.deserializeDestinations(it, startDestination)) },
+            save = { it.serializeState() },
+            restore = { saved ->
+                ZhihuNavController.restore(
+                    raw = saved,
+                    fallbackStart = startDestination,
+                    viewModelStoreHost = viewModelStoreHost,
+                    onRouteAccepted = onRouteAccepted,
+                    onVideoNavigate = onVideoNavigate,
+                )
+            },
         ),
     ) {
-        ZhihuNavController(listOf(startDestination), onRouteAccepted, onVideoNavigate)
+        ZhihuNavController(
+            savedState = ZhihuNavController.createFreshState(listOf(startDestination)),
+            viewModelStoreHost = viewModelStoreHost,
+            onRouteAccepted = onRouteAccepted,
+            onVideoNavigate = onVideoNavigate,
+        )
     }
     SideEffect {
         controller.onRouteAccepted = onRouteAccepted
         controller.onVideoNavigate = onVideoNavigate
     }
-    DisposableEffect(controller) { onDispose(controller::clear) }
+    DisposableEffect(controller) { onDispose(controller::disposeComposition) }
     return controller
 }
 

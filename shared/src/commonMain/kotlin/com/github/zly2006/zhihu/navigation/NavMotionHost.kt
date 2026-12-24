@@ -611,6 +611,15 @@ private fun <E : NavBackStackEntry<*>> computeStackTransition(
             leaving = prevTop.takeIf { it.id !in currIds }?.let { prev -> slotOf(prev.id, prevProj)?.let { prev to it } },
             extra = extra,
         )
+        prevProj is ProjectedPanes.DualPane &&
+            currProj is ProjectedPanes.DualPane &&
+            prevProj.right?.id != currProj.right?.id -> StackTransitionState(
+            id = nextId,
+            kind = StackTransitionKind.Replace,
+            entering = currProj.right?.let { it.id to PaneSlot.Right },
+            leaving = prevProj.right?.takeIf { it.id !in currIds }?.let { it to PaneSlot.Right },
+            extra = extra,
+        )
         else -> null
     }
 }

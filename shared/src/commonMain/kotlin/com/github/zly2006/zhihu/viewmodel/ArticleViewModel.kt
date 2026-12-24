@@ -107,7 +107,6 @@ class ArticleViewModel(
         override fun showShortMessage(message: String) = Unit
     },
     private val openFrom: String = ContentOpenFrom.UNKNOWN,
-    registerOnPause: (((() -> Unit) -> Unit))? = null,
 ) : ViewModel() {
     var permissionRequestCount by mutableIntStateOf(0)
     var title by mutableStateOf(article.title.takeUnless { it == "loading..." }.orEmpty())
@@ -247,9 +246,6 @@ class ArticleViewModel(
 
     init {
         Log.i("zhihu-scroll", "me is $this")
-        registerOnPause?.invoke {
-            rememberedScrollYSync = false
-        }
     }
 
     val isFavorited: Boolean

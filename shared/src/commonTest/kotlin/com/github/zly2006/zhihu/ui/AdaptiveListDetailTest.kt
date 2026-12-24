@@ -19,26 +19,43 @@ package com.github.zly2006.zhihu.ui
 
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
+import com.github.zly2006.zhihu.navigation.CollectionContent
+import com.github.zly2006.zhihu.navigation.Collections
 import com.github.zly2006.zhihu.navigation.CommentHolder
+import com.github.zly2006.zhihu.navigation.History
 import com.github.zly2006.zhihu.navigation.Home
 import com.github.zly2006.zhihu.navigation.LayerRole
 import com.github.zly2006.zhihu.navigation.Login
 import com.github.zly2006.zhihu.navigation.MainTabs
+import com.github.zly2006.zhihu.navigation.NavBackStackViewModelStore
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.navigation.NavMotionState
+import com.github.zly2006.zhihu.navigation.Notification
 import com.github.zly2006.zhihu.navigation.PaneSlot
+import com.github.zly2006.zhihu.navigation.Person
 import com.github.zly2006.zhihu.navigation.Pin
 import com.github.zly2006.zhihu.navigation.ProjectedPanes
 import com.github.zly2006.zhihu.navigation.Question
+import com.github.zly2006.zhihu.navigation.SavedZhihuNavEntry
+import com.github.zly2006.zhihu.navigation.SavedZhihuNavState
 import com.github.zly2006.zhihu.navigation.Search
+import com.github.zly2006.zhihu.navigation.SegmentCommentHolder
+import com.github.zly2006.zhihu.navigation.SentenceSimilarityTest
 import com.github.zly2006.zhihu.navigation.StackTransitionKind
 import com.github.zly2006.zhihu.navigation.StackTransitionState
+import com.github.zly2006.zhihu.navigation.Topic
 import com.github.zly2006.zhihu.navigation.Video
 import com.github.zly2006.zhihu.navigation.WriteAnswer
+import com.github.zly2006.zhihu.navigation.WritePin
 import com.github.zly2006.zhihu.navigation.ZhihuNavController
 import com.github.zly2006.zhihu.navigation.ZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.buildRenderedLayers
@@ -48,8 +65,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AdaptiveListDetailTest {
@@ -252,8 +271,11 @@ class AdaptiveListDetailTest {
         assertEquals(Video(777L) to answer2, videoCallback)
         assertEquals(listOf(answer1, answer2, Video(777L)), accepted)
 
-        val serialized = controller.serializeDestinations()
-        assertEquals(listOf(MainTabs, answer2), ZhihuNavController.deserializeDestinations(serialized))
+        val serialized = controller.serializeState()
+        val restored = ZhihuNavController.restore(serialized)
+        assertEquals(listOf(MainTabs, answer2), restored.currentBackStack.map { it.destination })
+        assertEquals(controller.currentBackStack.map { it.id }, restored.currentBackStack.map { it.id })
+        assertEquals(ContentOpenFrom.ANSWER_SWITCH, restored.currentEntry.openFrom)
 
         controller.navigate(MainTabs)
         assertEquals(listOf(MainTabs), controller.currentBackStack.map { it.destination })
@@ -464,5 +486,240 @@ class AdaptiveListDetailTest {
                 assertEquals(0f, afterFinishMain.translationX, eps)
             }
         }
+    }
+
+    @Test
+    fun allNavDestinationSubtypesRoundTripSerializeAndInvalidJsonFallsBack() {
+        val allDestinations: List<NavDestination> = listOf(
+            MainTabs,
+            Login,
+            History,
+            Account.AppearanceSettings("theme"),
+            Account.ReadingSettings,
+            Account.RecommendSettings("filter"),
+            Account.RecommendSettings.Blocklist,
+            Account.RecommendSettings.BlockedFeedHistory,
+            Account.IdentityManagement,
+            Account.SystemAndUpdateSettings("allowTelemetry"),
+            Account.SettingsSearch,
+            Account.OpenSourceLicenses,
+            Account.DeveloperSettings,
+            Account.DeveloperSettings.ColorScheme,
+            Notification,
+            Notification.NotificationSettings("push"),
+            Notification.Entry("like", "赞同"),
+            Notification.Invitations,
+            Notification.Message("peer1", "测试用户", "https://example.com/a.png"),
+            SentenceSimilarityTest,
+            Search("kotlin", "hash123", "作者"),
+            Collections("user-token"),
+            CollectionContent("col-1"),
+            Article(
+                title = "回答标题",
+                type = ArticleType.Answer,
+                id = 101L,
+                authorName = "作者A",
+                authorBio = "简介",
+                avatarSrc = "https://example.com/avatar.png",
+                excerpt = "摘要",
+                readingQueueSourceId = "home:recommend",
+                authorId = "a1",
+                authorUrlToken = "author-a",
+                questionId = 202L,
+                contentPreviewKey = "preview-1",
+            ),
+            Article(type = ArticleType.Article, id = 102L, title = "专栏标题"),
+            CommentHolder("c1", Article(type = ArticleType.Answer, id = 103L)),
+            SegmentCommentHolder("103", "answer", "s1", "正文片段", "p1", 0, 4),
+            Question(202L, "问题标题", readingQueueSourceId = "home:recommend"),
+            WriteAnswer(202L, "问题标题", "问题详情"),
+            WritePin("话题", "topic-1"),
+            Person("0123456789abcdef0123456789abcdef", "tester", "测试者", "answers"),
+            Video(303L),
+            Pin(404L, "想法作者", readingQueueSourceId = "follow:dynamic"),
+            Topic("t1", "Kotlin", "hot"),
+        )
+        val saved = SavedZhihuNavState(
+            controllerId = "ctrl-all",
+            nextEntryNumber = allDestinations.size.toLong(),
+            entries = allDestinations.mapIndexed { idx, dest ->
+                SavedZhihuNavEntry(
+                    id = "ctrl-all:${idx + 1}",
+                    destination = dest,
+                    openFrom = ContentOpenFrom.HOME_FEED,
+                    pendingCommentId = if (dest is Article) "cm-${dest.id}" else null,
+                )
+            },
+        )
+        val controller = ZhihuNavController(savedState = saved)
+        val raw = controller.serializeState()
+        val restored = ZhihuNavController.restore(raw)
+
+        assertEquals(allDestinations, restored.currentBackStack.map { it.destination })
+        assertEquals(saved.entries.map { it.id }, restored.currentBackStack.map { it.id })
+        assertEquals(
+            allDestinations.map { ContentOpenFrom.HOME_FEED },
+            restored.currentBackStack.map { it.openFrom },
+        )
+
+        val fallback = ZhihuNavController.restore("not-valid-json", fallbackStart = MainTabs)
+        assertEquals(listOf(MainTabs), fallback.currentBackStack.map { it.destination })
+    }
+
+    @Test
+    fun stateRestorePreservesNonSequentialEntryIdsContextAndPreventsIdCollision() {
+        val controller = ZhihuNavController()
+        controller.currentMainTabOpenFrom = ContentOpenFrom.HOME_FEED
+        val answerA = Article(type = ArticleType.Answer, id = 10L)
+        val answerB = Article(type = ArticleType.Answer, id = 20L)
+        val answerC = Article(type = ArticleType.Answer, id = 30L)
+        val answerD = Article(type = ArticleType.Answer, id = 40L)
+
+        controller.navigate(answerA)
+        val poppedId = controller.currentEntry.id
+        assertTrue(controller.popBackStack())
+
+        controller.navigate(CommentHolder("comment-b", answerB))
+        val entryBId = controller.currentEntry.id
+        controller.navigate(CommentHolder("comment-c", answerC))
+        val entryCId = controller.currentEntry.id
+        assertEquals("comment-c", controller.currentEntry.consumeInitialCommentId())
+
+        val serialized = controller.serializeState()
+        val restored = ZhihuNavController.restore(serialized)
+
+        assertEquals(listOf(MainTabs, answerB, answerC), restored.currentBackStack.map { it.destination })
+        assertEquals(entryBId, restored.currentBackStack[1].id)
+        assertEquals(entryCId, restored.currentBackStack[2].id)
+        assertNotEquals(poppedId, restored.currentBackStack[1].id)
+        assertEquals(ContentOpenFrom.HOME_FEED, restored.currentBackStack[1].openFrom)
+        assertEquals("comment-b", restored.currentBackStack[1].consumeInitialCommentId())
+        assertNull(restored.currentBackStack[2].consumeInitialCommentId())
+
+        restored.navigate(answerD)
+        val newEntryDId = restored.currentEntry.id
+        assertTrue(newEntryDId !in setOf(restored.currentBackStack[0].id, poppedId, entryBId, entryCId))
+    }
+
+    private class TrackingViewModel : ViewModel() {
+        var cleared = false
+            private set
+
+        override fun onCleared() {
+            cleared = true
+        }
+    }
+
+    @Test
+    fun hostedViewModelStoreSurvivesConfigChangeAndClearsOnPopAndHostFinish() {
+        val activityStore = ViewModelStore()
+        val hostFactory = viewModelFactory { initializer { NavBackStackViewModelStore() } }
+        val hostStore = ViewModelProvider.create(activityStore, hostFactory)[NavBackStackViewModelStore::class]
+        val trackingFactory = viewModelFactory { initializer { TrackingViewModel() } }
+
+        val controller = ZhihuNavController(
+            savedState = ZhihuNavController.createFreshState(listOf(MainTabs)),
+            viewModelStoreHost = hostStore,
+        )
+        val answerA = Article(type = ArticleType.Answer, id = 11L)
+        val answerB = Article(type = ArticleType.Answer, id = 22L)
+        controller.navigate(answerA)
+        val oldEntryA = controller.currentEntry
+        val vmA = ViewModelProvider.create(oldEntryA.viewModelStore, trackingFactory)[TrackingViewModel::class]
+
+        controller.navigate(answerB)
+        val oldEntryB = controller.currentEntry
+        val vmB = ViewModelProvider.create(oldEntryB.viewModelStore, trackingFactory)[TrackingViewModel::class]
+
+        // 模拟 Android 配置变更（旋屏）：保存状态并退出旧组合，宿主 Activity ViewModelStore 存活
+        val saved = controller.serializeState()
+        controller.disposeComposition()
+        assertEquals(Lifecycle.State.DESTROYED, oldEntryA.lifecycle.currentState)
+        assertEquals(Lifecycle.State.DESTROYED, oldEntryB.lifecycle.currentState)
+        assertFalse(vmA.cleared)
+        assertFalse(vmB.cleared)
+
+        // 重建的新 Activity 使用同一宿主 NavBackStackViewModelStore 恢复控制器
+        val restoredHostStore = ViewModelProvider.create(activityStore, hostFactory)[NavBackStackViewModelStore::class]
+        assertSame(hostStore, restoredHostStore)
+        val restored = ZhihuNavController.restore(saved, viewModelStoreHost = restoredHostStore)
+        val newEntryA = restored.currentBackStack[1]
+        val newEntryB = restored.currentBackStack[2]
+        assertEquals(oldEntryA.id, newEntryA.id)
+        assertEquals(oldEntryB.id, newEntryB.id)
+        assertSame(vmA, ViewModelProvider.create(newEntryA.viewModelStore, trackingFactory)[TrackingViewModel::class])
+        assertSame(vmB, ViewModelProvider.create(newEntryB.viewModelStore, trackingFactory)[TrackingViewModel::class])
+
+        // 真正 pop 出栈 B 时立刻释放 B 的 ViewModel，保留 A
+        assertTrue(restored.popBackStack())
+        assertTrue(vmB.cleared)
+        assertFalse(vmA.cleared)
+
+        // 模拟宿主 Activity 永久销毁：清掉剩余所有条目 ViewModel
+        activityStore.clear()
+        assertTrue(vmA.cleared)
+    }
+
+    @Test
+    fun openReadingDestinationAndDualPaneReplaceKeepSingleStackClean() {
+        val a1 = Article(type = ArticleType.Answer, id = 1L)
+        val q1 = Question(questionId = 10L)
+        val a2 = Article(type = ArticleType.Answer, id = 2L)
+        val q2 = Question(questionId = 20L)
+        val a3 = Article(type = ArticleType.Answer, id = 3L)
+
+        // 1. 窄屏混合队列连续切换：始终原地替换，绝不把 Question 泄漏在栈里
+        val narrow = ZhihuNavController()
+        narrow.navigate(a1)
+        narrow.openReadingDestination(q1, isLargeLandscape = false, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, q1), narrow.currentBackStack.map { it.destination })
+        narrow.openReadingDestination(a2, isLargeLandscape = false, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, a2), narrow.currentBackStack.map { it.destination })
+        narrow.openReadingDestination(q2, isLargeLandscape = false, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, q2), narrow.currentBackStack.map { it.destination })
+        narrow.openReadingDestination(a3, isLargeLandscape = false, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, a3), narrow.currentBackStack.map { it.destination })
+
+        // 2. 窄屏 [MainTabs, a1, q1] 时点击队列里底下的 a1：直接退栈揭开，不重复压栈
+        val narrowCover = ZhihuNavController()
+        narrowCover.navigate(a1)
+        val origA1Id = narrowCover.currentEntry.id
+        narrowCover.navigate(q1)
+        narrowCover.openReadingDestination(a1, isLargeLandscape = false, onlyIfReading = false)
+        assertEquals(listOf(MainTabs, a1), narrowCover.currentBackStack.map { it.destination })
+        assertEquals(origA1Id, narrowCover.currentEntry.id)
+
+        // 3. 宽屏 [MainTabs, a1, q1]（左 q1 右 a1）：
+        val wide = ZhihuNavController()
+        wide.navigate(a1)
+        val wideA1Id = wide.currentEntry.id
+        wide.navigate(q1)
+        val wideQ1Id = wide.currentEntry.id
+
+        // 3a. 朗读切到已在左栏可见的 q1：不重建 q1
+        wide.openReadingDestination(q1, isLargeLandscape = true, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, a1, q1), wide.currentBackStack.map { it.destination })
+        assertEquals(wideQ1Id, wide.currentEntry.id)
+
+        // 3b. 左栏 q1 再次点击右栏已显示的同一回答 a1：不重复压栈
+        wide.navigate(a1, source = q1, replaceDetailTailFromEntryId = wideQ1Id)
+        assertEquals(listOf(MainTabs, a1, q1), wide.currentBackStack.map { it.destination })
+        assertEquals(wideA1Id, wide.currentBackStack[1].id)
+
+        // 3c. 朗读切到 a2：原地替换右栏 a1，保留左栏 q1
+        wide.openReadingDestination(a2, isLargeLandscape = true, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, a2, q1), wide.currentBackStack.map { it.destination })
+        assertEquals(wideQ1Id, wide.currentEntry.id)
+
+        // 4. 宽屏 [MainTabs, q1] 切到 a1（对应 readingQueueCanSwitchFromDetailToQuestion）：保留左栏 q1 并打开右栏 a1
+        val wideFromQ = ZhihuNavController()
+        wideFromQ.navigate(q1)
+        wideFromQ.openReadingDestination(a1, isLargeLandscape = true, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, q1, a1), wideFromQ.currentBackStack.map { it.destination })
+        // 宽屏下 q1 已在左栏可见，切回 q1 保持双栏不弹空右栏；窄屏下 q1 被遮住，切回 q1 时 pop 回原 q1
+        wideFromQ.openReadingDestination(q1, isLargeLandscape = true, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, q1, a1), wideFromQ.currentBackStack.map { it.destination })
+        wideFromQ.openReadingDestination(q1, isLargeLandscape = false, onlyIfReading = true)
+        assertEquals(listOf(MainTabs, q1), wideFromQ.currentBackStack.map { it.destination })
     }
 }

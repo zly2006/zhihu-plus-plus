@@ -28,8 +28,10 @@ import androidx.compose.runtime.setValue
 import com.github.zly2006.zhihu.navigation.AnswerNavigator
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
+import com.github.zly2006.zhihu.navigation.LocalZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.Navigator
 import com.github.zly2006.zhihu.navigation.ZhihuNavController
+import com.github.zly2006.zhihu.navigation.ZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.withReadingQueueSource
 import com.github.zly2006.zhihu.ui.ArticleAnswerSwitchState
 import com.github.zly2006.zhihu.ui.ArticleAnswerTransitionDirection
@@ -43,6 +45,7 @@ internal class ArticleAnswerNavigationState(
     private val viewModel: ArticleViewModel,
     private val navigator: Navigator,
     private val navController: ZhihuNavController?,
+    private val navEntry: ZhihuNavEntry?,
     private val coroutineScope: CoroutineScope,
     private val readingQueueSourceId: String?,
     answerSwitchMode: String,
@@ -137,11 +140,17 @@ internal class ArticleAnswerNavigationState(
 
     private fun navigate(article: Article) {
         val target = article.withReadingQueueSource(readingQueueSourceId)
-        val current = navController?.currentDestination
-        if (current is Article && current.type == ArticleType.Answer) {
-            navController.replaceTop(target, source = current)
+        val entry = navEntry
+        val entryDest = entry?.destination
+        if (navController != null && entry != null && entryDest is Article && entryDest.type == ArticleType.Answer) {
+            navController.replaceEntry(entry.id, target, source = entryDest)
         } else {
-            navigator.onNavigate(target)
+            val current = navController?.currentDestination
+            if (current is Article && current.type == ArticleType.Answer) {
+                navController.replaceTop(target, source = current)
+            } else {
+                navigator.onNavigate(target)
+            }
         }
     }
 }
@@ -156,12 +165,14 @@ internal fun rememberArticleAnswerNavigationState(
     readingQueueSourceId: String?,
 ): ArticleAnswerNavigationState {
     val coroutineScope = rememberCoroutineScope()
-    val state = remember(switchState, viewModel, navigator, navController, coroutineScope, readingQueueSourceId) {
+    val navEntry = LocalZhihuNavEntry.current
+    val state = remember(switchState, viewModel, navigator, navController, navEntry, coroutineScope, readingQueueSourceId) {
         ArticleAnswerNavigationState(
             switchState = switchState,
             viewModel = viewModel,
             navigator = navigator,
             navController = navController,
+            navEntry = navEntry,
             coroutineScope = coroutineScope,
             readingQueueSourceId = readingQueueSourceId,
             answerSwitchMode = answerSwitchMode,
