@@ -688,11 +688,16 @@ class AdaptiveListDetailTest {
         narrow.openReadingDestination(a3, isLargeLandscape = false, previousPlayingItem = itemQ2, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, a3), narrow.currentBackStack.map { it.destination })
 
-        // 1b. 后台听 A1、用户在看无关文章 B：自动跟读绝不劫持 B；手动点跳转则压栈到 A2 且返回回 B
+        // 1b. 后台听 A1、用户在看无关文章 B 或同 ID 不同类型内容：自动跟读绝不劫持；手动点跳转则压栈到 A2 且返回回 B
+        val sameIdArticle = Article(type = ArticleType.Article, id = 1L)
         val background = ZhihuNavController()
         background.navigate(unrelatedB)
         background.openReadingDestination(a2, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, unrelatedB), background.currentBackStack.map { it.destination })
+        background.replaceTop(sameIdArticle)
+        background.openReadingDestination(a2, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = true)
+        assertEquals(listOf(MainTabs, sameIdArticle), background.currentBackStack.map { it.destination })
+        background.replaceTop(unrelatedB)
         background.openReadingDestination(a2, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = false)
         assertEquals(listOf(MainTabs, unrelatedB, a2), background.currentBackStack.map { it.destination })
         assertTrue(background.popBackStack())

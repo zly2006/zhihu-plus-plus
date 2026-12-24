@@ -202,6 +202,26 @@ class ReadingPlayerUiInstrumentedTest {
         }
     }
 
+    @Test
+    fun openOverlaySheetBlocksAutoFollowWhenPlayingItemChanges() {
+        lateinit var navController: ZhihuNavController
+        val first = Article(type = ArticleType.Answer, id = PLAYER_STATE.queue.first().id)
+        composeRule.setZhihuMainContent { navController = it }
+        composeRule.runOnIdle {
+            navController.navigate(first)
+        }
+        composeRule.waitForTag(READING_PLAYER_BAR_TAG)
+        composeRule.onNodeWithTag(READING_PLAYER_QUEUE_TAG).performClick()
+        composeRule.waitForTag(READING_QUEUE_SHEET_TAG)
+
+        AndroidReadingPlayerBridge.publish(PLAYER_STATE.copy(currentIndex = 1))
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(first, navController.currentDestination)
+        }
+        composeRule.onNodeWithTag(READING_QUEUE_SHEET_TAG).assertIsDisplayed()
+    }
+
     /**
      * Contract: https://github.com/zly2006/zhihu-plus-plus/issues/550
      * Introduced by: https://github.com/zly2006/zhihu-plus-plus/pull/552
