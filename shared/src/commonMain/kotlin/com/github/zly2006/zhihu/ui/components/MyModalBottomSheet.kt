@@ -65,6 +65,7 @@ import androidx.compose.material3.verticalScaleDown
 import androidx.compose.material3.verticalScaleUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -101,6 +102,7 @@ import com.github.zly2006.zhihu.theme.LocalLiquidGlassOverlay
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
+import com.github.zly2006.zhihu.ui.LocalReadingAutoFollowBlocker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -133,6 +135,11 @@ fun MyModalBottomSheet(
 ) {
     val settings = rememberSettingsStore()
     val uiStyle = LocalUiStyle.current
+    val readingAutoFollowBlocker = LocalReadingAutoFollowBlocker.current
+    DisposableEffect(readingAutoFollowBlocker) {
+        readingAutoFollowBlocker?.acquire()
+        onDispose { readingAutoFollowBlocker?.release() }
+    }
     val resolvedContainerColor = when (uiStyle) {
         UiStyle.Material3 -> containerColor
         UiStyle.Miuix -> if (containerColor == BottomSheetDefaults.ContainerColor) {

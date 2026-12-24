@@ -18,6 +18,7 @@
 package com.github.zly2006.zhihu.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GraphicEq
@@ -59,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -91,6 +94,7 @@ const val READING_PLAYER_TOGGLE_TAG = "reading_player_toggle"
 const val READING_PLAYER_NEXT_TAG = "reading_player_next"
 const val READING_PLAYER_STOP_TAG = "reading_player_stop"
 const val READING_PLAYER_QUEUE_TAG = "reading_player_queue"
+const val READING_PLAYER_OPEN_CURRENT_TAG = "reading_player_open_current"
 const val READING_PLAYER_SPEED_TAG = "reading_player_speed"
 const val READING_PLAYER_SPEED_MENU_TAG = "reading_player_speed_menu"
 const val READING_QUEUE_SHEET_TAG = "reading_queue_sheet"
@@ -118,6 +122,8 @@ fun ReadingPlayerBar(
     onOpenQueue: () -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
     onBackgroundInteraction: () -> Unit,
+    isViewingCurrentItem: Boolean = false,
+    onOpenCurrentItem: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val item = state.currentItem ?: return
@@ -147,7 +153,11 @@ fun ReadingPlayerBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(glassSurfaceModifier)
-                .testTag(READING_PLAYER_BAR_TAG),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ).testTag(READING_PLAYER_BAR_TAG),
             shape = containerShape,
             color = when {
                 uiStyle == UiStyle.LiquidGlass && backdrop.isActive -> Color.Transparent
@@ -167,32 +177,73 @@ fun ReadingPlayerBar(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(start = 4.dp, end = 8.dp),
+                                .clip(RoundedCornerShape(12.dp))
+                                .then(
+                                    if (!isViewingCurrentItem) {
+                                        Modifier
+                                            .testTag(READING_PLAYER_OPEN_CURRENT_TAG)
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = "跳转到正在朗读的内容",
+                                                onClick = onOpenCurrentItem,
+                                            )
+                                    } else {
+                                        Modifier
+                                    },
+                                ).padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = item.displayTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = state.errorMessage?.let { "朗读失败：$it" } ?: buildString {
-                                    append(state.currentIndex + 1)
-                                    append(" / ")
-                                    append(state.queue.size)
-                                    append(" · ")
-                                    append(item.contentType.displayName)
+                            Icon(
+                                imageVector = if (state.isActivelyPlaying) {
+                                    Icons.Default.GraphicEq
+                                } else {
+                                    Icons.Default.Headphones
                                 },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.displayTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = state.errorMessage?.let { "朗读失败：$it" } ?: buildString {
+                                        append(state.currentIndex + 1)
+                                        append(" / ")
+                                        append(state.queue.size)
+                                        append(" · ")
+                                        append(item.contentType.displayName)
+                                        if (!isViewingCurrentItem) append(" · 点击前往")
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (!isViewingCurrentItem && state.errorMessage == null) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (!isViewingCurrentItem) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = "跳转到当前朗读内容",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                         ReadingPlaybackSpeedMenu(
                             speed = state.playbackSpeed,

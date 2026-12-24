@@ -52,6 +52,7 @@ import com.github.zly2006.zhihu.ui.HOME_SEARCH_BUTTON_TAG
 import com.github.zly2006.zhihu.ui.PREFERENCE_NAME
 import com.github.zly2006.zhihu.ui.components.READING_PLAYER_BAR_TAG
 import com.github.zly2006.zhihu.ui.components.READING_PLAYER_COMPACT_TAG
+import com.github.zly2006.zhihu.ui.components.READING_PLAYER_OPEN_CURRENT_TAG
 import com.github.zly2006.zhihu.ui.components.READING_PLAYER_QUEUE_TAG
 import com.github.zly2006.zhihu.ui.components.READING_PLAYER_STOP_TAG
 import com.github.zly2006.zhihu.ui.components.READING_QUEUE_SETTINGS_TAG
@@ -153,16 +154,52 @@ class ReadingPlayerUiInstrumentedTest {
         lateinit var navController: ZhihuNavController
         composeRule.setZhihuMainContent { navController = it }
         composeRule.runOnIdle {
-            navController.navigate(Article(type = ArticleType.Answer, id = 987654L))
+            navController.navigate(Article(type = ArticleType.Answer, id = PLAYER_STATE.queue.first().id))
         }
 
         composeRule.waitForTag(READING_PLAYER_BAR_TAG)
         composeRule.onNodeWithTag(READING_PLAYER_COMPACT_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(READING_PLAYER_OPEN_CURRENT_TAG).assertDoesNotExist()
 
         composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
 
         composeRule.waitForTag(READING_PLAYER_COMPACT_TAG)
         composeRule.onNodeWithTag(READING_PLAYER_BAR_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun unrelatedArticleKeepsPlayerCompactBlocksAutoFollowAndSupportsManualJump() {
+        lateinit var navController: ZhihuNavController
+        val unrelated = Article(type = ArticleType.Answer, id = 987654L)
+        composeRule.setZhihuMainContent { navController = it }
+        composeRule.runOnIdle {
+            navController.navigate(unrelated)
+        }
+
+        composeRule.waitForTag(READING_PLAYER_COMPACT_TAG)
+        composeRule.onNodeWithTag(READING_PLAYER_BAR_TAG).assertDoesNotExist()
+
+        AndroidReadingPlayerBridge.publish(PLAYER_STATE.copy(currentIndex = 1))
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            assertEquals(unrelated, navController.currentDestination)
+        }
+        composeRule.waitForTag(READING_PLAYER_COMPACT_TAG)
+
+        composeRule.onNodeWithTag(READING_PLAYER_COMPACT_TAG).performClick()
+        composeRule.waitForTag(READING_PLAYER_BAR_TAG)
+        composeRule.onNodeWithTag(READING_PLAYER_OPEN_CURRENT_TAG).assertIsDisplayed().performClick()
+
+        val expectedTarget = Article(type = ArticleType.Answer, id = PLAYER_STATE.queue[1].id)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            navController.currentDestination == expectedTarget
+        }
+        composeRule.onNodeWithTag(READING_PLAYER_OPEN_CURRENT_TAG).assertDoesNotExist()
+
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            navController.currentDestination == unrelated
+        }
     }
 
     /**

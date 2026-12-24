@@ -117,10 +117,12 @@ import com.github.zly2006.zhihu.navigation.isAccountDetailDestination
 import com.github.zly2006.zhihu.navigation.isDetailPaneDestination
 import com.github.zly2006.zhihu.navigation.isReadingDestination
 import com.github.zly2006.zhihu.navigation.loginNavigationRequestFlow
+import com.github.zly2006.zhihu.navigation.matchesReadingItem
 import com.github.zly2006.zhihu.navigation.projectZhihuPanes
 import com.github.zly2006.zhihu.platform.PlatformBackHandler
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
+import com.github.zly2006.zhihu.reading.ReadingQueueItem
 import com.github.zly2006.zhihu.reading.rememberReadingPlayerController
 import com.github.zly2006.zhihu.reading.saveReadingPlaybackSpeed
 import com.github.zly2006.zhihu.theme.LocalUiBackdrop
@@ -232,13 +234,22 @@ fun ZhihuMain(
     var isReadingPlayerExpandedByUser by remember { mutableStateOf(false) }
     var readingPlayerHeightPx by remember { mutableIntStateOf(0) }
     val readingPlayerOverlayOffsetState = remember { ReadingPlayerOverlayOffsetState() }
+    val readingAutoFollowBlocker = remember { ReadingAutoFollowBlocker() }
     val latestIsLargeLandscape by rememberUpdatedState(isLargeLandscape)
 
-    val isOnReadingDetail = projected.activeEntries.any { it.destination.isReadingDestination() }
+    var previousReadingItem by remember { mutableStateOf(readingPlayerState.currentItem) }
+    var pendingAutoFollowFromItem by remember { mutableStateOf<ReadingQueueItem?>(null) }
+    val currentReadingItem = readingPlayerState.currentItem
+    val isViewingCurrentReadingItem =
+        (currentReadingItem != null && projected.activeEntries.any { it.destination.matchesReadingItem(currentReadingItem) }) ||
+            (
+                pendingAutoFollowFromItem != null &&
+                    projected.activeEntries.any { it.destination.matchesReadingItem(pendingAutoFollowFromItem!!) }
+            )
     val isReadingPlayerExpanded = readingPlayerState.hasSession &&
-        (isOnReadingDetail || isReadingPlayerExpandedByUser)
+        (isViewingCurrentReadingItem || isReadingPlayerExpandedByUser)
     val shouldCompactPlayerOnBackgroundInteraction by rememberUpdatedState(
-        isReadingPlayerExpandedByUser && !isOnReadingDetail,
+        isReadingPlayerExpandedByUser && !isViewingCurrentReadingItem,
     )
     val readingPlayerOverlayPadding = when {
         !readingPlayerState.hasSession -> 0.dp
@@ -251,22 +262,30 @@ fun ZhihuMain(
         if (!readingPlayerState.hasSession) {
             showReadingQueue = false
             isReadingPlayerExpandedByUser = false
+            pendingAutoFollowFromItem = null
             readingPlayerOverlayOffsetState.resetOffset()
         }
     }
-    var previousReadingItemKey by remember { mutableStateOf(readingPlayerState.currentItem?.key) }
     LaunchedEffect(readingPlayerState.currentItem?.key) {
+        val prevItem = previousReadingItem
         val currentItem = readingPlayerState.currentItem
-        val currentItemKey = currentItem?.key
-        val itemChanged = previousReadingItemKey != null && previousReadingItemKey != currentItemKey
-        previousReadingItemKey = currentItemKey
-        if (itemChanged && currentItem != null) {
-            withFrameNanos { }
-            navController.openReadingDestination(
-                destination = currentItem.toDestination(readingPlayerState.sourceId),
-                isLargeLandscape = latestIsLargeLandscape,
-                onlyIfReading = true,
-            )
+        val itemChanged = prevItem != null && currentItem != null && prevItem.key != currentItem.key
+        previousReadingItem = currentItem
+        if (itemChanged && !readingAutoFollowBlocker.isBlocked && !showReadingQueue) {
+            pendingAutoFollowFromItem = prevItem
+            try {
+                withFrameNanos { }
+                if (!readingAutoFollowBlocker.isBlocked && !showReadingQueue) {
+                    navController.openReadingDestination(
+                        destination = currentItem.toDestination(readingPlayerState.sourceId),
+                        isLargeLandscape = latestIsLargeLandscape,
+                        previousPlayingItem = prevItem,
+                        autoFollowOnly = true,
+                    )
+                }
+            } finally {
+                pendingAutoFollowFromItem = null
+            }
         }
     }
 
@@ -440,6 +459,7 @@ fun ZhihuMain(
                 LocalSelectedContentDestination provides selectedContentDestination,
                 LocalReadingPlayerOverlayPadding provides readingPlayerOverlayPadding,
                 LocalReadingPlayerOverlayOffsetState provides readingPlayerOverlayOffsetState,
+                LocalReadingAutoFollowBlocker provides readingAutoFollowBlocker,
             ) {
                 ZhihuNavHost(
                     navController = navController,
@@ -651,7 +671,19 @@ fun ZhihuMain(
                         readingPlayer.setPlaybackSpeed(speed)
                     },
                     onBackgroundInteraction = {
-                        if (!isOnReadingDetail) isReadingPlayerExpandedByUser = false
+                        if (!isViewingCurrentReadingItem) isReadingPlayerExpandedByUser = false
+                    },
+                    isViewingCurrentItem = isViewingCurrentReadingItem,
+                    onOpenCurrentItem = {
+                        readingPlayerState.currentItem?.let { item ->
+                            isReadingPlayerExpandedByUser = false
+                            navController.openReadingDestination(
+                                destination = item.toDestination(readingPlayerState.sourceId),
+                                isLargeLandscape = latestIsLargeLandscape,
+                                previousPlayingItem = previousReadingItem,
+                                autoFollowOnly = false,
+                            )
+                        }
                     },
                     modifier = Modifier
                         .onSizeChanged { readingPlayerHeightPx = it.height }
@@ -681,17 +713,21 @@ fun ZhihuMain(
             state = readingPlayerState,
             onDismissRequest = {
                 showReadingQueue = false
-                if (!isOnReadingDetail) isReadingPlayerExpandedByUser = false
+                if (!isViewingCurrentReadingItem) isReadingPlayerExpandedByUser = false
             },
             onItemClick = { index, item ->
-                previousReadingItemKey = item.key
+                val prevItem = previousReadingItem
+                previousReadingItem = item
                 if (index != readingPlayerState.currentIndex) {
                     readingPlayer.playAt(index)
                 }
                 showReadingQueue = false
+                isReadingPlayerExpandedByUser = false
                 navController.openReadingDestination(
                     destination = item.toDestination(readingPlayerState.sourceId),
                     isLargeLandscape = latestIsLargeLandscape,
+                    previousPlayingItem = prevItem,
+                    autoFollowOnly = false,
                 )
             },
             onOpenSettings = {

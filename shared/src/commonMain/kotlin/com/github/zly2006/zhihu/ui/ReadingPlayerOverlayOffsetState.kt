@@ -20,8 +20,28 @@ package com.github.zly2006.zhihu.ui
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+
+@Stable
+internal class ReadingAutoFollowBlocker {
+    var activeOverlayCount by mutableIntStateOf(0)
+        private set
+
+    val isBlocked: Boolean get() = activeOverlayCount > 0
+
+    fun acquire() {
+        activeOverlayCount++
+    }
+
+    fun release() {
+        activeOverlayCount = (activeOverlayCount - 1).coerceAtLeast(0)
+    }
+}
+
+internal val LocalReadingAutoFollowBlocker =
+    staticCompositionLocalOf<ReadingAutoFollowBlocker?> { null }
 
 @Stable
 internal class ReadingPlayerOverlayOffsetState {

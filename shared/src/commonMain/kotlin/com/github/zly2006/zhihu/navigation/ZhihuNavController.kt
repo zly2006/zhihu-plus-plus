@@ -35,6 +35,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
+import com.github.zly2006.zhihu.reading.ReadingContentType
+import com.github.zly2006.zhihu.reading.ReadingQueueItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +81,17 @@ internal data class SavedZhihuNavState(
     val nextEntryNumber: Long,
     val entries: List<SavedZhihuNavEntry>,
 )
+
+internal fun NavDestination.matchesReadingItem(item: ReadingQueueItem): Boolean = when (this) {
+    is Article -> when (item.contentType) {
+        ReadingContentType.Answer -> type == ArticleType.Answer && id == item.id
+        ReadingContentType.Article -> type == ArticleType.Article && id == item.id
+        else -> false
+    }
+    is Pin -> item.contentType == ReadingContentType.Pin && id == item.id
+    is Question -> item.contentType == ReadingContentType.Question && questionId == item.id
+    else -> false
+}
 
 internal fun projectZhihuPanes(
     backStack: List<ZhihuNavEntry>,
@@ -226,30 +239,42 @@ class ZhihuNavController internal constructor(
         )
     }
 
-    /** 听读队列切项或手动点击队列项时的统一单栈路由规则。 */
+    /**
+     * 听读队列切项或用户显式跳转时的统一单栈路由规则。
+     *
+     * - [autoFollowOnly] 为 `true` 时严格要求当前屏幕可见条目精确匹配 [previousPlayingItem]
+     *   才允许自动替换；一旦用户正在看别的文章/问题/非阅读页，绝不劫持页面。
+     * - [autoFollowOnly] 为 `false`（点击播放条跳转或队列项）时：若当前正停留在
+     *   [previousPlayingItem] 则原地替换不堆栈；若正看无关页面则压栈打开，返回即可回到原页。
+     */
     fun openReadingDestination(
         destination: NavDestination,
         isLargeLandscape: Boolean,
-        onlyIfReading: Boolean = false,
+        previousPlayingItem: ReadingQueueItem? = null,
+        autoFollowOnly: Boolean = false,
     ) {
         val stack = currentBackStack
         val projected = projectZhihuPanes(stack, isLargeLandscape)
-        val isReading = projected.activeEntries.any { it.destination.isReadingDestination() }
-        if ((onlyIfReading && !isReading) || projected.activeEntries.any { it.destination == destination }) return
+        if (projected.activeEntries.any { it.destination == destination }) return
+        if (autoFollowOnly) {
+            val expected = previousPlayingItem ?: return
+            if (projected.activeEntries.none { it.destination.matchesReadingItem(expected) }) return
+        }
         val topDest = stack.last().destination
+        val topMatchesPlaying = previousPlayingItem != null && topDest.matchesReadingItem(previousPlayingItem)
         when {
             stack.getOrNull(stack.lastIndex - 1)?.destination == destination -> popBackStack()
             isLargeLandscape && destination.isDetailPaneDestination() -> {
-                val rightReading = (projected as? ProjectedPanes.DualPane)
+                val rightMatching = (projected as? ProjectedPanes.DualPane)
                     ?.right
-                    ?.takeIf { it.destination.isReadingDestination() }
-                if (rightReading != null) {
-                    replaceEntry(rightReading.id, destination, source = rightReading.destination)
+                    ?.takeIf { previousPlayingItem != null && it.destination.matchesReadingItem(previousPlayingItem) }
+                if (rightMatching != null) {
+                    replaceEntry(rightMatching.id, destination, source = rightMatching.destination)
                 } else {
                     navigate(destination, source = topDest)
                 }
             }
-            topDest.isReadingDestination() -> replaceTop(destination, source = topDest)
+            topMatchesPlaying -> replaceTop(destination, source = topDest)
             else -> navigate(destination, source = topDest)
         }
     }
