@@ -61,6 +61,8 @@ import com.github.zly2006.zhihu.navigation.ZhihuNavEntry
 import com.github.zly2006.zhihu.navigation.buildRenderedLayers
 import com.github.zly2006.zhihu.navigation.isDetailPaneDestination
 import com.github.zly2006.zhihu.navigation.projectZhihuPanes
+import com.github.zly2006.zhihu.reading.ReadingContentType
+import com.github.zly2006.zhihu.reading.ReadingQueueItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -667,25 +669,46 @@ class AdaptiveListDetailTest {
         val a2 = Article(type = ArticleType.Answer, id = 2L)
         val q2 = Question(questionId = 20L)
         val a3 = Article(type = ArticleType.Answer, id = 3L)
+        val unrelatedB = Article(type = ArticleType.Article, id = 999L)
 
-        // 1. 窄屏混合队列连续切换：始终原地替换，绝不把 Question 泄漏在栈里
+        val itemA1 = ReadingQueueItem(ReadingContentType.Answer, id = 1L)
+        val itemQ1 = ReadingQueueItem(ReadingContentType.Question, id = 10L)
+        val itemA2 = ReadingQueueItem(ReadingContentType.Answer, id = 2L)
+        val itemQ2 = ReadingQueueItem(ReadingContentType.Question, id = 20L)
+
+        // 1. 窄屏跟读混合队列连续切换：始终原地替换，绝不把 Question 泄漏在栈里
         val narrow = ZhihuNavController()
         narrow.navigate(a1)
-        narrow.openReadingDestination(q1, isLargeLandscape = false, onlyIfReading = true)
+        narrow.openReadingDestination(q1, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, q1), narrow.currentBackStack.map { it.destination })
-        narrow.openReadingDestination(a2, isLargeLandscape = false, onlyIfReading = true)
+        narrow.openReadingDestination(a2, isLargeLandscape = false, previousPlayingItem = itemQ1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, a2), narrow.currentBackStack.map { it.destination })
-        narrow.openReadingDestination(q2, isLargeLandscape = false, onlyIfReading = true)
+        narrow.openReadingDestination(q2, isLargeLandscape = false, previousPlayingItem = itemA2, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, q2), narrow.currentBackStack.map { it.destination })
-        narrow.openReadingDestination(a3, isLargeLandscape = false, onlyIfReading = true)
+        narrow.openReadingDestination(a3, isLargeLandscape = false, previousPlayingItem = itemQ2, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, a3), narrow.currentBackStack.map { it.destination })
 
-        // 2. 窄屏 [MainTabs, a1, q1] 时点击队列里底下的 a1：直接退栈揭开，不重复压栈
+        // 1b. 后台听 A1、用户在看无关文章 B 或同 ID 不同类型内容：自动跟读绝不劫持；手动点跳转则压栈到 A2 且返回回 B
+        val sameIdArticle = Article(type = ArticleType.Article, id = 1L)
+        val background = ZhihuNavController()
+        background.navigate(unrelatedB)
+        background.openReadingDestination(a2, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = true)
+        assertEquals(listOf(MainTabs, unrelatedB), background.currentBackStack.map { it.destination })
+        background.replaceTop(sameIdArticle)
+        background.openReadingDestination(a2, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = true)
+        assertEquals(listOf(MainTabs, sameIdArticle), background.currentBackStack.map { it.destination })
+        background.replaceTop(unrelatedB)
+        background.openReadingDestination(a2, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = false)
+        assertEquals(listOf(MainTabs, unrelatedB, a2), background.currentBackStack.map { it.destination })
+        assertTrue(background.popBackStack())
+        assertEquals(listOf(MainTabs, unrelatedB), background.currentBackStack.map { it.destination })
+
+        // 2. 窄屏 [MainTabs, a1, q1] 时手动点跳转到栈下 a1：直接退栈揭开，不重复压栈
         val narrowCover = ZhihuNavController()
         narrowCover.navigate(a1)
         val origA1Id = narrowCover.currentEntry.id
         narrowCover.navigate(q1)
-        narrowCover.openReadingDestination(a1, isLargeLandscape = false, onlyIfReading = false)
+        narrowCover.openReadingDestination(a1, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = false)
         assertEquals(listOf(MainTabs, a1), narrowCover.currentBackStack.map { it.destination })
         assertEquals(origA1Id, narrowCover.currentEntry.id)
 
@@ -697,7 +720,7 @@ class AdaptiveListDetailTest {
         val wideQ1Id = wide.currentEntry.id
 
         // 3a. 朗读切到已在左栏可见的 q1：不重建 q1
-        wide.openReadingDestination(q1, isLargeLandscape = true, onlyIfReading = true)
+        wide.openReadingDestination(q1, isLargeLandscape = true, previousPlayingItem = itemA1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, a1, q1), wide.currentBackStack.map { it.destination })
         assertEquals(wideQ1Id, wide.currentEntry.id)
 
@@ -706,20 +729,31 @@ class AdaptiveListDetailTest {
         assertEquals(listOf(MainTabs, a1, q1), wide.currentBackStack.map { it.destination })
         assertEquals(wideA1Id, wide.currentBackStack[1].id)
 
-        // 3c. 朗读切到 a2：原地替换右栏 a1，保留左栏 q1
-        wide.openReadingDestination(a2, isLargeLandscape = true, onlyIfReading = true)
+        // 3c. 朗读从 a1 切到 a2：原地替换右栏 a1，保留左栏 q1
+        wide.openReadingDestination(a2, isLargeLandscape = true, previousPlayingItem = itemA1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, a2, q1), wide.currentBackStack.map { it.destination })
         assertEquals(wideQ1Id, wide.currentEntry.id)
 
         // 4. 宽屏 [MainTabs, q1] 切到 a1（对应 readingQueueCanSwitchFromDetailToQuestion）：保留左栏 q1 并打开右栏 a1
         val wideFromQ = ZhihuNavController()
         wideFromQ.navigate(q1)
-        wideFromQ.openReadingDestination(a1, isLargeLandscape = true, onlyIfReading = true)
+        wideFromQ.openReadingDestination(a1, isLargeLandscape = true, previousPlayingItem = itemQ1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, q1, a1), wideFromQ.currentBackStack.map { it.destination })
         // 宽屏下 q1 已在左栏可见，切回 q1 保持双栏不弹空右栏；窄屏下 q1 被遮住，切回 q1 时 pop 回原 q1
-        wideFromQ.openReadingDestination(q1, isLargeLandscape = true, onlyIfReading = true)
+        wideFromQ.openReadingDestination(q1, isLargeLandscape = true, previousPlayingItem = itemA1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, q1, a1), wideFromQ.currentBackStack.map { it.destination })
-        wideFromQ.openReadingDestination(q1, isLargeLandscape = false, onlyIfReading = true)
+        wideFromQ.openReadingDestination(q1, isLargeLandscape = false, previousPlayingItem = itemA1, autoFollowOnly = true)
         assertEquals(listOf(MainTabs, q1), wideFromQ.currentBackStack.map { it.destination })
+
+        // 5. 弹层阻塞计数器
+        val blocker = ReadingAutoFollowBlocker()
+        assertFalse(blocker.isBlocked)
+        blocker.acquire()
+        blocker.acquire()
+        assertTrue(blocker.isBlocked)
+        blocker.release()
+        assertTrue(blocker.isBlocked)
+        blocker.release()
+        assertFalse(blocker.isBlocked)
     }
 }
