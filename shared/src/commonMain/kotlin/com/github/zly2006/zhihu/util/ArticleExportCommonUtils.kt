@@ -563,9 +563,7 @@ private fun buildArticleExportFooterPlaceholders(footerData: ArticleExportFooter
 }
 
 private fun extractArticleExportImageUrl(image: Element): String? =
-    com.github.zly2006.zhihu.util
-        .extractImageUrl(image::attr)
-        ?.takeIf { !it.startsWith("data:") }
+    extractImageUrl(image)?.takeIf { !it.startsWith("data:") }
 
 @OptIn(ExperimentalTime::class)
 private fun formatArticleExportFileTimestamp(timestampMillis: Long = Clock.System.now().toEpochMilliseconds()): String {

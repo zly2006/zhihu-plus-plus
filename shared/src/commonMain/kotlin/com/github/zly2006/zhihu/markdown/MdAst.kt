@@ -370,7 +370,7 @@ private fun createListBlock(
 }
 
 private fun createBlockImage(element: Element): MarkdownNode? {
-    val src = extractImageUrl(element::attr) ?: return null
+    val src = extractImageUrl(element) ?: return null
     val caption = element.attr("data-caption").ifBlank { element.attr("alt") }
     return Figure(
         imageUrl = src,
@@ -384,7 +384,7 @@ private fun createBlockImage(element: Element): MarkdownNode? {
 
 private fun createFigureBlock(element: Element): MarkdownNode? {
     element.selectFirst("img")?.let { image ->
-        val src = extractImageUrl(image::attr) ?: return@let null
+        val src = extractImageUrl(image) ?: return@let null
         val caption = element.selectFirst("figcaption")?.text()?.ifBlank { null } ?: ""
         return Figure(
             imageUrl = src,
@@ -412,9 +412,7 @@ private fun createVideoBoxBlock(element: Element): MarkdownNode? {
         val resolved = resolveContent(destination)
         if (resolved is Video) resolved.id else null
     } ?: element.attr("data-lens-id").toLongOrNull() ?: return null
-    val thumbnailUrl = element.selectFirst("img")?.let { image ->
-        extractImageUrl(image::attr)
-    }
+    val thumbnailUrl = element.selectFirst("img")?.let(::extractImageUrl)
 
     return NativeBlock {
         RenderVideoBox(
@@ -520,7 +518,7 @@ private fun HtmlNode.hasInlineContent(): Boolean = when (this) {
     is TextNode -> text().isNotBlank()
     is Element -> when (tagName().lowercase()) {
         "br" -> false
-        "img" -> extractEquationTex(this) != null || extractImageUrl(this::attr) != null
+        "img" -> extractEquationTex(this) != null || extractImageUrl(this) != null
         else -> childNodes().any { it.hasInlineContent() } || text().isNotBlank()
     }
     else -> false
@@ -536,7 +534,7 @@ private fun HtmlNode.supportsSegmentHighlightFormat(): Boolean = when (this) {
     else -> false
 }
 
-private fun extractEquationTex(imgElement: Element): String? = extractImageUrl(imgElement::attr)
+private fun extractEquationTex(imgElement: Element): String? = extractImageUrl(imgElement)
     ?.takeIf { it.startsWith(ZHIHU_EQUATION_URL_PREFIX) }
     ?.let { Url(it).parameters["tex"].orEmpty() }
     ?.takeIf { it.isNotBlank() }
@@ -767,7 +765,7 @@ private fun extractInlineNode(
             if (equation != null) {
                 listOf(equation)
             } else {
-                extractImageUrl(node::attr)
+                extractImageUrl(node)
                     ?.let { url ->
                         listOf(
                             Image(

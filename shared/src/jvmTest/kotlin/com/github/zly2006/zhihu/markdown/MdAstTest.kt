@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.markdown
 
+import com.fleeksoft.ksoup.Ksoup
 import me.zly2006.markdown.parser.ast.ContainerNode
 import me.zly2006.markdown.parser.ast.Emphasis
 import me.zly2006.markdown.parser.ast.Figure
@@ -33,7 +34,6 @@ import me.zly2006.markdown.parser.ast.Paragraph
 import me.zly2006.markdown.parser.ast.SegmentHighlight
 import me.zly2006.markdown.parser.ast.StrongEmphasis
 import me.zly2006.markdown.parser.ast.Text
-import org.jsoup.Jsoup
 import java.io.File
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -493,7 +493,7 @@ class MdAstTest {
         val htmlFile = File(
             requireNotNull(javaClass.classLoader?.getResource("zhihu_answer_2035661632110585441_content.html")).toURI(),
         )
-        val parsedHtml = Jsoup.parse(htmlFile, Charsets.UTF_8.name())
+        val parsedHtml = Ksoup.parse(htmlFile.readText(Charsets.UTF_8))
         val contentElement = parsedHtml.selectFirst("article.RichContent-inner")!!
         val blockEquationCount = contentElement.select("""img[eeimg="2"][src*="/equation?tex="]""").size
         val content = contentElement.html()

@@ -224,8 +224,6 @@ dependencies {
 
     implementation("com.materialkolor:material-kolor:4.1.1")
 
-    implementation("org.jsoup:jsoup:1.22.2")
-
     // ZXing for QR code scanning
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 

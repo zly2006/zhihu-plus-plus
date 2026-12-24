@@ -62,6 +62,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebResourceErrorCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.nodes.Document
+import com.fleeksoft.ksoup.nodes.Element
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.data.AccountData
 import com.github.zly2006.zhihu.data.fetchHighestQualityZhihuVideoUrl
@@ -84,9 +87,6 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 
 private const val MAIN_ACTIVITY_CLASS = "com.github.zly2006.zhihu.MainActivity"
 private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
@@ -150,7 +150,7 @@ class CustomWebView : WebView {
         }
         htmlClickListener = { clicked ->
             if (clicked.tagName() == "img") {
-                val url = extractImageUrl(clicked::attr)
+                val url = extractImageUrl(clicked)
                 if (url != null) {
                     OpenImageDialog(context, url).show()
                 }
@@ -171,8 +171,8 @@ class CustomWebView : WebView {
             if (result.type == HitTestResult.IMAGE_TYPE ||
                 result.type == HitTestResult.SRC_IMAGE_ANCHOR_TYPE
             ) {
-                val imgElement = document?.select("img[src='${result.extra}']")?.first()
-                val url = imgElement?.let { extractImageUrl(it::attr) }
+                val imgElement = document?.selectFirst("img[src='${result.extra}']")
+                val url = imgElement?.let(::extractImageUrl)
                     ?: result.extra?.takeIf { !it.startsWith("data") }
                 if (url != null) {
                     menu.add("查看图片").setOnMenuItemClickListener {
@@ -244,7 +244,7 @@ class CustomWebView : WebView {
     inner class JsInterface {
         @JavascriptInterface
         fun onElementClick(outerHtml: String) {
-            val clicked = Jsoup.parse(outerHtml).body().child(0)
+            val clicked = Ksoup.parse(outerHtml).body().child(0)
             findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
                 htmlClickListener?.invoke(clicked)
             }
@@ -374,7 +374,7 @@ class CustomWebView : WebView {
     ) {
         loadZhihu(
             url = url,
-            document = Jsoup.parse(bodyHtml).apply {
+            document = Ksoup.parse(bodyHtml).apply {
                 title(title)
             },
             additionalStyle = additionalStyle,

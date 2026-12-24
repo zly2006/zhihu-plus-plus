@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.util
 
+import com.fleeksoft.ksoup.Ksoup
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,22 +28,21 @@ class ImageUrlTest {
         assertEquals(
             "https://pic1.zhimg.com/v2-token",
             extractImageUrl(
-                mapOf(
-                    "data-original-token" to "v2-token",
-                    "data-original" to "https://example.com/original.jpg",
-                )::getValue,
+                Ksoup
+                    .parseBodyFragment(
+                        """<img data-original-token="v2-token" data-original="https://example.com/original.jpg">""",
+                    ).selectFirst("img")!!,
             ),
         )
         assertEquals(
             "https://example.com/actual.jpg",
             extractImageUrl(
-                mapOf(
-                    "data-actualsrc" to "https://example.com/actual.jpg",
-                    "data-thumbnail" to "https://example.com/thumb.jpg",
-                    "src" to "https://example.com/src.jpg",
-                ).withDefault { "" }::getValue,
+                Ksoup
+                    .parseBodyFragment(
+                        """<img data-actualsrc="https://example.com/actual.jpg" data-thumbnail="https://example.com/thumb.jpg" src="https://example.com/src.jpg">""",
+                    ).selectFirst("img")!!,
             ),
         )
-        assertNull(extractImageUrl { "" })
+        assertNull(extractImageUrl(Ksoup.parseBodyFragment("<img>").selectFirst("img")!!))
     }
 }

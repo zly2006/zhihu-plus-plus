@@ -222,7 +222,6 @@ kotlin {
                 implementation("io.coil-kt.coil3:coil-network-ktor3-android:3.5.0")
                 implementation("io.ktor:ktor-client-android:3.5.0")
                 implementation("me.saket.telephoto:zoomable-image-coil3:0.19.0")
-                implementation("org.jsoup:jsoup:1.22.2")
             }
         }
         // JavaFX POM 使用 ${javafx.platform} classifier，Gradle 不会自动解析，
@@ -262,7 +261,6 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation("org.jetbrains.compose.ui:ui-test:1.11.1")
-            implementation("org.jsoup:jsoup:1.22.2")
         }
     }
 }

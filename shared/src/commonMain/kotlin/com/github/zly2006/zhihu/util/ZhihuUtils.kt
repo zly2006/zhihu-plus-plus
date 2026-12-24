@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.util
 
+import com.fleeksoft.ksoup.nodes.Element
 import com.github.zly2006.zhihu.data.ZhihuJson
 import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
@@ -146,15 +147,16 @@ fun formatFullDateTime(epochSeconds: Long): String {
 
 internal fun Int.twoDigitString(): String = toString().padStart(2, '0')
 
-fun extractImageUrl(attribute: (String) -> String): String? =
-    attribute("data-original-token")
+fun extractImageUrl(imgElement: Element): String? =
+    imgElement
+        .attr("data-original-token")
         .takeIf { it.startsWith("v2-") }
         ?.let { "https://pic1.zhimg.com/$it" }
-        ?: attribute("data-original").takeIf { it.isNotBlank() }
-        ?: attribute("data-default-watermark-src").takeIf { it.isNotBlank() }
-        ?: attribute("data-actualsrc").takeIf { it.isNotBlank() }
-        ?: attribute("data-thumbnail").takeIf { it.isNotBlank() }
-        ?: attribute("src").takeIf { it.isNotBlank() }
+        ?: imgElement.attr("data-original").takeIf { it.isNotBlank() }
+        ?: imgElement.attr("data-default-watermark-src").takeIf { it.isNotBlank() }
+        ?: imgElement.attr("data-actualsrc").takeIf { it.isNotBlank() }
+        ?: imgElement.attr("data-thumbnail").takeIf { it.isNotBlank() }
+        ?: imgElement.attr("src").takeIf { it.isNotBlank() }
 
 suspend fun HttpResponse.json() = this.body<JsonElement>()
 

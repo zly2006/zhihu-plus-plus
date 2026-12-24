@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.fleeksoft.ksoup.Ksoup
 import com.github.zly2006.zhihu.filter.ContentOpenEventSupport
 import com.github.zly2006.zhihu.filter.ContentOpenFrom
 import com.github.zly2006.zhihu.filter.TrackedContentIdentity
@@ -70,7 +71,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jsoup.Jsoup
 import java.io.File
 
 private const val WEBVIEW_ACTIVITY_CLASS = "com.github.zly2006.zhihu.WebviewActivity"
@@ -271,7 +271,7 @@ actual fun ZhihuHtmlWebViewContent(html: String) {
         it.setupUpWebviewClient()
         it.loadZhihu(
             "https://www.zhihu.com",
-            Jsoup.parse(html),
+            Ksoup.parse(html),
         )
     }
 }
@@ -357,7 +357,7 @@ actual fun QuestionDetailWebViewContent(
     WebviewComp {
         it.loadZhihu(
             "https://www.zhihu.com/question/$questionId",
-            Jsoup.parse(html),
+            Ksoup.parse(html),
         )
     }
 }
