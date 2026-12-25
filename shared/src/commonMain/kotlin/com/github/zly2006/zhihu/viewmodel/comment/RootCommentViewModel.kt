@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.editor.UploadedZhihuImage
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.CommentHolder
@@ -107,6 +108,41 @@ class RootCommentViewModel(
                 else -> ""
             }
 
+        val NavDestination.commentEditorConfigUrl: String
+            get() = when (this) {
+                is Article -> {
+                    when (type) {
+                        ArticleType.Answer -> "https://www.zhihu.com/api/v4/comment_v5/answers/$id/config"
+                        ArticleType.Article -> "https://www.zhihu.com/api/v4/comment_v5/articles/$id/config"
+                    }
+                }
+
+                is Pin -> {
+                    "https://www.zhihu.com/api/v4/comment_v5/pins/$id/config"
+                }
+
+                is Question -> {
+                    "https://www.zhihu.com/api/v4/comment_v5/questions/$questionId/config"
+                }
+
+                is SegmentCommentHolder -> {
+                    "https://www.zhihu.com/api/v4/comment_v5/${normalizedContentType}s/$contentId/segment/config"
+                }
+
+                is CommentHolder -> {
+                    val base = article.commentEditorConfigUrl
+                    if (base.isBlank()) {
+                        ""
+                    } else if (commentId.all(Char::isDigit) && commentId.isNotEmpty()) {
+                        "$base?reply_comment_id=$commentId"
+                    } else {
+                        base
+                    }
+                }
+
+                else -> ""
+            }
+
         private val SegmentCommentHolder.normalizedContentType: String
             get() = contentType.removeSuffix("s")
     }
@@ -180,14 +216,16 @@ class RootCommentViewModel(
         environment: ZhihuApiEnvironment,
         replyToCommentId: String?,
         syncToPin: Boolean,
+        images: List<UploadedZhihuImage>,
     ): Boolean {
-        if (commentText.isBlank()) return false
+        if (commentText.isBlank() && images.isEmpty()) return false
 
         try {
             val requestBody = content.buildSubmitCommentBody(
                 commentText = commentText,
                 replyToCommentId = replyToCommentId,
                 syncToPin = syncToPin,
+                images = images,
             )
 
             val response = environment.post(content.submitCommentUrl) {
@@ -215,12 +253,20 @@ internal fun NavDestination.buildSubmitCommentBody(
     commentText: String,
     replyToCommentId: String?,
     syncToPin: Boolean = false,
+    images: List<UploadedZhihuImage> = emptyList(),
 ): JsonObject {
-    val escapedText = commentText.escapeCommentHtml()
+    val textHtml = commentText
+        .takeIf { it.isNotBlank() }
+        ?.let { "<p>${it.escapeCommentHtml()}</p>" }
+        .orEmpty()
+    val imagesHtml = images.joinToString(separator = "") { it.toCommentImageHtml() }
     val effectiveReplyId = replyToCommentId ?: (this as? CommentHolder)?.commentId
     val rootTarget = (this as? CommentHolder)?.article ?: this
     return buildJsonObject {
-        put("content", "<p>$escapedText</p>")
+        put("content", textHtml + imagesHtml)
+        if (images.isNotEmpty()) {
+            put("has_img", true)
+        }
         effectiveReplyId?.let { put("reply_comment_id", it) }
         if (this@buildSubmitCommentBody is SegmentCommentHolder) {
             // `unfriendly_check` 和 `selected_settings` 均为可选字段，发布段评时无需提交。
@@ -258,6 +304,13 @@ internal fun NavDestination.buildSubmitCommentBody(
             )
         }
     }
+}
+
+internal fun UploadedZhihuImage.toCommentImageHtml(): String {
+    val cssClass = if (isGif) "comment_gif" else "comment_img"
+    val label = if (isGif) "查看动图" else "查看图片"
+    val safeUrl = url.escapeCommentHtml()
+    return """<a href="$safeUrl" class="$cssClass" data-width="$rawWidth" data-height="$rawHeight">$label</a>"""
 }
 
 internal fun String.escapeCommentHtml(): String =

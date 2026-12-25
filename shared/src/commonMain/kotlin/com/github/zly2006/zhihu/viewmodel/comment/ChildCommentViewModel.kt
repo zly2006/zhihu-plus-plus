@@ -18,6 +18,7 @@
 package com.github.zly2006.zhihu.viewmodel.comment
 
 import com.github.zly2006.zhihu.data.DataHolder
+import com.github.zly2006.zhihu.editor.UploadedZhihuImage
 import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.util.json
@@ -71,15 +72,17 @@ class ChildCommentViewModel(
         environment: ZhihuApiEnvironment,
         replyToCommentId: String?,
         syncToPin: Boolean,
+        images: List<UploadedZhihuImage>,
     ): Boolean {
         val commentHolder = content as CommentHolder
-        if (commentText.isBlank()) return false
+        if (commentText.isBlank() && images.isEmpty()) return false
 
         try {
             val requestBody = commentHolder.buildSubmitCommentBody(
                 commentText = commentText,
                 replyToCommentId = replyToCommentId,
                 syncToPin = syncToPin,
+                images = images,
             )
 
             val response = environment.post(commentHolder.article.submitCommentUrl) {

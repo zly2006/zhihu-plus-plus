@@ -97,6 +97,8 @@ internal suspend fun uploadZhihuImage(
     val originalUrl = normalizeZhihuImageUrl(original, ext)
     val watermarkUrl = watermarkSrc?.let { normalizeZhihuImageUrl(it, ext) }
 
+    val isGif = contentType.equals("image/gif", ignoreCase = true) || ext.equals("gif", ignoreCase = true)
+
     return UploadedZhihuImage(
         url = url,
         originalUrl = originalUrl,
@@ -106,6 +108,7 @@ internal suspend fun uploadZhihuImage(
         rawWidth = rawWidth,
         rawHeight = rawHeight,
         imageId = imageId,
+        isGif = isGif,
     )
 }
 

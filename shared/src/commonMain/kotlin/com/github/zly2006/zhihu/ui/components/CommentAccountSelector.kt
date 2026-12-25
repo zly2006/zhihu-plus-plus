@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +66,7 @@ import com.github.zly2006.zhihu.account.createAccountHttpClient
 import com.github.zly2006.zhihu.account.identitySuccessBody
 import com.github.zly2006.zhihu.account.rememberZhihuAccountStore
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.ui.comment.rememberCommentSheetTokens
 import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
 
@@ -156,25 +159,46 @@ internal fun CommentAccountSelector(
         }
     }
 
+    val tokens = rememberCommentSheetTokens()
+
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { if (enabled) expanded = it },
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .widthIn(min = 48.dp)
-                .heightIn(min = 48.dp)
-                .clip(MaterialTheme.shapes.small)
+                .heightIn(min = 40.dp)
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled)
                 .semantics {
                     contentDescription = if (selectedName.isBlank()) "选择发表评论的账号" else "发表评论的账号：$selectedName，选择账号"
-                }.testTag("comment_account_selector")
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                }.testTag("comment_account_selector"),
+            contentAlignment = Alignment.Center,
         ) {
-            CommentAccountAvatar(selectedAvatar)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+            Surface(
+                shape = CircleShape,
+                color = tokens.pillContainer,
+                border = if (tokens.pillBorder != androidx.compose.ui.graphics.Color.Transparent) {
+                    BorderStroke(0.6.dp, tokens.pillBorder)
+                } else {
+                    null
+                },
+                tonalElevation = 0.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    CommentAccountAvatar(selectedAvatar, size = 26.dp)
+                    Icon(
+                        Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         }
         AppExposedDropdownMenu(
             expanded = expanded,
@@ -233,19 +257,22 @@ internal fun CommentAccountSelector(
 }
 
 @Composable
-private fun CommentAccountAvatar(avatarUrl: String?) {
+private fun CommentAccountAvatar(
+    avatarUrl: String?,
+    size: androidx.compose.ui.unit.Dp = 24.dp,
+) {
     Box(
-        modifier = Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        modifier = Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
         if (avatarUrl.isNullOrBlank()) {
-            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(size * 0.72f))
         } else {
             AsyncImage(
                 model = avatarUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(size),
             )
         }
     }

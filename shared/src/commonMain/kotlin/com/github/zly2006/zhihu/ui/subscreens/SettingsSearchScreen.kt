@@ -59,6 +59,7 @@ import com.github.zly2006.zhihu.theme.UI_STYLE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.ANSWER_DOUBLE_TAP_ACTION_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.ARTICLE_USE_WEBVIEW_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.COMMENT_STYLE_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.COMMENT_SYNC_TO_PIN_DEFAULT_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppLargeTopAppBar
 import com.github.zly2006.zhihu.ui.components.AppOutlinedTextField
@@ -170,6 +171,7 @@ private val settingsSearchEntries = buildList {
     add(appearanceEntry("appearance.landscapeListDetail", "横屏双栏布局", "控制平板和电脑横屏时是否同时显示列表与详情。", LANDSCAPE_LIST_DETAIL_PREFERENCE_KEY, listOf("双栏", "分栏", "平板", "横屏")))
     add(appearanceEntry("appearance.bottomSheetCorners", "禁用 popup 圆角", "评论等 popup 顶部改为直角。", DISABLE_BOTTOM_SHEET_ROUNDED_CORNERS_PREFERENCE_KEY, listOf("评论圆角", "popup", "直角")))
     add(appearanceEntry("appearance.commentStyle", "评论区样式", "切换默认或简洁评论输入栏样式。", COMMENT_STYLE_PREFERENCE_KEY, listOf("评论", "简洁", "输入框", "发送按钮")))
+    add(appearanceEntry("appearance.commentSyncToPinDefault", "默认同步评论到想法", "开启后发评论时默认勾选同步到想法。", COMMENT_SYNC_TO_PIN_DEFAULT_PREFERENCE_KEY, listOf("评论", "同步", "想法", "转发")))
     add(appearanceEntry("appearance.fontScale", "字号与行高", "调整正文阅读字号和行距。", "fontScale", listOf("字体大小", "内容字体", "正文字号", "行距")))
     add(appearanceEntry("appearance.mathFont", "公式字体", "导入并选择 OpenType 数学字体。", "selectedMathFont", listOf("公式", "数学", "字体", "OTF", "TTF")))
     add(appearanceEntry("appearance.showFeedThumbnail", "显示 Feed 卡片缩略图", "控制信息流卡片图片显示。", "showFeedThumbnail", listOf("图片", "封面")))

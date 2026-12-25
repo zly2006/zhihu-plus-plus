@@ -26,6 +26,7 @@ data class UploadedZhihuImage(
     val rawWidth: Int,
     val rawHeight: Int,
     val imageId: String? = null,
+    val isGif: Boolean = false,
 )
 
 class UnknownImageFormatException(
@@ -37,4 +38,5 @@ internal enum class ZhihuImageUploadSource(
 ) {
     Article("article"),
     Pin("pin"),
+    Comment("comment"),
 }

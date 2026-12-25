@@ -38,17 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.CommentHolder
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
-import com.github.zly2006.zhihu.theme.Typography
 import com.github.zly2006.zhihu.ui.CommentScreen
+import com.github.zly2006.zhihu.ui.comment.CommentImageDraft
+import com.github.zly2006.zhihu.ui.comment.rememberCommentSheetTokens
 import com.github.zly2006.zhihu.ui.commentThreadKey
 import com.github.zly2006.zhihu.ui.consumePendingCommentId
 import com.github.zly2006.zhihu.viewmodel.CommentItem
@@ -85,6 +84,10 @@ fun CommentScreenComponent(
     var commentDrafts by rememberSaveable(contentStateKey) {
         mutableStateOf<Map<String, String>>(emptyMap())
     }
+    var commentImageDrafts by remember(contentStateKey) {
+        mutableStateOf<Map<String, List<CommentImageDraft>>>(emptyMap())
+    }
+    val sheetTokens = rememberCommentSheetTokens()
     var rootListResetToken by rememberSaveable(contentStateKey) { mutableIntStateOf(0) }
     val rootListState = rememberSaveable(
         contentStateKey,
@@ -107,23 +110,6 @@ fun CommentScreenComponent(
         LazyListState()
     }
 
-    @Composable
-    fun DragHandleTitle(text: String) {
-        Column {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text,
-                style = Typography.bodyMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                ),
-                textAlign = TextAlign.Center,
-                fontSize = 18.sp,
-                lineHeight = 26.sp,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-
     fun dismissRootComments() {
         pendingCommentId = null
         pendingChildComment = null
@@ -141,22 +127,30 @@ fun CommentScreenComponent(
         }
     }
 
+    fun updateCommentImageDrafts(key: String, value: List<CommentImageDraft>) {
+        commentImageDrafts = if (value.isEmpty()) {
+            commentImageDrafts - key
+        } else {
+            commentImageDrafts + (key to value)
+        }
+    }
+
     if (commentsVisible) {
         // 独立窗口会盖住主窗口里的全局翻页按钮，因此用独立窗口时要在弹层内显示翻页按钮。
         val rootUsesPlatformWindow = content !is Article
         MyModalBottomSheet(
             onDismissRequest = { dismissRootComments() },
             sheetState = rootSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = sheetTokens.sheetBackground,
             properties = ModalBottomSheetProperties(
                 shouldDismissOnBackPress = true,
                 shouldDismissOnClickOutside = true,
             ),
-            dragHandle = { DragHandleTitle("评论") },
             usePlatformWindow = rootUsesPlatformWindow,
         ) {
             CommentScreen(
                 content = { content },
+                sheetTitle = "评论",
                 initialCommentId = pendingCommentId,
                 onChildCommentClick = { commentItem ->
                     if (commentItem.clickTarget != null) {
@@ -166,6 +160,8 @@ fun CommentScreenComponent(
                 },
                 commentInput = commentDrafts[contentStateKey].orEmpty(),
                 onCommentInputChange = { updateCommentDraft(contentStateKey, it) },
+                attachedImages = commentImageDrafts[contentStateKey].orEmpty(),
+                onAttachedImagesChange = { updateCommentImageDrafts(contentStateKey, it) },
                 listState = rootListState,
                 pageTurnEnabled =
                     activeChildComment == null &&
@@ -188,20 +184,22 @@ fun CommentScreenComponent(
                 childListResetToken += 1
             },
             sheetState = childSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = sheetTokens.sheetBackground,
             properties = ModalBottomSheetProperties(
                 shouldDismissOnBackPress = true,
                 shouldDismissOnClickOutside = true,
             ),
-            dragHandle = { DragHandleTitle("回复") },
             usePlatformWindow = childUsesPlatformWindow,
         ) {
             CommentScreen(
                 content = { childTarget },
+                sheetTitle = "回复",
                 activeCommentItem = activeChildComment,
                 onChildCommentClick = { },
                 commentInput = commentDrafts[childDraftKey].orEmpty(),
                 onCommentInputChange = { updateCommentDraft(childDraftKey, it) },
+                attachedImages = commentImageDrafts[childDraftKey].orEmpty(),
+                onAttachedImagesChange = { updateCommentImageDrafts(childDraftKey, it) },
                 listState = childListState,
                 initialComment = pendingChildComment,
                 pageTurnEnabled = true,

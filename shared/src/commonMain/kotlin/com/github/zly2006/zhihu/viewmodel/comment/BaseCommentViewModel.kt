@@ -22,14 +22,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.github.zly2006.zhihu.data.DataHolder
+import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.editor.UploadedZhihuImage
 import com.github.zly2006.zhihu.navigation.NavDestination
+import com.github.zly2006.zhihu.util.Log
 import com.github.zly2006.zhihu.viewmodel.CommentItem
 import com.github.zly2006.zhihu.viewmodel.ContentBlocklistEnvironment
 import com.github.zly2006.zhihu.viewmodel.PaginationEnvironment
 import com.github.zly2006.zhihu.viewmodel.PaginationViewModel
 import com.github.zly2006.zhihu.viewmodel.ZhihuApiEnvironment
+import com.github.zly2006.zhihu.viewmodel.comment.RootCommentViewModel.Companion.commentEditorConfigUrl
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -42,6 +49,30 @@ enum class CommentSortOrder {
     TIME, // 按时间
 }
 
+data class CommentEditorImageConfig(
+    val pictureMaxCount: Int = 1,
+    val canUploadPicture: Boolean = true,
+    val picturePermissionToast: String? = null,
+)
+
+@Serializable
+private data class CommentEditorConfigResponse(
+    val pictureMaxCount: Int? = null,
+    val permission: CommentEditorPermission? = null,
+)
+
+@Serializable
+private data class CommentEditorPermission(
+    val picture: CommentEditorPicturePermission? = null,
+)
+
+@Serializable
+private data class CommentEditorPicturePermission(
+    val have: Boolean = true,
+    val isVipPrivilege: Boolean = false,
+    val toast: String? = null,
+)
+
 abstract class BaseCommentViewModel(
     val article: NavDestination,
 ) : PaginationViewModel<DataHolder.Comment>(typeOf<DataHolder.Comment>()) {
@@ -49,6 +80,9 @@ abstract class BaseCommentViewModel(
     var sortOrder by mutableStateOf(CommentSortOrder.SCORE)
     var commentClosedMessage by mutableStateOf<String?>(null)
         private set
+    var editorImageConfig by mutableStateOf(CommentEditorImageConfig())
+        private set
+    private var editorImageConfigLoaded = false
 
     override val isEnd: Boolean
         get() = commentClosedMessage != null || super.isEnd
@@ -111,12 +145,43 @@ abstract class BaseCommentViewModel(
         }
     }
 
+    suspend fun loadEditorImageConfig(environment: ZhihuApiEnvironment) {
+        if (editorImageConfigLoaded) return
+        val configUrl = article.commentEditorConfigUrl
+        if (configUrl.isBlank()) {
+            editorImageConfigLoaded = true
+            return
+        }
+        try {
+            val response = environment.get(configUrl)
+            if (response.status.isSuccess()) {
+                val parsed = ZhihuJson.decodeJson<CommentEditorConfigResponse>(
+                    ZhihuJson.json.parseToJsonElement(response.bodyAsText()),
+                )
+                val maxCount = (parsed.pictureMaxCount ?: 1).coerceIn(0, 9)
+                val picturePerm = parsed.permission?.picture
+                editorImageConfig = CommentEditorImageConfig(
+                    pictureMaxCount = maxCount,
+                    canUploadPicture = picturePerm?.have ?: (maxCount > 0),
+                    picturePermissionToast = picturePerm?.toast?.takeIf { it.isNotBlank() },
+                )
+            }
+            editorImageConfigLoaded = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("BaseCommentViewModel", "Failed to load comment editor config: ${e.message}")
+            editorImageConfigLoaded = true
+        }
+    }
+
     abstract suspend fun submitComment(
         content: NavDestination,
         commentText: String,
         environment: ZhihuApiEnvironment,
         replyToCommentId: String? = null,
         syncToPin: Boolean = false,
+        images: List<UploadedZhihuImage> = emptyList(),
     ): Boolean
 
     var isLikeLoading by mutableStateOf(false)

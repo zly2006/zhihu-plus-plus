@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -45,13 +46,30 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.github.zly2006.zhihu.editor.PickedImage
+import com.github.zly2006.zhihu.editor.UploadedZhihuImage
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.ThemeManager
 import com.github.zly2006.zhihu.theme.ThemeMode
 import com.github.zly2006.zhihu.theme.ThemeSnapshot
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.ZhihuTheme
+import com.github.zly2006.zhihu.ui.COMMENT_EMOJI_BUTTON_TAG
+import com.github.zly2006.zhihu.ui.COMMENT_INPUT_TAG
+import com.github.zly2006.zhihu.ui.COMMENT_SEND_BUTTON_TAG
+import com.github.zly2006.zhihu.ui.COMMENT_SORT_SCORE_TAG
+import com.github.zly2006.zhihu.ui.COMMENT_SORT_TIME_TAG
+import com.github.zly2006.zhihu.ui.COMMENT_SYNC_TO_PIN_TAG
+import com.github.zly2006.zhihu.ui.comment.COMMENT_IMAGE_BUTTON_TAG
+import com.github.zly2006.zhihu.ui.comment.COMMENT_IMAGE_PREVIEW_STRIP_TAG
+import com.github.zly2006.zhihu.ui.comment.CommentComposerDock
+import com.github.zly2006.zhihu.ui.comment.CommentImageDraft
+import com.github.zly2006.zhihu.ui.comment.CommentSheetHeader
+import com.github.zly2006.zhihu.ui.comment.rememberCommentSheetTokens
+import com.github.zly2006.zhihu.viewmodel.comment.CommentEditorImageConfig
+import com.github.zly2006.zhihu.viewmodel.comment.CommentSortOrder
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertNotEquals
@@ -312,5 +330,92 @@ class UiStyleComponentsJvmTest {
         waitForIdle()
         assertNotEquals(firstPrimary, capturedPrimary, "Miuix 关闭动态取色时，修改自定义主题色应立即改变主色调")
         kotlin.test.assertTrue(confirmed, "Miuix 长内容弹窗底部确认按钮必须保持可见且可点击")
+    }
+
+    @Test
+    fun commentComposerAndHeader_renderAcrossAllThreeUiStyles() = runComposeUiTest {
+        var style by mutableStateOf(UiStyle.Material3)
+        var sortOrder by mutableStateOf(CommentSortOrder.SCORE)
+        var fieldValue by mutableStateOf(TextFieldValue("测试评论"))
+        var syncToPin by mutableStateOf(false)
+        val sampleAttachment = CommentImageDraft(
+            id = "img_1",
+            picked = PickedImage(ByteArray(0), "image/png", "sample.png"),
+            uploaded = UploadedZhihuImage(
+                url = "https://picx.zhimg.com/v2-sample.png",
+                originalUrl = "https://picx.zhimg.com/v2-sample.png",
+                rawWidth = 800,
+                rawHeight = 600,
+            ),
+        )
+
+        setContent {
+            CompositionLocalProvider(LocalUiStyle provides style) {
+                ZhihuTheme {
+                    val tokens = rememberCommentSheetTokens()
+                    val focusRequester = remember { FocusRequester() }
+                    Column {
+                        CommentSheetHeader(
+                            title = "评论",
+                            showSortSwitcher = true,
+                            sortOrder = sortOrder,
+                            onSortOrderChange = { sortOrder = it },
+                            showBottomDivider = true,
+                            tokens = tokens,
+                        )
+                        CommentComposerDock(
+                            tokens = tokens,
+                            isCompact = false,
+                            replyToAuthorName = null,
+                            onCancelReply = {},
+                            commentFieldValue = fieldValue,
+                            onCommentFieldValueChange = { fieldValue = it },
+                            focusRequester = focusRequester,
+                            isFocused = false,
+                            onFocusChanged = {},
+                            attachedImages = listOf(sampleAttachment),
+                            imageConfig = CommentEditorImageConfig(pictureMaxCount = 3),
+                            isImagePickerAvailable = true,
+                            onPickImage = {},
+                            onRemoveImage = {},
+                            onRetryImageUpload = {},
+                            onPreviewUploadedImage = {},
+                            showEmojiPicker = false,
+                            onToggleEmojiPicker = {},
+                            commentEmojis = emptyList(),
+                            emojiInlineContent = emptyMap(),
+                            showSyncToPin = true,
+                            syncToPin = syncToPin,
+                            onToggleSyncToPin = { syncToPin = it },
+                            selectedCommentAccount = null,
+                            onSelectCommentAccount = {},
+                            isSending = false,
+                            canSend = true,
+                            onSend = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        for (targetStyle in listOf(UiStyle.Material3, UiStyle.Miuix, UiStyle.LiquidGlass)) {
+            runOnIdle { style = targetStyle }
+            waitForIdle()
+            onNodeWithTag(COMMENT_SORT_SCORE_TAG).assertIsDisplayed()
+            onNodeWithTag(COMMENT_SORT_TIME_TAG).assertIsDisplayed()
+            onNodeWithTag(COMMENT_INPUT_TAG).assertIsDisplayed()
+            onNodeWithTag(COMMENT_EMOJI_BUTTON_TAG).assertIsDisplayed()
+            onNodeWithTag(COMMENT_IMAGE_BUTTON_TAG).assertIsDisplayed()
+            onNodeWithTag(COMMENT_IMAGE_PREVIEW_STRIP_TAG).assertIsDisplayed()
+            onNodeWithTag(COMMENT_SYNC_TO_PIN_TAG).assertIsDisplayed()
+            onNodeWithTag(COMMENT_SEND_BUTTON_TAG).assertIsDisplayed()
+        }
+
+        onNodeWithTag(COMMENT_SYNC_TO_PIN_TAG).performClick()
+        waitForIdle()
+        kotlin.test.assertTrue(syncToPin, "点击评论区同步想法按钮应直接切换为开启")
+        onNodeWithTag(COMMENT_SYNC_TO_PIN_TAG).performClick()
+        waitForIdle()
+        kotlin.test.assertFalse(syncToPin, "再次点击评论区同步想法按钮应直接切换为关闭")
     }
 }

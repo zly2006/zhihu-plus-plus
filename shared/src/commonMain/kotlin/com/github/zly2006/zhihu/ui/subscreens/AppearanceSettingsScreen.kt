@@ -105,6 +105,7 @@ import com.github.zly2006.zhihu.ui.AnswerDoubleTapAction
 import com.github.zly2006.zhihu.ui.COMMENT_STYLE_COMPACT
 import com.github.zly2006.zhihu.ui.COMMENT_STYLE_DEFAULT
 import com.github.zly2006.zhihu.ui.COMMENT_STYLE_PREFERENCE_KEY
+import com.github.zly2006.zhihu.ui.COMMENT_SYNC_TO_PIN_DEFAULT_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.AppCheckbox
 import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
@@ -160,6 +161,7 @@ const val APPEARANCE_SETTINGS_BOTTOM_BAR_SECTION_KEY = "appearanceSettings.botto
 const val APPEARANCE_SETTINGS_COLLECTION_DIRECT_BROWSE_TAG = "appearanceSettings.collectionDirectBrowse"
 const val APPEARANCE_SETTINGS_DISABLE_BOTTOM_SHEET_ROUNDED_CORNERS_TAG = "appearanceSettings.disableBottomSheetRoundedCorners"
 const val APPEARANCE_SETTINGS_COMMENT_STYLE_TAG = "appearanceSettings.commentStyle"
+const val APPEARANCE_SETTINGS_COMMENT_SYNC_TO_PIN_TAG = "appearanceSettings.commentSyncToPinDefault"
 const val APPEARANCE_SETTINGS_LANDSCAPE_LIST_DETAIL_TAG = "appearanceSettings.landscapeListDetail"
 const val APPEARANCE_SETTINGS_UI_STYLE_TAG = "appearanceSettings.uiStyle"
 
@@ -724,6 +726,23 @@ fun AppearanceSettingsScreen(
                             }
                         }
                     },
+                )
+
+                val commentSyncToPinDefault = remember {
+                    mutableStateOf(settings.getBoolean(COMMENT_SYNC_TO_PIN_DEFAULT_PREFERENCE_KEY, false))
+                }
+                SettingItemWithSwitch(
+                    modifier = Modifier.testTag(APPEARANCE_SETTINGS_COMMENT_SYNC_TO_PIN_TAG),
+                    title = { Text("默认同步评论到想法") },
+                    description = { Text("开启后发评论时默认勾选同步到想法，仍可在发送前单独取消。") },
+                    checked = commentSyncToPinDefault.value,
+                    onCheckedChange = {
+                        commentSyncToPinDefault.value = it
+                        settings.putBoolean(COMMENT_SYNC_TO_PIN_DEFAULT_PREFERENCE_KEY, it)
+                    },
+                    settingKey = COMMENT_SYNC_TO_PIN_DEFAULT_PREFERENCE_KEY,
+                    highlightedKey = settingKey,
+                    bringIntoViewRequester = requesterFor(COMMENT_SYNC_TO_PIN_DEFAULT_PREFERENCE_KEY),
                 )
 
                 var fabOpacity by remember {

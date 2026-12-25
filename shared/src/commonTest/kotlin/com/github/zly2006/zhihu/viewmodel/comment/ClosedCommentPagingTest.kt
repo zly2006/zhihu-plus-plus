@@ -21,6 +21,7 @@ import com.github.zly2006.zhihu.account.ZhihuAccountClient
 import com.github.zly2006.zhihu.account.ZhihuRequestProfile
 import com.github.zly2006.zhihu.data.DataHolder
 import com.github.zly2006.zhihu.data.ZhihuJson
+import com.github.zly2006.zhihu.editor.UploadedZhihuImage
 import com.github.zly2006.zhihu.navigation.Article
 import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.NavDestination
@@ -80,6 +81,7 @@ private class FetchableCommentViewModel(
         environment: ZhihuApiEnvironment,
         replyToCommentId: String?,
         syncToPin: Boolean,
+        images: List<UploadedZhihuImage>,
     ): Boolean = false
 
     suspend fun fetch(environment: PaginationEnvironment) = fetchFeeds(environment)

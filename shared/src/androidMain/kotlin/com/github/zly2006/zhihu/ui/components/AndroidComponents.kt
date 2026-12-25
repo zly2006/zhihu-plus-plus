@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
+import com.github.zly2006.zhihu.markdown.rememberMarkdownImageModel
 import com.github.zly2006.zhihu.navigation.NavDestination
 import com.github.zly2006.zhihu.nlp.KeywordAnalyzerCore
 import com.github.zly2006.zhihu.nlp.KeywordWithWeight
@@ -85,7 +86,7 @@ class OpenImageDialog(
                                 }
                         }
                         ZoomableAsyncImage(
-                            model = imageUrl,
+                            model = rememberMarkdownImageModel(imageUrl),
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize(),
                             state = imageState,
