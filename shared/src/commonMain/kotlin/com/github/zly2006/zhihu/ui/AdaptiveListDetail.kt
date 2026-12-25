@@ -54,7 +54,8 @@ internal const val LANDSCAPE_LIST_PANE_RATIO_KEY = "landscape_list_pane_ratio"
 internal const val DEFAULT_LIST_PANE_RATIO = 1f / 3f
 internal val MIN_LIST_PANE_WIDTH = 320.dp
 internal val MIN_DETAIL_PANE_WIDTH = 480.dp
-internal val LIST_DETAIL_DIVIDER_WIDTH = 16.dp
+internal val LIST_DETAIL_DIVIDER_WIDTH = 1.dp
+internal val LIST_DETAIL_DIVIDER_DRAG_WIDTH = 16.dp
 
 internal val LocalSelectedContentDestination = compositionLocalOf<NavDestination?> { null }
 
@@ -90,7 +91,7 @@ internal fun ListDetailDivider(
 ) {
     Box(
         modifier = modifier
-            .width(LIST_DETAIL_DIVIDER_WIDTH)
+            .width(LIST_DETAIL_DIVIDER_DRAG_WIDTH)
             .fillMaxHeight()
             .testTag("list_detail_divider")
             .semantics {

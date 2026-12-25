@@ -19,6 +19,7 @@
 
 package com.github.zly2006.zhihu.macos
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.window.Window
 import com.github.zly2006.zhihu.platform.MacosBackNavigationHost
 import com.github.zly2006.zhihu.platform.isMacosQuitOnWindowCloseEnabled
@@ -57,8 +58,9 @@ fun main() {
         Window(
             title = "Zhihu++",
         ) {
-            applicationDelegate.window = window
-            window.delegate = applicationDelegate
+            SideEffect {
+                applicationDelegate.attachWindow(window)
+            }
             MacosBackNavigationHost(window) {
                 ZhihuTheme {
                     MacosZhihuMain { chrome, content ->
@@ -81,7 +83,14 @@ private class MacosApplicationDelegate(
 ) : NSObject(),
     NSApplicationDelegateProtocol,
     NSWindowDelegateProtocol {
-    var window: NSWindow? = null
+    private var window: NSWindow? = null
+
+    fun attachWindow(window: NSWindow) {
+        if (this.window === window) return
+        this.window = window
+        window.setFrameAutosaveName("ZhihuPlusMainWindow")
+        window.delegate = this
+    }
 
     override fun applicationShouldHandleReopen(
         sender: NSApplication,
