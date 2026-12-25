@@ -17,17 +17,32 @@
 
 package com.github.zly2006.zhihu.desktop
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.github.zly2006.zhihu.theme.ZhihuTheme
 import com.github.zly2006.zhihu.ui.DesktopZhihuMain
+import java.awt.Rectangle
 
 fun main() {
     System.setProperty("java.awt.im.style", "below-the-spot")
     application {
+        val windowState = remember { loadDesktopWindowState() }
+        var lastFloatingBounds by remember { mutableStateOf<Rectangle?>(windowState.toFloatingRectangleOrNull()) }
+        LaunchedEffect(windowState.placement, windowState.position, windowState.size) {
+            windowState.toFloatingRectangleOrNull()?.let { lastFloatingBounds = it }
+        }
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = {
+                saveDesktopWindowState(windowState, lastFloatingBounds)
+                exitApplication()
+            },
+            state = windowState,
             title = "Zhihu++",
             icon = painterResource("desktop-icon.png"),
         ) {

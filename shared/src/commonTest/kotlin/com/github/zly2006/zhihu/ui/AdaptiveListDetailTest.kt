@@ -76,9 +76,9 @@ import kotlin.test.assertTrue
 class AdaptiveListDetailTest {
     @Test
     fun defaultRatioMatchesReferenceAndRespectsMinimumWidths() {
-        assertEquals((1264f / 3f).dp, normalizedListPaneWidth(1280.dp, DEFAULT_LIST_PANE_RATIO))
+        assertEquals(((1280.dp - LIST_DETAIL_DIVIDER_WIDTH).value / 3f).dp, normalizedListPaneWidth(1280.dp, DEFAULT_LIST_PANE_RATIO))
         assertEquals(MIN_LIST_PANE_WIDTH, normalizedListPaneWidth(840.dp, 0f))
-        assertEquals(344.dp, normalizedListPaneWidth(840.dp, 1f))
+        assertEquals(359.dp, normalizedListPaneWidth(840.dp, 1f))
     }
 
     @Test

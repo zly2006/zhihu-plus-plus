@@ -99,7 +99,7 @@ internal fun ZhihuNavHost(
                 onAdjustBy = onAdjustDividerBy,
                 onDragStopped = onDragDividerStopped,
                 modifier = Modifier
-                    .offset(x = listPaneWidth)
+                    .offset(x = listPaneWidth - (LIST_DETAIL_DIVIDER_DRAG_WIDTH - LIST_DETAIL_DIVIDER_WIDTH) / 2)
                     .zIndex(if (isDualActive) 3f else 0.5f),
             )
         },
