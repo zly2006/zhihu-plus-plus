@@ -18,10 +18,21 @@
 package com.github.zly2006.zhihu.ui.subscreens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,17 +48,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,12 +73,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -71,6 +95,8 @@ import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.platform.rememberExternalUrlOpener
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
+import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
 import com.github.zly2006.zhihu.ui.components.AppExposedDropdownMenu
@@ -87,10 +113,12 @@ import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.util.ContinuousUsageReminderPolicy
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zhihu.shared.generated.resources.Res
 import zhihu.shared.generated.resources.ic_discord_24dp
 import zhihu.shared.generated.resources.ic_github_24dp
 import zhihu.shared.generated.resources.ic_telegram_24dp
+import kotlin.math.roundToInt
 
 internal const val CONTINUOUS_USAGE_REMINDER_INTERVAL_MINUTES_KEY = "continuousUsageReminderIntervalMinutes"
 internal const val MACOS_QUIT_ON_WINDOW_CLOSE_PREFERENCE_KEY = "macosQuitOnWindowClose"
@@ -280,36 +308,44 @@ fun SystemAndUpdateSettingsScreen(
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
-                                enabled = updateState !is SystemUpdateState.Downloaded || updateController.isApkInstallSupported,
+                                enabled = updateState !is SystemUpdateState.Downloading &&
+                                    (updateState !is SystemUpdateState.Downloaded || updateController.isApkInstallSupported),
                             ) {
                                 Text("跳过此版本", Modifier.padding(0.dp, 4.dp))
                             }
 
-                            AppButton(
-                                onClick = {
-                                    coroutineScope.launch {
-                                        when (val state = updateState) {
-                                            is SystemUpdateState.UpdateAvailable -> updateController.downloadUpdate(state.downloadUrl)
-                                            is SystemUpdateState.Downloaded -> updateController.installDownloadedUpdate()
-                                            else -> {}
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    when (updateState) {
-                                        is SystemUpdateState.UpdateAvailable -> "下载更新"
-                                        is SystemUpdateState.Downloading -> "下载中..."
-                                        is SystemUpdateState.Downloaded -> if (updateController.isApkInstallSupported) {
-                                            "安装更新"
-                                        } else {
-                                            "暂不支持安装 APK 更新"
-                                        }
-                                        else -> "下载更新"
-                                    },
-                                    Modifier.padding(0.dp, 4.dp),
+                            val downloadingState = updateState as? SystemUpdateState.Downloading
+                            if (downloadingState != null) {
+                                UpdateDownloadProgressButton(
+                                    state = downloadingState,
+                                    modifier = Modifier.weight(1f),
                                 )
+                            } else {
+                                AppButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            when (val state = updateState) {
+                                                is SystemUpdateState.UpdateAvailable -> updateController.downloadUpdate(state.downloadUrl)
+                                                is SystemUpdateState.Downloaded -> updateController.installDownloadedUpdate()
+                                                else -> {}
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        when (updateState) {
+                                            is SystemUpdateState.UpdateAvailable -> "下载更新"
+                                            is SystemUpdateState.Downloaded -> if (updateController.isApkInstallSupported) {
+                                                "安装更新"
+                                            } else {
+                                                "暂不支持安装 APK 更新"
+                                            }
+                                            else -> "下载更新"
+                                        },
+                                        Modifier.padding(0.dp, 4.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -559,6 +595,136 @@ fun SystemAndUpdateSettingsScreen(
                     },
                     onClick = { openExternalUrl("https://github.com/zly2006/zhihu-plus-plus/issues") },
                 )
+            }
+        }
+    }
+}
+
+const val UPDATE_DOWNLOAD_PROGRESS_BUTTON_TAG = "update_download_progress_button"
+
+internal fun formatUpdateDownloadText(state: SystemUpdateState.Downloading): String {
+    val progress = state.progress
+    return when {
+        progress != null -> "下载中 ${(progress * 100f).roundToInt().coerceIn(0, 100)}%"
+        state.downloadedBytes > 0L -> {
+            val tenths = ((state.downloadedBytes * 10L + 512L * 1024L) / (1024L * 1024L)).coerceAtLeast(1L)
+            "下载中 ${tenths / 10}.${tenths % 10} MB"
+        }
+        else -> "下载中..."
+    }
+}
+
+/**
+ * 应用市场风格的按钮内进度条：轨道使用浅色态 `primaryContainer` / `onPrimaryContainer`，
+ * 已完成区域使用饱和态 `primary` / `onPrimary`，通过双层 `clipRect` 保证文字跨交界线依然高对比清晰。
+ */
+@Composable
+fun UpdateDownloadProgressButton(
+    state: SystemUpdateState.Downloading,
+    modifier: Modifier = Modifier,
+) {
+    val uiStyle = LocalUiStyle.current
+    val shape = when (uiStyle) {
+        UiStyle.Miuix -> RoundedCornerShape(16.dp)
+        UiStyle.LiquidGlass,
+        UiStyle.Material3,
+        -> ButtonDefaults.shape
+    }
+    val text = formatUpdateDownloadText(state)
+    val rawProgress = state.progress
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress ?: 0f,
+        animationSpec = tween(durationMillis = 150, easing = LinearEasing),
+        label = "updateDownloadProgress",
+    )
+    val infiniteTransition = rememberInfiniteTransition(label = "updateDownloadIndeterminate")
+    val indeterminateOffset by infiniteTransition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "updateDownloadIndeterminateOffset",
+    )
+    val trackColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
+        UiStyle.LiquidGlass -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+        UiStyle.Material3 -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val trackContentColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.primary
+        UiStyle.LiquidGlass -> MaterialTheme.colorScheme.primary
+        UiStyle.Material3 -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val fillColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.primary
+        UiStyle.LiquidGlass -> MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
+        UiStyle.Material3 -> MaterialTheme.colorScheme.primary
+    }
+    val fillContentColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.onPrimary
+        UiStyle.LiquidGlass,
+        UiStyle.Material3,
+        -> MaterialTheme.colorScheme.onPrimary
+    }
+
+    val minHeight = 48.dp
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = minHeight)
+            .clip(shape)
+            .background(trackColor)
+            .then(
+                if (uiStyle == UiStyle.LiquidGlass) {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), shape)
+                } else {
+                    Modifier
+                },
+            ).testTag(UPDATE_DOWNLOAD_PROGRESS_BUTTON_TAG)
+            .semantics {
+                progressBarRangeInfo = if (rawProgress != null) {
+                    ProgressBarRangeInfo(current = rawProgress, range = 0f..1f)
+                } else {
+                    ProgressBarRangeInfo.Indeterminate
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+            CompositionLocalProvider(LocalContentColor provides trackContentColor) {
+                Text(
+                    text = text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clearAndSetSemantics {}
+                    .drawWithContent {
+                        val left = if (rawProgress != null) 0f else size.width * indeterminateOffset
+                        val right = if (rawProgress != null) {
+                            size.width * animatedProgress.coerceIn(0f, 1f)
+                        } else {
+                            size.width * (indeterminateOffset + 0.35f)
+                        }
+                        clipRect(left = left.coerceIn(0f, size.width), right = right.coerceIn(0f, size.width)) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }.background(fillColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                CompositionLocalProvider(LocalContentColor provides fillContentColor) {
+                    Text(
+                        text = text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
             }
         }
     }
