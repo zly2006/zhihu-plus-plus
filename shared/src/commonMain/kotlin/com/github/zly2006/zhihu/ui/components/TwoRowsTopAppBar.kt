@@ -95,6 +95,7 @@ import com.github.zly2006.zhihu.theme.LocalUiBackdrop
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
+import com.github.zly2006.zhihu.theme.withDefaultLineHeight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 import kotlin.math.max
@@ -147,11 +148,11 @@ fun ZhihuTwoRowsTopAppBar(
         )
     }
     val resolvedTitleTextStyle = when (style) {
-        UiStyle.Miuix -> MiuixTheme.textStyles.title1
+        UiStyle.Miuix -> MiuixTheme.textStyles.title1.withDefaultLineHeight()
         else -> MaterialTheme.typography.headlineMedium
     }
     val resolvedSmallTitleTextStyle = when (style) {
-        UiStyle.Miuix -> MiuixTheme.textStyles.title2
+        UiStyle.Miuix -> MiuixTheme.textStyles.title2.withDefaultLineHeight()
         else -> MaterialTheme.typography.titleLarge
     }
     TwoRowsTopAppBar(

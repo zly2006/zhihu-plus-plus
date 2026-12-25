@@ -17,10 +17,22 @@
 
 package com.github.zly2006.zhihu.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.zly2006.zhihu.desktop.defaultDesktopAccountStore
 import com.github.zly2006.zhihu.desktop.openDesktopExternalUrl
@@ -49,16 +61,39 @@ fun DesktopZhihuMain() {
         ),
     )
 
-    ZhihuMain(
-        navController = navController,
-        enableLandscapeListDetail = true,
-        preferenceState = rememberZhihuMainPreferenceState(),
-        isDarkTheme = ThemeManager.isDarkTheme(),
-        articleContent = { article: Article, navEntry ->
-            val articleViewModel: ArticleViewModel = viewModel(navEntry) {
-                ArticleViewModel(article, httpClient, userMessages, openFrom = navEntry.openFrom)
-            }
-            ArticleScreen(article, articleViewModel)
-        },
-    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
+                val isPlainEscape = event.key == Key.Escape &&
+                    !event.isAltPressed &&
+                    !event.isCtrlPressed &&
+                    !event.isMetaPressed &&
+                    !event.isShiftPressed
+                val isAltBack = event.key == Key.DirectionLeft &&
+                    event.isAltPressed &&
+                    !event.isCtrlPressed &&
+                    !event.isMetaPressed &&
+                    !event.isShiftPressed
+                if (isPlainEscape || isAltBack) {
+                    navController.popBackStack()
+                } else {
+                    false
+                }
+            },
+    ) {
+        ZhihuMain(
+            navController = navController,
+            enableLandscapeListDetail = true,
+            preferenceState = rememberZhihuMainPreferenceState(),
+            isDarkTheme = ThemeManager.isDarkTheme(),
+            articleContent = { article: Article, navEntry ->
+                val articleViewModel: ArticleViewModel = viewModel(navEntry) {
+                    ArticleViewModel(article, httpClient, userMessages, openFrom = navEntry.openFrom)
+                }
+                ArticleScreen(article, articleViewModel)
+            },
+        )
+    }
 }

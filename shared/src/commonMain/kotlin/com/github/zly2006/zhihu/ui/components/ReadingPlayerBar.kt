@@ -325,6 +325,7 @@ fun CompactReadingPlayerButton(
                 contentDescription = "展开朗读播放器，当前进度 $progress"
             },
         preferenceName = "readingPlayerCompact",
+        bottomAvoidance = 0.dp,
         initiallyOnLeft = true,
         onClick = onExpand,
     ) {

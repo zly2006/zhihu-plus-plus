@@ -57,6 +57,7 @@ import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.NoOpUiBackdrop
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
+import com.github.zly2006.zhihu.theme.withDefaultLineHeight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.max
 import kotlin.math.min
@@ -89,7 +90,7 @@ fun AppTopAppBar(
             val backdrop = LocalUiBackdrop.current
             TopAppBar(
                 title = {
-                    ProvideTextStyle(MiuixTheme.textStyles.title2, content = title)
+                    ProvideTextStyle(MiuixTheme.textStyles.title2.withDefaultLineHeight(), content = title)
                 },
                 modifier = modifier.then(backdrop.chromeSurface(floating = false)),
                 navigationIcon = navigationIcon,
@@ -141,7 +142,7 @@ fun AppCenterAlignedTopAppBar(
             val backdrop = LocalUiBackdrop.current
             CenterAlignedTopAppBar(
                 title = {
-                    ProvideTextStyle(MiuixTheme.textStyles.title2, content = title)
+                    ProvideTextStyle(MiuixTheme.textStyles.title2.withDefaultLineHeight(), content = title)
                 },
                 modifier = modifier.then(backdrop.chromeSurface(floating = false)),
                 navigationIcon = navigationIcon,
@@ -195,8 +196,8 @@ fun AppLargeTopAppBar(
                 title = {
                     val fraction = (scrollBehavior?.state?.collapsedFraction ?: 0f).coerceIn(0f, 1f)
                     val interpolatedStyle = lerp(
-                        MiuixTheme.textStyles.title1,
-                        MiuixTheme.textStyles.title2,
+                        MiuixTheme.textStyles.title1.withDefaultLineHeight(),
+                        MiuixTheme.textStyles.title2.withDefaultLineHeight(),
                         fraction,
                     )
                     ProvideTextStyle(interpolatedStyle, content = title)

@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
+import com.github.zly2006.zhihu.theme.withDefaultLineHeight
 import com.github.zly2006.zhihu.util.ProvideContentColorTextStyle
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -671,7 +672,7 @@ fun SettingItem(
                     ProvideContentColorTextStyle(
                         textStyle = when (style) {
                             UiStyle.LiquidGlass -> MaterialTheme.typography.bodyLarge
-                            UiStyle.Miuix -> MiuixTheme.textStyles.headline1
+                            UiStyle.Miuix -> MiuixTheme.textStyles.headline1.withDefaultLineHeight()
                             UiStyle.Material3 -> MaterialTheme.typography.titleMedium
                         },
                         contentColor = rowContentColor,
@@ -681,7 +682,7 @@ fun SettingItem(
                     description?.let {
                         ProvideContentColorTextStyle(
                             textStyle = if (isMiuix) {
-                                MiuixTheme.textStyles.body2
+                                MiuixTheme.textStyles.body2.withDefaultLineHeight()
                             } else {
                                 MaterialTheme.typography.bodyMedium
                             },
@@ -709,7 +710,11 @@ fun SettingItem(
                             Text(
                                 text = value,
                                 modifier = Modifier.fillMaxWidth(),
-                                style = if (isMiuix) MiuixTheme.textStyles.body2 else MaterialTheme.typography.bodyMedium,
+                                style = if (isMiuix) {
+                                    MiuixTheme.textStyles.body2.withDefaultLineHeight()
+                                } else {
+                                    MaterialTheme.typography.bodyMedium
+                                },
                                 color = if (isMiuix) {
                                     MiuixTheme.colorScheme.onSurfaceVariantActions
                                 } else {

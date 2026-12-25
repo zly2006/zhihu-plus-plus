@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -226,16 +227,16 @@ object AppTokens {
             UiStyle.Miuix -> {
                 val ts = MiuixTheme.textStyles
                 AppText(
-                    headlineSmall = ts.title3,
-                    titleLarge = ts.title1,
-                    titleMedium = ts.title2,
-                    titleSmall = ts.title3,
-                    bodyLarge = ts.body1,
-                    bodyMedium = ts.body1,
-                    bodySmall = ts.footnote1,
-                    labelLarge = ts.body2,
-                    labelMedium = ts.body2,
-                    labelSmall = ts.footnote2,
+                    headlineSmall = ts.title3.withDefaultLineHeight(),
+                    titleLarge = ts.title1.withDefaultLineHeight(),
+                    titleMedium = ts.title2.withDefaultLineHeight(),
+                    titleSmall = ts.title3.withDefaultLineHeight(),
+                    bodyLarge = ts.body1.withDefaultLineHeight(),
+                    bodyMedium = ts.body1.withDefaultLineHeight(),
+                    bodySmall = ts.footnote1.withDefaultLineHeight(),
+                    labelLarge = ts.body2.withDefaultLineHeight(),
+                    labelMedium = ts.body2.withDefaultLineHeight(),
+                    labelSmall = ts.footnote2.withDefaultLineHeight(),
                 )
             }
             UiStyle.Material3, UiStyle.LiquidGlass -> {
@@ -255,3 +256,16 @@ object AppTokens {
             }
         }
 }
+
+/**
+ * Miuix 默认 [TextStyle] 多数未显式设置 [TextStyle.lineHeight]（为 [TextUnit.Unspecified]）。
+ * 当通过 Material3 的 `ProvideTextStyle` 或 `Text` 合并 `LocalTextStyle.current`（默认 `bodyLarge`，行高 24.sp）时，
+ * 较大字号（如 `title1` 32.sp）会继承 24.sp 行高导致多行标题上下重叠。
+ * 按字号补齐显式 `Sp` 行高可避免继承污染，同时保证 `lerp` 插值单位一致。
+ */
+internal fun TextStyle.withDefaultLineHeight(multiplier: Float = 1.3f): TextStyle =
+    if (lineHeight == TextUnit.Unspecified && fontSize != TextUnit.Unspecified) {
+        copy(lineHeight = fontSize * multiplier)
+    } else {
+        this
+    }
