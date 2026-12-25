@@ -1,0 +1,6 @@
+{
+  "name": "libentry.so",
+  "types": "./Index.d.ts",
+  "version": "1.0.0",
+  "description": "Zhihu++ HarmonyOS NAPI bridge to Kotlin/Native libkn.so."
+}

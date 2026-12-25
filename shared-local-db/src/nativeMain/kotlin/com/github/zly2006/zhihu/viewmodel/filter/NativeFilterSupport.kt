@@ -17,7 +17,7 @@
 
 package com.github.zly2006.zhihu.viewmodel.filter
 
-import androidx.room.InvalidationTracker
+import androidx.room3.InvalidationTracker
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -33,6 +33,8 @@ internal val emptyContentFilterDatabase = object : ContentFilterDatabase() {
             viewTables = emptyMap(),
             tableNames = emptyArray(),
         )
+
+    override suspend fun clearAllTables() = Unit
 
     override fun contentFilterDao(): ContentFilterDao = emptyContentFilterDao
 

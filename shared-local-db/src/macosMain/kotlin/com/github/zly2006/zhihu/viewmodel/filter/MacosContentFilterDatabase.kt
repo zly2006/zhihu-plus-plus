@@ -19,7 +19,7 @@
 
 package com.github.zly2006.zhihu.viewmodel.filter
 
-import androidx.room.Room
+import androidx.room3.Room
 import com.github.zly2006.zhihu.data.macosAppDataDirectoryPath
 import platform.Foundation.NSFileManager
 

@@ -17,18 +17,18 @@
 
 package com.github.zly2006.zhihu.viewmodel.local
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 
 class LocalDatabaseConverters {
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromCrawlingReason(reason: CrawlingReason): String = reason.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toCrawlingReason(reasonString: String): CrawlingReason = CrawlingReason.valueOf(reasonString)
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromCrawlingStatus(status: CrawlingStatus): String = status.name
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toCrawlingStatus(statusString: String): CrawlingStatus = CrawlingStatus.valueOf(statusString)
 }

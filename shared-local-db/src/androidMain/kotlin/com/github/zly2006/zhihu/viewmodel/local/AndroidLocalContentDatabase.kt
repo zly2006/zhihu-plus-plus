@@ -18,7 +18,7 @@
 package com.github.zly2006.zhihu.viewmodel.local
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
 
 private const val LOCAL_CONTENT_DATABASE_NAME = "local_content_database"
 

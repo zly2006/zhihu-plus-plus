@@ -17,14 +17,10 @@
 
 package com.github.zly2006.zhihu.account
 
+import com.github.zly2006.zhihu.platform.deleteNativeFile
 import com.github.zly2006.zhihu.platform.nativeAccountFilePath
-import kotlinx.cinterop.BetaInteropApi
-import kotlinx.cinterop.ExperimentalForeignApi
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.create
-import platform.Foundation.dataUsingEncoding
+import com.github.zly2006.zhihu.platform.readNativeTextFile
+import com.github.zly2006.zhihu.platform.writeNativeFileBytes
 
 internal val defaultNativeAccountStore by lazy {
     ZhihuAccountStore(
@@ -32,29 +28,16 @@ internal val defaultNativeAccountStore by lazy {
     )
 }
 
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private class NativeFileAccountSessionStore : ZhihuAccountSessionStore {
     private val filePath: String by lazy(::nativeAccountFilePath)
 
-    override fun readText(): String? {
-        val fm = NSFileManager.defaultManager
-        if (!fm.fileExistsAtPath(filePath)) return null
-        val data = fm.contentsAtPath(filePath) ?: return null
-        val nsString = NSString.create(data = data, encoding = NSUTF8StringEncoding) ?: return null
-        return nsString.toString()
-    }
+    override fun readText(): String? = readNativeTextFile(filePath)
 
     override fun writeText(text: String) {
-        val fm = NSFileManager.defaultManager
-        val parentPath = filePath.substringBeforeLast("/")
-        if (!fm.fileExistsAtPath(parentPath)) {
-            fm.createDirectoryAtPath(parentPath, withIntermediateDirectories = true, attributes = null, error = null)
-        }
-        val nsString = NSString.create(string = text)
-        fm.createFileAtPath(filePath, contents = nsString.dataUsingEncoding(NSUTF8StringEncoding), attributes = null)
+        writeNativeFileBytes(filePath, text.encodeToByteArray())
     }
 
     override fun delete() {
-        NSFileManager.defaultManager.removeItemAtPath(filePath, error = null)
+        deleteNativeFile(filePath)
     }
 }

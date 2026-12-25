@@ -17,7 +17,7 @@
 
 package com.github.zly2006.zhihu.viewmodel.local
 
-import androidx.room.Room
+import androidx.room3.Room
 import java.io.File
 
 fun getLocalContentDatabase(databaseFile: File): LocalContentDatabase =

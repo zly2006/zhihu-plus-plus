@@ -18,7 +18,7 @@
 package com.github.zly2006.zhihu.viewmodel.filter
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room3.Room
 
 private const val CONTENT_FILTER_DATABASE_NAME = "content_filter_database"
 

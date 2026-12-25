@@ -31,19 +31,11 @@ import com.github.zly2006.zhihu.account.ZhihuAccountStore
 import com.github.zly2006.zhihu.account.defaultNativeAccountStore
 import com.github.zly2006.zhihu.data.toCookieHeaderString
 import com.github.zly2006.zhihu.platform.nativeAppPrivateDirectoryPath
+import com.github.zly2006.zhihu.platform.readNativeFileBytes
+import com.github.zly2006.zhihu.platform.writeNativeFileBytes
 import com.hrm.latex.renderer.font.MathFont
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import kotlinx.cinterop.BetaInteropApi
-import kotlinx.cinterop.ByteVar
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.readBytes
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.usePinned
-import platform.Foundation.NSData
-import platform.Foundation.NSFileManager
-import platform.Foundation.dataWithBytes
 
 private const val FONT_VERSION = "1"
 private val LM_MATH_URLS = listOf(
@@ -73,12 +65,9 @@ actual fun rememberMarkdownImageRequestHeaders(): MarkdownImageRequestHeaders {
     )
 }
 
-@OptIn(ExperimentalForeignApi::class)
 private suspend fun loadNativeMathFont(store: ZhihuAccountStore): MathFont {
     val fontFilePath = "${nativeAppPrivateDirectoryPath()}/latex-fonts/v$FONT_VERSION/latinmodern-math.otf"
-    val fontBytes = NSFileManager.defaultManager
-        .contentsAtPath(fontFilePath)
-        ?.toByteArray()
+    val fontBytes = readNativeFileBytes(fontFilePath)
         ?.takeIf(::isOpenTypeFont)
         ?: downloadNativeMathFont(store, fontFilePath)
     val font = Font(
@@ -90,7 +79,6 @@ private suspend fun loadNativeMathFont(store: ZhihuAccountStore): MathFont {
     return MathFont.OTF(fontBytes, FontFamily(font))
 }
 
-@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private suspend fun downloadNativeMathFont(store: ZhihuAccountStore, fontFilePath: String): ByteArray {
     var lastError: Exception? = null
     for (url in LM_MATH_URLS) {
@@ -100,21 +88,7 @@ private suspend fun downloadNativeMathFont(store: ZhihuAccountStore, fontFilePat
                 .get(url)
                 .body<ByteArray>()
             if (!isOpenTypeFont(bytes)) continue
-            val parentDirectory = fontFilePath.substringBeforeLast('/')
-            val fileManager = NSFileManager.defaultManager
-            fileManager.createDirectoryAtPath(
-                parentDirectory,
-                withIntermediateDirectories = true,
-                attributes = null,
-                error = null,
-            )
-            bytes.usePinned { pinned ->
-                fileManager.createFileAtPath(
-                    fontFilePath,
-                    contents = NSData.dataWithBytes(pinned.addressOf(0), bytes.size.toULong()),
-                    attributes = null,
-                )
-            }
+            writeNativeFileBytes(fontFilePath, bytes)
             return bytes
         } catch (error: Exception) {
             lastError = error
@@ -122,10 +96,6 @@ private suspend fun downloadNativeMathFont(store: ZhihuAccountStore, fontFilePat
     }
     throw lastError ?: IllegalStateException("Failed to download Latin Modern Math")
 }
-
-@OptIn(ExperimentalForeignApi::class)
-private fun NSData.toByteArray(): ByteArray =
-    bytes?.reinterpret<ByteVar>()?.readBytes(length.toInt()) ?: ByteArray(0)
 
 private fun isOpenTypeFont(bytes: ByteArray): Boolean =
     bytes.size > 4 &&

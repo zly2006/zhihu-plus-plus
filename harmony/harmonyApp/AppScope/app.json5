@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "com.github.zly2006.zhplus",
+    "vendor": "zly2006",
+    "versionCode": 321,
+    "versionName": "0.32.1",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}
