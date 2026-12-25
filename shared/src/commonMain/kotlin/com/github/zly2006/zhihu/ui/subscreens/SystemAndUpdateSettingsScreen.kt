@@ -26,6 +26,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -112,6 +113,7 @@ import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.util.ContinuousUsageReminderPolicy
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zhihu.shared.generated.resources.Res
 import zhihu.shared.generated.resources.ic_discord_24dp
 import zhihu.shared.generated.resources.ic_github_24dp
@@ -645,10 +647,27 @@ fun UpdateDownloadProgressButton(
         ),
         label = "updateDownloadIndeterminateOffset",
     )
-    val trackColor = MaterialTheme.colorScheme.primaryContainer
-    val trackContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-    val fillColor = MaterialTheme.colorScheme.primary
-    val fillContentColor = MaterialTheme.colorScheme.onPrimary
+    val trackColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
+        UiStyle.LiquidGlass -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+        UiStyle.Material3 -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val trackContentColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.primary
+        UiStyle.LiquidGlass -> MaterialTheme.colorScheme.primary
+        UiStyle.Material3 -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val fillColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.primary
+        UiStyle.LiquidGlass -> MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
+        UiStyle.Material3 -> MaterialTheme.colorScheme.primary
+    }
+    val fillContentColor = when (uiStyle) {
+        UiStyle.Miuix -> MiuixTheme.colorScheme.onPrimary
+        UiStyle.LiquidGlass,
+        UiStyle.Material3,
+        -> MaterialTheme.colorScheme.onPrimary
+    }
 
     val minHeight = 48.dp
     Box(
@@ -656,7 +675,13 @@ fun UpdateDownloadProgressButton(
             .defaultMinSize(minHeight = minHeight)
             .clip(shape)
             .background(trackColor)
-            .testTag(UPDATE_DOWNLOAD_PROGRESS_BUTTON_TAG)
+            .then(
+                if (uiStyle == UiStyle.LiquidGlass) {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), shape)
+                } else {
+                    Modifier
+                },
+            ).testTag(UPDATE_DOWNLOAD_PROGRESS_BUTTON_TAG)
             .semantics {
                 progressBarRangeInfo = if (rawProgress != null) {
                     ProgressBarRangeInfo(current = rawProgress, range = 0f..1f)
