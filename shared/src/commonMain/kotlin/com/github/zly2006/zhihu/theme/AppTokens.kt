@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -227,8 +228,8 @@ object AppTokens {
                 val ts = MiuixTheme.textStyles
                 AppText(
                     headlineSmall = ts.title3,
-                    titleLarge = ts.title1,
-                    titleMedium = ts.title2,
+                    titleLarge = ts.title1.withDefaultLineHeight(),
+                    titleMedium = ts.title2.withDefaultLineHeight(),
                     titleSmall = ts.title3,
                     bodyLarge = ts.body1,
                     bodyMedium = ts.body1,
@@ -255,3 +256,15 @@ object AppTokens {
             }
         }
 }
+
+/**
+ * Miuix 默认标题样式（`title1` 32.sp / `title2` 24.sp）未显式设置 [TextStyle.lineHeight]。
+ * 当经由 Material3 的 `ProvideTextStyle` 与 `LocalTextStyle.current`（默认 `bodyLarge`，行高 24.sp）合并时，
+ * 较大字号会继承 24.sp 行高导致多行标题上下重叠。按字号补齐显式 `Sp` 行高可消除重叠，并保证 `lerp` 单位一致。
+ */
+internal fun TextStyle.withDefaultLineHeight(multiplier: Float = 1.3f): TextStyle =
+    if (lineHeight == TextUnit.Unspecified && fontSize != TextUnit.Unspecified) {
+        copy(lineHeight = fontSize * multiplier)
+    } else {
+        this
+    }
