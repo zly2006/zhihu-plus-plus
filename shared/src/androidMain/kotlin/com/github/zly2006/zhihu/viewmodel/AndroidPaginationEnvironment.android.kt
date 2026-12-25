@@ -65,6 +65,7 @@ import com.github.zly2006.zhihu.util.buildArticleExportFileName
 import com.github.zly2006.zhihu.util.buildOfflineArticleExportHtml
 import com.github.zly2006.zhihu.util.clipboardManager
 import com.github.zly2006.zhihu.util.exportCollectionItemsToZip
+import com.github.zly2006.zhihu.util.markHandledLinkIfNew
 import com.github.zly2006.zhihu.util.saveBitmapToGallery
 import com.github.zly2006.zhihu.viewmodel.QUALITY_FILTER_MODE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.viewmodel.QualityFilterMode
@@ -526,6 +527,7 @@ open class SharedAndroidPaginationEnvironment(
         label: String,
         text: String,
     ) {
+        context.markHandledLinkIfNew(text)
         context.clipboardManager.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 

@@ -335,7 +335,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
-        if (hasFocus) {
+        if (hasFocus && ::navController.isInitialized) {
             if (!handleIntentData(intent)) {
                 // read clipboard
                 val clip = clipboardManager.primaryClip

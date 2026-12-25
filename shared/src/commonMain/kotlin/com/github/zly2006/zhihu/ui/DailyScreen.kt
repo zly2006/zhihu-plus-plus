@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,6 +77,7 @@ import com.github.zly2006.zhihu.data.DailyStory
 import com.github.zly2006.zhihu.data.fetchDailyStoryDestination
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.platform.isLiteVariant
+import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppCircularProgressIndicator
 import com.github.zly2006.zhihu.ui.components.AppIconButton
@@ -84,6 +86,7 @@ import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.AppTopAppBar
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
+import com.github.zly2006.zhihu.ui.subscreens.PREF_FONT_SIZE
 import com.github.zly2006.zhihu.util.formatDailyDate
 import com.github.zly2006.zhihu.util.twoDigitString
 import com.github.zly2006.zhihu.viewmodel.DailyViewModel
@@ -479,6 +482,17 @@ fun DailyStoryCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val settings = rememberSettingsStore()
+    val fontSizePercent = remember(settings) { settings.getInt(PREF_FONT_SIZE, 100) }
+    val baseTitleStyle = MaterialTheme.typography.titleMedium.copy(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+    )
+    val scaledLineHeight = if (baseTitleStyle.lineHeight == TextUnit.Unspecified) {
+        TextUnit.Unspecified
+    } else {
+        baseTitleStyle.lineHeight * fontSizePercent / 100
+    }
     com.github.zly2006.zhihu.ui.components.AppCard(
         modifier = modifier
             .fillMaxWidth()
@@ -516,9 +530,9 @@ fun DailyStoryCard(
                 // 标题
                 Text(
                     text = story.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                    style = baseTitleStyle.copy(
+                        fontSize = baseTitleStyle.fontSize * fontSizePercent / 100,
+                        lineHeight = scaledLineHeight,
                     ),
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
