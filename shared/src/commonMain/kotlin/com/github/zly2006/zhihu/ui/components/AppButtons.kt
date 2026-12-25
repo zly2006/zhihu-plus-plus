@@ -103,15 +103,16 @@ fun AppButton(
             val defaultM3 = ButtonDefaults.buttonColors()
             val usesCustomColors = colors != defaultM3
             val miuixColors = if (usesCustomColors) {
+                // 自定义底色表达的是状态（如已赞），临时禁用时保留底色，只淡化内容，不套用主按钮的禁用色。
                 MiuixButtonDefaults.buttonColors(
                     color = colors.containerColor,
-                    disabledColor = colors.disabledContainerColor,
+                    disabledColor = colors.containerColor,
                 )
             } else {
                 MiuixButtonDefaults.buttonColorsPrimary()
             }
             val resolvedContentColor = if (usesCustomColors) {
-                if (enabled) colors.contentColor else colors.disabledContentColor
+                if (enabled) colors.contentColor else colors.contentColor.copy(alpha = colors.contentColor.alpha * 0.38f)
             } else {
                 if (enabled) {
                     MiuixTheme.colorScheme.onPrimary
