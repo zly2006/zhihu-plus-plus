@@ -17,9 +17,13 @@
 
 package com.github.zly2006.zhihu.theme
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class UiStyleTest {
     @AfterTest
@@ -56,5 +60,23 @@ class UiStyleTest {
         ThemeManager.setUiStyle(UiStyle.LiquidGlass)
         assertEquals(UiStyle.LiquidGlass, ThemeManager.snapshot().uiStyle)
         assertEquals(UiStyle.LiquidGlass, ThemeManager.currentUiStyle())
+    }
+
+    @Test
+    fun withDefaultLineHeight_preventsBodyLineHeightInheritanceOverlap() {
+        val bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
+        val miuixTitle1 = TextStyle(fontSize = 32.sp)
+        val normalized = miuixTitle1.withDefaultLineHeight()
+        val merged = bodyLarge.merge(normalized)
+
+        assertTrue(normalized.lineHeight != TextUnit.Unspecified)
+        assertTrue(
+            merged.lineHeight.value > merged.fontSize.value,
+            "Merged title1 lineHeight (${merged.lineHeight}) must exceed fontSize (${merged.fontSize})",
+        )
+        assertEquals(32.sp * 1.3f, merged.lineHeight)
+
+        val explicit = TextStyle(fontSize = 20.sp, lineHeight = 28.sp)
+        assertEquals(28.sp, explicit.withDefaultLineHeight().lineHeight)
     }
 }
