@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -172,10 +173,12 @@ private fun LoginNoticeScreen(
     onConfirm: () -> Unit,
     onSecondaryAction: () -> Unit,
 ) {
-    Box(
+    Surface(
         modifier = Modifier
             .fillMaxSize()
             .testTag(stepTag),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         Column(
             modifier = Modifier
@@ -192,6 +195,7 @@ private fun LoginNoticeScreen(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()

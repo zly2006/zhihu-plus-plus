@@ -1,9 +1,12 @@
 package com.github.zly2006.zhihu.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -42,6 +45,23 @@ internal actual fun LiquidSlider(
 internal actual fun LiquidNavigationBar(
     items: List<AppNavigationItem>,
 ): Unit = error("JVM 平台暂不支持 Liquid Glass 底部导航栏渲染")
+
+@Composable
+internal actual fun LiquidGlassSurface(
+    shape: Shape,
+    modifier: Modifier,
+    tint: Color,
+    interactive: Boolean,
+    floating: Boolean,
+    contentAlignment: Alignment,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier.background(tint, shape),
+        contentAlignment = contentAlignment,
+        content = content,
+    )
+}
 
 @Composable
 internal actual fun Modifier.liquidGlassSurface(

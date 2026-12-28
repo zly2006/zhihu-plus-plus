@@ -18,6 +18,8 @@
 package com.github.zly2006.zhihu.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -35,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -45,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.zly2006.zhihu.theme.LocalUiBackdrop
+import com.github.zly2006.zhihu.theme.NoOpUiBackdrop
 import com.github.zly2006.zhihu.theme.isLiquidGlassSupported
 import com.github.zly2006.zhihu.theme.rememberDefaultLiquidBackdrop
 import com.github.zly2006.zhihu.ui.liquidglass.components.AndroidLiquidBottomTab
@@ -191,6 +196,32 @@ internal actual fun LiquidNavigationBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal actual fun LiquidGlassSurface(
+    shape: Shape,
+    modifier: Modifier,
+    tint: Color,
+    interactive: Boolean,
+    floating: Boolean,
+    contentAlignment: Alignment,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val backdrop = LocalUiBackdrop.current
+    val surfaceModifier = if (backdrop.isActive) {
+        backdrop.chromeSurface(shape = shape, tint = tint, floating = floating)
+    } else {
+        Modifier.background(tint, shape)
+    }
+    Box(
+        modifier = modifier.then(surfaceModifier),
+        contentAlignment = contentAlignment,
+    ) {
+        CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
+            content()
         }
     }
 }
