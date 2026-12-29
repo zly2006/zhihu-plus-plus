@@ -22,15 +22,15 @@
 
 package com.github.zly2006.zhihu.macos
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,25 +46,21 @@ import com.github.zly2006.zhihu.ui.MacosWindowChrome
 import com.github.zly2006.zhihu.ui.MacosWindowNavigationItem
 import com.github.zly2006.zhihu.ui.components.LocalMacosOverlayHost
 import com.github.zly2006.zhihu.ui.components.MacosNativeOverlayHost
-import com.github.zly2006.zhihu.ui.components.createMacosGlassView
 import com.github.zly2006.zhihu.ui.components.macosAppearance
-import com.github.zly2006.zhihu.ui.components.setMacosGlassContentView
+import com.github.zly2006.zhihu.ui.components.toNSColor
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.ObjCSignatureOverride
-import platform.AppKit.NSAnimationContext
-import platform.AppKit.NSAppearanceNameAqua
-import platform.AppKit.NSAppearanceNameDarkAqua
-import platform.AppKit.NSBezierPath
+import kotlinx.cinterop.useContents
+import platform.AppKit.NSBackgroundStyle
+import platform.AppKit.NSBackgroundStyleEmphasized
 import platform.AppKit.NSColor
 import platform.AppKit.NSEvent
 import platform.AppKit.NSFont
 import platform.AppKit.NSFontWeightMedium
-import platform.AppKit.NSFontWeightRegular
 import platform.AppKit.NSFontWeightSemibold
 import platform.AppKit.NSImage
 import platform.AppKit.NSImageScaleProportionallyDown
-import platform.AppKit.NSImageScaleProportionallyUpOrDown
 import platform.AppKit.NSImageSymbolConfiguration
 import platform.AppKit.NSImageView
 import platform.AppKit.NSLayoutConstraint
@@ -74,53 +70,52 @@ import platform.AppKit.NSOutlineView
 import platform.AppKit.NSOutlineViewDataSourceProtocol
 import platform.AppKit.NSOutlineViewDelegateProtocol
 import platform.AppKit.NSScrollView
+import platform.AppKit.NSSplitView
+import platform.AppKit.NSSplitViewController
+import platform.AppKit.NSSplitViewDividerStyleThin
+import platform.AppKit.NSSplitViewItem
 import platform.AppKit.NSTableCellView
 import platform.AppKit.NSTableColumn
 import platform.AppKit.NSTableColumnAutoresizingMask
-import platform.AppKit.NSTableRowView
 import platform.AppKit.NSTableViewFirstColumnOnlyAutoresizingStyle
-import platform.AppKit.NSTableViewSelectionHighlightStyleRegular
-import platform.AppKit.NSTableViewStyle.NSTableViewStylePlain
+import platform.AppKit.NSTableViewRowSizeStyleMedium
+import platform.AppKit.NSTableViewStyle.NSTableViewStyleSourceList
 import platform.AppKit.NSTextField
-import platform.AppKit.NSTrackingActiveInActiveApp
-import platform.AppKit.NSTrackingArea
-import platform.AppKit.NSTrackingInVisibleRect
-import platform.AppKit.NSTrackingMouseEnteredAndExited
+import platform.AppKit.NSTitlebarSeparatorStyle.NSTitlebarSeparatorStyleNone
 import platform.AppKit.NSView
+import platform.AppKit.NSViewController
+import platform.AppKit.NSViewFrameDidChangeNotification
+import platform.AppKit.NSViewHeightSizable
+import platform.AppKit.NSViewWidthSizable
 import platform.AppKit.NSWindow
-import platform.AppKit.bottomAnchor
+import platform.AppKit.NSWindowBelow
+import platform.AppKit.NSWindowStyleMaskFullSizeContentView
+import platform.AppKit.NSWindowTitleHidden
+import platform.AppKit.NSWindowToolbarStyle.NSWindowToolbarStyleUnified
 import platform.AppKit.centerYAnchor
-import platform.AppKit.effectiveAppearance
 import platform.AppKit.heightAnchor
 import platform.AppKit.labelWithString
+import platform.AppKit.layoutIfNeeded
 import platform.AppKit.leadingAnchor
-import platform.AppKit.topAnchor
 import platform.AppKit.trailingAnchor
 import platform.AppKit.translatesAutoresizingMaskIntoConstraints
 import platform.AppKit.widthAnchor
-import platform.CoreGraphics.CGRectInset
 import platform.CoreGraphics.CGRectMake
-import platform.CoreGraphics.CGSizeMake
-import platform.Foundation.NSBundle
-import platform.Foundation.NSEdgeInsetsMake
 import platform.Foundation.NSIndexSet
 import platform.Foundation.NSNotification
-import platform.Foundation.NSRect
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSPoint
 import platform.Foundation.NSSelectorFromString
 import platform.darwin.NSObject
+import kotlin.math.abs
 
-private const val SIDEBAR_MARGIN = 10.0
-private const val SIDEBAR_WIDTH = 220.0
-private const val SIDEBAR_TOTAL_INSET = SIDEBAR_MARGIN + SIDEBAR_WIDTH + SIDEBAR_MARGIN
-private const val SIDEBAR_CORNER_RADIUS = 16.0
-private const val SIDEBAR_HEADER_HEIGHT = 46.0
-private const val SIDEBAR_SECTION_ROW_HEIGHT = 28.0
-private const val SIDEBAR_ITEM_ROW_HEIGHT = 34.0
+private const val SIDEBAR_MIN_WIDTH = 180.0
+private const val SIDEBAR_DEFAULT_WIDTH = 210.0
+private const val SIDEBAR_MAX_WIDTH = 260.0
 private const val SIDEBAR_COLUMN_IDENTIFIER = "com.github.zly2006.zhihu.macos.sidebar.column"
 private const val SIDEBAR_SECTION_CELL_ID = "com.github.zly2006.zhihu.macos.sidebar.section"
 private const val SIDEBAR_ITEM_CELL_ID = "com.github.zly2006.zhihu.macos.sidebar.item"
 private const val MACOS_ESCAPE_KEY_CODE = 53
-private const val SIDEBAR_ANIMATION_MS = 220
 
 private class MacosNavigationOutlineView :
     NSOutlineView(
@@ -136,58 +131,46 @@ private class MacosNavigationOutlineView :
 }
 
 /**
- * macOS 26 风格的侧边栏行视图：
- * - 选中态绘制柔和圆角胶囊（accent 浅染 + 细高光边），替代传统生硬通栏蓝条；
- * - 悬停态通过 `NSTrackingArea` 绘制轻透灰胶囊，提供清晰的桌面端指针反馈。
+ * 透传右侧详情区的原生 `NSSplitView`：
+ * - 左侧栏（macOS 26 原生 `NSContainerConcentricGlassEffectView`）与分割线拖拽正常拦截鼠标事件；
+ * - 右侧详情区透明视图不吞事件，点击、悬停和滚轮直接穿透到底层全窗 `composeView`（保持 100% 精准的窗口坐标）。
  */
-private class MacosSidebarRowView(
-    var isGroupRow: Boolean = false,
-) : NSTableRowView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
-    private var hovered = false
+private class PassthroughSplitView : NSSplitView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
+    var detailView: NSView? = null
 
-    init {
-        addTrackingArea(
-            NSTrackingArea(
-                rect = CGRectMake(0.0, 0.0, 0.0, 0.0),
-                options = NSTrackingMouseEnteredAndExited or NSTrackingActiveInActiveApp or NSTrackingInVisibleRect,
-                owner = this,
-                userInfo = null,
-            ),
-        )
-    }
-
-    override fun mouseEntered(event: NSEvent) {
-        if (!isGroupRow) {
-            hovered = true
-            needsDisplay = true
+    override fun hitTest(point: CValue<NSPoint>): NSView? {
+        val hit = super.hitTest(point)
+        if (hit == this || hit == detailView || hit == detailView?.superview) {
+            return null
         }
+        return hit
+    }
+}
+
+private class SidebarOutlineViewController(
+    private val contentRoot: NSView,
+) : NSViewController(nibName = null, bundle = null) {
+    override fun loadView() {
+        view = contentRoot
+    }
+}
+
+private class DetailLayoutViewController(
+    private val onLayoutChanged: (sidebarInsetPt: Double, topSafeInsetPt: Double) -> Unit,
+) : NSViewController(nibName = null, bundle = null) {
+    override fun loadView() {
+        view = NSView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0))
     }
 
-    override fun mouseExited(event: NSEvent) {
-        if (hovered) {
-            hovered = false
-            needsDisplay = true
-        }
+    override fun viewDidLayout() {
+        super.viewDidLayout()
+        reportCurrentLayout()
     }
 
-    override fun drawSelectionInRect(dirtyRect: CValue<NSRect>) {
-        if (isGroupRow || !selected) return
-        val isDark = effectiveAppearance()
-            .bestMatchFromAppearancesWithNames(listOf(NSAppearanceNameAqua, NSAppearanceNameDarkAqua)) ==
-            NSAppearanceNameDarkAqua
-        val pillRect = CGRectInset(bounds, 8.0, 1.5)
-        val path = NSBezierPath.bezierPathWithRoundedRect(pillRect, xRadius = 10.0, yRadius = 10.0)
-        val fillColor = NSColor.controlAccentColor.colorWithAlphaComponent(if (isDark) 0.28 else 0.16)
-        fillColor.setFill()
-        path.fill()
-    }
-
-    override fun drawBackgroundInRect(dirtyRect: CValue<NSRect>) {
-        if (isGroupRow || selected || !hovered) return
-        val pillRect = CGRectInset(bounds, 8.0, 1.5)
-        val path = NSBezierPath.bezierPathWithRoundedRect(pillRect, xRadius = 10.0, yRadius = 10.0)
-        NSColor.labelColor.colorWithAlphaComponent(0.06).setFill()
-        path.fill()
+    fun reportCurrentLayout() {
+        val originX = view.convertRect(view.bounds, toView = null).useContents { origin.x }.coerceAtLeast(0.0)
+        val safeTop = view.safeAreaInsets.useContents { top }.coerceAtLeast(0.0)
+        onLayoutChanged(originX, safeTop)
     }
 }
 
@@ -205,9 +188,9 @@ private class SidebarSectionHeaderCellView : NSTableCellView(frame = CGRectMake(
         addSubview(titleLabel)
         NSLayoutConstraint.activateConstraints(
             listOf(
-                titleLabel.leadingAnchor.constraintEqualToAnchor(leadingAnchor, constant = 16.0),
-                titleLabel.trailingAnchor.constraintEqualToAnchor(trailingAnchor, constant = -12.0),
-                titleLabel.bottomAnchor.constraintEqualToAnchor(bottomAnchor, constant = -3.0),
+                titleLabel.leadingAnchor.constraintEqualToAnchor(leadingAnchor, constant = 4.0),
+                titleLabel.trailingAnchor.constraintEqualToAnchor(trailingAnchor, constant = -4.0),
+                titleLabel.centerYAnchor.constraintEqualToAnchor(centerYAnchor),
             ),
         )
     }
@@ -217,12 +200,19 @@ private class SidebarSectionHeaderCellView : NSTableCellView(frame = CGRectMake(
     }
 }
 
+/**
+ * 标准 macOS SourceList 侧边栏条目 Cell：
+ * 不硬编码蓝色底框或固定深色 tint，完全交给系统 `NSTableViewStyleSourceList` 绘制 macOS 26 原生圆角玻璃选中态，
+ * 并在 `backgroundStyle` 切换为强调态时自动让模板 SF Symbol 反白，彻底杜绝蓝底蓝图标低对比度问题。
+ */
 private class SidebarNavigationItemCellView : NSTableCellView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     private val iconView = NSImageView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)).apply {
         imageScaling = NSImageScaleProportionallyDown
         translatesAutoresizingMaskIntoConstraints = false
     }
     private val titleLabel = NSTextField.labelWithString("").apply {
+        font = NSFont.systemFontOfSize(13.0)
+        textColor = NSColor.labelColor
         lineBreakMode = NSLineBreakByTruncatingTail
         maximumNumberOfLines = 1
         translatesAutoresizingMaskIntoConstraints = false
@@ -235,34 +225,39 @@ private class SidebarNavigationItemCellView : NSTableCellView(frame = CGRectMake
         addSubview(titleLabel)
         NSLayoutConstraint.activateConstraints(
             listOf(
-                iconView.leadingAnchor.constraintEqualToAnchor(leadingAnchor, constant = 16.0),
+                iconView.leadingAnchor.constraintEqualToAnchor(leadingAnchor, constant = 2.0),
                 iconView.centerYAnchor.constraintEqualToAnchor(centerYAnchor),
                 iconView.widthAnchor.constraintEqualToConstant(18.0),
                 iconView.heightAnchor.constraintEqualToConstant(18.0),
-                titleLabel.leadingAnchor.constraintEqualToAnchor(iconView.trailingAnchor, constant = 10.0),
-                titleLabel.trailingAnchor.constraintEqualToAnchor(trailingAnchor, constant = -14.0),
+                titleLabel.leadingAnchor.constraintEqualToAnchor(iconView.trailingAnchor, constant = 7.0),
+                titleLabel.trailingAnchor.constraintEqualToAnchor(trailingAnchor, constant = -4.0),
                 titleLabel.centerYAnchor.constraintEqualToAnchor(centerYAnchor),
             ),
         )
     }
 
+    override fun setBackgroundStyle(backgroundStyle: NSBackgroundStyle) {
+        super.setBackgroundStyle(backgroundStyle)
+        updateTintForBackgroundStyle(backgroundStyle)
+    }
+
     fun bind(item: MacosWindowNavigationItem) {
-        val symbolWeight = if (item.selected) NSFontWeightSemibold else NSFontWeightMedium
         val baseImage = NSImage.imageWithSystemSymbolName(item.systemSymbolName, item.title)
-        val config = NSImageSymbolConfiguration.configurationWithPointSize(14.5, weight = symbolWeight)
-        iconView.image = baseImage?.imageWithSymbolConfiguration(config) ?: baseImage
-        iconView.contentTintColor = if (item.selected) {
-            NSColor.controlAccentColor
-        } else {
-            NSColor.secondaryLabelColor
+        val config = NSImageSymbolConfiguration.configurationWithPointSize(14.0, weight = NSFontWeightMedium)
+        val configuredImage = (baseImage?.imageWithSymbolConfiguration(config) ?: baseImage)?.apply {
+            setTemplate(true)
         }
+        iconView.image = configuredImage
         titleLabel.stringValue = item.title
-        titleLabel.font = NSFont.systemFontOfSize(
-            13.5,
-            weight = if (item.selected) NSFontWeightSemibold else NSFontWeightRegular,
-        )
-        titleLabel.textColor = NSColor.labelColor
-        titleLabel.alphaValue = if (item.selected) 1.0 else 0.86
+        updateTintForBackgroundStyle(backgroundStyle)
+    }
+
+    private fun updateTintForBackgroundStyle(style: NSBackgroundStyle) {
+        iconView.contentTintColor = if (style == NSBackgroundStyleEmphasized) {
+            null
+        } else {
+            NSColor.controlAccentColor
+        }
     }
 }
 
@@ -272,54 +267,70 @@ internal fun MacosNativeWindowChrome(
     chrome: MacosWindowChrome,
     content: @Composable (Modifier) -> Unit,
 ) {
-    var sidebarVisible by remember { mutableStateOf(true) }
     val isDark = ThemeManager.isDarkTheme()
+    val surfaceBackground = MaterialTheme.colorScheme.background
     val overlayHost = remember(window) { MacosNativeOverlayHost() }
-    val sidebarInset by animateDpAsState(
-        targetValue = if (sidebarVisible) SIDEBAR_TOTAL_INSET.dp else 0.dp,
-        animationSpec = tween(durationMillis = SIDEBAR_ANIMATION_MS, easing = FastOutSlowInEasing),
-        label = "macos-sidebar-content-inset",
-    )
+    var sidebarInset by remember { mutableStateOf(SIDEBAR_DEFAULT_WIDTH.dp) }
+    var topSafeInset by remember { mutableStateOf(52.dp) }
+
+    val sidebarController = remember(window) {
+        MacosNativeSidebarController(
+            window = window,
+            overlayHost = overlayHost,
+            onLayoutChanged = { leftPt, topPt ->
+                val nextLeft = leftPt.dp
+                val nextTop = topPt.dp
+                if (abs(sidebarInset.value - nextLeft.value) > 0.25f) {
+                    sidebarInset = nextLeft
+                }
+                if (abs(topSafeInset.value - nextTop.value) > 0.25f) {
+                    topSafeInset = nextTop
+                }
+                overlayHost.updateContentClip(leftPt = leftPt, topPt = topPt)
+            },
+        )
+    }
+
+    LaunchedEffect(window, isDark, surfaceBackground, overlayHost, sidebarController) {
+        window.appearance = macosAppearance(isDark)
+        window.backgroundColor = surfaceBackground.toNSColor()
+        overlayHost.setAppearance(isDark)
+        sidebarController.setAppearance(isDark)
+    }
 
     SideEffect {
         macosContentAreaInsetState.value = sidebarInset
-        window.appearance = macosAppearance(isDark)
-        overlayHost.setAppearance(isDark)
+        sidebarController.update(chrome.navigationItems)
     }
 
-    DisposableEffect(window, overlayHost) {
-        overlayHost.attach(window)
-        onDispose(overlayHost::detach)
+    DisposableEffect(window, sidebarController) {
+        sidebarController.update(chrome.navigationItems)
+        sidebarController.attach()
+        onDispose(sidebarController::detach)
     }
 
     CompositionLocalProvider(
         LocalMacosOverlayHost provides overlayHost,
         LocalModalOverlaySuppressor provides overlayHost,
     ) {
-        Box(Modifier.fillMaxSize()) {
-            val contentAreaModifier = Modifier.padding(start = sidebarInset)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(surfaceBackground),
+        ) {
+            val contentAreaModifier = Modifier.padding(
+                start = sidebarInset,
+                top = topSafeInset,
+            )
             MacosUserMessageHost(modifier = contentAreaModifier) {
                 content(Modifier.fillMaxSize())
             }
         }
     }
 
-    MacosNativeSidebar(
-        window = window,
-        items = chrome.navigationItems,
-        visible = sidebarVisible,
-        isDark = isDark,
-    )
     MacosNativeToolbar(
         window = window,
-        leadingActions = listOf(
-            MacosNativeToolbarAction(
-                identifier = "sidebar",
-                label = "侧栏",
-                systemSymbolName = "sidebar.left",
-                action = { sidebarVisible = !sidebarVisible },
-            ),
-        ),
+        leadingActions = emptyList(),
         trailingActions = chrome.trailingToolbarItems.map { item ->
             MacosNativeToolbarAction(
                 identifier = item.identifier,
@@ -328,33 +339,15 @@ internal fun MacosNativeWindowChrome(
                 action = item.action,
             )
         },
+        useSystemSidebarToggle = true,
+        onToolbarAttached = { sidebarController.refreshLayoutMetrics() },
     )
-}
-
-@Composable
-private fun MacosNativeSidebar(
-    window: NSWindow,
-    items: List<MacosWindowNavigationItem>,
-    visible: Boolean,
-    isDark: Boolean,
-) {
-    val controller = remember(window) { MacosNativeSidebarController(window) }
-
-    SideEffect {
-        controller.setAppearance(isDark)
-        controller.update(items, visible)
-    }
-
-    DisposableEffect(window, controller) {
-        controller.setAppearance(isDark)
-        controller.update(items, visible)
-        controller.attach()
-        onDispose(controller::detach)
-    }
 }
 
 internal class MacosNativeSidebarController(
     private val window: NSWindow,
+    private val overlayHost: MacosNativeOverlayHost? = null,
+    private val onLayoutChanged: (sidebarInsetPt: Double, topSafeInsetPt: Double) -> Unit = { _, _ -> },
 ) : NSObject(),
     NSOutlineViewDataSourceProtocol,
     NSOutlineViewDelegateProtocol {
@@ -379,14 +372,12 @@ internal class MacosNativeSidebarController(
     private var structuralItems: List<StructuralItem> = emptyList()
     private var selectedIdentifier: String? = null
     private var attached = false
-    private var sidebarVisible = true
     private var isSyncingSelection = false
-    private var leadingConstraint: NSLayoutConstraint? = null
-    private var activeConstraints: List<NSLayoutConstraint> = emptyList()
+    private var originalContentView: NSView? = null
 
     private val tableColumn = NSTableColumn(SIDEBAR_COLUMN_IDENTIFIER).apply {
-        width = SIDEBAR_WIDTH
-        minWidth = SIDEBAR_WIDTH
+        width = SIDEBAR_DEFAULT_WIDTH
+        minWidth = SIDEBAR_MIN_WIDTH
         resizingMask = NSTableColumnAutoresizingMask
     }
     internal val outlineView: NSOutlineView = MacosNavigationOutlineView().apply {
@@ -394,10 +385,8 @@ internal class MacosNativeSidebarController(
         outlineTableColumn = tableColumn
         columnAutoresizingStyle = NSTableViewFirstColumnOnlyAutoresizingStyle
         headerView = null
-        style = NSTableViewStylePlain
-        selectionHighlightStyle = NSTableViewSelectionHighlightStyleRegular
-        indentationPerLevel = 0.0
-        intercellSpacing = CGSizeMake(0.0, 2.0)
+        style = NSTableViewStyleSourceList
+        rowSizeStyle = NSTableViewRowSizeStyleMedium
         floatsGroupRows = false
         allowsMultipleSelection = false
         allowsEmptySelection = false
@@ -412,100 +401,40 @@ internal class MacosNativeSidebarController(
         borderType = NSNoBorder
         hasVerticalScroller = true
         autohidesScrollers = true
-        automaticallyAdjustsContentInsets = false
-        contentInsets = NSEdgeInsetsMake(6.0, 0.0, 12.0, 0.0)
+        automaticallyAdjustsContentInsets = true
         documentView = outlineView
-        translatesAutoresizingMaskIntoConstraints = false
     }
-    private val brandHeaderView = buildBrandHeaderView()
-    private val sidebarContentView = NSView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)).apply {
-        translatesAutoresizingMaskIntoConstraints = false
-        addSubview(brandHeaderView)
-        addSubview(scrollView)
-        NSLayoutConstraint.activateConstraints(
-            listOf(
-                brandHeaderView.leadingAnchor.constraintEqualToAnchor(leadingAnchor),
-                brandHeaderView.trailingAnchor.constraintEqualToAnchor(trailingAnchor),
-                brandHeaderView.topAnchor.constraintEqualToAnchor(topAnchor),
-                brandHeaderView.heightAnchor.constraintEqualToConstant(SIDEBAR_HEADER_HEIGHT),
-                scrollView.leadingAnchor.constraintEqualToAnchor(leadingAnchor),
-                scrollView.trailingAnchor.constraintEqualToAnchor(trailingAnchor),
-                scrollView.topAnchor.constraintEqualToAnchor(brandHeaderView.bottomAnchor),
-                scrollView.bottomAnchor.constraintEqualToAnchor(bottomAnchor),
-            ),
-        )
+    private val sidebarViewController = SidebarOutlineViewController(scrollView)
+    private val detailViewController = DetailLayoutViewController(onLayoutChanged)
+    private val customSplitView = PassthroughSplitView().apply {
+        vertical = true
+        dividerStyle = NSSplitViewDividerStyleThin
+        detailView = detailViewController.view
     }
-    internal val sidebarView: NSView = createMacosGlassView(
-        cornerRadius = SIDEBAR_CORNER_RADIUS,
-        clear = false,
-        sidebarFallback = true,
-    ).apply {
-        translatesAutoresizingMaskIntoConstraints = false
-        setMacosGlassContentView(this, sidebarContentView)
-    }
-
-    private fun buildBrandHeaderView(): NSView {
-        val header = NSView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)).apply {
-            translatesAutoresizingMaskIntoConstraints = false
+    internal val sidebarSplitViewItem: NSSplitViewItem =
+        NSSplitViewItem.sidebarWithViewController(sidebarViewController).apply {
+            minimumThickness = SIDEBAR_MIN_WIDTH
+            maximumThickness = SIDEBAR_MAX_WIDTH
+            canCollapse = true
+            titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone
         }
-        val iconImage = NSBundle.mainBundle
-            .pathForResource("desktop-icon", ofType = "png")
-            ?.let { NSImage(contentsOfFile = it) }
-            ?: NSImage.imageWithSystemSymbolName("book.pages.fill", "Zhihu++")
-        val iconView = NSImageView(frame = CGRectMake(0.0, 0.0, 24.0, 24.0)).apply {
-            image = iconImage
-            imageScaling = NSImageScaleProportionallyUpOrDown
-            wantsLayer = true
-            layer?.cornerRadius = 6.0
-            layer?.masksToBounds = true
-            translatesAutoresizingMaskIntoConstraints = false
+    private val detailSplitViewItem: NSSplitViewItem =
+        NSSplitViewItem.splitViewItemWithViewController(detailViewController).apply {
+            titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone
         }
-        val titleLabel = NSTextField.labelWithString("Zhihu++").apply {
-            font = NSFont.systemFontOfSize(14.0, weight = NSFontWeightSemibold)
-            textColor = NSColor.labelColor
-            translatesAutoresizingMaskIntoConstraints = false
-        }
-        val divider = NSView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)).apply {
-            wantsLayer = true
-            layer?.backgroundColor = NSColor.separatorColor.colorWithAlphaComponent(0.5).CGColor
-            translatesAutoresizingMaskIntoConstraints = false
-        }
-        header.addSubview(iconView)
-        header.addSubview(titleLabel)
-        header.addSubview(divider)
-        NSLayoutConstraint.activateConstraints(
-            listOf(
-                iconView.leadingAnchor.constraintEqualToAnchor(header.leadingAnchor, constant = 14.0),
-                iconView.centerYAnchor.constraintEqualToAnchor(header.centerYAnchor),
-                iconView.widthAnchor.constraintEqualToConstant(24.0),
-                iconView.heightAnchor.constraintEqualToConstant(24.0),
-                titleLabel.leadingAnchor.constraintEqualToAnchor(iconView.trailingAnchor, constant = 9.0),
-                titleLabel.centerYAnchor.constraintEqualToAnchor(header.centerYAnchor),
-                titleLabel.trailingAnchor.constraintLessThanOrEqualToAnchor(header.trailingAnchor, constant = -12.0),
-                divider.leadingAnchor.constraintEqualToAnchor(header.leadingAnchor, constant = 14.0),
-                divider.trailingAnchor.constraintEqualToAnchor(header.trailingAnchor, constant = -14.0),
-                divider.bottomAnchor.constraintEqualToAnchor(header.bottomAnchor),
-                divider.heightAnchor.constraintEqualToConstant(0.5),
-            ),
-        )
-        return header
+    internal val splitViewController: NSSplitViewController = NSSplitViewController().apply {
+        splitView = customSplitView
+        addSplitViewItem(sidebarSplitViewItem)
+        addSplitViewItem(detailSplitViewItem)
     }
 
     fun setAppearance(isDark: Boolean) {
-        sidebarView.appearance = macosAppearance(isDark)
+        splitViewController.view.appearance = macosAppearance(isDark)
         outlineView.needsDisplay = true
     }
 
-    fun update(
-        items: List<MacosWindowNavigationItem>,
-        visible: Boolean,
-    ) {
+    fun update(items: List<MacosWindowNavigationItem>) {
         this.items = items
-        if (attached && sidebarVisible != visible) {
-            animateVisibility(visible)
-        }
-        sidebarVisible = visible
-
         val newStructural = items.map { item ->
             StructuralItem(
                 identifier = item.identifier,
@@ -535,51 +464,45 @@ internal class MacosNativeSidebarController(
         }
     }
 
-    private fun animateVisibility(visible: Boolean) {
-        val leading = leadingConstraint ?: return
-        if (visible) {
-            sidebarView.hidden = false
-        }
-        val targetLeading = if (visible) SIDEBAR_MARGIN else -(SIDEBAR_WIDTH + SIDEBAR_MARGIN * 2)
-        val targetAlpha = if (visible) 1.0 else 0.0
-        NSAnimationContext.runAnimationGroup(
-            changes = { ctx ->
-                ctx?.duration = SIDEBAR_ANIMATION_MS / 1000.0
-                ctx?.allowsImplicitAnimation = true
-                leading.constant = targetLeading
-                sidebarView.animator().setAlphaValue(targetAlpha)
-                window.contentView?.layoutSubtreeIfNeeded()
-            },
-            completionHandler = {
-                if (!sidebarVisible) {
-                    sidebarView.hidden = true
-                }
-            },
-        )
-    }
-
     fun attach() {
         if (attached || sections.isEmpty()) return
-        val contentView = window.contentView ?: return
-        contentView.addSubview(sidebarView)
-        val initialLeading = if (sidebarVisible) SIDEBAR_MARGIN else -(SIDEBAR_WIDTH + SIDEBAR_MARGIN * 2)
-        val leading = sidebarView.leadingAnchor.constraintEqualToAnchor(
-            contentView.leadingAnchor,
-            constant = initialLeading,
-        )
-        val constraints = listOf(
-            leading,
-            sidebarView.topAnchor.constraintEqualToAnchor(contentView.topAnchor, constant = SIDEBAR_MARGIN),
-            sidebarView.bottomAnchor.constraintEqualToAnchor(contentView.bottomAnchor, constant = -SIDEBAR_MARGIN),
-            sidebarView.widthAnchor.constraintEqualToConstant(SIDEBAR_WIDTH),
-        )
-        NSLayoutConstraint.activateConstraints(constraints)
-        leadingConstraint = leading
-        activeConstraints = constraints
-        sidebarView.alphaValue = if (sidebarVisible) 1.0 else 0.0
-        sidebarView.hidden = !sidebarVisible
+        val savedFrame = window.frame
+        val composeView = window.contentView
+        originalContentView = composeView
+
+        val previousPostsFrame = composeView?.postsFrameChangedNotifications ?: false
+        composeView?.postsFrameChangedNotifications = false
+
+        window.styleMask = window.styleMask or NSWindowStyleMaskFullSizeContentView
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = NSWindowTitleHidden
+        window.toolbarStyle = NSWindowToolbarStyleUnified
+        window.contentViewController = splitViewController
+        window.setFrame(savedFrame, display = false)
+
+        if (composeView != null && composeView != splitViewController.view) {
+            composeView.translatesAutoresizingMaskIntoConstraints = true
+            composeView.setAutoresizingMask(NSViewWidthSizable or NSViewHeightSizable)
+            splitViewController.view.addSubview(
+                composeView,
+                positioned = NSWindowBelow,
+                relativeTo = splitViewController.splitView,
+            )
+            composeView.postsFrameChangedNotifications = previousPostsFrame
+            composeView.frame = splitViewController.view.bounds
+            NSNotificationCenter.defaultCenter.postNotificationName(
+                NSViewFrameDidChangeNotification,
+                `object` = composeView,
+            )
+            window.makeFirstResponder(composeView)
+        }
+
+        overlayHost?.attachToView(splitViewController.view)
+        splitViewController.splitView.setPosition(SIDEBAR_DEFAULT_WIDTH, ofDividerAtIndex = 0)
+
         attached = true
         reloadAll()
+        refreshLayoutMetrics()
     }
 
     fun detach() {
@@ -587,12 +510,26 @@ internal class MacosNativeSidebarController(
         attached = false
         outlineView.setDelegate(null)
         outlineView.setDataSource(null)
-        if (activeConstraints.isNotEmpty()) {
-            NSLayoutConstraint.deactivateConstraints(activeConstraints)
-            activeConstraints = emptyList()
+        overlayHost?.detach()
+        val composeView = originalContentView
+        originalContentView = null
+        if (window.contentViewController == splitViewController) {
+            val savedFrame = window.frame
+            val previousPostsFrame = composeView?.postsFrameChangedNotifications ?: false
+            composeView?.postsFrameChangedNotifications = false
+            window.contentViewController = null
+            if (composeView != null) {
+                composeView.removeFromSuperview()
+                window.contentView = composeView
+                composeView.postsFrameChangedNotifications = previousPostsFrame
+                window.setFrame(savedFrame, display = false)
+            }
         }
-        leadingConstraint = null
-        sidebarView.removeFromSuperview()
+    }
+
+    fun refreshLayoutMetrics() {
+        window.layoutIfNeeded()
+        detailViewController.reportCurrentLayout()
     }
 
     @ObjCSignatureOverride
@@ -639,22 +576,6 @@ internal class MacosNativeSidebarController(
         outlineView: NSOutlineView,
         shouldSelectItem: Any,
     ): Boolean = shouldSelectItem is ItemNode
-
-    @ObjCSignatureOverride
-    override fun outlineView(
-        outlineView: NSOutlineView,
-        heightOfRowByItem: Any,
-    ): Double = when (heightOfRowByItem) {
-        is SectionNode -> SIDEBAR_SECTION_ROW_HEIGHT
-        is ItemNode -> SIDEBAR_ITEM_ROW_HEIGHT
-        else -> SIDEBAR_ITEM_ROW_HEIGHT
-    }
-
-    @ObjCSignatureOverride
-    override fun outlineView(
-        outlineView: NSOutlineView,
-        rowViewForItem: Any,
-    ): NSTableRowView = MacosSidebarRowView(isGroupRow = rowViewForItem is SectionNode)
 
     override fun outlineView(
         outlineView: NSOutlineView,
@@ -709,12 +630,6 @@ internal class MacosNativeSidebarController(
         isSyncingSelection = true
         try {
             applySelectedRow()
-            for (row in 0 until outlineView.numberOfRows.toInt()) {
-                val node = outlineView.itemAtRow(row.toLong()) as? ItemNode ?: continue
-                val cell = outlineView.viewAtColumn(0, row = row.toLong(), makeIfNecessary = false)
-                    as? SidebarNavigationItemCellView
-                cell?.bind(node.model)
-            }
         } finally {
             isSyncingSelection = false
         }

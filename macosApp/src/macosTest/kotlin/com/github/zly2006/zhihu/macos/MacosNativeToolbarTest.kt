@@ -20,9 +20,13 @@
 package com.github.zly2006.zhihu.macos
 
 import kotlinx.cinterop.autoreleasepool
+import platform.AppKit.NSToolbarDisplayMode.NSToolbarDisplayModeIconOnly
 import platform.AppKit.NSToolbarItem
+import platform.AppKit.NSToolbarSidebarTrackingSeparatorItemIdentifier
+import platform.AppKit.NSToolbarToggleSidebarItemIdentifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MacosNativeToolbarTest {
@@ -75,5 +79,26 @@ class MacosNativeToolbarTest {
         )
         controller.selectAction(searchItem)
         assertEquals("updated search", selectedActions.last())
+    }
+
+    @Test
+    fun toolbarUsesIconOnlyModeAndNativeSidebarTrackingItems() = autoreleasepool {
+        val controller = MacosNativeToolbarController(
+            leadingActions = emptyList(),
+            trailingActions = listOf(
+                MacosNativeToolbarAction("search", "搜索", "magnifyingglass") {},
+                MacosNativeToolbarAction("notifications", "通知", "bell") {},
+            ),
+            useSystemSidebarToggle = true,
+        )
+
+        assertEquals(NSToolbarDisplayModeIconOnly, controller.toolbar.displayMode)
+        val identifiers = controller.toolbarDefaultItemIdentifiers(controller.toolbar)
+        assertEquals(5, identifiers.size)
+        assertEquals(NSToolbarToggleSidebarItemIdentifier, identifiers[0])
+        assertEquals(NSToolbarSidebarTrackingSeparatorItemIdentifier, identifiers[1])
+        assertNull(controller.toolbar(controller.toolbar, NSToolbarToggleSidebarItemIdentifier, false))
+        assertNull(controller.toolbar(controller.toolbar, NSToolbarSidebarTrackingSeparatorItemIdentifier, false))
+        assertTrue(controller.toolbar(controller.toolbar, "search", false) is NSToolbarItem)
     }
 }

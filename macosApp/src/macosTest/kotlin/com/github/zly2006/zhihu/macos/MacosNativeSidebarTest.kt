@@ -26,16 +26,24 @@ import com.github.zly2006.zhihu.ui.MacosWindowNavigationItem
 import com.github.zly2006.zhihu.ui.components.macosAppearance
 import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.toKString
+import kotlinx.cinterop.useContents
 import platform.AppKit.NSApplication
 import platform.AppKit.NSBackingStoreBuffered
 import platform.AppKit.NSBitmapImageFileType
 import platform.AppKit.NSColor
 import platform.AppKit.NSTableCellView
+import platform.AppKit.NSTableViewStyle.NSTableViewStyleSourceList
+import platform.AppKit.NSView
 import platform.AppKit.NSWindow
+import platform.AppKit.NSWindowStyleMaskClosable
+import platform.AppKit.NSWindowStyleMaskFullSizeContentView
+import platform.AppKit.NSWindowStyleMaskMiniaturizable
+import platform.AppKit.NSWindowStyleMaskResizable
 import platform.AppKit.NSWindowStyleMaskTitled
 import platform.AppKit.representationUsingType
 import platform.CoreGraphics.CGRectMake
-import platform.Foundation.valueForKey
+import platform.Foundation.NSMakePoint
+import platform.Foundation.NSMakeSize
 import platform.Foundation.writeToFile
 import platform.posix.getenv
 import kotlin.test.Test
@@ -59,52 +67,97 @@ class MacosNativeSidebarTest {
     }
 
     @Test
-    fun rendersSectionsItemsAndRowHeightsCleanly() = autoreleasepool {
-        val window = NSWindow()
-        val controller = MacosNativeSidebarController(window)
+    fun attachesNativeSplitViewControllerAndPassesDetailHitsToComposeView() = autoreleasepool {
+        NSApplication.sharedApplication()
+        val window = NSWindow(
+            contentRect = CGRectMake(0.0, 0.0, 1000.0, 680.0),
+            styleMask = NSWindowStyleMaskTitled or
+                NSWindowStyleMaskClosable or
+                NSWindowStyleMaskMiniaturizable or
+                NSWindowStyleMaskResizable,
+            backing = NSBackingStoreBuffered,
+            defer = false,
+        )
+        val composeView = NSView(frame = CGRectMake(0.0, 0.0, 1000.0, 680.0))
+        window.contentView = composeView
+        window.appearance = macosAppearance(isDark = true)
+        window.backgroundColor = NSColor.colorWithSRGBRed(0.11, 0.11, 0.12, 1.0)
+
+        var lastSidebarInset = -1.0
+        var lastTopSafeInset = -1.0
         val clicks = mutableListOf<String>()
+        val controller = MacosNativeSidebarController(
+            window = window,
+            onLayoutChanged = { left, top ->
+                lastSidebarInset = left
+                lastTopSafeInset = top
+            },
+        )
         val items = listOf(
             MacosWindowNavigationItem("home", "首页", "house", "内容", selected = true) { clicks += "home" },
             MacosWindowNavigationItem("follow", "关注", "person.2", "内容", selected = false) { clicks += "follow" },
-            MacosWindowNavigationItem("history", "历史", "clock", "资料", selected = false) { clicks += "history" },
+            MacosWindowNavigationItem("history", "历史", "clock", "我的", selected = false) { clicks += "history" },
+            MacosWindowNavigationItem("account", "账号", "person.crop.circle", "我的", selected = false) { clicks += "account" },
         )
 
-        controller.update(items, visible = true)
+        controller.setAppearance(isDark = true)
+        controller.update(items)
         controller.attach()
+        window.setContentSize(NSMakeSize(1000.0, 680.0))
+        controller.refreshLayoutMetrics()
 
+        assertTrue((window.styleMask and NSWindowStyleMaskFullSizeContentView) != 0uL)
+        assertEquals(controller.splitViewController, window.contentViewController)
+        assertEquals(NSTableViewStyleSourceList, controller.outlineView.style)
         assertEquals(2L, controller.outlineView(controller.outlineView, numberOfChildrenOfItem = null))
+
+        // Compose view must stay full-window at origin (0, 0) so window-space pointer coords stay exact.
+        composeView.frame.useContents {
+            assertEquals(0.0, origin.x)
+            assertEquals(0.0, origin.y)
+            assertEquals(1000.0, size.width)
+            assertEquals(680.0, size.height)
+        }
+        assertTrue(lastSidebarInset >= 180.0, "Expected expanded sidebar inset >= 180, got $lastSidebarInset")
+        assertTrue(lastTopSafeInset >= 24.0, "Expected top safe inset >= 24, got $lastTopSafeInset")
+
+        // Clicks in detail area must pass through splitView directly to composeView.
+        val detailHit = controller.splitViewController.view.hitTest(NSMakePoint(600.0, 300.0))
+        assertEquals(composeView, detailHit)
+
+        // Cells must render cleanly with imageView & textField and zero callback echo on sync.
         val firstSection = controller.outlineView(controller.outlineView, child = 0L, ofItem = null)
         assertTrue(controller.outlineView(controller.outlineView, isGroupItem = firstSection))
         assertFalse(controller.outlineView(controller.outlineView, shouldSelectItem = firstSection))
         assertFalse(controller.outlineView(controller.outlineView, shouldShowOutlineCellForItem = firstSection))
-        assertEquals(28.0, controller.outlineView(controller.outlineView, heightOfRowByItem = firstSection))
 
         val firstItem = controller.outlineView(controller.outlineView, child = 0L, ofItem = firstSection)
-        assertFalse(controller.outlineView(controller.outlineView, isGroupItem = firstItem))
-        assertTrue(controller.outlineView(controller.outlineView, shouldSelectItem = firstItem))
-        assertEquals(34.0, controller.outlineView(controller.outlineView, heightOfRowByItem = firstItem))
-
-        val sectionCell = controller.outlineView(controller.outlineView, viewForTableColumn = null, item = firstSection)
-        assertTrue(sectionCell is NSTableCellView)
         val itemCell = controller.outlineView(controller.outlineView, viewForTableColumn = null, item = firstItem)
         assertTrue(itemCell is NSTableCellView)
         assertNotNull(itemCell.imageView)
         assertNotNull(itemCell.textField)
-
-        // Programmatic selection sync must not echo back into action callbacks.
         assertEquals(emptyList(), clicks)
 
+        // Collapsing sidebar via native NSSplitViewItem must shrink inset back to 0.
+        controller.sidebarSplitViewItem.collapsed = true
+        controller.refreshLayoutMetrics()
+        assertEquals(0.0, lastSidebarInset)
+
         controller.detach()
+        assertEquals(composeView, window.contentView)
     }
 
     @Test
-    fun rendersOffscreenSnapshotsWhenRequested() = autoreleasepool {
+    fun rendersSourceListSnapshotsWhenRequested() = autoreleasepool {
         val outputDir = getenv("ZHU_MACOS_SIDEBAR_SNAPSHOT_DIR")?.toKString() ?: return@autoreleasepool
         NSApplication.sharedApplication()
         listOf(false to "macos_sidebar_light.png", true to "macos_sidebar_dark.png").forEach { (isDark, fileName) ->
             val window = NSWindow(
-                contentRect = CGRectMake(0.0, 0.0, 300.0, 620.0),
-                styleMask = NSWindowStyleMaskTitled,
+                contentRect = CGRectMake(0.0, 0.0, 1000.0, 620.0),
+                styleMask = NSWindowStyleMaskTitled or
+                    NSWindowStyleMaskClosable or
+                    NSWindowStyleMaskMiniaturizable or
+                    NSWindowStyleMaskResizable,
                 backing = NSBackingStoreBuffered,
                 defer = false,
             )
@@ -112,11 +165,10 @@ class MacosNativeSidebarTest {
             window.backgroundColor = if (isDark) {
                 NSColor.colorWithSRGBRed(0.11, 0.11, 0.12, 1.0)
             } else {
-                NSColor.colorWithSRGBRed(0.95, 0.95, 0.97, 1.0)
+                NSColor.colorWithSRGBRed(0.96, 0.96, 0.98, 1.0)
             }
-            val contentView = window.contentView!!
-            contentView.wantsLayer = true
-            contentView.layer?.backgroundColor = window.backgroundColor.CGColor
+            val composeView = NSView(frame = CGRectMake(0.0, 0.0, 1000.0, 620.0))
+            window.contentView = composeView
 
             val controller = MacosNativeSidebarController(window)
             val items = listOf(
@@ -124,41 +176,32 @@ class MacosNativeSidebarTest {
                 MacosWindowNavigationItem("follow", "关注", "person.2", "内容", selected = false) {},
                 MacosWindowNavigationItem("hotlist", "热榜", "flame", "内容", selected = false) {},
                 MacosWindowNavigationItem("daily", "日报", "newspaper", "内容", selected = false) {},
-                MacosWindowNavigationItem("history", "历史", "clock.arrow.circlepath", "资料", selected = false) {},
-                MacosWindowNavigationItem("collections", "收藏", "bookmark", "资料", selected = false) {},
-                MacosWindowNavigationItem("account", "账号", "person.crop.circle", "账号", selected = false) {},
+                MacosWindowNavigationItem("history", "历史", "clock", "我的", selected = false) {},
+                MacosWindowNavigationItem("collections", "收藏", "bookmark", "我的", selected = false) {},
+                MacosWindowNavigationItem("account", "账号", "person.crop.circle", "我的", selected = false) {},
             )
             controller.setAppearance(isDark)
-            controller.update(items, visible = true)
+            controller.update(items)
             controller.attach()
-            contentView.layoutSubtreeIfNeeded()
+            window.setContentSize(NSMakeSize(1000.0, 620.0))
+            controller.refreshLayoutMetrics()
 
-            // Verify real AutoLayout frames on the floating sidebar and outline rows.
-            val sidebarBounds = controller.sidebarView.bounds
-            assertTrue(controller.outlineView.numberOfRows == 10L)
-
-            val contentRoot = controller.sidebarView.valueForKey("contentView") as? platform.AppKit.NSView
-                ?: controller.sidebarView
-            contentRoot.wantsLayer = true
-            contentRoot.layer?.cornerRadius = 16.0
-            contentRoot.layer?.masksToBounds = true
-            contentRoot.layer?.backgroundColor = if (isDark) {
-                NSColor.colorWithSRGBRed(0.16, 0.16, 0.18, 0.92).CGColor
+            val targetView = controller.outlineView
+            targetView.wantsLayer = true
+            targetView.layer?.backgroundColor = if (isDark) {
+                NSColor.colorWithSRGBRed(0.16, 0.16, 0.18, 1.0).CGColor
             } else {
-                NSColor.colorWithSRGBRed(0.98, 0.98, 0.99, 0.92).CGColor
+                NSColor.colorWithSRGBRed(0.95, 0.95, 0.97, 1.0).CGColor
             }
-            contentRoot.layoutSubtreeIfNeeded()
-
-            val rep = contentRoot.bitmapImageRepForCachingDisplayInRect(contentRoot.bounds)
+            val rep = targetView.bitmapImageRepForCachingDisplayInRect(targetView.bounds)
             assertNotNull(rep)
-            contentRoot.cacheDisplayInRect(contentRoot.bounds, toBitmapImageRep = rep)
+            targetView.cacheDisplayInRect(targetView.bounds, toBitmapImageRep = rep)
             val pngData = rep.representationUsingType(
                 NSBitmapImageFileType.NSBitmapImageFileTypePNG,
                 properties = emptyMap<Any?, Any>(),
             )
             assertNotNull(pngData)
             assertTrue(pngData.writeToFile("$outputDir/$fileName", atomically = true))
-            assertNotNull(sidebarBounds)
             controller.detach()
         }
     }

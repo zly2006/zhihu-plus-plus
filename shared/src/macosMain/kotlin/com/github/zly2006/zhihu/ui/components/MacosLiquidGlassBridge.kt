@@ -233,7 +233,7 @@ private class FlippedPassthroughNSView(
     override fun hitTest(point: CValue<NSPoint>): NSView? {
         if (hidden || alphaValue <= 0.01) return null
         val hit = super.hitTest(point)
-        return if (hit === this) null else hit
+        return if (hit == this) null else hit
     }
 }
 
@@ -258,17 +258,25 @@ class MacosNativeOverlayHost : ModalOverlaySuppressor {
         translatesAutoresizingMaskIntoConstraints = false
     }
 
-    private var attachedWindow: NSWindow? = null
+    private var attachedHostView: NSView? = null
     private var modalOverlayCount: Int = 0
+    private var contentLeadingConstraint: NSLayoutConstraint? = null
+    private var contentTopConstraint: NSLayoutConstraint? = null
 
     init {
+        contentLayer.wantsLayer = true
+        contentLayer.layer?.masksToBounds = true
         containerView.addSubview(contentLayer)
         containerView.addSubview(floatingLayer)
+        val leading = contentLayer.leadingAnchor.constraintEqualToAnchor(containerView.leadingAnchor)
+        val top = contentLayer.topAnchor.constraintEqualToAnchor(containerView.topAnchor)
+        contentLeadingConstraint = leading
+        contentTopConstraint = top
         NSLayoutConstraint.activateConstraints(
             listOf(
-                contentLayer.leadingAnchor.constraintEqualToAnchor(containerView.leadingAnchor),
+                leading,
                 contentLayer.trailingAnchor.constraintEqualToAnchor(containerView.trailingAnchor),
-                contentLayer.topAnchor.constraintEqualToAnchor(containerView.topAnchor),
+                top,
                 contentLayer.bottomAnchor.constraintEqualToAnchor(containerView.bottomAnchor),
                 floatingLayer.leadingAnchor.constraintEqualToAnchor(containerView.leadingAnchor),
                 floatingLayer.trailingAnchor.constraintEqualToAnchor(containerView.trailingAnchor),
@@ -279,23 +287,37 @@ class MacosNativeOverlayHost : ModalOverlaySuppressor {
     }
 
     fun attach(window: NSWindow) {
-        if (attachedWindow === window && containerView.superview != null) return
         val rootContentView = window.contentView ?: return
-        attachedWindow = window
-        rootContentView.addSubview(containerView)
+        attachToView(rootContentView)
+    }
+
+    fun attachToView(hostView: NSView) {
+        if (attachedHostView == hostView && containerView.superview == hostView) return
+        attachedHostView = hostView
+        containerView.removeFromSuperview()
+        hostView.addSubview(containerView)
         NSLayoutConstraint.activateConstraints(
             listOf(
-                containerView.leadingAnchor.constraintEqualToAnchor(rootContentView.leadingAnchor),
-                containerView.trailingAnchor.constraintEqualToAnchor(rootContentView.trailingAnchor),
-                containerView.topAnchor.constraintEqualToAnchor(rootContentView.topAnchor),
-                containerView.bottomAnchor.constraintEqualToAnchor(rootContentView.bottomAnchor),
+                containerView.leadingAnchor.constraintEqualToAnchor(hostView.leadingAnchor),
+                containerView.trailingAnchor.constraintEqualToAnchor(hostView.trailingAnchor),
+                containerView.topAnchor.constraintEqualToAnchor(hostView.topAnchor),
+                containerView.bottomAnchor.constraintEqualToAnchor(hostView.bottomAnchor),
             ),
         )
     }
 
+    fun updateContentClip(leftPt: Double, topPt: Double) {
+        contentLeadingConstraint?.constant = leftPt.coerceAtLeast(0.0)
+        contentTopConstraint?.constant = topPt.coerceAtLeast(0.0)
+    }
+
+    internal fun contentLayerOriginX(): Double = contentLeadingConstraint?.constant ?: 0.0
+
+    internal fun contentLayerOriginY(): Double = contentTopConstraint?.constant ?: 0.0
+
     fun detach() {
         containerView.removeFromSuperview()
-        attachedWindow = null
+        attachedHostView = null
     }
 
     fun setAppearance(isDark: Boolean) {
@@ -304,7 +326,7 @@ class MacosNativeOverlayHost : ModalOverlaySuppressor {
 
     fun mount(view: NSView, floating: Boolean) {
         val parent = if (floating) floatingLayer else contentLayer
-        if (view.superview !== parent) {
+        if (view.superview != parent) {
             view.removeFromSuperview()
             parent.addSubview(view)
         }
@@ -349,7 +371,7 @@ val LocalMacosOverlayHost = staticCompositionLocalOf<MacosNativeOverlayHost?> { 
 internal fun isMacosOverlayAvailable(): Boolean =
     LocalMacosOverlayHost.current != null && !LocalLiquidGlassOverlay.current
 
-internal fun Color.toNSColor(): NSColor =
+fun Color.toNSColor(): NSColor =
     NSColor.colorWithSRGBRed(
         red = red.toDouble(),
         green = green.toDouble(),
@@ -391,8 +413,10 @@ internal fun MacosNativeOverlaySlot(
                 return@onGloballyPositioned
             }
             val bounds = coords.boundsInWindow()
-            val xPt = (bounds.left / density).toDouble()
-            val yPt = (bounds.top / density).toDouble()
+            val xOffsetPt = if (floating) 0.0 else (host?.contentLayerOriginX() ?: 0.0)
+            val yOffsetPt = if (floating) 0.0 else (host?.contentLayerOriginY() ?: 0.0)
+            val xPt = (bounds.left / density).toDouble() - xOffsetPt
+            val yPt = (bounds.top / density).toDouble() - yOffsetPt
             val wPt = (bounds.width / density).toDouble()
             val hPt = (bounds.height / density).toDouble()
             if (wPt <= 0.5 || hPt <= 0.5 || !effectiveVisible) {

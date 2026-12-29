@@ -30,9 +30,12 @@ import kotlinx.cinterop.ObjCAction
 import platform.AppKit.NSImage
 import platform.AppKit.NSToolbar
 import platform.AppKit.NSToolbarDelegateProtocol
+import platform.AppKit.NSToolbarDisplayMode.NSToolbarDisplayModeIconOnly
 import platform.AppKit.NSToolbarFlexibleSpaceItemIdentifier
 import platform.AppKit.NSToolbarItem
 import platform.AppKit.NSToolbarItemVisibilityPriorityHigh
+import platform.AppKit.NSToolbarSidebarTrackingSeparatorItemIdentifier
+import platform.AppKit.NSToolbarToggleSidebarItemIdentifier
 import platform.AppKit.NSWindow
 import platform.AppKit.NSWindowTitleHidden
 import platform.AppKit.NSWindowToolbarStyle.NSWindowToolbarStyleUnified
@@ -54,10 +57,12 @@ internal fun MacosNativeToolbar(
     window: NSWindow,
     leadingActions: List<MacosNativeToolbarAction>,
     trailingActions: List<MacosNativeToolbarAction>,
+    useSystemSidebarToggle: Boolean = false,
+    onToolbarAttached: (() -> Unit)? = null,
 ) {
     val actionIdentifiers = (leadingActions + trailingActions).map(MacosNativeToolbarAction::identifier)
-    val controller = remember(window, actionIdentifiers) {
-        MacosNativeToolbarController(leadingActions, trailingActions)
+    val controller = remember(window, actionIdentifiers, useSystemSidebarToggle) {
+        MacosNativeToolbarController(leadingActions, trailingActions, useSystemSidebarToggle)
     }
 
     SideEffect {
@@ -70,17 +75,18 @@ internal fun MacosNativeToolbar(
         val previousTitleVisibility = window.titleVisibility
         var active = true
         NSOperationQueue.mainQueue.addOperationWithBlock {
-            if (active && window.toolbar !== controller.toolbar) {
+            if (active && window.toolbar != controller.toolbar) {
                 window.toolbarStyle = NSWindowToolbarStyleUnified
                 window.titleVisibility = NSWindowTitleHidden
                 window.toolbar = controller.toolbar
+                onToolbarAttached?.invoke()
             }
         }
 
         onDispose {
             active = false
             NSOperationQueue.mainQueue.addOperationWithBlock {
-                if (window.toolbar === controller.toolbar) {
+                if (window.toolbar == controller.toolbar) {
                     window.toolbar = previousToolbar
                     window.toolbarStyle = previousToolbarStyle
                     window.titleVisibility = previousTitleVisibility
@@ -94,6 +100,7 @@ internal fun MacosNativeToolbar(
 internal class MacosNativeToolbarController(
     leadingActions: List<MacosNativeToolbarAction>,
     trailingActions: List<MacosNativeToolbarAction>,
+    private val useSystemSidebarToggle: Boolean = false,
 ) : NSObject(),
     NSToolbarDelegateProtocol {
     private var leadingActions = leadingActions
@@ -101,14 +108,19 @@ internal class MacosNativeToolbarController(
 
     val toolbar = NSToolbar(TOOLBAR_IDENTIFIER).apply {
         delegate = this@MacosNativeToolbarController
+        displayMode = NSToolbarDisplayModeIconOnly
         allowsUserCustomization = false
         autosavesConfiguration = false
-        showsBaselineSeparator = false
     }
 
     override fun toolbarDefaultItemIdentifiers(toolbar: NSToolbar): List<*> = buildList {
+        if (useSystemSidebarToggle) {
+            add(NSToolbarToggleSidebarItemIdentifier)
+            add(NSToolbarSidebarTrackingSeparatorItemIdentifier)
+        }
         addAll(leadingActions.map(MacosNativeToolbarAction::identifier))
-        if (leadingActions.isNotEmpty() && trailingActions.isNotEmpty()) {
+        val hasLeading = useSystemSidebarToggle || leadingActions.isNotEmpty()
+        if (hasLeading && trailingActions.isNotEmpty()) {
             add(NSToolbarFlexibleSpaceItemIdentifier)
         }
         addAll(trailingActions.map(MacosNativeToolbarAction::identifier))
@@ -120,9 +132,18 @@ internal class MacosNativeToolbarController(
         toolbar: NSToolbar,
         itemForItemIdentifier: String?,
         willBeInsertedIntoToolbar: Boolean,
-    ): NSToolbarItem? = (leadingActions + trailingActions)
-        .firstOrNull { it.identifier == itemForItemIdentifier }
-        ?.let(::buttonItem)
+    ): NSToolbarItem? {
+        if (
+            itemForItemIdentifier == NSToolbarToggleSidebarItemIdentifier ||
+            itemForItemIdentifier == NSToolbarSidebarTrackingSeparatorItemIdentifier ||
+            itemForItemIdentifier == NSToolbarFlexibleSpaceItemIdentifier
+        ) {
+            return null
+        }
+        return (leadingActions + trailingActions)
+            .firstOrNull { it.identifier == itemForItemIdentifier }
+            ?.let(::buttonItem)
+    }
 
     @ObjCAction
     fun selectAction(sender: NSObject) {
