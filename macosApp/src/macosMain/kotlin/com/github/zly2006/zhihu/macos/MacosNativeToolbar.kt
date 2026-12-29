@@ -34,6 +34,7 @@ import platform.AppKit.NSToolbarFlexibleSpaceItemIdentifier
 import platform.AppKit.NSToolbarItem
 import platform.AppKit.NSToolbarItemVisibilityPriorityHigh
 import platform.AppKit.NSWindow
+import platform.AppKit.NSWindowTitleHidden
 import platform.AppKit.NSWindowToolbarStyle.NSWindowToolbarStyleUnified
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSelectorFromString
@@ -66,10 +67,12 @@ internal fun MacosNativeToolbar(
     DisposableEffect(window, controller) {
         val previousToolbar = window.toolbar
         val previousToolbarStyle = window.toolbarStyle
+        val previousTitleVisibility = window.titleVisibility
         var active = true
         NSOperationQueue.mainQueue.addOperationWithBlock {
             if (active && window.toolbar !== controller.toolbar) {
                 window.toolbarStyle = NSWindowToolbarStyleUnified
+                window.titleVisibility = NSWindowTitleHidden
                 window.toolbar = controller.toolbar
             }
         }
@@ -80,6 +83,7 @@ internal fun MacosNativeToolbar(
                 if (window.toolbar === controller.toolbar) {
                     window.toolbar = previousToolbar
                     window.toolbarStyle = previousToolbarStyle
+                    window.titleVisibility = previousTitleVisibility
                 }
                 controller.toolbar.delegate = null
             }
@@ -138,6 +142,7 @@ internal class MacosNativeToolbarController(
         label = action.label
         paletteLabel = action.label
         toolTip = action.label
+        bordered = true
         image = NSImage.imageWithSystemSymbolName(action.systemSymbolName, action.label)
         target = this@MacosNativeToolbarController
         this.action = NSSelectorFromString("selectAction:")
