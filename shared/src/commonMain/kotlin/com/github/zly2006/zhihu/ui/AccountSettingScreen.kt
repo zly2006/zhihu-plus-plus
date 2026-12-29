@@ -23,16 +23,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -57,6 +60,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -74,6 +78,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -201,6 +207,7 @@ fun AccountSettingScreen(
     AppScaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0),
+        enableBackdrop = false,
         containerColor = when {
             isEmbeddedOverlay -> androidx.compose.ui.graphics.Color.Transparent
             uiStyle == UiStyle.Material3 -> MaterialTheme.colorScheme.surfaceContainer
@@ -208,172 +215,280 @@ fun AccountSettingScreen(
         },
         settingsAmbientBackground = !isEmbeddedOverlay,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(ACCOUNT_SETTINGS_SCROLL_TAG)
-                .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
-                .verticalScroll(scrollState)
-                .padding(innerPadding),
-        ) {
-            LaunchedEffect(data.login, refreshAccountProfileOnEnter) {
-                if (refreshAccountProfileOnEnter && data.login) {
-                    try {
-                        accountStore.client.refreshAndSaveProfile()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.e("AccountSettingScreen", "Failed to refresh account profile", e)
-                        userMessages.showShortMessage("获取用户信息失败")
-                    }
-                }
-            }
-
-            if (data.login) {
-                val profileCardModifier = when (uiStyle) {
-                    UiStyle.LiquidGlass ->
-                        Modifier
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(glassTokens.formGroupCornerRadius))
-                            .background(glassTokens.contentSurface)
-                            .padding(16.dp)
-                    UiStyle.Miuix ->
-                        Modifier
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .padding(16.dp)
-                    UiStyle.Material3 -> Modifier.padding(16.dp, 0.dp, 16.dp, 16.dp)
-                }
-                Row(
-                    profileCardModifier
-                        .testTag(ACCOUNT_SETTINGS_PROFILE_HEADER_TAG)
-                        .clickable {
-                            navigator.onNavigate(
-                                Person(
-                                    id = data.id,
-                                    urlToken = data.urlToken ?: "",
-                                    name = data.username,
-                                ),
-                            )
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AsyncImage(
-                        model = data.avatarUrl,
-                        contentDescription = "头像",
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                            .clip(CircleShape),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = data.username,
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_PROFILE_NAME_TAG),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (launchQrScanner != null) {
-                        AppFilledTonalIconButton(
-                            onClick = launchQrScanner,
-                            modifier = Modifier.size(40.dp).testTag(ACCOUNT_SETTINGS_SCAN_TAG),
-                        ) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = "扫码登录")
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(ACCOUNT_SETTINGS_SCROLL_TAG)
+                    .pageTurnViewportWithGuide(pageTurnTarget, innerPadding)
+                    .verticalScroll(scrollState)
+                    .padding(innerPadding),
+            ) {
+                LaunchedEffect(data.login, refreshAccountProfileOnEnter) {
+                    if (refreshAccountProfileOnEnter && data.login) {
+                        try {
+                            accountStore.client.refreshAndSaveProfile()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.e("AccountSettingScreen", "Failed to refresh account profile", e)
+                            userMessages.showShortMessage("获取用户信息失败")
                         }
-                        Spacer(Modifier.width(8.dp))
                     }
-                    AppFilledTonalIconButton(
-                        onClick = {
-                            showLogoutDialog = true
-                        },
-                        modifier = Modifier.size(40.dp),
-                        colors = IconButtonDefaults.iconButtonColors().copy(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
+                }
+
+                if (data.login) {
+                    val profileCardModifier = when (uiStyle) {
+                        UiStyle.LiquidGlass ->
+                            Modifier
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(glassTokens.formGroupCornerRadius))
+                                .background(glassTokens.contentSurface)
+                                .padding(16.dp)
+                        UiStyle.Miuix ->
+                            Modifier
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(16.dp)
+                        UiStyle.Material3 -> Modifier.padding(16.dp, 0.dp, 16.dp, 16.dp)
+                    }
+                    Row(
+                        profileCardModifier
+                            .testTag(ACCOUNT_SETTINGS_PROFILE_HEADER_TAG)
+                            .clickable {
+                                navigator.onNavigate(
+                                    Person(
+                                        id = data.id,
+                                        urlToken = data.urlToken ?: "",
+                                        name = data.username,
+                                    ),
+                                )
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = "退出登录",
-                            modifier = Modifier.size(24.dp),
+                        AsyncImage(
+                            model = data.avatarUrl,
+                            contentDescription = "头像",
+                            modifier = Modifier
+                                .size(64.dp)
+                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                                .clip(CircleShape),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = data.username,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.testTag(ACCOUNT_SETTINGS_PROFILE_NAME_TAG),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (launchQrScanner != null) {
+                            AppFilledTonalIconButton(
+                                onClick = launchQrScanner,
+                                modifier = Modifier.size(40.dp).testTag(ACCOUNT_SETTINGS_SCAN_TAG),
+                            ) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = "扫码登录")
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        AppFilledTonalIconButton(
+                            onClick = {
+                                showLogoutDialog = true
+                            },
+                            modifier = Modifier.size(40.dp),
+                            colors = IconButtonDefaults.iconButtonColors().copy(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = "退出登录",
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                } else {
+                    SettingItemGroup(dividerStyle = SettingGroupDividerStyle.IconAligned) {
+                        SettingItem(
+                            title = { Text("登录知乎") },
+                            icon = { Icon(Icons.AutoMirrored.Filled.Login, null) },
+                            iconTileColor = glassTokens.settingIconBlue,
+                            rowKind = SettingRowKind.Navigation,
+                            modifier = Modifier.testTag(ACCOUNT_SETTINGS_LOGIN_ITEM_TAG),
+                            onClick = {
+                                requestLogin()
+                            },
                         )
                     }
                 }
-            } else {
-                SettingItemGroup(dividerStyle = SettingGroupDividerStyle.IconAligned) {
-                    SettingItem(
-                        title = { Text("登录知乎") },
-                        icon = { Icon(Icons.AutoMirrored.Filled.Login, null) },
-                        iconTileColor = glassTokens.settingIconBlue,
-                        rowKind = SettingRowKind.Navigation,
-                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_LOGIN_ITEM_TAG),
-                        onClick = {
-                            requestLogin()
-                        },
-                    )
-                }
-            }
 
-            if (useDuo3HomeAccount) {
-                val shortcutOuterCorner = when (uiStyle) {
-                    UiStyle.Miuix -> 16.dp
-                    UiStyle.LiquidGlass -> glassTokens.formGroupCornerRadius
-                    UiStyle.Material3 -> 24.dp
-                }
-                val shortcutTileCorner = when (uiStyle) {
-                    UiStyle.Miuix -> 12.dp
-                    UiStyle.LiquidGlass -> 16.dp
-                    UiStyle.Material3 -> 4.dp
-                }
-                val shortcutTileBg = when (uiStyle) {
-                    UiStyle.Miuix -> MaterialTheme.colorScheme.surfaceContainer
-                    UiStyle.LiquidGlass -> glassTokens.contentSurface
-                    UiStyle.Material3 -> MaterialTheme.colorScheme.primaryContainer
-                }
-                val shortcutTileFg = when (uiStyle) {
-                    UiStyle.Material3 -> MaterialTheme.colorScheme.onPrimaryContainer
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
-                Row(
-                    Modifier
-                        .padding(horizontal = if (uiStyle == UiStyle.Miuix) 12.dp else 16.dp)
-                        .padding(top = 16.dp, bottom = 24.dp)
-                        .clip(RoundedCornerShape(shortcutOuterCorner)),
-                    horizontalArrangement = Arrangement.spacedBy(if (uiStyle == UiStyle.Material3) 2.dp else 8.dp),
-                ) {
-                    if (data.login) {
-                        Column(
-                            Modifier
-                                .testTag(ACCOUNT_SETTINGS_SHORTCUT_COLLECTIONS_TAG)
-                                .weight(1f)
-                                .clip(RoundedCornerShape(shortcutTileCorner))
-                                .background(shortcutTileBg)
-                                .clickable {
-                                    data.urlToken?.let { navigator.onNavigate(Collections(it)) }
-                                }.padding(8.dp, 16.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                Icons.Default.Bookmark,
-                                null,
-                                tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconOrange else shortcutTileFg,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "收藏夹",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = shortcutTileFg,
-                            )
+                if (useDuo3HomeAccount) {
+                    val shortcutOuterCorner = when (uiStyle) {
+                        UiStyle.Miuix -> 16.dp
+                        UiStyle.LiquidGlass -> glassTokens.formGroupCornerRadius
+                        UiStyle.Material3 -> 24.dp
+                    }
+                    val shortcutTileCorner = when (uiStyle) {
+                        UiStyle.Miuix -> 12.dp
+                        UiStyle.LiquidGlass -> 16.dp
+                        UiStyle.Material3 -> 4.dp
+                    }
+                    val shortcutTileBg = when (uiStyle) {
+                        UiStyle.Miuix -> MaterialTheme.colorScheme.surfaceContainer
+                        UiStyle.LiquidGlass -> glassTokens.contentSurface
+                        UiStyle.Material3 -> MaterialTheme.colorScheme.primaryContainer
+                    }
+                    val shortcutTileFg = when (uiStyle) {
+                        UiStyle.Material3 -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
+                    Row(
+                        Modifier
+                            .padding(horizontal = if (uiStyle == UiStyle.Miuix) 12.dp else 16.dp)
+                            .padding(top = 16.dp, bottom = 24.dp)
+                            .clip(RoundedCornerShape(shortcutOuterCorner)),
+                        horizontalArrangement = Arrangement.spacedBy(if (uiStyle == UiStyle.Material3) 2.dp else 8.dp),
+                    ) {
+                        if (data.login) {
+                            Column(
+                                Modifier
+                                    .testTag(ACCOUNT_SETTINGS_SHORTCUT_COLLECTIONS_TAG)
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(shortcutTileCorner))
+                                    .background(shortcutTileBg)
+                                    .clickable {
+                                        data.urlToken?.let { navigator.onNavigate(Collections(it)) }
+                                    }.padding(8.dp, 16.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    Icons.Default.Bookmark,
+                                    null,
+                                    tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconOrange else shortcutTileFg,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "收藏夹",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = shortcutTileFg,
+                                )
+                            }
+                            Column(
+                                Modifier
+                                    .testTag(ACCOUNT_SETTINGS_SHORTCUT_SUBSCRIPTIONS_TAG)
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(shortcutTileCorner))
+                                    .background(shortcutTileBg)
+                                    .clickable {
+                                        navigator.onNavigate(
+                                            Person(
+                                                id = data.id,
+                                                urlToken = data.urlToken ?: "",
+                                                name = data.username,
+                                                jumpTo = "关注订阅",
+                                            ),
+                                        )
+                                    }.padding(8.dp, 16.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    Icons.Default.Groups,
+                                    null,
+                                    tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconTeal else shortcutTileFg,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "关注订阅",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = shortcutTileFg,
+                                )
+                            }
+                            Column(
+                                Modifier
+                                    .testTag(ACCOUNT_SETTINGS_SHORTCUT_NOTIFICATION_TAG)
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(shortcutTileCorner))
+                                    .background(shortcutTileBg)
+                                    .clickable {
+                                        onDismissRequest()
+                                        navigator.onNavigate(Notification)
+                                    }.padding(8.dp, 16.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                BadgedBox(
+                                    badge = {
+                                        if (showUnreadBadge && unreadCount > 0) {
+                                            Badge { Text(unreadCount.toString()) }
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Default.Notifications,
+                                        null,
+                                        tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconRed else shortcutTileFg,
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "通知",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = shortcutTileFg,
+                                )
+                            }
+                            if (shouldShowAccountHistoryShortcut(useDuo3HomeAccount, selectedBottomBarItemKeys)) {
+                                Column(
+                                    Modifier
+                                        .testTag(ACCOUNT_SETTINGS_SHORTCUT_HISTORY_TAG)
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(shortcutTileCorner))
+                                        .background(shortcutTileBg)
+                                        .clickable {
+                                            onDismissRequest()
+                                            navigator.onNavigateTopLevel(OnlineHistory)
+                                        }.padding(8.dp, 16.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Icon(
+                                        Icons.Default.History,
+                                        null,
+                                        tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconBlue else shortcutTileFg,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "浏览历史",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = shortcutTileFg,
+                                    )
+                                }
+                            }
                         }
-                        Column(
-                            Modifier
-                                .testTag(ACCOUNT_SETTINGS_SHORTCUT_SUBSCRIPTIONS_TAG)
-                                .weight(1f)
-                                .clip(RoundedCornerShape(shortcutTileCorner))
-                                .background(shortcutTileBg)
-                                .clickable {
+                    }
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                    SettingItemGroup(dividerStyle = SettingGroupDividerStyle.IconAligned) {
+                        if (data.login) {
+                            SettingItem(
+                                title = { Text("查看收藏夹") },
+                                icon = { Icon(Icons.Default.BookmarkBorder, null) },
+                                iconTileColor = glassTokens.settingIconOrange,
+                                rowKind = SettingRowKind.Navigation,
+                                onClick = {
+                                    data.urlToken?.let { navigator.onNavigate(Collections(it)) }
+                                },
+                            )
+                            SettingItem(
+                                title = { Text("查看关注订阅") },
+                                description = { Text("话题、问题、专栏和收藏夹") },
+                                icon = { Icon(Icons.Default.Groups, null) },
+                                iconTileColor = glassTokens.settingIconTeal,
+                                rowKind = SettingRowKind.Navigation,
+                                modifier = Modifier.testTag(ACCOUNT_SETTINGS_SHORTCUT_SUBSCRIPTIONS_TAG),
+                                onClick = {
                                     navigator.onNavigate(
                                         Person(
                                             id = data.id,
@@ -382,318 +497,239 @@ fun AccountSettingScreen(
                                             jumpTo = "关注订阅",
                                         ),
                                     )
-                                }.padding(8.dp, 16.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                Icons.Default.Groups,
-                                null,
-                                tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconTeal else shortcutTileFg,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "关注订阅",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = shortcutTileFg,
-                            )
-                        }
-                        Column(
-                            Modifier
-                                .testTag(ACCOUNT_SETTINGS_SHORTCUT_NOTIFICATION_TAG)
-                                .weight(1f)
-                                .clip(RoundedCornerShape(shortcutTileCorner))
-                                .background(shortcutTileBg)
-                                .clickable {
-                                    onDismissRequest()
-                                    navigator.onNavigate(Notification)
-                                }.padding(8.dp, 16.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            BadgedBox(
-                                badge = {
-                                    if (showUnreadBadge && unreadCount > 0) {
-                                        Badge { Text(unreadCount.toString()) }
-                                    }
                                 },
-                            ) {
-                                Icon(
-                                    Icons.Default.Notifications,
-                                    null,
-                                    tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconRed else shortcutTileFg,
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "通知",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = shortcutTileFg,
                             )
-                        }
-                        if (shouldShowAccountHistoryShortcut(useDuo3HomeAccount, selectedBottomBarItemKeys)) {
-                            Column(
-                                Modifier
-                                    .testTag(ACCOUNT_SETTINGS_SHORTCUT_HISTORY_TAG)
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(shortcutTileCorner))
-                                    .background(shortcutTileBg)
-                                    .clickable {
-                                        onDismissRequest()
-                                        navigator.onNavigateTopLevel(OnlineHistory)
-                                    }.padding(8.dp, 16.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(
-                                    Icons.Default.History,
-                                    null,
-                                    tint = if (uiStyle == UiStyle.LiquidGlass) glassTokens.settingIconBlue else shortcutTileFg,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    "浏览历史",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = shortcutTileFg,
-                                )
-                            }
                         }
                     }
                 }
-            } else {
-                Spacer(Modifier.height(16.dp))
+
+                Column(Modifier.padding(horizontal = if (uiStyle == UiStyle.Miuix) 12.dp else 16.dp)) {
+                    Surface(
+                        modifier = Modifier
+                            .height(42.dp)
+                            .testTag(ACCOUNT_SETTINGS_SEARCH_TAG),
+                        shape = RoundedCornerShape(
+                            when (uiStyle) {
+                                UiStyle.Miuix -> 16.dp
+                                UiStyle.LiquidGlass -> glassTokens.formGroupCornerRadius
+                                UiStyle.Material3 -> 24.dp
+                            },
+                        ),
+                        color = when (uiStyle) {
+                            UiStyle.Miuix -> MaterialTheme.colorScheme.surfaceContainer
+                            UiStyle.LiquidGlass -> glassTokens.contentSurface
+                            UiStyle.Material3 -> MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        onClick = {
+                            navigator.onNavigate(Account.SettingsSearch)
+                        },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = "搜索",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "搜索设置项",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 SettingItemGroup(dividerStyle = SettingGroupDividerStyle.IconAligned) {
                     if (data.login) {
                         SettingItem(
-                            title = { Text("查看收藏夹") },
-                            icon = { Icon(Icons.Default.BookmarkBorder, null) },
-                            iconTileColor = glassTokens.settingIconOrange,
+                            title = { Text("身份管理") },
+                            description = { Text("创建马甲号或切换当前账号") },
+                            icon = { Icon(Icons.Default.SwitchAccount, null) },
+                            iconTileColor = glassTokens.settingIconBlue,
                             rowKind = SettingRowKind.Navigation,
-                            onClick = {
-                                data.urlToken?.let { navigator.onNavigate(Collections(it)) }
-                            },
-                        )
-                        SettingItem(
-                            title = { Text("查看关注订阅") },
-                            description = { Text("话题、问题、专栏和收藏夹") },
-                            icon = { Icon(Icons.Default.Groups, null) },
-                            iconTileColor = glassTokens.settingIconTeal,
-                            rowKind = SettingRowKind.Navigation,
-                            modifier = Modifier.testTag(ACCOUNT_SETTINGS_SHORTCUT_SUBSCRIPTIONS_TAG),
-                            onClick = {
-                                navigator.onNavigate(
-                                    Person(
-                                        id = data.id,
-                                        urlToken = data.urlToken ?: "",
-                                        name = data.username,
-                                        jumpTo = "关注订阅",
-                                    ),
-                                )
-                            },
+                            modifier = Modifier.testTag(ACCOUNT_SETTINGS_IDENTITY_MANAGEMENT_TAG),
+                            onClick = { navigator.onNavigate(Account.IdentityManagement) },
                         )
                     }
-                }
-            }
 
-            Column(Modifier.padding(horizontal = if (uiStyle == UiStyle.Miuix) 12.dp else 16.dp)) {
-                Surface(
-                    modifier = Modifier
-                        .height(42.dp)
-                        .testTag(ACCOUNT_SETTINGS_SEARCH_TAG),
-                    shape = RoundedCornerShape(
-                        when (uiStyle) {
-                            UiStyle.Miuix -> 16.dp
-                            UiStyle.LiquidGlass -> glassTokens.formGroupCornerRadius
-                            UiStyle.Material3 -> 24.dp
-                        },
-                    ),
-                    color = when (uiStyle) {
-                        UiStyle.Miuix -> MaterialTheme.colorScheme.surfaceContainer
-                        UiStyle.LiquidGlass -> glassTokens.contentSurface
-                        UiStyle.Material3 -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    onClick = {
-                        navigator.onNavigate(Account.SettingsSearch)
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = "搜索",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "搜索设置项",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-            }
-
-            SettingItemGroup(dividerStyle = SettingGroupDividerStyle.IconAligned) {
-                if (data.login) {
                     SettingItem(
-                        title = { Text("身份管理") },
-                        description = { Text("创建马甲号或切换当前账号") },
-                        icon = { Icon(Icons.Default.SwitchAccount, null) },
+                        title = { Text("外观与阅读体验") },
+                        description = { Text("主题颜色、字体大小等") },
+                        icon = { Icon(Icons.Default.Palette, null) },
                         iconTileColor = glassTokens.settingIconBlue,
                         rowKind = SettingRowKind.Navigation,
-                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_IDENTITY_MANAGEMENT_TAG),
-                        onClick = { navigator.onNavigate(Account.IdentityManagement) },
+                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_APPEARANCE_TAG),
+                        onClick = { navigator.onNavigate(Account.AppearanceSettings()) },
                     )
-                }
 
-                SettingItem(
-                    title = { Text("外观与阅读体验") },
-                    description = { Text("主题颜色、字体大小等") },
-                    icon = { Icon(Icons.Default.Palette, null) },
-                    iconTileColor = glassTokens.settingIconBlue,
-                    rowKind = SettingRowKind.Navigation,
-                    modifier = Modifier.testTag(ACCOUNT_SETTINGS_APPEARANCE_TAG),
-                    onClick = { navigator.onNavigate(Account.AppearanceSettings()) },
-                )
+                    if (readingPlayerSupported) {
+                        SettingItem(
+                            title = { Text("朗读与播放") },
+                            description = { Text("朗读内容、播放队列与条目过渡") },
+                            icon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, null) },
+                            iconTileColor = glassTokens.settingIconPurple,
+                            rowKind = SettingRowKind.Navigation,
+                            modifier = Modifier.testTag(ACCOUNT_SETTINGS_READING_TAG),
+                            onClick = { navigator.onNavigate(Account.ReadingSettings) },
+                        )
+                    }
 
-                if (readingPlayerSupported) {
                     SettingItem(
-                        title = { Text("朗读与播放") },
-                        description = { Text("朗读内容、播放队列与条目过渡") },
-                        icon = { Icon(Icons.AutoMirrored.Filled.VolumeUp, null) },
-                        iconTileColor = glassTokens.settingIconPurple,
+                        title = { Text("推荐系统与内容过滤") },
+                        description = { Text("推荐、智能过滤、关键词屏蔽等") },
+                        icon = { Icon(Icons.Default.FilterAlt, null) },
+                        iconTileColor = glassTokens.settingIconOrange,
                         rowKind = SettingRowKind.Navigation,
-                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_READING_TAG),
-                        onClick = { navigator.onNavigate(Account.ReadingSettings) },
+                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_RECOMMEND_TAG),
+                        onClick = { navigator.onNavigate(Account.RecommendSettings()) },
                     )
-                }
 
-                SettingItem(
-                    title = { Text("推荐系统与内容过滤") },
-                    description = { Text("推荐、智能过滤、关键词屏蔽等") },
-                    icon = { Icon(Icons.Default.FilterAlt, null) },
-                    iconTileColor = glassTokens.settingIconOrange,
-                    rowKind = SettingRowKind.Navigation,
-                    modifier = Modifier.testTag(ACCOUNT_SETTINGS_RECOMMEND_TAG),
-                    onClick = { navigator.onNavigate(Account.RecommendSettings()) },
-                )
-
-                SettingItem(
-                    title = { Text("系统与更新") },
-                    description = { Text("GitHub、更新设置等") },
-                    icon = { Icon(Icons.Default.Settings, null) },
-                    iconTileColor = glassTokens.settingIconNeutral,
-                    rowKind = SettingRowKind.Navigation,
-                    modifier = Modifier.testTag(ACCOUNT_SETTINGS_SYSTEM_TAG),
-                    onClick = { navigator.onNavigate(Account.SystemAndUpdateSettings()) },
-                )
-
-                AnimatedVisibility(isDeveloper) {
                     SettingItem(
-                        title = { Text("开发者选项") },
-                        icon = { Icon(Icons.Default.Code, null) },
+                        title = { Text("系统与更新") },
+                        description = { Text("GitHub、更新设置等") },
+                        icon = { Icon(Icons.Default.Settings, null) },
                         iconTileColor = glassTokens.settingIconNeutral,
                         rowKind = SettingRowKind.Navigation,
-                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_DEVELOPER_TAG),
-                        onClick = { navigator.onNavigate(Account.DeveloperSettings) },
+                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_SYSTEM_TAG),
+                        onClick = { navigator.onNavigate(Account.SystemAndUpdateSettings()) },
+                    )
+
+                    AnimatedVisibility(isDeveloper) {
+                        SettingItem(
+                            title = { Text("开发者选项") },
+                            icon = { Icon(Icons.Default.Code, null) },
+                            iconTileColor = glassTokens.settingIconNeutral,
+                            rowKind = SettingRowKind.Navigation,
+                            modifier = Modifier.testTag(ACCOUNT_SETTINGS_DEVELOPER_TAG),
+                            onClick = { navigator.onNavigate(Account.DeveloperSettings) },
+                        )
+                    }
+                }
+
+                val updateState by systemUpdateState.collectAsState()
+                LaunchedEffect(updateState) {
+                    if (updateState is SystemUpdateState.UpdateAvailable) {
+                        val state = updateState as SystemUpdateState.UpdateAvailable
+                        val versionType = if (state.isNightly) "Nightly版本" else "正式版本"
+                        userMessages.showShortMessage("发现新$versionType ${state.version}")
+                    }
+                    if (updateState is SystemUpdateState.Error) {
+                        userMessages.showLongMessage("检查更新失败: ${(updateState as SystemUpdateState.Error).message}")
+                    }
+                }
+
+                SettingItemGroup(
+                    title = "关于",
+                    dividerStyle = SettingGroupDividerStyle.IconAligned,
+                    footer = { Text("本软件仅供学习交流使用，应用内内容由知乎网站提供，著作权归其对应作者所有。") },
+                ) {
+                    SettingItem(
+                        title = { Text("知乎++") },
+                        description = { Text("版本号：$versionInfo") },
+                        iconPresentation = SettingIconPresentation.Avatar,
+                        icon = {
+                            Image(
+                                painterResource(Res.drawable.ic_launcher_foreground),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .size(32.dp),
+                            )
+                        },
+                        modifier = Modifier.combinedClickable(
+                            enabled = true,
+                            onClick = {
+                                clickTimes++
+                                if (clickTimes == 5) {
+                                    clickTimes = 0
+                                    isDeveloper = true
+                                    userMessages.showShortMessage("You are now a developer")
+                                }
+                            },
+                            onLongClick = {
+                                copyPlainText("version", versionInfo)
+                                userMessages.showShortMessage("已复制版本号")
+                            },
+                        ),
+                    )
+                    SettingItem(
+                        title = { Text("GitHub 项目地址") },
+                        description = { Text("https://github.com/zly2006/zhihu-plus-plus") },
+                        icon = { Icon(painterResource(Res.drawable.ic_github_24dp), null) },
+                        iconTileColor = glassTokens.settingIconNeutral,
+                        onClick = {
+                            openSystemUrl("https://github.com/zly2006/zhihu-plus-plus")
+                        },
+                        endAction = {
+                            Icon(
+                                Icons.Default.ArrowOutward,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
+
+                    SettingItem(
+                        title = { Text("项目协议") },
+                        description = { Text("AGPL-3.0-only") },
+                        icon = { Icon(painterResource(Res.drawable.ic_license_24dp), null) },
+                        iconTileColor = glassTokens.settingIconTeal,
+                        onClick = {
+                            openSystemUrl("https://github.com/zly2006/zhihu-plus-plus/blob/master/LICENSE")
+                        },
+                        endAction = {
+                            Icon(
+                                Icons.Default.ArrowOutward,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
+                    SettingItem(
+                        title = { Text("开源许可") },
+                        description = { Text("查看第三方组件许可证") },
+                        icon = { Icon(painterResource(Res.drawable.ic_license_24dp), null) },
+                        iconTileColor = glassTokens.settingIconBlue,
+                        rowKind = SettingRowKind.Navigation,
+                        modifier = Modifier.testTag(ACCOUNT_SETTINGS_LICENSES_TAG),
+                        onClick = { navigator.onNavigate(Account.OpenSourceLicenses) },
                     )
                 }
             }
-
-            val updateState by systemUpdateState.collectAsState()
-            LaunchedEffect(updateState) {
-                if (updateState is SystemUpdateState.UpdateAvailable) {
-                    val state = updateState as SystemUpdateState.UpdateAvailable
-                    val versionType = if (state.isNightly) "Nightly版本" else "正式版本"
-                    userMessages.showShortMessage("发现新$versionType ${state.version}")
+            if (uiStyle == UiStyle.LiquidGlass && !isEmbeddedOverlay) {
+                val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                if (statusBarTop > 0.dp) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(statusBarTop + 20.dp)
+                            .drawBehind {
+                                val fraction = (scrollState.value / 80f).coerceIn(0f, 1f)
+                                if (fraction > 0.01f && size.height > 0f) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            colorStops = arrayOf(
+                                                0f to glassTokens.canvas.copy(alpha = 0.96f * fraction),
+                                                0.78f to glassTokens.canvas.copy(alpha = 0.84f * fraction),
+                                                1f to glassTokens.canvas.copy(alpha = 0f),
+                                            ),
+                                            startY = 0f,
+                                            endY = size.height,
+                                        ),
+                                    )
+                                }
+                            },
+                    )
                 }
-                if (updateState is SystemUpdateState.Error) {
-                    userMessages.showLongMessage("检查更新失败: ${(updateState as SystemUpdateState.Error).message}")
-                }
-            }
-
-            SettingItemGroup(
-                title = "关于",
-                dividerStyle = SettingGroupDividerStyle.IconAligned,
-                footer = { Text("本软件仅供学习交流使用，应用内内容由知乎网站提供，著作权归其对应作者所有。") },
-            ) {
-                SettingItem(
-                    title = { Text("知乎++") },
-                    description = { Text("版本号：$versionInfo") },
-                    iconPresentation = SettingIconPresentation.Avatar,
-                    icon = {
-                        Image(
-                            painterResource(Res.drawable.ic_launcher_foreground),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .size(32.dp),
-                        )
-                    },
-                    modifier = Modifier.combinedClickable(
-                        enabled = true,
-                        onClick = {
-                            clickTimes++
-                            if (clickTimes == 5) {
-                                clickTimes = 0
-                                isDeveloper = true
-                                userMessages.showShortMessage("You are now a developer")
-                            }
-                        },
-                        onLongClick = {
-                            copyPlainText("version", versionInfo)
-                            userMessages.showShortMessage("已复制版本号")
-                        },
-                    ),
-                )
-                SettingItem(
-                    title = { Text("GitHub 项目地址") },
-                    description = { Text("https://github.com/zly2006/zhihu-plus-plus") },
-                    icon = { Icon(painterResource(Res.drawable.ic_github_24dp), null) },
-                    iconTileColor = glassTokens.settingIconNeutral,
-                    onClick = {
-                        openSystemUrl("https://github.com/zly2006/zhihu-plus-plus")
-                    },
-                    endAction = {
-                        Icon(
-                            Icons.Default.ArrowOutward,
-                            null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                )
-
-                SettingItem(
-                    title = { Text("项目协议") },
-                    description = { Text("AGPL-3.0-only") },
-                    icon = { Icon(painterResource(Res.drawable.ic_license_24dp), null) },
-                    iconTileColor = glassTokens.settingIconTeal,
-                    onClick = {
-                        openSystemUrl("https://github.com/zly2006/zhihu-plus-plus/blob/master/LICENSE")
-                    },
-                    endAction = {
-                        Icon(
-                            Icons.Default.ArrowOutward,
-                            null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                )
-                SettingItem(
-                    title = { Text("开源许可") },
-                    description = { Text("查看第三方组件许可证") },
-                    icon = { Icon(painterResource(Res.drawable.ic_license_24dp), null) },
-                    iconTileColor = glassTokens.settingIconBlue,
-                    rowKind = SettingRowKind.Navigation,
-                    modifier = Modifier.testTag(ACCOUNT_SETTINGS_LICENSES_TAG),
-                    onClick = { navigator.onNavigate(Account.OpenSourceLicenses) },
-                )
             }
         }
     }
@@ -701,6 +737,7 @@ fun AccountSettingScreen(
     if (showLogoutDialog) {
         AppAlertDialog(
             onDismissRequest = { showLogoutDialog = false },
+            isDestructive = true,
             title = { Text("退出登录") },
             text = {
                 Text(
@@ -717,6 +754,9 @@ fun AccountSettingScreen(
                         accountStore.clear()
                         showLogoutDialog = false
                     },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
                 ) {
                     Text("退出")
                 }

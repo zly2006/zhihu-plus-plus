@@ -37,8 +37,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -84,6 +86,7 @@ fun AndroidLiquidBottomTabs(
     onTabSelected: (index: Int) -> Unit,
     tabsCount: Int,
     modifier: Modifier = Modifier,
+    onTabReselected: (index: Int) -> Unit = {},
     backdrop: Backdrop = rememberDefaultLiquidBackdrop(),
     isLightTheme: Boolean = !ThemeManager.isDarkTheme(),
     content: @Composable RowScope.() -> Unit,
@@ -124,9 +127,11 @@ fun AndroidLiquidBottomTabs(
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
+        val currentOnTabReselected by rememberUpdatedState(onTabReselected)
         var currentIndex by remember(selectedTabIndex) {
             mutableIntStateOf(selectedTabIndex())
         }
+        var didDragHorizontally by remember { mutableStateOf(false) }
         val dampedDragAnimation = remember(animationScope, tabsCount, isLtr) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -135,11 +140,28 @@ fun AndroidLiquidBottomTabs(
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 78f / 56f,
-                onDragStarted = {},
+                onDragStarted = {
+                    didDragHorizontally = false
+                },
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    val isReselectTap = !didDragHorizontally && targetIndex == currentIndex
+                    didDragHorizontally = false
                     currentIndex = targetIndex
                     animateToValue(targetIndex.toFloat())
+                    if (isReselectTap) {
+                        currentOnTabReselected(targetIndex)
+                    }
+                    animationScope.launch {
+                        offsetAnimation.animateTo(
+                            0f,
+                            spring(1f, 300f, 0.5f),
+                        )
+                    }
+                },
+                onDragCancelled = {
+                    didDragHorizontally = false
+                    animateToValue(currentIndex.toFloat())
                     animationScope.launch {
                         offsetAnimation.animateTo(
                             0f,
@@ -148,6 +170,9 @@ fun AndroidLiquidBottomTabs(
                     }
                 },
                 onDrag = { _, dragAmount ->
+                    if (!didDragHorizontally && dragAmount.x != 0f) {
+                        didDragHorizontally = true
+                    }
                     updateValue(
                         (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
                             .fastCoerceIn(0f, (tabsCount - 1).toFloat()),

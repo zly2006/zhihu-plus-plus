@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.asComposeFontFamily
 import com.github.zly2006.zhihu.account.ZhihuAccountStore
 import com.github.zly2006.zhihu.data.toCookieHeaderString
@@ -104,3 +105,6 @@ private fun isOpenTypeFont(bytes: ByteArray): Boolean =
         bytes[1] == 0x54.toByte() &&
         bytes[2] == 0x54.toByte() &&
         bytes[3] == 0x4F.toByte()
+
+@Composable
+actual fun rememberPlatformMarkdownBodyFontFamily(): FontFamily = FontFamily.Default

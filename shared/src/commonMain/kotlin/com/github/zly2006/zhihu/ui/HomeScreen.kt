@@ -63,7 +63,9 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +128,9 @@ import com.github.zly2006.zhihu.reading.RegisterReadingQueueSource
 import com.github.zly2006.zhihu.theme.LocalUiBackdrop
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.NoOpUiBackdrop
+import com.github.zly2006.zhihu.theme.SuppressModalOverlayEffect
 import com.github.zly2006.zhihu.theme.UiStyle
+import com.github.zly2006.zhihu.theme.isLiquidGlassSupported
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import com.github.zly2006.zhihu.ui.components.AnnouncementCard
 import com.github.zly2006.zhihu.ui.components.AnnouncementCardDefaults
@@ -143,10 +148,12 @@ import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockRequest
 import com.github.zly2006.zhihu.ui.components.FeedAuthorBlockType
 import com.github.zly2006.zhihu.ui.components.FeedCard
 import com.github.zly2006.zhihu.ui.components.FeedPullToRefresh
+import com.github.zly2006.zhihu.ui.components.LiquidButton
 import com.github.zly2006.zhihu.ui.components.MyModalBottomSheet
 import com.github.zly2006.zhihu.ui.components.PaginatedList
 import com.github.zly2006.zhihu.ui.components.ProgressIndicatorFooter
 import com.github.zly2006.zhihu.ui.components.feedKeywordExtractionAvailable
+import com.github.zly2006.zhihu.ui.components.liquidTopBarScrollScrim
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_OPACITY
@@ -624,8 +631,21 @@ fun HomeScreen(
                         }
                     }
                 } else {
+                    val homeScrolledFraction by remember {
+                        derivedStateOf {
+                            if (listState.firstVisibleItemIndex > 0) {
+                                1f
+                            } else {
+                                (listState.firstVisibleItemScrollOffset / 120f).coerceIn(0f, 1f)
+                            }
+                        }
+                    }
                     val topBarSurfaceModifier = when (uiStyle) {
                         UiStyle.Miuix -> backdrop.chromeSurface(floating = false)
+                        UiStyle.LiquidGlass -> liquidTopBarScrollScrim(
+                            overlappedFraction = homeScrolledFraction,
+                            canvasColor = glassTokens.canvas,
+                        )
                         else -> Modifier
                     }
                     Surface(
@@ -659,42 +679,73 @@ fun HomeScreen(
                             } else {
                                 Modifier
                             }
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(if (uiStyle == UiStyle.LiquidGlass) glassTokens.floatingControlMinHeight else 38.dp)
-                                    .then(searchGlassMod)
-                                    .testTag(HOME_SEARCH_BUTTON_TAG),
-                                shape = searchBarShape,
-                                color = when {
-                                    uiStyle == UiStyle.LiquidGlass && backdrop.isActive -> androidx.compose.ui.graphics.Color.Transparent
-                                    uiStyle == UiStyle.LiquidGlass -> glassTokens.contentSurface
-                                    uiStyle == UiStyle.Miuix -> MaterialTheme.colorScheme.surfaceContainer
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                onClick = {
-                                    navigator.onNavigate(
-                                        Search(query = ""),
-                                    )
-                                },
-                            ) {
-                                Row(
+                            if (uiStyle == UiStyle.LiquidGlass && isLiquidGlassSupported) {
+                                LiquidButton(
+                                    onClick = { navigator.onNavigate(Search(query = "")) },
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .weight(1f)
+                                        .height(glassTokens.floatingControlMinHeight)
+                                        .testTag(HOME_SEARCH_BUTTON_TAG),
+                                    containerColor = androidx.compose.ui.graphics.Color.Unspecified,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    floating = true,
                                 ) {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = "搜索",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text(
-                                        text = "搜索内容",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Search,
+                                            contentDescription = "搜索",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = "搜索内容",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(if (uiStyle == UiStyle.LiquidGlass) glassTokens.floatingControlMinHeight else 38.dp)
+                                        .then(searchGlassMod)
+                                        .testTag(HOME_SEARCH_BUTTON_TAG),
+                                    shape = searchBarShape,
+                                    color = when {
+                                        uiStyle == UiStyle.LiquidGlass && backdrop.isActive -> androidx.compose.ui.graphics.Color.Transparent
+                                        uiStyle == UiStyle.LiquidGlass -> glassTokens.contentSurface
+                                        uiStyle == UiStyle.Miuix -> MaterialTheme.colorScheme.surfaceContainer
+                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    onClick = {
+                                        navigator.onNavigate(
+                                            Search(query = ""),
+                                        )
+                                    },
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Search,
+                                            contentDescription = "搜索",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Text(
+                                            text = "搜索内容",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
@@ -707,37 +758,73 @@ fun HomeScreen(
                             } else {
                                 Modifier
                             }
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .then(notifGlassMod)
-                                    .testTag(HOME_NOTIFICATION_BUTTON_TAG)
-                                    .clickable(role = Role.Button) {
-                                        navigator.onNavigate(Notification)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                // 点击盒与内容盒分离，避免 IconButton 的裁剪边界截掉 BadgedBox 的 badge。
+                            if (uiStyle == UiStyle.LiquidGlass && isLiquidGlassSupported) {
+                                LiquidButton(
+                                    onClick = { navigator.onNavigate(Notification) },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag(HOME_NOTIFICATION_BUTTON_TAG),
+                                    containerColor = androidx.compose.ui.graphics.Color.Unspecified,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    contentPadding = PaddingValues(0.dp),
+                                    floating = true,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .testTag(HOME_NOTIFICATION_BUTTON_CONTENT_TAG),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BadgedBox(
+                                            badge = {
+                                                if (showUnreadBadge && unreadCount > 0) {
+                                                    Badge(modifier = Modifier.testTag(HOME_NOTIFICATION_BADGE_TAG)) {
+                                                        Text("$unreadCount")
+                                                    }
+                                                }
+                                            },
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Notifications,
+                                                contentDescription = "通知",
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(40.dp)
-                                        .testTag(HOME_NOTIFICATION_BUTTON_CONTENT_TAG),
+                                        .size(48.dp)
+                                        .then(notifGlassMod)
+                                        .testTag(HOME_NOTIFICATION_BUTTON_TAG)
+                                        .clickable(role = Role.Button) {
+                                            navigator.onNavigate(Notification)
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    BadgedBox(
-                                        badge = {
-                                            if (showUnreadBadge && unreadCount > 0) {
-                                                Badge(modifier = Modifier.testTag(HOME_NOTIFICATION_BADGE_TAG)) {
-                                                    Text("$unreadCount")
-                                                }
-                                            }
-                                        },
+                                    // 点击盒与内容盒分离，避免 IconButton 的裁剪边界截掉 BadgedBox 的 badge。
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .testTag(HOME_NOTIFICATION_BUTTON_CONTENT_TAG),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            Icons.Default.Notifications,
-                                            contentDescription = "通知",
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
+                                        BadgedBox(
+                                            badge = {
+                                                if (showUnreadBadge && unreadCount > 0) {
+                                                    Badge(modifier = Modifier.testTag(HOME_NOTIFICATION_BADGE_TAG)) {
+                                                        Text("$unreadCount")
+                                                    }
+                                                }
+                                            },
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Notifications,
+                                                contentDescription = "通知",
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -978,18 +1065,21 @@ fun HomeScreen(
                                 userMessages.showShortMessage("已复制调试数据")
                             },
                             preferenceName = "copyAll",
-                            bottomAvoidance = readingPlayerOverlayPadding,
+                            bottomAvoidance = readingPlayerOverlayPadding + 156.dp,
                         ) {
                             Icon(Icons.Default.CopyAll, contentDescription = "复制")
                         }
                     }
                     DraggableRefreshButton(
                         modifier = Modifier.testTag(HOME_REFRESH_BUTTON_TAG),
-                        bottomAvoidance = readingPlayerOverlayPadding,
+                        bottomAvoidance = readingPlayerOverlayPadding + 88.dp,
                         onClick = { viewModel.refresh(paginationEnvironment) },
                     ) {
                         if (viewModel.isLoading) {
-                            AppCircularProgressIndicator(modifier = Modifier.size(30.dp))
+                            AppCircularProgressIndicator(
+                                modifier = Modifier.size(26.dp),
+                                color = LocalContentColor.current,
+                            )
                         } else {
                             Icon(Icons.Default.Refresh, contentDescription = "刷新")
                         }
@@ -998,6 +1088,7 @@ fun HomeScreen(
             }
         }
 
+        if (showCreateMenu) SuppressModalOverlayEffect()
         AnimatedVisibility(
             visible = showCreateMenu,
             enter = fadeIn(animationSpec = tween(durationMillis = 120)),
@@ -1043,13 +1134,14 @@ fun HomeScreen(
                     slideOutVertically(animationSpec = tween(durationMillis = 120)) { it / 8 },
             ) {
                 val createMenuStyle = LocalUiStyle.current
+                val createMenuTokens = liquidGlassSemanticTokens()
                 Column(horizontalAlignment = Alignment.End) {
                     Surface(
                         modifier = Modifier
-                            .width(180.dp)
+                            .width(196.dp)
                             .testTag(HOME_CREATE_MENU_TAG),
                         shape = when (createMenuStyle) {
-                            UiStyle.LiquidGlass -> RoundedCornerShape(18.dp)
+                            UiStyle.LiquidGlass -> RoundedCornerShape(24.dp)
                             UiStyle.Miuix -> RoundedCornerShape(16.dp)
                             UiStyle.Material3 -> RoundedCornerShape(16.dp)
                         },
@@ -1064,36 +1156,80 @@ fun HomeScreen(
                             null
                         },
                         tonalElevation = if (createMenuStyle == UiStyle.Material3) 6.dp else 0.dp,
-                        shadowElevation = 6.dp,
+                        shadowElevation = if (createMenuStyle == UiStyle.LiquidGlass) 12.dp else 6.dp,
                     ) {
-                        Column {
+                        Column(
+                            modifier = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                Modifier.padding(vertical = 4.dp)
+                            } else {
+                                Modifier
+                            },
+                        ) {
                             AppDropdownMenuItem(
                                 modifier = Modifier.testTag(HOME_WRITE_QUESTION_BUTTON_TAG),
                                 text = { Text("提问题") },
                                 leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Default.HelpOutline, contentDescription = null)
+                                    Icon(
+                                        Icons.AutoMirrored.Default.HelpOutline,
+                                        contentDescription = null,
+                                        tint = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                            createMenuTokens.settingIconOrange
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
                                 },
                                 onClick = {
                                     showCreateMenu = false
                                     userMessages.showShortMessage("正在施工")
                                 },
                             )
+                            if (createMenuStyle == UiStyle.LiquidGlass) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                             AppDropdownMenuItem(
                                 modifier = Modifier.testTag(HOME_WRITE_ANSWER_BUTTON_TAG),
                                 text = { Text("写回答") },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null)
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                            createMenuTokens.settingIconBlue
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
                                 },
                                 onClick = {
                                     showCreateMenu = false
                                     userMessages.showShortMessage("正在施工")
                                 },
                             )
+                            if (createMenuStyle == UiStyle.LiquidGlass) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                             AppDropdownMenuItem(
                                 modifier = Modifier.testTag(HOME_WRITE_PIN_BUTTON_TAG),
                                 text = { Text("发想法") },
                                 leadingIcon = {
-                                    Icon(Icons.Default.MarkUnreadChatAlt, contentDescription = null)
+                                    Icon(
+                                        Icons.Default.MarkUnreadChatAlt,
+                                        contentDescription = null,
+                                        tint = if (createMenuStyle == UiStyle.LiquidGlass) {
+                                            createMenuTokens.settingIconTeal
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
                                 },
                                 onClick = {
                                     showCreateMenu = false

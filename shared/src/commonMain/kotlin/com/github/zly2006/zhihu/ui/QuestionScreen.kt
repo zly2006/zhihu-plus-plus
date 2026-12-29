@@ -105,6 +105,9 @@ import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.platform.rememberZhihuWebUrlOpener
 import com.github.zly2006.zhihu.reading.RegisterReadingQueueSource
+import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.UiStyle
+import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppFilledTonalButton
 import com.github.zly2006.zhihu.ui.components.AppFilterChip
@@ -121,6 +124,7 @@ import com.github.zly2006.zhihu.ui.components.ProgressIndicatorFooter
 import com.github.zly2006.zhihu.ui.components.ShareDialog
 import com.github.zly2006.zhihu.ui.components.getShareText
 import com.github.zly2006.zhihu.ui.components.handleShareAction
+import com.github.zly2006.zhihu.ui.components.liquidTopBarScrollScrim
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.components.rememberShareActionExecutor
@@ -237,12 +241,23 @@ fun QuestionScreen(
         }
     }
 
+    val topBarScrollFraction by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) {
+                1f
+            } else {
+                (listState.firstVisibleItemScrollOffset / 120f).coerceIn(0f, 1f)
+            }
+        }
+    }
+
     AppScaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             QuestionTopBar(
                 title = viewModel.questionDetail?.title ?: question.title,
                 showTitle = showTopBarTitle,
+                scrolledFraction = topBarScrollFraction,
                 onNavigateBack = navigator.onNavigateBack,
                 onOpenLog = {
                     try {
@@ -371,12 +386,23 @@ fun QuestionScreen(
 private fun QuestionTopBar(
     title: String,
     showTitle: Boolean,
+    scrolledFraction: Float,
     onNavigateBack: () -> Unit,
     onOpenLog: () -> Unit,
     onShare: () -> Unit,
     canShare: Boolean,
 ) {
+    val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
+    val glassTokens = liquidGlassSemanticTokens()
     AppTopAppBar(
+        modifier = if (isLiquidGlass) {
+            liquidTopBarScrollScrim(
+                overlappedFraction = scrolledFraction,
+                canvasColor = glassTokens.canvas,
+            )
+        } else {
+            Modifier
+        },
         title = {
             AnimatedContent(
                 targetState = showTitle,

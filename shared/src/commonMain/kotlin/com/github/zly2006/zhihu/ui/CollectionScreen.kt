@@ -50,6 +50,8 @@ import com.github.zly2006.zhihu.data.Collection
 import com.github.zly2006.zhihu.navigation.CollectionContent
 import com.github.zly2006.zhihu.navigation.LocalNavigator
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppCard
 import com.github.zly2006.zhihu.ui.components.AppFloatingActionButton
@@ -162,11 +164,14 @@ fun CollectionScreen(
             contentPadding = listPadding,
             footer = ProgressIndicatorFooter,
         ) { collection ->
+            val isLiquidGlass = LocalUiStyle.current == UiStyle.LiquidGlass
             AppCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .testTag("collection_screen_item_${collection.id}"),
+                    .padding(
+                        horizontal = if (isLiquidGlass) 16.dp else 0.dp,
+                        vertical = if (isLiquidGlass) 6.dp else 8.dp,
+                    ).testTag("collection_screen_item_${collection.id}"),
                 elevation = CardDefaults.cardElevation(4.dp),
                 onClick = {
                     navigator.onNavigate(CollectionContent(collection.id))

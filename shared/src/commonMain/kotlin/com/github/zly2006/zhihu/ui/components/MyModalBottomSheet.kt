@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheetDialog
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetState
@@ -100,6 +101,7 @@ import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalLiquidGlassOverlay
 import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.SuppressModalOverlayEffect
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import com.github.zly2006.zhihu.ui.LocalReadingAutoFollowBlocker
@@ -140,6 +142,7 @@ fun MyModalBottomSheet(
         readingAutoFollowBlocker?.acquire()
         onDispose { readingAutoFollowBlocker?.release() }
     }
+    SuppressModalOverlayEffect()
     val resolvedContainerColor = when (uiStyle) {
         UiStyle.Material3 -> containerColor
         UiStyle.Miuix -> if (containerColor == BottomSheetDefaults.ContainerColor) {
@@ -152,6 +155,11 @@ fun MyModalBottomSheet(
         } else {
             containerColor
         }
+    }
+    val resolvedContentColor = if (uiStyle == UiStyle.LiquidGlass && containerColor == BottomSheetDefaults.ContainerColor) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        contentColor
     }
     val bottomSheetShape = if (settings.getBoolean(DISABLE_BOTTOM_SHEET_ROUNDED_CORNERS_PREFERENCE_KEY, false)) {
         RectangleShape
@@ -244,7 +252,7 @@ fun MyModalBottomSheet(
                 gesturesEnabled = sheetGesturesEnabled,
                 shape = bottomSheetShape,
                 containerColor = resolvedContainerColor,
-                contentColor = contentColor,
+                contentColor = resolvedContentColor,
                 tonalElevation = tonalElevation,
                 dragHandle = resolvedDragHandle,
                 contentWindowInsets = contentWindowInsets,
@@ -262,7 +270,7 @@ fun MyModalBottomSheet(
         if (platformName == "macOS") {
             MacosModalBottomSheetDialog(
                 properties = properties,
-                contentColor = contentColor,
+                contentColor = resolvedContentColor,
                 onDismissRequest = {
                     scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
                 },

@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -104,6 +105,28 @@ data class LiquidGlassSemanticTokens(
 /** 在弹窗/弹层子树内为 true，让分组卡片再抬升一级不透明层级。 */
 val LocalLiquidGlassOverlay = staticCompositionLocalOf { false }
 
+/** 标记当前子树属于浮空 chrome（FAB / 顶栏 / 底栏），在 iOS 原生浮层中置于前景层。 */
+val LocalLiquidGlassFloating = staticCompositionLocalOf { false }
+
+/** 独立或页内模态弹窗展开时通知宿主临时隐藏底层原生浮层，避免浮层压在弹窗/评论抽屉之上。 */
+interface ModalOverlaySuppressor {
+    fun acquire()
+
+    fun release()
+}
+
+val LocalModalOverlaySuppressor = staticCompositionLocalOf<ModalOverlaySuppressor?> { null }
+
+/** 页内模态遮罩/抽屉展开期间抑制底层原生浮层的一行封装。 */
+@Composable
+fun SuppressModalOverlayEffect() {
+    val suppressor = LocalModalOverlaySuppressor.current
+    DisposableEffect(suppressor) {
+        suppressor?.acquire()
+        onDispose { suppressor?.release() }
+    }
+}
+
 internal val LiquidGlassShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -160,7 +183,7 @@ fun liquidGlassSemanticTokens(): LiquidGlassSemanticTokens {
         groupedSurface = scheme.surfaceContainerLow,
         segmentedContainer = if (dark) Color(0xFF24252A) else Color(0xFFE8EBF1),
         segmentedSelectedSurface = if (dark) Color(0xFF3A3B43) else Color.White,
-        chromeTint = if (dark) Color(0xFF1C1C1E).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.42f),
+        chromeTint = if (dark) Color(0xFF1E1E22).copy(alpha = 0.72f) else Color(0xFFFAFAFA).copy(alpha = 0.80f),
         chromePressedTint = if (dark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.08f),
         separator = scheme.outlineVariant,
     )

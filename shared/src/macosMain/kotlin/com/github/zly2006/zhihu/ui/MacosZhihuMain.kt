@@ -98,8 +98,8 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
                 OnlineHistory -> MacosWindowNavigationItem(
                     OnlineHistory.name,
                     "历史",
-                    "clock.arrow.circlepath",
-                    "资料",
+                    "clock",
+                    "我的",
                     OnlineHistory == currentMainTabDestination,
                     action,
                 )
@@ -107,7 +107,7 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
                     MyCollections.name,
                     "收藏",
                     "bookmark",
-                    "资料",
+                    "我的",
                     MyCollections == currentMainTabDestination,
                     action,
                 )
@@ -115,7 +115,7 @@ fun MacosZhihuMain(windowChrome: MacosWindowChromeHost? = null) {
                     Account.name,
                     "账号",
                     "person.crop.circle",
-                    "账号",
+                    "我的",
                     Account == currentMainTabDestination,
                     action,
                 )

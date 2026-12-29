@@ -18,6 +18,8 @@
 package com.github.zly2006.zhihu.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -35,6 +37,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -45,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.zly2006.zhihu.theme.LocalUiBackdrop
+import com.github.zly2006.zhihu.theme.NoOpUiBackdrop
 import com.github.zly2006.zhihu.theme.isLiquidGlassSupported
 import com.github.zly2006.zhihu.theme.rememberDefaultLiquidBackdrop
 import com.github.zly2006.zhihu.ui.liquidglass.components.AndroidLiquidBottomTab
@@ -67,6 +72,7 @@ internal actual fun LiquidButton(
     containerColor: Color,
     contentColor: Color,
     contentPadding: PaddingValues,
+    floating: Boolean,
     content: @Composable RowScope.() -> Unit,
 ) {
     val action by rememberUpdatedState(onClick)
@@ -162,9 +168,20 @@ internal actual fun LiquidNavigationBar(
             Unit
         }
     }
+    val onTabReselected = remember {
+        { index: Int ->
+            currentItems
+                .getOrNull(index)
+                ?.takeIf { it.selected }
+                ?.onClick
+                ?.invoke()
+            Unit
+        }
+    }
     AndroidLiquidBottomTabs(
         selectedTabIndex = readSelection,
         onTabSelected = onDragSelection,
+        onTabReselected = onTabReselected,
         tabsCount = items.size,
         modifier = Modifier
             .padding(horizontal = 20.dp)
@@ -196,6 +213,62 @@ internal actual fun LiquidNavigationBar(
 }
 
 @Composable
+internal actual fun LiquidGlassSurface(
+    shape: Shape,
+    modifier: Modifier,
+    tint: Color,
+    interactive: Boolean,
+    floating: Boolean,
+    contentAlignment: Alignment,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val backdrop = LocalUiBackdrop.current
+    val surfaceModifier = if (backdrop.isActive) {
+        backdrop.chromeSurface(shape = shape, tint = tint, floating = floating)
+    } else {
+        Modifier.background(tint, shape)
+    }
+    Box(
+        modifier = modifier.then(surfaceModifier),
+        contentAlignment = contentAlignment,
+    ) {
+        CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal actual fun LiquidSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+) {
+    ComposeSegmentedSelector(
+        options = options,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal actual fun LiquidDropdownPicker(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+) {
+    ComposeDropdownSelector(
+        options = options,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+@Composable
 internal actual fun Modifier.liquidGlassSurface(
     shape: Shape,
     tint: Color,
@@ -208,7 +281,7 @@ internal actual fun Modifier.liquidGlassSurface(
         shape = { shape },
         effects = {
             vibrancy()
-            blur(if (floating) 4.dp.toPx() else 8.dp.toPx())
+            blur(if (floating) 5.dp.toPx() else 8.dp.toPx())
             if (floating) lens(14.dp.toPx(), 24.dp.toPx())
         },
         highlight = { if (floating) Highlight.Default else null },

@@ -20,11 +20,13 @@ package com.github.zly2006.zhihu.account
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +44,7 @@ import com.github.zly2006.zhihu.platform.rememberExternalUrlOpener
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
+import com.github.zly2006.zhihu.ui.components.AppSegmentedSelector
 import com.github.zly2006.zhihu.ui.components.AppTextButton
 
 enum class LoginMethod(
@@ -92,35 +95,36 @@ fun LoginScreen(
             onConfirm = { noticeStep++ },
         )
     } else {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                supportedLoginMethods.forEach { method ->
-                    LoginMethodButton(
-                        method = method,
-                        selected = method == selectedMethod,
-                        modifier = Modifier.weight(1f),
-                        onClick = { selectedMethod = method },
-                    )
-                }
-            }
-
-            Box(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                when (selectedMethod) {
-                    LoginMethod.Phone -> PhoneLoginPane(onLoginSuccess)
-                    LoginMethod.Qr -> QrLoginPane(onLoginSuccess)
-                    LoginMethod.Web -> WebLoginPane(onLoginSuccess)
+                AppSegmentedSelector(
+                    options = supportedLoginMethods.map { it.label },
+                    selectedIndex = supportedLoginMethods.indexOf(selectedMethod).coerceAtLeast(0),
+                    onSelect = { idx -> selectedMethod = supportedLoginMethods[idx] },
+                    itemTestTag = { idx -> supportedLoginMethods[idx].tag },
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
+                    when (selectedMethod) {
+                        LoginMethod.Phone -> PhoneLoginPane(onLoginSuccess)
+                        LoginMethod.Qr -> QrLoginPane(onLoginSuccess)
+                        LoginMethod.Web -> WebLoginPane(onLoginSuccess)
+                    }
                 }
             }
         }
@@ -141,30 +145,6 @@ fun LoginScreen(
 }
 
 @Composable
-private fun LoginMethodButton(
-    method: LoginMethod,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    if (selected) {
-        AppButton(
-            onClick = onClick,
-            modifier = modifier.testTag(method.tag),
-        ) {
-            Text(method.label)
-        }
-    } else {
-        AppOutlinedButton(
-            onClick = onClick,
-            modifier = modifier.testTag(method.tag),
-        ) {
-            Text(method.label)
-        }
-    }
-}
-
-@Composable
 private fun LoginNoticeScreen(
     stepTag: String,
     message: String,
@@ -172,14 +152,18 @@ private fun LoginNoticeScreen(
     onConfirm: () -> Unit,
     onSecondaryAction: () -> Unit,
 ) {
-    Box(
+    Surface(
         modifier = Modifier
             .fillMaxSize()
             .testTag(stepTag),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(24.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -192,6 +176,7 @@ private fun LoginNoticeScreen(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()

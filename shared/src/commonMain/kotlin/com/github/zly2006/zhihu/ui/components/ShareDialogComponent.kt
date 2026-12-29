@@ -34,14 +34,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,7 @@ import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.theme.LocalLiquidGlassOverlay
 import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.SuppressModalOverlayEffect
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -109,6 +114,7 @@ fun ShareDialogContent(
             ) {
                 val uiStyle = LocalUiStyle.current
                 val glassTokens = liquidGlassSemanticTokens()
+                SuppressModalOverlayEffect()
                 CompositionLocalProvider(LocalLiquidGlassOverlay provides (uiStyle == UiStyle.LiquidGlass)) {
                     Surface(
                         modifier = Modifier
@@ -128,48 +134,92 @@ fun ShareDialogContent(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .navigationBarsPadding()
                                 .padding(16.dp),
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 20.dp),
+                                    .padding(bottom = 16.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .width(40.dp)
-                                        .height(4.dp)
+                                        .width(if (uiStyle == UiStyle.LiquidGlass) 36.dp else 40.dp)
+                                        .height(if (uiStyle == UiStyle.LiquidGlass) 5.dp else 4.dp)
                                         .background(
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                            RoundedCornerShape(2.dp),
+                                            if (uiStyle == UiStyle.LiquidGlass) Color(0x558E8E93) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                            CircleShape,
                                         ),
                                 )
                             }
 
-                            MenuActionButton(
-                                icon = Icons.Filled.Share,
-                                text = "分享",
-                                onClick = onShareClick,
-                            )
+                            if (uiStyle == UiStyle.LiquidGlass) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = glassTokens.contentSurface,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ) {
+                                    Column {
+                                        MenuActionButton(
+                                            icon = Icons.Filled.Share,
+                                            text = "分享",
+                                            iconTileColor = glassTokens.settingIconBlue,
+                                            groupedInLiquidGlass = true,
+                                            onClick = onShareClick,
+                                        )
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 60.dp, end = 16.dp),
+                                            thickness = 0.5.dp,
+                                            color = glassTokens.separator,
+                                        )
+                                        MenuActionButton(
+                                            icon = Icons.Filled.ContentCopy,
+                                            text = "复制链接",
+                                            iconTileColor = glassTokens.settingIconTeal,
+                                            groupedInLiquidGlass = true,
+                                            onClick = onCopyClick,
+                                        )
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(start = 60.dp, end = 16.dp),
+                                            thickness = 0.5.dp,
+                                            color = glassTokens.separator,
+                                        )
+                                        MenuActionButton(
+                                            icon = Icons.Filled.Settings,
+                                            text = "分享设置",
+                                            iconTileColor = glassTokens.settingIconNeutral,
+                                            groupedInLiquidGlass = true,
+                                            onClick = onSettingsClick,
+                                        )
+                                    }
+                                }
+                            } else {
+                                MenuActionButton(
+                                    icon = Icons.Filled.Share,
+                                    text = "分享",
+                                    onClick = onShareClick,
+                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                MenuActionButton(
+                                    icon = Icons.Filled.ContentCopy,
+                                    text = "复制链接",
+                                    onClick = onCopyClick,
+                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                MenuActionButton(
+                                    icon = Icons.Filled.Settings,
+                                    text = "分享设置",
+                                    onClick = onSettingsClick,
+                                )
+                            }
 
                             Spacer(modifier = Modifier.height(12.dp))
-
-                            MenuActionButton(
-                                icon = Icons.Filled.ContentCopy,
-                                text = "复制链接",
-                                onClick = onCopyClick,
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            MenuActionButton(
-                                icon = Icons.Filled.Settings,
-                                text = "分享设置",
-                                onClick = onSettingsClick,
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
                 }
@@ -183,6 +233,8 @@ private fun MenuActionButton(
     icon: ImageVector,
     text: String,
     enabled: Boolean = true,
+    iconTileColor: Color = liquidGlassSemanticTokens().settingIconBlue,
+    groupedInLiquidGlass: Boolean = false,
     backgroundColor: Color = if (LocalUiStyle.current == UiStyle.LiquidGlass) {
         liquidGlassSemanticTokens().contentSurface
     } else {
@@ -191,6 +243,37 @@ private fun MenuActionButton(
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: () -> Unit,
 ) {
+    if (groupedInLiquidGlass) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled) { onClick() }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(iconTileColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        return
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()

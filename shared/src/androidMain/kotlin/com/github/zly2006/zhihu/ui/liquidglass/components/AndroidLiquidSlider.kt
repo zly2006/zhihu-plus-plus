@@ -22,6 +22,7 @@
 package com.github.zly2006.zhihu.ui.liquidglass.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -279,8 +280,8 @@ fun AndroidLiquidSlider(
                     },
                     shadow = {
                         Shadow(
-                            radius = 4f.dp,
-                            color = Color.Black.copy(alpha = 0.05f),
+                            radius = if (isLightTheme) 6f.dp else 4f.dp,
+                            color = Color.Black.copy(alpha = if (isLightTheme) 0.14f else 0.22f),
                         )
                     },
                     innerShadow = {
@@ -301,6 +302,14 @@ fun AndroidLiquidSlider(
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(Color.White.copy(alpha = 1f - progress))
                     },
+                ).border(
+                    width = 0.5.dp,
+                    color = if (isLightTheme) {
+                        Color.Black.copy(alpha = 0.10f * (1f - dampedDragAnimation.pressProgress))
+                    } else {
+                        Color.White.copy(alpha = 0.14f * (1f - dampedDragAnimation.pressProgress))
+                    },
+                    shape = Capsule(),
                 ).size(40f.dp, 24f.dp),
         )
     }

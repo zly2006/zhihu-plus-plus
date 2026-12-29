@@ -52,6 +52,7 @@ import androidx.compose.ui.text.lerp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.theme.LiquidGlassCompactNavigationTitle
+import com.github.zly2006.zhihu.theme.LocalLiquidGlassFloating
 import com.github.zly2006.zhihu.theme.LocalUiBackdrop
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.NoOpUiBackdrop
@@ -248,8 +249,8 @@ internal fun liquidTopBarScrollScrim(
             drawRect(
                 brush = Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0f to canvasColor.copy(alpha = 0.72f * fraction),
-                        0.65f to canvasColor.copy(alpha = 0.42f * fraction),
+                        0f to canvasColor.copy(alpha = 0.98f * fraction),
+                        0.86f to canvasColor.copy(alpha = 0.94f * fraction),
                         1f to canvasColor.copy(alpha = 0f),
                     ),
                     startY = 0f,
@@ -322,7 +323,10 @@ private fun AppleNavigationLayout(
     val scrollOffset = scrollBehavior?.state?.heightOffset ?: 0f
     // 仅在内容滚到顶栏下方时，在顶栏自身高度内做柔和同色渐隐（避免静止态出现黑边或下垂投影）。
     val scrollScrimModifier = liquidTopBarScrollScrim(
-        overlappedFraction = scrollBehavior?.state?.overlappedFraction ?: 0f,
+        overlappedFraction = max(
+            scrollBehavior?.state?.overlappedFraction ?: 0f,
+            scrollBehavior?.state?.collapsedFraction ?: 0f,
+        ),
         canvasColor = tokens.canvas,
     )
     SubcomposeLayout(
@@ -337,7 +341,10 @@ private fun AppleNavigationLayout(
 
         val navigation = subcompose(AppleNavigationSlot.Navigation) {
             Box(Modifier.onSizeChanged { measuredNavigationHeight = it.height }) {
-                CompositionLocalProvider(LocalAppIconButtonStyle provides AppIconButtonStyle.Floating) {
+                CompositionLocalProvider(
+                    LocalAppIconButtonStyle provides AppIconButtonStyle.Floating,
+                    LocalLiquidGlassFloating provides true,
+                ) {
                     navigationIcon()
                 }
             }

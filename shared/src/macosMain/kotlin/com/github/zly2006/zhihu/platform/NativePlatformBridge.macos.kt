@@ -118,4 +118,13 @@ fun showMacosUserMessage(
     }
 }
 
+@Composable
+internal actual fun PlatformNativePredictiveBackHandler(
+    enabled: Boolean,
+    onProgress: (Float) -> Unit,
+    onCancel: () -> Unit,
+    onBack: () -> Unit,
+    onSwipeEdge: (Int) -> Unit,
+) = PlatformBackHandler(enabled = enabled, onBack = onBack)
+
 internal actual val platformBottomBarItemLimit: Int? = null

@@ -17,9 +17,11 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -48,6 +50,7 @@ internal expect fun LiquidButton(
     containerColor: Color,
     contentColor: Color,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    floating: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 )
 
@@ -73,6 +76,33 @@ internal expect fun LiquidSlider(
 @Composable
 internal expect fun LiquidNavigationBar(
     items: List<AppNavigationItem>,
+)
+
+@Composable
+internal expect fun LiquidSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+)
+
+@Composable
+internal expect fun LiquidDropdownPicker(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+)
+
+@Composable
+internal expect fun LiquidGlassSurface(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    tint: Color = Color.Unspecified,
+    interactive: Boolean = false,
+    floating: Boolean = true,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit,
 )
 
 @Composable

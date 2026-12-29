@@ -17,6 +17,7 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,12 +88,16 @@ fun ExportDialogComponent(
             val uiStyle = LocalUiStyle.current
             CompositionLocalProvider(LocalLiquidGlassOverlay provides (uiStyle == UiStyle.LiquidGlass)) {
                 val glassTokens = liquidGlassSemanticTokens()
+                val isLiquidGlass = uiStyle == UiStyle.LiquidGlass
+                val optionShape = RoundedCornerShape(if (isLiquidGlass) 18.dp else 12.dp)
+                val enabledOptionColor = if (isLiquidGlass) glassTokens.contentSurface else MaterialTheme.colorScheme.secondaryContainer
+                val enabledOptionContentColor = if (isLiquidGlass) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
                     shape = when (uiStyle) {
-                        UiStyle.LiquidGlass -> RoundedCornerShape(28.dp)
+                        UiStyle.LiquidGlass -> RoundedCornerShape(30.dp)
                         UiStyle.Miuix -> RoundedCornerShape(24.dp)
                         UiStyle.Material3 -> RoundedCornerShape(16.dp)
                     },
@@ -101,29 +107,31 @@ fun ExportDialogComponent(
                         UiStyle.Material3 -> CardDefaults.cardColors().containerColor
                     },
                     contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = if (isLiquidGlass) BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
+                            .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             text = "导出文章",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 24.dp),
+                            modifier = Modifier.padding(bottom = 18.dp),
                         )
 
-                        // 导出 PDF 按钮
+                        // 导出 PDF 按钮（暂时禁用，在 Liquid Glass 下保持柔和弱化层级）
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 4.dp)
+                                .then(if (isLiquidGlass) Modifier.alpha(0.55f) else Modifier),
                             onClick = {},
-                            shape = RoundedCornerShape(12.dp),
+                            shape = optionShape,
                             color = when (uiStyle) {
-                                UiStyle.LiquidGlass -> glassTokens.contentSurface
+                                UiStyle.LiquidGlass -> glassTokens.segmentedContainer
                                 UiStyle.Miuix -> top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.secondaryContainer
                                 UiStyle.Material3 -> MaterialTheme.colorScheme.surfaceVariant
                             },
@@ -174,8 +182,8 @@ fun ExportDialogComponent(
                                     }
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = optionShape,
+                            color = enabledOptionColor,
                             enabled = isHtmlExportSupported && !isExporting,
                         ) {
                             Row(
@@ -188,19 +196,19 @@ fun ExportDialogComponent(
                                     Icons.Filled.GetApp,
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    tint = if (isLiquidGlass) MaterialTheme.colorScheme.primary else enabledOptionContentColor,
                                 )
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Column {
                                     Text(
                                         text = "导出为 HTML",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        color = enabledOptionContentColor,
                                     )
                                     Text(
                                         text = "图片会内联为 data URL，便于离线保存",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        color = if (isLiquidGlass) MaterialTheme.colorScheme.onSurfaceVariant else enabledOptionContentColor,
                                     )
                                 }
                             }
@@ -224,8 +232,8 @@ fun ExportDialogComponent(
                                     }
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = optionShape,
+                            color = enabledOptionColor,
                             enabled = isImageExportSupported && !isExporting,
                         ) {
                             Row(
@@ -238,13 +246,13 @@ fun ExportDialogComponent(
                                     Icons.Filled.Image,
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    tint = if (isLiquidGlass) MaterialTheme.colorScheme.primary else enabledOptionContentColor,
                                 )
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Text(
                                     text = "导出为图片",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = enabledOptionContentColor,
                                 )
                             }
                         }
@@ -258,8 +266,8 @@ fun ExportDialogComponent(
                                 onExportMarkdown()
                                 onDismiss()
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = optionShape,
+                            color = enabledOptionColor,
                             enabled = !isExporting,
                         ) {
                             Row(
@@ -272,13 +280,13 @@ fun ExportDialogComponent(
                                     Icons.Filled.ContentCopy,
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    tint = if (isLiquidGlass) MaterialTheme.colorScheme.primary else enabledOptionContentColor,
                                 )
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Text(
                                     text = "复制 Markdown",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = enabledOptionContentColor,
                                 )
                             }
                         }
@@ -331,8 +339,8 @@ fun ExportDialogComponent(
                                     }
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = optionShape,
+                            color = if (isLiquidGlass) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
                             enabled = isImageExportSupported && !isExporting,
                         ) {
                             Row(
@@ -345,13 +353,14 @@ fun ExportDialogComponent(
                                     Icons.Filled.GetApp,
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    tint = if (isLiquidGlass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onTertiaryContainer,
                                 )
                                 Spacer(modifier = Modifier.width(16.dp))
                                 Text(
                                     text = "导出图片（含评论）",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    fontWeight = if (isLiquidGlass) FontWeight.Medium else FontWeight.Normal,
+                                    color = if (isLiquidGlass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onTertiaryContainer,
                                 )
                             }
                         }

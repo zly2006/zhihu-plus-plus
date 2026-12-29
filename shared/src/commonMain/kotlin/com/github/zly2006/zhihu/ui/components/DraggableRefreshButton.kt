@@ -36,11 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.ui.subscreens.DEFAULT_FAB_OPACITY
@@ -67,6 +69,9 @@ fun DraggableRefreshButton(
 ) {
     val density = LocalDensity.current
     val screenSize = LocalWindowInfo.current.containerSize
+    var parentSize by remember { mutableStateOf<IntSize?>(null) }
+    var measuredWidthPx by remember { mutableFloatStateOf(0f) }
+    val boundsSize = parentSize ?: screenSize
     val settings = rememberSettingsStore()
 
     var offsetX by remember(preferenceName, initiallyOnLeft) {
@@ -79,18 +84,19 @@ fun DraggableRefreshButton(
     }
     var offsetY by remember { mutableFloatStateOf(settings.getFloat("$preferenceName-y", Float.MAX_VALUE)) }
     var pressing by remember { mutableStateOf(false) }
+    val horizontalMarginPx = with(density) { 16.dp.toPx() }
+    val fabWidthPx = if (measuredWidthPx > 0f) measuredWidthPx else with(density) { 56.dp.toPx() }
+    val maxOffsetX = (boundsSize.width - fabWidthPx - horizontalMarginPx).coerceAtLeast(horizontalMarginPx)
     val maxStoredOffsetY = with(density) {
-        (screenSize.height - 250.dp.toPx()).coerceAtLeast(0f)
+        (boundsSize.height - 160.dp.toPx()).coerceAtLeast(0f)
     }
     val maxVisibleOffsetY = with(density) {
         (maxStoredOffsetY - bottomAvoidance.toPx()).coerceAtLeast(0f)
     }
 
     fun adjustFabPosition() {
-        with(density) {
-            offsetX = offsetX.coerceIn(0f, screenSize.width - 56.dp.toPx())
-            offsetY = offsetY.coerceIn(0f, maxStoredOffsetY)
-        }
+        offsetX = offsetX.coerceIn(horizontalMarginPx, maxOffsetX)
+        offsetY = offsetY.coerceIn(0f, maxStoredOffsetY)
     }
 
     adjustFabPosition()
@@ -124,8 +130,17 @@ fun DraggableRefreshButton(
             FloatingActionButtonDefaults.elevation()
         },
         modifier = modifier
-            .offset { IntOffset(displayedOffsetX.roundToInt(), displayedOffsetY.roundToInt()) }
-            .pointerInput(Unit) {
+            .onPlaced { coordinates ->
+                if (coordinates.size.width > 0 && measuredWidthPx != coordinates.size.width.toFloat()) {
+                    measuredWidthPx = coordinates.size.width.toFloat()
+                }
+                coordinates.parentLayoutCoordinates?.size?.let { size ->
+                    if (size.width > 0 && size.height > 0 && parentSize != size) {
+                        parentSize = size
+                    }
+                }
+            }.offset { IntOffset(displayedOffsetX.roundToInt(), displayedOffsetY.roundToInt()) }
+            .pointerInput(boundsSize, horizontalMarginPx) {
                 detectDragGestures(
                     onDragStart = {
                         offsetX = animatedOffsetX
@@ -136,15 +151,13 @@ fun DraggableRefreshButton(
                     onDragEnd = {
                         pressing = false
                         adjustFabPosition()
-                        val screenWidth = screenSize.width.toFloat()
-                        with(density) {
-                            offsetX =
-                                if (offsetX < screenWidth / 2) {
-                                    0f
-                                } else {
-                                    screenWidth - 56.dp.toPx()
-                                }
-                        }
+                        val containerWidth = boundsSize.width.toFloat()
+                        offsetX =
+                            if (offsetX < containerWidth / 2) {
+                                horizontalMarginPx
+                            } else {
+                                maxOffsetX
+                            }
                         settings.putFloat("$preferenceName-x", offsetX)
                         settings.putFloat("$preferenceName-y", offsetY)
                     },
