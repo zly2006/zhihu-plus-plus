@@ -104,6 +104,7 @@ import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSIndexSet
 import platform.Foundation.NSNotification
 import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSPoint
 import platform.Foundation.NSSelectorFromString
 import platform.darwin.NSObject
@@ -278,15 +279,17 @@ internal fun MacosNativeWindowChrome(
             window = window,
             overlayHost = overlayHost,
             onLayoutChanged = { leftPt, topPt ->
-                val nextLeft = leftPt.dp
-                val nextTop = topPt.dp
-                if (abs(sidebarInset.value - nextLeft.value) > 0.25f) {
-                    sidebarInset = nextLeft
+                NSOperationQueue.mainQueue.addOperationWithBlock {
+                    val nextLeft = leftPt.dp
+                    val nextTop = topPt.dp
+                    if (abs(sidebarInset.value - nextLeft.value) > 0.25f) {
+                        sidebarInset = nextLeft
+                    }
+                    if (abs(topSafeInset.value - nextTop.value) > 0.25f) {
+                        topSafeInset = nextTop
+                    }
+                    overlayHost.updateContentClip(leftPt = leftPt, topPt = topPt)
                 }
-                if (abs(topSafeInset.value - nextTop.value) > 0.25f) {
-                    topSafeInset = nextTop
-                }
-                overlayHost.updateContentClip(leftPt = leftPt, topPt = topPt)
             },
         )
     }
@@ -304,9 +307,22 @@ internal fun MacosNativeWindowChrome(
     }
 
     DisposableEffect(window, sidebarController) {
+        var active = true
         sidebarController.update(chrome.navigationItems)
-        sidebarController.attach()
-        onDispose(sidebarController::detach)
+        // Must defer off ComposeWindow.<init>'s initial compose pass: reparenting composeView
+        // triggers SkiaLayer.frameDidChange -> renderImmediately(), which would otherwise re-enter
+        // Recomposer.composeInitial / RememberEventDispatcher and crash with SIGSEGV.
+        NSOperationQueue.mainQueue.addOperationWithBlock {
+            if (active) {
+                sidebarController.attach()
+            }
+        }
+        onDispose {
+            active = false
+            NSOperationQueue.mainQueue.addOperationWithBlock {
+                sidebarController.detach()
+            }
+        }
     }
 
     CompositionLocalProvider(
@@ -374,6 +390,8 @@ internal class MacosNativeSidebarController(
     private var attached = false
     private var isSyncingSelection = false
     private var originalContentView: NSView? = null
+    private var migratedResponder: platform.AppKit.NSResponder? = null
+    private var splitViewOriginalNextResponder: platform.AppKit.NSResponder? = null
 
     private val tableColumn = NSTableColumn(SIDEBAR_COLUMN_IDENTIFIER).apply {
         width = SIDEBAR_DEFAULT_WIDTH
@@ -470,6 +488,11 @@ internal class MacosNativeSidebarController(
         val composeView = window.contentView
         originalContentView = composeView
 
+        // Preserve any custom responder (e.g. MacosBackNavigationHost's ESC responder) inserted
+        // between composeView and window before reparenting composeView into splitViewController.view.
+        val existingCustomResponder = composeView?.nextResponder?.takeIf {
+            it != window && it != splitViewController.view && it != splitViewController
+        }
         val previousPostsFrame = composeView?.postsFrameChangedNotifications ?: false
         composeView?.postsFrameChangedNotifications = false
 
@@ -497,6 +520,14 @@ internal class MacosNativeSidebarController(
             window.makeFirstResponder(composeView)
         }
 
+        if (existingCustomResponder != null) {
+            val baseNext = splitViewController.nextResponder
+            splitViewOriginalNextResponder = baseNext
+            migratedResponder = existingCustomResponder
+            existingCustomResponder.nextResponder = baseNext
+            splitViewController.nextResponder = existingCustomResponder
+        }
+
         overlayHost?.attachToView(splitViewController.view)
         splitViewController.splitView.setPosition(SIDEBAR_DEFAULT_WIDTH, ofDividerAtIndex = 0)
 
@@ -511,6 +542,13 @@ internal class MacosNativeSidebarController(
         outlineView.setDelegate(null)
         outlineView.setDataSource(null)
         overlayHost?.detach()
+        val restoredResponder = migratedResponder
+        migratedResponder = null
+        val restoredNext = splitViewOriginalNextResponder
+        splitViewOriginalNextResponder = null
+        if (restoredResponder != null && splitViewController.nextResponder == restoredResponder) {
+            splitViewController.nextResponder = restoredNext
+        }
         val composeView = originalContentView
         originalContentView = null
         if (window.contentViewController == splitViewController) {
@@ -521,6 +559,10 @@ internal class MacosNativeSidebarController(
             if (composeView != null) {
                 composeView.removeFromSuperview()
                 window.contentView = composeView
+                if (restoredResponder != null) {
+                    restoredResponder.nextResponder = window
+                    composeView.nextResponder = restoredResponder
+                }
                 composeView.postsFrameChangedNotifications = previousPostsFrame
                 window.setFrame(savedFrame, display = false)
             }
