@@ -40,6 +40,16 @@ xcrun --sdk iphonesimulator swiftc \
 
 cp "$IOS_DIR/Info.plist" "$APP_BUNDLE/Info.plist"
 
+if [ -d "$IOS_DIR/Assets.xcassets" ]; then
+  xcrun actool "$IOS_DIR/Assets.xcassets" \
+    --compile "$APP_BUNDLE" \
+    --platform iphonesimulator \
+    --minimum-deployment-target 16.0 \
+    --app-icon AppIcon \
+    --output-partial-info-plist "$BUILD_DIR/assetcatalog_generated_info.plist" >/dev/null
+  /usr/libexec/PlistBuddy -c "Merge $BUILD_DIR/assetcatalog_generated_info.plist" "$APP_BUNDLE/Info.plist"
+fi
+
 # Copy Compose Multiplatform resources bundled for iOS Simulator
 COMPOSE_RES_DIR="$ROOT_DIR/shared/build/compose/ios/Shared/compose-resources"
 PREPARED_COMMON_RES="$ROOT_DIR/shared/build/generated/compose/resourceGenerator/preparedResources/commonMain/composeResources"

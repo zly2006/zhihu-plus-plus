@@ -45,6 +45,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
@@ -77,6 +78,8 @@ import com.github.zly2006.zhihu.platform.UserMessageDuration
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.reading.RegisterReadingQueueSource
+import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.ui.TopLevelReselectAction
 import com.github.zly2006.zhihu.ui.components.AppCircularProgressIndicator
 import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
@@ -478,12 +481,16 @@ fun FollowRecommendScreen(
             if (showRefreshFab) {
                 DraggableRefreshButton(
                     modifier = Modifier.testTag(FOLLOW_RECOMMEND_REFRESH_BUTTON_TAG),
+                    bottomAvoidance = if (LocalUiStyle.current == UiStyle.LiquidGlass) 96.dp else 0.dp,
                     onClick = {
                         viewModel.refresh(environment)
                     },
                 ) {
                     if (viewModel.isLoading) {
-                        AppCircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        AppCircularProgressIndicator(
+                            modifier = Modifier.size(26.dp),
+                            color = LocalContentColor.current,
+                        )
                     } else {
                         Icon(Icons.Default.Refresh, contentDescription = "刷新")
                     }
@@ -636,12 +643,16 @@ fun FollowDynamicScreen(
             if (showRefreshFab) {
                 DraggableRefreshButton(
                     modifier = Modifier.testTag(FOLLOW_DYNAMIC_REFRESH_BUTTON_TAG),
+                    bottomAvoidance = if (LocalUiStyle.current == UiStyle.LiquidGlass) 96.dp else 0.dp,
                     onClick = {
                         viewModel.refresh(environment)
                     },
                 ) {
                     if (viewModel.isLoading) {
-                        AppCircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        AppCircularProgressIndicator(
+                            modifier = Modifier.size(26.dp),
+                            color = LocalContentColor.current,
+                        )
                     } else {
                         Icon(Icons.Default.Refresh, contentDescription = "刷新")
                     }

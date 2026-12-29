@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import com.github.zly2006.zhihu.theme.LocalLiquidGlassFloating
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.isLiquidGlassSupported
@@ -635,15 +636,17 @@ fun AppFloatingActionButton(
             )
         }
         UiStyle.LiquidGlass -> {
-            LiquidButton(
-                onClick = onClick,
-                modifier = modifier.defaultMinSize(minWidth = 56.dp, minHeight = 56.dp),
-                enabled = true,
-                containerColor = containerColor,
-                contentColor = contentColor,
-                contentPadding = PaddingValues(16.dp),
-            ) {
-                content()
+            CompositionLocalProvider(LocalLiquidGlassFloating provides true) {
+                LiquidButton(
+                    onClick = onClick,
+                    modifier = modifier.defaultMinSize(minWidth = 56.dp, minHeight = 56.dp),
+                    enabled = true,
+                    containerColor = containerColor,
+                    contentColor = contentColor,
+                    contentPadding = PaddingValues(16.dp),
+                ) {
+                    content()
+                }
             }
         }
     }
@@ -708,20 +711,22 @@ fun AppExtendedFloatingActionButton(
             }
         }
         UiStyle.LiquidGlass -> {
-            LiquidButton(
-                onClick = onClick,
-                modifier = modifier.defaultMinSize(minHeight = 52.dp),
-                enabled = true,
-                containerColor = containerColor,
-                contentColor = contentColor,
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            CompositionLocalProvider(LocalLiquidGlassFloating provides true) {
+                LiquidButton(
+                    onClick = onClick,
+                    modifier = modifier.defaultMinSize(minHeight = 52.dp),
+                    enabled = true,
+                    containerColor = containerColor,
+                    contentColor = contentColor,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 ) {
-                    icon()
-                    if (expanded) text()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        icon()
+                        if (expanded) text()
+                    }
                 }
             }
         }

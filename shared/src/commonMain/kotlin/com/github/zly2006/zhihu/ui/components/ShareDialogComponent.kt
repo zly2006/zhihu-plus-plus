@@ -65,6 +65,7 @@ import com.github.zly2006.zhihu.platform.PlainTextClipboard
 import com.github.zly2006.zhihu.platform.SettingsStore
 import com.github.zly2006.zhihu.platform.UserMessageSink
 import com.github.zly2006.zhihu.theme.LocalLiquidGlassOverlay
+import com.github.zly2006.zhihu.theme.LocalModalOverlaySuppressor
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
@@ -109,6 +110,11 @@ fun ShareDialogContent(
             ) {
                 val uiStyle = LocalUiStyle.current
                 val glassTokens = liquidGlassSemanticTokens()
+                val modalSuppressor = LocalModalOverlaySuppressor.current
+                androidx.compose.runtime.DisposableEffect(modalSuppressor) {
+                    modalSuppressor?.acquire()
+                    onDispose { modalSuppressor?.release() }
+                }
                 CompositionLocalProvider(LocalLiquidGlassOverlay provides (uiStyle == UiStyle.LiquidGlass)) {
                     Surface(
                         modifier = Modifier

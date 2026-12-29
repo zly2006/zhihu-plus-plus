@@ -78,6 +78,22 @@ internal expect fun LiquidNavigationBar(
 )
 
 @Composable
+internal expect fun LiquidSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+)
+
+@Composable
+internal expect fun LiquidDropdownPicker(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+)
+
+@Composable
 internal expect fun LiquidGlassSurface(
     shape: Shape,
     modifier: Modifier = Modifier,

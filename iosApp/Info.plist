@@ -6,6 +6,8 @@
     <string>zh_CN</string>
     <key>CFBundleExecutable</key>
     <string>ZhihuIosApp</string>
+    <key>CFBundleIconName</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.github.zly2006.zhplus.ios</string>
     <key>CFBundleInfoDictionaryVersion</key>

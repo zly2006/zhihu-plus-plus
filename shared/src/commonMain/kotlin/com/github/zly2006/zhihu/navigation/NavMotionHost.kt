@@ -19,6 +19,7 @@ package com.github.zly2006.zhihu.navigation
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -63,6 +64,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.github.zly2006.zhihu.platform.PlatformPredictiveBackHandler
+import com.github.zly2006.zhihu.platform.platformName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -340,7 +342,9 @@ fun <E : NavBackStackEntry<*>> NavMotionHost(
     content: @Composable (RenderedNavLayer<E>) -> Unit,
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
-    val hostLifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val hostLifecycleState = LocalLifecycleOwner.current.lifecycle
+        .currentStateAsState()
+        .value
     val coroutineScope = rememberCoroutineScope()
 
     val currentBackStack by rememberUpdatedState(backStack)
@@ -389,12 +393,16 @@ fun <E : NavBackStackEntry<*>> NavMotionHost(
 
     LaunchedEffect(activeTransition?.id) {
         val transition = activeTransition ?: return@LaunchedEffect
+        val isIos = platformName == "iOS"
         val durationMs = when {
+            isIos && transition.predictiveCommitEdge != null -> 260
+            isIos -> 340
             transition.predictiveCommitEdge != null -> 180
             transition.kind == StackTransitionKind.Pop -> 240
             else -> 280
         }
-        transition.progress.animateTo(1f, tween(durationMillis = durationMs, easing = FastOutSlowInEasing))
+        val easing = if (isIos) CubicBezierEasing(0.32f, 0.72f, 0f, 1f) else FastOutSlowInEasing
+        transition.progress.animateTo(1f, tween(durationMillis = durationMs, easing = easing))
         motion.finishTransition(transition.id)
     }
 
@@ -721,6 +729,9 @@ fun <E : NavBackStackEntry<*>> defaultNavLayerTransform(
 ): LayerTransform {
     val p = transitionProgress.coerceIn(0f, 1f)
     val d = dragProgress.coerceIn(0f, 1f)
+    if (platformName == "iOS") {
+        return cupertinoNavLayerTransform(role, widthPx, d, transition, p)
+    }
     return when (role) {
         LayerRole.Steady, LayerRole.UnderneathTransition -> LayerTransform()
         LayerRole.UnderneathDrag -> computeUnderneathDragTransform(d, swipeEdge, widthPx)
@@ -760,6 +771,53 @@ fun <E : NavBackStackEntry<*>> defaultNavLayerTransform(
                     alpha = 1f - p,
                 )
             }
+        }
+    }
+}
+
+private fun <E : NavBackStackEntry<*>> cupertinoNavLayerTransform(
+    role: LayerRole,
+    widthPx: Float,
+    d: Float,
+    transition: StackTransitionState<E>?,
+    p: Float,
+): LayerTransform = when (role) {
+    LayerRole.Steady -> LayerTransform()
+    LayerRole.UnderneathTransition -> when (transition?.kind) {
+        StackTransitionKind.Push -> LayerTransform(translationX = -widthPx * 0.30f * p)
+        StackTransitionKind.Pop -> LayerTransform(translationX = -widthPx * 0.30f * (1f - p))
+        else -> LayerTransform()
+    }
+    LayerRole.UnderneathDrag -> LayerTransform(translationX = -widthPx * 0.30f * (1f - d))
+    LayerRole.SettlingAfterDrag -> {
+        val d0 = transition?.predictiveStartProgress ?: 1f
+        val progress = d0 + (1f - d0) * p
+        LayerTransform(translationX = -widthPx * 0.30f * (1f - progress))
+    }
+    LayerRole.PeelingDrag -> LayerTransform(
+        translationX = widthPx * d,
+        shadowElevationDp = 12f * (1f - d),
+    )
+    LayerRole.EnteringTransition -> LayerTransform(
+        translationX = widthPx * (1f - p),
+        shadowElevationDp = 12f * (1f - p),
+    )
+    LayerRole.LeavingTransition -> {
+        val isReplace = transition?.kind == StackTransitionKind.Replace
+        val commitEdge = transition?.predictiveCommitEdge
+        when {
+            commitEdge != null -> {
+                val d0 = transition.predictiveStartProgress.coerceIn(0f, 1f)
+                LayerTransform(
+                    translationX = widthPx * (d0 + (1f - d0) * p),
+                    shadowElevationDp = 12f * (1f - p),
+                )
+            }
+            isReplace -> LayerTransform(alpha = 1f - p)
+            else -> LayerTransform(
+                translationX = widthPx * p,
+                shadowElevationDp = 12f * (1f - p),
+            )
         }
     }
 }

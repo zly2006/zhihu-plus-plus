@@ -342,9 +342,12 @@ private fun RenderMarkdownDocument(
                     val importedMathFont = rememberImportedMathFont()
                     val mathFont = if (selectedMathFont == null) rememberMarkdownMathFont() else importedMathFont
                     val defaultTheme = MarkdownTheme.material3()
+                    val bodyFontFamily = rememberPlatformMarkdownBodyFontFamily()
                     val scaledFontSize = 16.sp * fontSize / 100
                     val theme = defaultTheme.copy(
+                        headingStyles = defaultTheme.headingStyles.map { it.copy(fontFamily = bodyFontFamily) },
                         bodyStyle = defaultTheme.bodyStyle.copy(
+                            fontFamily = bodyFontFamily,
                             fontSize = scaledFontSize,
                             lineHeight = scaledFontSize * lineHeight / 100,
                         ),

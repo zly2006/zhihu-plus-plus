@@ -134,13 +134,28 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) =
     BackHandler(enabled = enabled, onBack = onBack)
 
 @Composable
+internal expect fun PlatformNativePredictiveBackHandler(
+    enabled: Boolean,
+    onProgress: (Float) -> Unit,
+    onCancel: () -> Unit,
+    onBack: () -> Unit,
+    onSwipeEdge: (Int) -> Unit,
+)
+
+@Composable
 actual fun PlatformPredictiveBackHandler(
     enabled: Boolean,
     onProgress: (Float) -> Unit,
     onCancel: () -> Unit,
     onBack: () -> Unit,
     onSwipeEdge: (Int) -> Unit,
-) = PlatformBackHandler(enabled = enabled, onBack = onBack)
+) = PlatformNativePredictiveBackHandler(
+    enabled = enabled,
+    onProgress = onProgress,
+    onCancel = onCancel,
+    onBack = onBack,
+    onSwipeEdge = onSwipeEdge,
+)
 
 @Composable
 actual fun rememberSettingsStore(): SettingsStore = remember { nativeSettingsStore("settings.properties") }

@@ -50,9 +50,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
@@ -98,8 +95,7 @@ import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.ui.components.AppButton
-import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
-import com.github.zly2006.zhihu.ui.components.AppExposedDropdownMenu
+import com.github.zly2006.zhihu.ui.components.AppDropdownSelector
 import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppLargeTopAppBar
 import com.github.zly2006.zhihu.ui.components.AppOutlinedTextField
@@ -512,40 +508,15 @@ fun SystemAndUpdateSettingsScreen(
                     settingKey = CONTINUOUS_USAGE_REMINDER_INTERVAL_MINUTES_KEY,
                     highlightedKey = highlightedSetting,
                     endAction = {
-                        ExposedDropdownMenuBox(
-                            expanded = reminderExpanded,
-                            onExpandedChange = { reminderExpanded = it },
-                        ) {
-                            AppOutlinedTextField(
-                                value = reminderOptions
-                                    .find { it.first == reminderIntervalMinutes }
-                                    ?.second ?: "关闭",
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = reminderExpanded)
-                                },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .width(160.dp),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            )
-                            AppExposedDropdownMenu(
-                                expanded = reminderExpanded,
-                                onDismissRequest = { reminderExpanded = false },
-                            ) {
-                                reminderOptions.forEach { (minutes, label) ->
-                                    AppDropdownMenuItem(
-                                        text = { Text(label) },
-                                        onClick = {
-                                            reminderIntervalMinutes = minutes
-                                            settings.putInt(CONTINUOUS_USAGE_REMINDER_INTERVAL_MINUTES_KEY, minutes)
-                                            reminderExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        AppDropdownSelector(
+                            options = reminderOptions.map { it.second },
+                            selectedIndex = reminderOptions.indexOfFirst { it.first == reminderIntervalMinutes }.coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val minutes = reminderOptions[idx].first
+                                reminderIntervalMinutes = minutes
+                                settings.putInt(CONTINUOUS_USAGE_REMINDER_INTERVAL_MINUTES_KEY, minutes)
+                            },
+                        )
                     },
                 )
             }

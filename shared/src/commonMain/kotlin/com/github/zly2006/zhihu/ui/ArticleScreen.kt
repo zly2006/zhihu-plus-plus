@@ -19,7 +19,9 @@ package com.github.zly2006.zhihu.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.ButtonDefaults
@@ -96,6 +99,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -121,6 +125,7 @@ import com.github.zly2006.zhihu.platform.isArticleHtmlExportSupported
 import com.github.zly2006.zhihu.platform.isArticleImageExportSupported
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.theme.LocalLiquidGlassFloating
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.ui.AnswerDoubleTapAction
@@ -145,7 +150,6 @@ import com.github.zly2006.zhihu.ui.components.AppButton
 import com.github.zly2006.zhihu.ui.components.AppCircularProgressIndicator
 import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppScaffold
-import com.github.zly2006.zhihu.ui.components.AppTextButton
 import com.github.zly2006.zhihu.ui.components.AuthorBadge
 import com.github.zly2006.zhihu.ui.components.CollectionDialogComponent
 import com.github.zly2006.zhihu.ui.components.CommentScreenComponent
@@ -153,6 +157,7 @@ import com.github.zly2006.zhihu.ui.components.ContentEndMarker
 import com.github.zly2006.zhihu.ui.components.DEFAULT_ANSWER_SWITCH_SENSITIVITY
 import com.github.zly2006.zhihu.ui.components.DraggableRefreshButton
 import com.github.zly2006.zhihu.ui.components.ExportDialogComponent
+import com.github.zly2006.zhihu.ui.components.LiquidButton
 import com.github.zly2006.zhihu.ui.components.LiquidToolbar
 import com.github.zly2006.zhihu.ui.components.MyModalBottomSheet
 import com.github.zly2006.zhihu.ui.components.VerticalReadingProgressBar
@@ -649,102 +654,192 @@ fun ArticleScreen(
                     @Composable
                     fun ActionBarContent() {
                         if (LocalUiStyle.current == UiStyle.LiquidGlass) {
-                            Box(
+                            val isUpvoted = viewModel.voteUpState == VoteUpState.Up
+                            val isDownvoted = viewModel.voteUpState == VoteUpState.Down
+                            val voteScale by animateFloatAsState(
+                                targetValue = if (isUpvoted) 1.12f else 1f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                                label = "articleVoteScale",
+                            )
+                            val ttsState = rememberArticleTtsState()
+                            val toggleSpeech = rememberArticleSpeechToggler()
+
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp)
+                                    .padding(horizontal = 16.dp)
                                     .padding(bottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding() + 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                LiquidToolbar(modifier = Modifier.fillMaxWidth()) {
-                                    AppTextButton(
-                                        onClick = {
-                                            viewModel.toggleVoteUp(
-                                                environment,
-                                                if (viewModel.voteUpState == VoteUpState.Up) VoteUpState.Neutral else VoteUpState.Up,
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 4.dp),
-                                        colors = ButtonDefaults.textButtonColors(
-                                            contentColor = if (viewModel.voteUpState == VoteUpState.Up) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                        ),
+                                // 左岛：投票胶囊 [ ▲ 7524 | ▼ ]（零二次套娃）
+                                LiquidToolbar {
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(start = 2.dp)
+                                            .height(36.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isUpvoted) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                            ).clickable(role = Role.Button) {
+                                                viewModel.toggleVoteUp(
+                                                    environment,
+                                                    if (isUpvoted) VoteUpState.Neutral else VoteUpState.Up,
+                                                )
+                                            }.padding(horizontal = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        Icon(painterResource(Res.drawable.ic_vote_up_24dp), "赞同")
-                                        Spacer(Modifier.width(4.dp))
+                                        val tint = if (isUpvoted) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_vote_up_24dp),
+                                            contentDescription = "赞同",
+                                            tint = tint,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .graphicsLayer {
+                                                    scaleX = voteScale
+                                                    scaleY = voteScale
+                                                },
+                                        )
                                         Text(
                                             text = viewModel.voteUpCount.toString(),
+                                            color = tint,
+                                            style = MaterialTheme.typography.labelLarge,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    AppIconButton(
-                                        onClick = {
-                                            viewModel.toggleVoteUp(
-                                                environment,
-                                                if (viewModel.voteUpState == VoteUpState.Down) VoteUpState.Neutral else VoteUpState.Down,
-                                            )
-                                        },
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(horizontal = 2.dp)
+                                            .width(0.5.dp)
+                                            .height(18.dp)
+                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 36.dp, height = 44.dp)
+                                            .clip(CircleShape)
+                                            .clickable(role = Role.Button) {
+                                                viewModel.toggleVoteUp(
+                                                    environment,
+                                                    if (isDownvoted) VoteUpState.Neutral else VoteUpState.Down,
+                                                )
+                                            },
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            painterResource(Res.drawable.ic_vote_down_24dp),
-                                            "反对",
-                                            tint = if (viewModel.voteUpState == VoteUpState.Down) {
+                                            painter = painterResource(Res.drawable.ic_vote_down_24dp),
+                                            contentDescription = "反对",
+                                            tint = if (isDownvoted) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
-                                                MaterialTheme.colorScheme.onSurface
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
                                             },
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     }
-                                    AppIconButton(onClick = { showCollectionDialog = true }) {
+                                }
+
+                                // 中间自然呼吸留白，让正文与配图在岛间透出
+                                Spacer(Modifier.weight(1f))
+
+                                // 右岛：阅读互动胶囊 [ 🔖  💬 1154 ]
+                                LiquidToolbar {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 40.dp, height = 44.dp)
+                                            .clip(CircleShape)
+                                            .clickable(role = Role.Button) { showCollectionDialog = true },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         Icon(
-                                            if (viewModel.isFavorited) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                                            "收藏",
+                                            imageVector = if (viewModel.isFavorited) {
+                                                Icons.Filled.Bookmark
+                                            } else {
+                                                Icons.Filled.BookmarkBorder
+                                            },
+                                            contentDescription = "收藏",
                                             tint = if (viewModel.isFavorited) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurface
                                             },
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     }
-                                    val ttsState = rememberArticleTtsState()
-                                    val toggleSpeech = rememberArticleSpeechToggler()
                                     if (ttsState.isSpeaking) {
-                                        AppIconButton(
-                                            onClick = {
-                                                toggleSpeech("", "")
-                                                userMessages.showMessage("已停止朗读")
-                                            },
-                                            enabled = ttsState !in listOf(TtsState.Error, TtsState.Uninitialized, TtsState.Initializing),
+                                        val canStop = ttsState !in listOf(
+                                            TtsState.Error,
+                                            TtsState.Uninitialized,
+                                            TtsState.Initializing,
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 38.dp, height = 44.dp)
+                                                .clip(CircleShape)
+                                                .clickable(enabled = canStop, role = Role.Button) {
+                                                    toggleSpeech("", "")
+                                                    userMessages.showMessage("已停止朗读")
+                                                },
+                                            contentAlignment = Alignment.Center,
                                         ) {
-                                            Icon(Icons.AutoMirrored.Filled.VolumeOff, "停止朗读")
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.VolumeOff,
+                                                contentDescription = "停止朗读",
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(20.dp),
+                                            )
                                         }
                                     }
-                                    AppTextButton(
-                                        onClick = { showComments = true },
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 4.dp),
-                                        colors = ButtonDefaults.textButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.onSurface,
-                                        ),
+                                    Row(
+                                        modifier = Modifier
+                                            .height(44.dp)
+                                            .clip(CircleShape)
+                                            .clickable(role = Role.Button) { showComments = true }
+                                            .padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
-                                        Icon(Icons.AutoMirrored.Filled.Comment, "评论")
-                                        Spacer(Modifier.width(4.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Comment,
+                                            contentDescription = "评论",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(19.dp),
+                                        )
                                         Text(
                                             text = viewModel.commentCount.toString(),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelLarge,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    if (!useDuo3ArticleActions) {
-                                        AppIconButton(onClick = { showActionsMenu = true }) {
+                                }
+
+                                // 最右独立圆形玻璃钮 ( ··· )，复刻原生 Safari 节奏
+                                if (!useDuo3ArticleActions) {
+                                    CompositionLocalProvider(LocalLiquidGlassFloating provides true) {
+                                        LiquidButton(
+                                            onClick = { showActionsMenu = true },
+                                            modifier = Modifier.size(48.dp),
+                                            containerColor = Color.Unspecified,
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                            contentPadding = PaddingValues(0.dp),
+                                        ) {
                                             Icon(
-                                                Icons.Filled.MoreVert,
+                                                imageVector = Icons.Filled.MoreHoriz,
                                                 contentDescription = "更多选项",
                                                 tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(22.dp),
                                             )
                                         }
                                     }

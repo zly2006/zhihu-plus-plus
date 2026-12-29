@@ -104,6 +104,18 @@ data class LiquidGlassSemanticTokens(
 /** 在弹窗/弹层子树内为 true，让分组卡片再抬升一级不透明层级。 */
 val LocalLiquidGlassOverlay = staticCompositionLocalOf { false }
 
+/** 标记当前子树属于浮空 chrome（FAB / 顶栏 / 底栏），在 iOS 原生浮层中置于前景层。 */
+val LocalLiquidGlassFloating = staticCompositionLocalOf { false }
+
+/** 独立或页内模态弹窗展开时通知宿主临时隐藏底层原生浮层，避免浮层压在弹窗/评论抽屉之上。 */
+interface ModalOverlaySuppressor {
+    fun acquire()
+
+    fun release()
+}
+
+val LocalModalOverlaySuppressor = staticCompositionLocalOf<ModalOverlaySuppressor?> { null }
+
 internal val LiquidGlassShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),

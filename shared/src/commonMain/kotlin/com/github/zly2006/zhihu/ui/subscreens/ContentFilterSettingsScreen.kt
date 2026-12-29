@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,9 +33,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -65,8 +61,7 @@ import com.github.zly2006.zhihu.platform.rememberUserMessageSink
 import com.github.zly2006.zhihu.ui.AUTO_REFRESH_HOME_ON_STARTUP_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
-import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
-import com.github.zly2006.zhihu.ui.components.AppExposedDropdownMenu
+import com.github.zly2006.zhihu.ui.components.AppDropdownSelector
 import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppLargeTopAppBar
 import com.github.zly2006.zhihu.ui.components.AppOutlinedTextField
@@ -173,43 +168,16 @@ fun ContentFilterSettingsScreen(
                                 } ?: RecommendationMode.MIXED,
                             )
                         }
-                        var expanded by remember { mutableStateOf(false) }
-
-                        ExposedDropdownMenuBox(
-                            expanded = expanded,
-                            onExpandedChange = { expanded = !expanded },
-                            modifier = Modifier.width(256.dp),
-                        ) {
-                            AppOutlinedTextField(
-                                value = currentRecommendationMode.value.displayName,
-                                onValueChange = { },
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
-                                    .testTag("contentFilterSettings:recommendationModeField"),
-                            )
-                            AppExposedDropdownMenu(
-                                expanded = expanded,
-                                onDismissRequest = { expanded = false },
-                            ) {
-                                RecommendationMode.entries.forEach { mode ->
-                                    AppDropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(mode.displayName)
-                                                Text(mode.description, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        },
-                                        onClick = {
-                                            currentRecommendationMode.value = mode
-                                            settings.putString("recommendationMode", mode.key)
-                                            expanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        AppDropdownSelector(
+                            options = RecommendationMode.entries.map { it.displayName },
+                            selectedIndex = RecommendationMode.entries.indexOf(currentRecommendationMode.value).coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val mode = RecommendationMode.entries[idx]
+                                currentRecommendationMode.value = mode
+                                settings.putString("recommendationMode", mode.key)
+                            },
+                            anchorTestTag = "contentFilterSettings:recommendationModeField",
+                        )
                     },
                 )
 
@@ -267,38 +235,15 @@ fun ContentFilterSettingsScreen(
                     settingKey = QUALITY_FILTER_MODE_PREFERENCE_KEY,
                     highlightedKey = highlightedSetting,
                     endAction = {
-                        ExposedDropdownMenuBox(
-                            expanded = qualityFilterModeExpanded,
-                            onExpandedChange = { qualityFilterModeExpanded = it },
-                        ) {
-                            AppOutlinedTextField(
-                                value = qualityFilterModeOptions.first { it.first == qualityFilterMode.value }.second,
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = qualityFilterModeExpanded)
-                                },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .width(160.dp),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            )
-                            AppExposedDropdownMenu(
-                                expanded = qualityFilterModeExpanded,
-                                onDismissRequest = { qualityFilterModeExpanded = false },
-                            ) {
-                                qualityFilterModeOptions.forEach { (mode, label) ->
-                                    AppDropdownMenuItem(
-                                        text = { Text(label) },
-                                        onClick = {
-                                            qualityFilterMode.value = mode
-                                            settings.putString(QUALITY_FILTER_MODE_PREFERENCE_KEY, mode.name)
-                                            qualityFilterModeExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        AppDropdownSelector(
+                            options = qualityFilterModeOptions.map { it.second },
+                            selectedIndex = qualityFilterModeOptions.indexOfFirst { it.first == qualityFilterMode.value }.coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val mode = qualityFilterModeOptions[idx].first
+                                qualityFilterMode.value = mode
+                                settings.putString(QUALITY_FILTER_MODE_PREFERENCE_KEY, mode.name)
+                            },
+                        )
                     },
                 )
 

@@ -19,6 +19,7 @@ package com.github.zly2006.zhihu.markdown
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
 import coil3.compose.LocalPlatformContext
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
@@ -55,3 +56,6 @@ data class MarkdownImageRequestHeaders(
 
 @Composable
 expect fun rememberMarkdownImageRequestHeaders(): MarkdownImageRequestHeaders
+
+@Composable
+expect fun rememberPlatformMarkdownBodyFontFamily(): FontFamily

@@ -133,3 +133,19 @@ private fun isOpenTypeFont(bytes: ByteArray): Boolean =
         bytes[1] == 0x54.toByte() &&
         bytes[2] == 0x54.toByte() &&
         bytes[3] == 0x4F.toByte()
+
+private val appleUnifiedCjkFontFamily: FontFamily by lazy {
+    val typeface = org.jetbrains.skia.FontMgr.default
+        .matchFamilyStyle("PingFang SC", org.jetbrains.skia.FontStyle.NORMAL)
+    if (typeface != null) {
+        FontFamily(
+            androidx.compose.ui.text.platform
+                .Typeface(typeface, alias = "PingFang SC"),
+        )
+    } else {
+        FontFamily.Default
+    }
+}
+
+@Composable
+actual fun rememberPlatformMarkdownBodyFontFamily(): FontFamily = appleUnifiedCjkFontFamily

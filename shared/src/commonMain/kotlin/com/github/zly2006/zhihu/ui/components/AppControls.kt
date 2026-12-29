@@ -861,10 +861,12 @@ private fun StyledTextFieldContainer(
     supportingText: (@Composable () -> Unit)?,
     field: @Composable () -> Unit,
 ) {
-    val borderColor = when {
-        isError -> MaterialTheme.colorScheme.error
-        focused -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val style = LocalUiStyle.current
+    val borderStroke = when {
+        isError -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
+        focused -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        style == UiStyle.LiquidGlass -> null
+        else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         label?.let {
@@ -876,7 +878,7 @@ private fun StyledTextFieldContainer(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
             shape = fieldShape,
             color = containerColor.copy(alpha = if (enabled) 1f else 0.5f),
-            border = BorderStroke(if (focused || isError) 1.5.dp else 0.5.dp, borderColor),
+            border = borderStroke,
         ) {
             Box(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1053,7 +1055,7 @@ fun AppFilterChip(
                 shape = CircleShape,
                 color = color,
                 contentColor = contentColor,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = null,
             ) {
                 ProvideTextStyle(MaterialTheme.typography.labelLarge) {
                     Row(

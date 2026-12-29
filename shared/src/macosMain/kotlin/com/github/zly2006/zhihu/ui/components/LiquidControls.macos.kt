@@ -65,6 +65,36 @@ internal actual fun LiquidGlassSurface(
 }
 
 @Composable
+internal actual fun LiquidSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+) {
+    ComposeSegmentedSelector(
+        options = options,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal actual fun LiquidDropdownPicker(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier,
+) {
+    ComposeDropdownSelector(
+        options = options,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+@Composable
 internal actual fun Modifier.liquidGlassSurface(
     shape: Shape,
     tint: Color,

@@ -99,6 +99,7 @@ import com.github.zly2006.zhihu.platform.exportTestTagsForUiAutomation
 import com.github.zly2006.zhihu.platform.platformName
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.theme.LocalLiquidGlassOverlay
+import com.github.zly2006.zhihu.theme.LocalModalOverlaySuppressor
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
@@ -136,9 +137,14 @@ fun MyModalBottomSheet(
     val settings = rememberSettingsStore()
     val uiStyle = LocalUiStyle.current
     val readingAutoFollowBlocker = LocalReadingAutoFollowBlocker.current
-    DisposableEffect(readingAutoFollowBlocker) {
+    val modalOverlaySuppressor = LocalModalOverlaySuppressor.current
+    DisposableEffect(readingAutoFollowBlocker, modalOverlaySuppressor) {
         readingAutoFollowBlocker?.acquire()
-        onDispose { readingAutoFollowBlocker?.release() }
+        modalOverlaySuppressor?.acquire()
+        onDispose {
+            readingAutoFollowBlocker?.release()
+            modalOverlaySuppressor?.release()
+        }
     }
     val resolvedContainerColor = when (uiStyle) {
         UiStyle.Material3 -> containerColor

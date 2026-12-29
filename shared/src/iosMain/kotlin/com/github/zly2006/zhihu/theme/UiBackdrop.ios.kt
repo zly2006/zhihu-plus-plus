@@ -18,14 +18,11 @@
 package com.github.zly2006.zhihu.theme
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSProcessInfo
@@ -38,8 +35,8 @@ actual val isLiquidGlassSupported: Boolean
 
 /**
  * iOS 26+ Liquid Glass 背景契约（零 Metal 着色器）：
- * - 独立交互控件与浮空工具条由系统 `UIVisualEffectView(UIGlassEffect)` / `UISwitch` / `UISlider` / `UITabBar` 直接渲染；
- * - 通用 Compose `Modifier.chromeSurface` 槽位在无法包裹子 `UIViewController` 时提供轻量半透明玻璃底色与高光描边，避免层级冲突。
+ * 独立交互控件与浮空栏由零挖洞浮层上的原生 `UIGlassEffect` / `UIButton(.glass())` / `UISwitch` / `UITabBar` 渲染；
+ * 其余 Compose 槽位保持干净无硬描边的半透明填充，绝不画 Android 风格线框。
  */
 @Composable
 internal actual fun rememberLiquidGlassBackdrop(): UiBackdrop {
@@ -55,11 +52,12 @@ internal actual fun rememberLiquidGlassBackdrop(): UiBackdrop {
                 tint: Color,
                 floating: Boolean,
             ): Modifier {
-                val resolvedTint = if (tint != Color.Unspecified) tint else tokens.chromeTint
-                val rim = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (floating) 0.55f else 0.3f)
-                return Modifier
-                    .background(resolvedTint, shape)
-                    .border(0.75.dp, rim, shape)
+                val resolvedTint = if (tint != Color.Unspecified) {
+                    tint
+                } else {
+                    tokens.contentSurface.copy(alpha = if (floating) 0.88f else 0.72f)
+                }
+                return Modifier.background(resolvedTint, shape)
             }
         }
     }

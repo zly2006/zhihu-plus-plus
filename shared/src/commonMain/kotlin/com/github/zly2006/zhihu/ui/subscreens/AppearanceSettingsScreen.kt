@@ -26,7 +26,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,11 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +71,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -107,13 +101,11 @@ import com.github.zly2006.zhihu.ui.COMMENT_STYLE_DEFAULT
 import com.github.zly2006.zhihu.ui.COMMENT_STYLE_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.ANSWER_SWITCH_SENSITIVITY_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.components.AppCheckbox
-import com.github.zly2006.zhihu.ui.components.AppDropdownMenuItem
-import com.github.zly2006.zhihu.ui.components.AppExposedDropdownMenu
+import com.github.zly2006.zhihu.ui.components.AppDropdownSelector
 import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppLargeTopAppBar
-import com.github.zly2006.zhihu.ui.components.AppOutlinedButton
-import com.github.zly2006.zhihu.ui.components.AppOutlinedTextField
 import com.github.zly2006.zhihu.ui.components.AppScaffold
+import com.github.zly2006.zhihu.ui.components.AppSegmentedSelector
 import com.github.zly2006.zhihu.ui.components.AppSlider
 import com.github.zly2006.zhihu.ui.components.ColorPickerDialog
 import com.github.zly2006.zhihu.ui.components.DEFAULT_ANSWER_SWITCH_SENSITIVITY
@@ -440,47 +432,19 @@ fun AppearanceSettingsScreen(
                     bringIntoViewRequester = requesterFor(UI_STYLE_PREFERENCE_KEY),
                     modifier = Modifier.testTag(APPEARANCE_SETTINGS_UI_STYLE_TAG),
                     bottomAction = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        ) {
-                            UiStyle.entries
-                                .filter { it.isSupported }
-                                .forEach { style ->
-                                    val isSelected = currentUiStyle == style
-                                    AppOutlinedButton(
-                                        onClick = {
-                                            ThemeManager.setUiStyle(style)
-                                            settings.putString(UI_STYLE_PREFERENCE_KEY, style.prefValue)
-                                            userMessages.showShortMessage("已切换到 ${style.displayName}")
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = if (isSelected) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                Color.Transparent
-                                            },
-                                            contentColor = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("$APPEARANCE_SETTINGS_UI_STYLE_TAG.${style.prefValue}"),
-                                    ) {
-                                        Text(
-                                            text = style.displayName,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
-                                    }
-                                }
-                        }
+                        val supportedStyles = remember { UiStyle.entries.filter { it.isSupported } }
+                        AppSegmentedSelector(
+                            options = supportedStyles.map { it.displayName },
+                            selectedIndex = supportedStyles.indexOf(currentUiStyle).coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val style = supportedStyles[idx]
+                                ThemeManager.setUiStyle(style)
+                                settings.putString(UI_STYLE_PREFERENCE_KEY, style.prefValue)
+                                userMessages.showShortMessage("已切换到 ${style.displayName}")
+                            },
+                            modifier = Modifier.padding(top = 8.dp),
+                            itemTestTag = { idx -> "$APPEARANCE_SETTINGS_UI_STYLE_TAG.${supportedStyles[idx].prefValue}" },
+                        )
                     },
                 )
 
@@ -491,41 +455,24 @@ fun AppearanceSettingsScreen(
                     highlightedKey = settingKey,
                     bringIntoViewRequester = requesterFor("nightMode"),
                     bottomAction = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        ) {
-                            val themeModes = listOf(
+                        val themeModes = remember {
+                            listOf(
                                 ThemeMode.SYSTEM to "自动",
                                 ThemeMode.LIGHT to "亮色",
                                 ThemeMode.DARK to "暗色",
                             )
-                            themeModes.forEach { (mode, label) ->
-                                val isSelected = currentThemeMode == mode
-                                AppOutlinedButton(
-                                    onClick = {
-                                        ThemeManager.setThemeMode(mode)
-                                        settings.putString("themeMode", mode.name)
-                                        userMessages.showShortMessage("已切换到$label")
-                                    },
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (isSelected) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            Color.Transparent
-                                        },
-                                        contentColor = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                    ),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text(label)
-                                }
-                            }
                         }
+                        AppSegmentedSelector(
+                            options = themeModes.map { it.second },
+                            selectedIndex = themeModes.indexOfFirst { it.first == currentThemeMode }.coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val (mode, label) = themeModes[idx]
+                                ThemeManager.setThemeMode(mode)
+                                settings.putString("themeMode", mode.name)
+                                userMessages.showShortMessage("已切换到$label")
+                            },
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     },
                 )
 
@@ -675,7 +622,6 @@ fun AppearanceSettingsScreen(
                     bringIntoViewRequester = requesterFor(DISABLE_BOTTOM_SHEET_ROUNDED_CORNERS_PREFERENCE_KEY),
                 )
 
-                var commentStyleExpanded by remember { mutableStateOf(false) }
                 val commentStyle = remember {
                     mutableStateOf(settings.getString(COMMENT_STYLE_PREFERENCE_KEY, COMMENT_STYLE_DEFAULT))
                 }
@@ -690,39 +636,18 @@ fun AppearanceSettingsScreen(
                     highlightedKey = settingKey,
                     bringIntoViewRequester = requesterFor(COMMENT_STYLE_PREFERENCE_KEY),
                     endAction = {
-                        ExposedDropdownMenuBox(
-                            expanded = commentStyleExpanded,
-                            onExpandedChange = { commentStyleExpanded = it },
-                        ) {
-                            AppOutlinedTextField(
-                                value = commentStyleOptions.find { it.first == commentStyle.value }?.second ?: "默认",
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = commentStyleExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .width(140.dp)
-                                    .testTag(APPEARANCE_SETTINGS_COMMENT_STYLE_TAG),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            )
-                            AppExposedDropdownMenu(
-                                expanded = commentStyleExpanded,
-                                onDismissRequest = { commentStyleExpanded = false },
-                            ) {
-                                commentStyleOptions.forEach { (mode, label) ->
-                                    AppDropdownMenuItem(
-                                        text = { Text(label) },
-                                        modifier = Modifier.testTag("${APPEARANCE_SETTINGS_COMMENT_STYLE_TAG}_$mode"),
-                                        onClick = {
-                                            commentStyle.value = mode
-                                            settings.putString(COMMENT_STYLE_PREFERENCE_KEY, mode)
-                                            commentStyleExpanded = false
-                                            userMessages.showShortMessage("已设置为：$label")
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        AppDropdownSelector(
+                            options = commentStyleOptions.map { it.second },
+                            selectedIndex = commentStyleOptions.indexOfFirst { it.first == commentStyle.value }.coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val (mode, label) = commentStyleOptions[idx]
+                                commentStyle.value = mode
+                                settings.putString(COMMENT_STYLE_PREFERENCE_KEY, mode)
+                                userMessages.showShortMessage("已设置为：$label")
+                            },
+                            anchorTestTag = APPEARANCE_SETTINGS_COMMENT_STYLE_TAG,
+                            itemTestTag = { idx -> "${APPEARANCE_SETTINGS_COMMENT_STYLE_TAG}_${commentStyleOptions[idx].first}" },
+                        )
                     },
                 )
 
@@ -896,37 +821,16 @@ fun AppearanceSettingsScreen(
                     highlightedKey = settingKey,
                     bringIntoViewRequester = requesterFor("feedCardStyle"),
                     endAction = {
-                        ExposedDropdownMenuBox(
-                            expanded = feedCardStyleExpanded,
-                            onExpandedChange = { feedCardStyleExpanded = it },
-                        ) {
-                            AppOutlinedTextField(
-                                value = feedCardStyleOptions.find { it.first == feedCardStyle.value }?.second ?: "卡片样式",
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = feedCardStyleExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .width(160.dp),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            )
-                            AppExposedDropdownMenu(
-                                expanded = feedCardStyleExpanded,
-                                onDismissRequest = { feedCardStyleExpanded = false },
-                            ) {
-                                feedCardStyleOptions.forEach { (mode, label) ->
-                                    AppDropdownMenuItem(
-                                        text = { Text(label) },
-                                        onClick = {
-                                            feedCardStyle.value = mode
-                                            settings.putString("feedCardStyle", mode)
-                                            feedCardStyleExpanded = false
-                                            userMessages.showShortMessage("已设置为：$label")
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        AppDropdownSelector(
+                            options = feedCardStyleOptions.map { it.second },
+                            selectedIndex = feedCardStyleOptions.indexOfFirst { it.first == feedCardStyle.value }.coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val (mode, label) = feedCardStyleOptions[idx]
+                                feedCardStyle.value = mode
+                                settings.putString("feedCardStyle", mode)
+                                userMessages.showShortMessage("已设置为：$label")
+                            },
+                        )
                     },
                 )
             }
@@ -1088,37 +992,16 @@ fun AppearanceSettingsScreen(
                         highlightedKey = settingKey,
                         bringIntoViewRequester = requesterFor("answerSwitchMode"),
                         endAction = {
-                            ExposedDropdownMenuBox(
-                                expanded = answerSwitchExpanded,
-                                onExpandedChange = { answerSwitchExpanded = it },
-                            ) {
-                                AppOutlinedTextField(
-                                    value = answerSwitchOptions.find { it.first == answerSwitchMode.value }?.second ?: "上下滑动切换",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = answerSwitchExpanded) },
-                                    modifier = Modifier
-                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                        .width(160.dp),
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                )
-                                AppExposedDropdownMenu(
-                                    expanded = answerSwitchExpanded,
-                                    onDismissRequest = { answerSwitchExpanded = false },
-                                ) {
-                                    answerSwitchOptions.forEach { (mode, label) ->
-                                        AppDropdownMenuItem(
-                                            text = { Text(label) },
-                                            onClick = {
-                                                answerSwitchMode.value = mode
-                                                settings.putString("answerSwitchMode", mode)
-                                                answerSwitchExpanded = false
-                                                userMessages.showShortMessage("已设置为：$label")
-                                            },
-                                        )
-                                    }
-                                }
-                            }
+                            AppDropdownSelector(
+                                options = answerSwitchOptions.map { it.second },
+                                selectedIndex = answerSwitchOptions.indexOfFirst { it.first == answerSwitchMode.value }.coerceAtLeast(0),
+                                onSelect = { idx ->
+                                    val (mode, label) = answerSwitchOptions[idx]
+                                    answerSwitchMode.value = mode
+                                    settings.putString("answerSwitchMode", mode)
+                                    userMessages.showShortMessage("已设置为：$label")
+                                },
+                            )
                         },
                     )
                 }
@@ -1179,41 +1062,21 @@ fun AppearanceSettingsScreen(
                     highlightedKey = settingKey,
                     bringIntoViewRequester = requesterFor(ANSWER_DOUBLE_TAP_ACTION_PREFERENCE_KEY),
                     endAction = {
-                        ExposedDropdownMenuBox(
-                            expanded = answerDoubleTapExpanded,
-                            onExpandedChange = { answerDoubleTapExpanded = it },
-                        ) {
-                            AppOutlinedTextField(
-                                value = answerDoubleTapAction.value.label,
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = answerDoubleTapExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .width(160.dp)
-                                    .testTag(APPEARANCE_SETTINGS_ANSWER_DOUBLE_TAP_TAG),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            )
-                            AppExposedDropdownMenu(
-                                expanded = answerDoubleTapExpanded,
-                                onDismissRequest = { answerDoubleTapExpanded = false },
-                            ) {
-                                AnswerDoubleTapAction.entries.forEach { action ->
-                                    AppDropdownMenuItem(
-                                        text = { Text(action.label) },
-                                        onClick = {
-                                            answerDoubleTapAction.value = action
-                                            settings.putString(
-                                                ANSWER_DOUBLE_TAP_ACTION_PREFERENCE_KEY,
-                                                action.preferenceValue,
-                                            )
-                                            answerDoubleTapExpanded = false
-                                            userMessages.showShortMessage("已设置为：${action.label}")
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        val entries = AnswerDoubleTapAction.entries
+                        AppDropdownSelector(
+                            options = entries.map { it.label },
+                            selectedIndex = entries.indexOf(answerDoubleTapAction.value).coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val action = entries[idx]
+                                answerDoubleTapAction.value = action
+                                settings.putString(
+                                    ANSWER_DOUBLE_TAP_ACTION_PREFERENCE_KEY,
+                                    action.preferenceValue,
+                                )
+                                userMessages.showShortMessage("已设置为：${action.label}")
+                            },
+                            anchorTestTag = APPEARANCE_SETTINGS_ANSWER_DOUBLE_TAP_TAG,
+                        )
                     },
                 )
             }
@@ -1293,43 +1156,19 @@ fun AppearanceSettingsScreen(
                     title = { Text("应用启动默认页面") },
                     description = { Text("仅可选择已在底部导航栏中显示的页面。") },
                     endAction = {
-                        ExposedDropdownMenuBox(
-                            expanded = startDestinationExpanded,
-                            onExpandedChange = {
-                                if (startDestinationItems.isNotEmpty()) {
-                                    startDestinationExpanded = it
-                                }
-                            },
-                        ) {
-                            AppOutlinedTextField(
-                                value = startDestinationItems.find { it.first == startDestinationKey }?.second ?: "主页",
-                                onValueChange = {},
-                                readOnly = true,
-                                enabled = startDestinationItems.isNotEmpty(),
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = startDestinationExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .width(160.dp)
-                                    .testTag(APPEARANCE_SETTINGS_START_DESTINATION_TAG),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        if (startDestinationItems.isNotEmpty()) {
+                            AppDropdownSelector(
+                                options = startDestinationItems.map { it.second },
+                                selectedIndex = startDestinationItems.indexOfFirst { it.first == startDestinationKey }.coerceAtLeast(0),
+                                onSelect = { idx ->
+                                    val (key, label) = startDestinationItems[idx]
+                                    startDestinationKey = key
+                                    settings.putString(START_DESTINATION_PREFERENCE_KEY, key)
+                                    userMessages.showShortMessage("已设置启动页：$label，重启后生效")
+                                },
+                                anchorTestTag = APPEARANCE_SETTINGS_START_DESTINATION_TAG,
+                                itemTestTag = { idx -> "appearanceSettings:startDestination:option:${startDestinationItems[idx].first}" },
                             )
-                            AppExposedDropdownMenu(
-                                expanded = startDestinationExpanded,
-                                onDismissRequest = { startDestinationExpanded = false },
-                            ) {
-                                startDestinationItems.forEach { (key, label) ->
-                                    AppDropdownMenuItem(
-                                        modifier = Modifier.testTag("appearanceSettings:startDestination:option:$key"),
-                                        text = { Text(label) },
-                                        onClick = {
-                                            startDestinationKey = key
-                                            settings.putString(START_DESTINATION_PREFERENCE_KEY, key)
-                                            startDestinationExpanded = false
-                                            userMessages.showShortMessage("已设置启动页：$label，重启后生效")
-                                        },
-                                    )
-                                }
-                            }
                         }
                     },
                 )
@@ -1625,37 +1464,16 @@ fun AppearanceSettingsScreen(
                     highlightedKey = settingKey,
                     bringIntoViewRequester = requesterFor("shareAction"),
                     endAction = {
-                        ExposedDropdownMenuBox(
-                            expanded = shareActionExpanded,
-                            onExpandedChange = { shareActionExpanded = it },
-                        ) {
-                            AppOutlinedTextField(
-                                value = shareActionOptions.find { it.first == shareActionMode.value }?.second ?: "询问",
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = shareActionExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .width(160.dp),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            )
-                            AppExposedDropdownMenu(
-                                expanded = shareActionExpanded,
-                                onDismissRequest = { shareActionExpanded = false },
-                            ) {
-                                shareActionOptions.forEach { (mode, label) ->
-                                    AppDropdownMenuItem(
-                                        text = { Text(label) },
-                                        onClick = {
-                                            shareActionMode.value = mode
-                                            settings.putString("shareActionMode", mode)
-                                            shareActionExpanded = false
-                                            userMessages.showShortMessage("已设置为：$label")
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        AppDropdownSelector(
+                            options = shareActionOptions.map { it.second },
+                            selectedIndex = shareActionOptions.indexOfFirst { it.first == shareActionMode.value }.coerceAtLeast(0),
+                            onSelect = { idx ->
+                                val (mode, label) = shareActionOptions[idx]
+                                shareActionMode.value = mode
+                                settings.putString("shareActionMode", mode)
+                                userMessages.showShortMessage("已设置为：$label")
+                            },
+                        )
                     },
                 )
             }

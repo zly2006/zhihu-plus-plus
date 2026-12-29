@@ -19,6 +19,7 @@ package com.github.zly2006.zhihu.markdown
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import com.github.zly2006.zhihu.account.androidZhihuAccountStore
 import com.github.zly2006.zhihu.data.AccountData
 import com.github.zly2006.zhihu.data.toCookieHeaderString
@@ -39,3 +40,6 @@ actual fun rememberMarkdownImageRequestHeaders(): MarkdownImageRequestHeaders {
         userAgent = userAgent,
     )
 }
+
+@Composable
+actual fun rememberPlatformMarkdownBodyFontFamily(): FontFamily = FontFamily.Default
