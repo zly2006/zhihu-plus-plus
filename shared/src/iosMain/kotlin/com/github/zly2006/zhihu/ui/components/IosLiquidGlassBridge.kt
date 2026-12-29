@@ -86,9 +86,23 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.launch
-import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.ImageInfo
+import platform.CoreFoundation.CFDataRef
+import platform.CoreFoundation.CFRelease
+import platform.CoreGraphics.CGColorRenderingIntent
+import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
+import platform.CoreGraphics.CGColorSpaceRelease
+import platform.CoreGraphics.CGDataProviderCreateWithCFData
+import platform.CoreGraphics.CGDataProviderRelease
+import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageCreate
+import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGPoint
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.kCGBitmapByteOrder32Big
+import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
 import platform.Foundation.NSSelectorFromString
 import platform.Foundation.dataWithBytes
@@ -101,6 +115,7 @@ import platform.UIKit.UIColor
 import platform.UIKit.UIControlEventTouchUpInside
 import platform.UIKit.UIEvent
 import platform.UIKit.UIImage
+import platform.UIKit.UIImageOrientation
 import platform.UIKit.UIImageView
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIView
@@ -115,7 +130,6 @@ import platform.UIKit.setIsAccessibilityElement
 import platform.UIKit.willMoveToParentViewController
 import platform.darwin.NSObject
 import kotlin.math.abs
-import org.jetbrains.skia.Image as SkiaImage
 
 /**
  * 原生 iOS 26 Liquid Glass 工厂注册表。
@@ -263,12 +277,45 @@ val LocalIosContentClipTopPt = staticCompositionLocalOf { 0.0 }
 @OptIn(ExperimentalForeignApi::class)
 private fun ImageBitmap.toIosUIImage(scale: Double): UIImage? {
     if (width <= 0 || height <= 0) return null
-    val skiaImage = SkiaImage.makeFromBitmap(asSkiaBitmap())
-    val pngBytes = skiaImage.encodeToData(EncodedImageFormat.PNG)?.bytes ?: return null
-    val nsData = pngBytes.usePinned { pinned ->
-        NSData.dataWithBytes(pinned.addressOf(0), pngBytes.size.toULong())
+    val rowBytes = width * 4
+    val pixels = asSkiaBitmap().readPixels(
+        dstInfo = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.PREMUL),
+        dstRowBytes = rowBytes,
+    ) ?: return null
+    val nsData = pixels.usePinned { pinned ->
+        NSData.dataWithBytes(pinned.addressOf(0), pixels.size.toULong())
     }
-    return UIImage.imageWithData(nsData, scale = scale)
+
+    @Suppress("UNCHECKED_CAST")
+    val cfData = CFBridgingRetain(nsData) as? CFDataRef ?: return null
+    val provider = CGDataProviderCreateWithCFData(cfData)
+    val colorSpace = CGColorSpaceCreateDeviceRGB()
+    val bitmapInfo = kCGBitmapByteOrder32Big or CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value
+    val cgImage = if (provider != null && colorSpace != null) {
+        CGImageCreate(
+            width = width.toULong(),
+            height = height.toULong(),
+            bitsPerComponent = 8u,
+            bitsPerPixel = 32u,
+            bytesPerRow = rowBytes.toULong(),
+            space = colorSpace,
+            bitmapInfo = bitmapInfo,
+            provider = provider,
+            decode = null,
+            shouldInterpolate = true,
+            intent = CGColorRenderingIntent.kCGRenderingIntentDefault,
+        )
+    } else {
+        null
+    }
+    val uiImage = cgImage?.let {
+        UIImage.imageWithCGImage(it, scale = scale, orientation = UIImageOrientation.UIImageOrientationUp)
+    }
+    if (cgImage != null) CGImageRelease(cgImage)
+    if (provider != null) CGDataProviderRelease(provider)
+    if (colorSpace != null) CGColorSpaceRelease(colorSpace)
+    CFRelease(cfData)
+    return uiImage
 }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -552,129 +599,98 @@ internal fun IosLiquidGlassButtonHost(
         }
     }
 
-    SubcomposeLayout(modifier = semanticModifier) { constraints ->
-        val measurePlaceables = subcompose("measure") {
-            Box(contentAlignment = Alignment.Center) {
-                CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
-                    content()
+    val densityScale = LocalDensity.current.density.toDouble()
+    val styleKey = IosButtonStyleKey(prominent, clear, tint, isDark)
+
+    Box(
+        modifier = semanticModifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        // 单次组合：直接测量并离线录制按钮内容，零 SubcomposeLayout 双次组合开销。
+        Box(
+            modifier = Modifier.drawWithContent {
+                graphicsLayer.record {
+                    this@drawWithContent.drawContent()
                 }
+                scheduleSnapshot(densityScale)
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
+                content()
             }
-        }.map { it.measure(constraints) }
-
-        val widthPx = (measurePlaceables.maxOfOrNull { it.width } ?: constraints.minWidth)
-            .coerceIn(constraints.minWidth, constraints.maxWidth)
-        val heightPx = (measurePlaceables.maxOfOrNull { it.height } ?: constraints.minHeight)
-            .coerceIn(constraints.minHeight, constraints.maxHeight)
-
-        if (widthPx <= 0 || heightPx <= 0) {
-            return@SubcomposeLayout layout(widthPx, heightPx) {}
         }
-
-        val widthPt = (widthPx / density).toDouble().coerceAtLeast(1.0)
-        val heightPt = (heightPx / density).toDouble().coerceAtLeast(1.0)
-        val densityScale = density.toDouble()
-        val styleKey = IosButtonStyleKey(prominent, clear, tint, isDark)
-        val buttonPlaceables = subcompose("button") {
-            Box(
-                modifier = Modifier.size(width = widthPx.toDp(), height = heightPx.toDp()),
-                contentAlignment = Alignment.Center,
-            ) {
-                IosNativeOverlaySlot(
-                    modifier = Modifier.fillMaxSize(),
-                    floating = floating,
-                    clipShapeFallback = CircleShape,
-                    initialWidthPt = widthPt,
-                    initialHeightPt = heightPt,
-                    factory = {
-                        val button = UIButton.buttonWithType(UIButtonTypeSystem).apply {
-                            setFrame(CGRectMake(0.0, 0.0, widthPt, heightPt))
-                            backgroundColor = UIColor.clearColor
-                            setOpaque(false)
-                            setIsAccessibilityElement(false)
-                            overrideUserInterfaceStyle = iosUserInterfaceStyle(isDark)
-                            setEnabled(enabled)
-                            alpha = if (enabled) 1.0 else 0.48
-                        }
-                        IosLiquidGlassFactory.configureGlassButton(
-                            button = button,
-                            prominent = prominent,
-                            clear = clear,
-                            tintColor = tint.toUIColorOrNull(),
-                        )
-                        button.addTarget(
-                            target = target,
-                            action = NSSelectorFromString("onTouchUpInside"),
-                            forControlEvents = UIControlEventTouchUpInside,
-                        )
-                        val imageView = UIImageView(frame = CGRectMake(0.0, 0.0, widthPt, heightPt)).apply {
-                            backgroundColor = UIColor.clearColor
-                            setOpaque(false)
-                            setUserInteractionEnabled(false)
-                            setIsAccessibilityElement(false)
-                            contentMode = UIViewContentMode.UIViewContentModeScaleAspectFit
-                            translatesAutoresizingMaskIntoConstraints = false
-                        }
-                        button.addSubview(imageView)
-                        NSLayoutConstraint.activateConstraints(
-                            listOf(
-                                imageView.leadingAnchor.constraintEqualToAnchor(button.leadingAnchor),
-                                imageView.trailingAnchor.constraintEqualToAnchor(button.trailingAnchor),
-                                imageView.topAnchor.constraintEqualToAnchor(button.topAnchor),
-                                imageView.bottomAnchor.constraintEqualToAnchor(button.bottomAnchor),
-                            ),
-                        )
-                        imageViewHolder[0] = imageView
-                        lastStyleKey[0] = styleKey
-                        scheduleSnapshot(densityScale)
-                        button
-                    },
-                    update = { button ->
-                        button.setEnabled(enabled)
-                        button.alpha = if (enabled) 1.0 else 0.48
-                        if (lastStyleKey[0] != styleKey) {
-                            lastStyleKey[0] = styleKey
-                            button.overrideUserInterfaceStyle = iosUserInterfaceStyle(isDark)
-                            IosLiquidGlassFactory.configureGlassButton(
-                                button = button,
-                                prominent = prominent,
-                                clear = clear,
-                                tintColor = tint.toUIColorOrNull(),
-                            )
-                        }
-                    },
-                    onRelease = { button ->
-                        button.removeTarget(
-                            target = target,
-                            action = NSSelectorFromString("onTouchUpInside"),
-                            forControlEvents = UIControlEventTouchUpInside,
-                        )
-                        imageViewHolder[0]?.image = null
-                        imageViewHolder[0] = null
-                        lastStyleKey[0] = null
-                    },
+        IosNativeOverlaySlot(
+            modifier = Modifier.matchParentSize(),
+            floating = floating,
+            clipShapeFallback = CircleShape,
+            factory = {
+                val button = UIButton.buttonWithType(UIButtonTypeSystem).apply {
+                    backgroundColor = UIColor.clearColor
+                    setOpaque(false)
+                    setIsAccessibilityElement(false)
+                    overrideUserInterfaceStyle = iosUserInterfaceStyle(isDark)
+                    setEnabled(enabled)
+                    alpha = if (enabled) 1.0 else 0.48
+                }
+                IosLiquidGlassFactory.configureGlassButton(
+                    button = button,
+                    prominent = prominent,
+                    clear = clear,
+                    tintColor = tint.toUIColorOrNull(),
                 )
-                // 在主画布中离线录制按钮内容并转为 @3x UIImage 贴入原生 UIButton，零子 ComposeUIViewController。
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawWithContent {
-                            graphicsLayer.record {
-                                this@drawWithContent.drawContent()
-                            }
-                            scheduleSnapshot(densityScale)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
-                        content()
-                    }
+                button.addTarget(
+                    target = target,
+                    action = NSSelectorFromString("onTouchUpInside"),
+                    forControlEvents = UIControlEventTouchUpInside,
+                )
+                val imageView = UIImageView(frame = CGRectMake(0.0, 0.0, 1.0, 1.0)).apply {
+                    backgroundColor = UIColor.clearColor
+                    setOpaque(false)
+                    setUserInteractionEnabled(false)
+                    setIsAccessibilityElement(false)
+                    contentMode = UIViewContentMode.UIViewContentModeScaleAspectFit
+                    translatesAutoresizingMaskIntoConstraints = false
                 }
-            }
-        }.map { it.measure(Constraints.fixed(widthPx, heightPx)) }
-
-        layout(widthPx, heightPx) {
-            buttonPlaceables.forEach { it.placeRelative(0, 0) }
-        }
+                button.addSubview(imageView)
+                NSLayoutConstraint.activateConstraints(
+                    listOf(
+                        imageView.leadingAnchor.constraintEqualToAnchor(button.leadingAnchor),
+                        imageView.trailingAnchor.constraintEqualToAnchor(button.trailingAnchor),
+                        imageView.topAnchor.constraintEqualToAnchor(button.topAnchor),
+                        imageView.bottomAnchor.constraintEqualToAnchor(button.bottomAnchor),
+                    ),
+                )
+                imageViewHolder[0] = imageView
+                lastStyleKey[0] = styleKey
+                scheduleSnapshot(densityScale)
+                button
+            },
+            update = { button ->
+                button.setEnabled(enabled)
+                button.alpha = if (enabled) 1.0 else 0.48
+                if (lastStyleKey[0] != styleKey) {
+                    lastStyleKey[0] = styleKey
+                    button.overrideUserInterfaceStyle = iosUserInterfaceStyle(isDark)
+                    IosLiquidGlassFactory.configureGlassButton(
+                        button = button,
+                        prominent = prominent,
+                        clear = clear,
+                        tintColor = tint.toUIColorOrNull(),
+                    )
+                }
+            },
+            onRelease = { button ->
+                button.removeTarget(
+                    target = target,
+                    action = NSSelectorFromString("onTouchUpInside"),
+                    forControlEvents = UIControlEventTouchUpInside,
+                )
+                imageViewHolder[0]?.image = null
+                imageViewHolder[0] = null
+                lastStyleKey[0] = null
+            },
+        )
     }
 }
 

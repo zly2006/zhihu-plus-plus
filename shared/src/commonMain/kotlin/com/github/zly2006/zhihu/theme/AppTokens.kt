@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -115,6 +116,16 @@ interface ModalOverlaySuppressor {
 }
 
 val LocalModalOverlaySuppressor = staticCompositionLocalOf<ModalOverlaySuppressor?> { null }
+
+/** 页内模态遮罩/抽屉展开期间抑制底层原生浮层的一行封装。 */
+@Composable
+fun SuppressModalOverlayEffect() {
+    val suppressor = LocalModalOverlaySuppressor.current
+    DisposableEffect(suppressor) {
+        suppressor?.acquire()
+        onDispose { suppressor?.release() }
+    }
+}
 
 internal val LiquidGlassShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),

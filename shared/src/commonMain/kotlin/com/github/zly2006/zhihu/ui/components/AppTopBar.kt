@@ -249,8 +249,8 @@ internal fun liquidTopBarScrollScrim(
             drawRect(
                 brush = Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0f to canvasColor.copy(alpha = 0.72f * fraction),
-                        0.65f to canvasColor.copy(alpha = 0.42f * fraction),
+                        0f to canvasColor.copy(alpha = 0.98f * fraction),
+                        0.86f to canvasColor.copy(alpha = 0.94f * fraction),
                         1f to canvasColor.copy(alpha = 0f),
                     ),
                     startY = 0f,
@@ -323,153 +323,157 @@ private fun AppleNavigationLayout(
     val scrollOffset = scrollBehavior?.state?.heightOffset ?: 0f
     // 仅在内容滚到顶栏下方时，在顶栏自身高度内做柔和同色渐隐（避免静止态出现黑边或下垂投影）。
     val scrollScrimModifier = liquidTopBarScrollScrim(
-        overlappedFraction = scrollBehavior?.state?.overlappedFraction ?: 0f,
+        overlappedFraction = max(
+            scrollBehavior?.state?.overlappedFraction ?: 0f,
+            scrollBehavior?.state?.collapsedFraction ?: 0f,
+        ),
         canvasColor = tokens.canvas,
     )
-    CompositionLocalProvider(LocalLiquidGlassFloating provides true) {
-        SubcomposeLayout(
-            modifier = modifier
-                .then(scrollScrimModifier)
-                .windowInsetsPadding(windowInsets)
-                .clipToBounds(),
-        ) { constraints ->
-            val horizontalPadding = 16.dp.roundToPx()
-            val verticalPadding = 8.dp.roundToPx()
-            val minimumBarHeight = tokens.floatingControlMinHeight.roundToPx()
+    SubcomposeLayout(
+        modifier = modifier
+            .then(scrollScrimModifier)
+            .windowInsetsPadding(windowInsets)
+            .clipToBounds(),
+    ) { constraints ->
+        val horizontalPadding = 16.dp.roundToPx()
+        val verticalPadding = 8.dp.roundToPx()
+        val minimumBarHeight = tokens.floatingControlMinHeight.roundToPx()
 
-            val navigation = subcompose(AppleNavigationSlot.Navigation) {
-                Box(Modifier.onSizeChanged { measuredNavigationHeight = it.height }) {
-                    CompositionLocalProvider(LocalAppIconButtonStyle provides AppIconButtonStyle.Floating) {
-                        navigationIcon()
-                    }
-                }
-            }.map {
-                it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight))
-            }
-
-            val actionItems = subcompose(AppleNavigationSlot.Actions) {
-                val actionSurface = if (measuredActionWidth > 0) {
-                    if (backdrop.isActive) {
-                        backdrop.chromeSurface(
-                            shape = RoundedCornerShape(tokens.floatingCornerRadius),
-                            tint = tokens.chromeTint,
-                            floating = true,
-                        )
-                    } else {
-                        Modifier.background(tokens.groupedSurface, RoundedCornerShape(tokens.floatingCornerRadius))
-                    }
-                } else {
-                    Modifier
-                }
-                Row(
-                    modifier = actionSurface.onSizeChanged {
-                        measuredActionHeight = it.height
-                        measuredActionWidth = it.width
-                    },
+        val navigation = subcompose(AppleNavigationSlot.Navigation) {
+            Box(Modifier.onSizeChanged { measuredNavigationHeight = it.height }) {
+                CompositionLocalProvider(
+                    LocalAppIconButtonStyle provides AppIconButtonStyle.Floating,
+                    LocalLiquidGlassFloating provides true,
                 ) {
-                    // 动作组外层已承载玻璃胶囊，避免内部嵌套 AppButton/AppIconButton 产生双层折射。
-                    CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
-                        actions()
-                    }
+                    navigationIcon()
                 }
-            }.map {
-                it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight))
             }
+        }.map {
+            it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight))
+        }
 
-            val titleGap = 12.dp.roundToPx()
-            val navigationWidth = navigation.maxOfOrNull { it.width } ?: 0
-            val actionWidth = actionItems.maxOfOrNull { it.width } ?: 0
-            val navigationSlot = if (navigationWidth > 0) navigationWidth + titleGap else 0
-            val actionSlot = if (actionWidth > 0) actionWidth + titleGap else 0
-            val commandHeight = max(
-                navigation.maxOfOrNull { it.height } ?: 0,
-                actionItems.maxOfOrNull { it.height } ?: 0,
-            )
-            val sideReservation = if (centerTitle || largeTitle) {
-                max(navigationSlot, actionSlot) * 2
+        val actionItems = subcompose(AppleNavigationSlot.Actions) {
+            val actionSurface = if (measuredActionWidth > 0) {
+                if (backdrop.isActive) {
+                    backdrop.chromeSurface(
+                        shape = RoundedCornerShape(tokens.floatingCornerRadius),
+                        tint = tokens.chromeTint,
+                        floating = true,
+                    )
+                } else {
+                    Modifier.background(tokens.groupedSurface, RoundedCornerShape(tokens.floatingCornerRadius))
+                }
             } else {
-                navigationSlot + actionSlot
+                Modifier
             }
-            val expandedTitleMaxWidth = (constraints.maxWidth - horizontalPadding * 2).coerceAtLeast(0)
-            val compactAvailableWidth = (constraints.maxWidth - horizontalPadding * 2 - sideReservation).coerceAtLeast(0)
-
-            val expandedTitle = if (largeTitle) {
-                subcompose(AppleNavigationSlot.ExpandedTitle) {
-                    Box(Modifier.onSizeChanged { measuredExpandedTitleHeight = it.height }) {
-                        ProvideTextStyle(MaterialTheme.typography.headlineLarge, title)
-                    }
-                }.single().measure(
-                    Constraints(maxWidth = expandedTitleMaxWidth, maxHeight = Constraints.Infinity),
-                )
-            } else {
-                null
+            Row(
+                modifier = actionSurface.onSizeChanged {
+                    measuredActionHeight = it.height
+                    measuredActionWidth = it.width
+                },
+            ) {
+                // 动作组外层已承载玻璃胶囊，避免内部嵌套 AppButton/AppIconButton 产生双层折射。
+                CompositionLocalProvider(LocalUiBackdrop provides NoOpUiBackdrop) {
+                    actions()
+                }
             }
+        }.map {
+            it.measure(Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight))
+        }
 
-            val compactTitle = subcompose(AppleNavigationSlot.CompactTitle) {
-                Box(Modifier.onSizeChanged { measuredCompactTitleHeight = it.height }) {
-                    ProvideTextStyle(LiquidGlassCompactNavigationTitle, title)
+        val titleGap = 12.dp.roundToPx()
+        val navigationWidth = navigation.maxOfOrNull { it.width } ?: 0
+        val actionWidth = actionItems.maxOfOrNull { it.width } ?: 0
+        val navigationSlot = if (navigationWidth > 0) navigationWidth + titleGap else 0
+        val actionSlot = if (actionWidth > 0) actionWidth + titleGap else 0
+        val commandHeight = max(
+            navigation.maxOfOrNull { it.height } ?: 0,
+            actionItems.maxOfOrNull { it.height } ?: 0,
+        )
+        val sideReservation = if (centerTitle || largeTitle) {
+            max(navigationSlot, actionSlot) * 2
+        } else {
+            navigationSlot + actionSlot
+        }
+        val expandedTitleMaxWidth = (constraints.maxWidth - horizontalPadding * 2).coerceAtLeast(0)
+        val compactAvailableWidth = (constraints.maxWidth - horizontalPadding * 2 - sideReservation).coerceAtLeast(0)
+
+        val expandedTitle = if (largeTitle) {
+            subcompose(AppleNavigationSlot.ExpandedTitle) {
+                Box(Modifier.onSizeChanged { measuredExpandedTitleHeight = it.height }) {
+                    ProvideTextStyle(MaterialTheme.typography.headlineLarge, title)
                 }
             }.single().measure(
-                Constraints(maxWidth = compactAvailableWidth, maxHeight = Constraints.Infinity),
+                Constraints(maxWidth = expandedTitleMaxWidth, maxHeight = Constraints.Infinity),
             )
+        } else {
+            null
+        }
 
-            val compactTitleWidth = compactTitle.width
-            val compactTitleHeight = compactTitle.height
-            val compactHeight = max(minimumBarHeight, max(commandHeight, compactTitleHeight) + verticalPadding * 2)
-            val collapseRange = if (largeTitle) checkNotNull(expandedTitle).height + verticalPadding * 2 else compactHeight
-            val expandedHeight = compactHeight + if (largeTitle) collapseRange else 0
-            val currentHeight = if (largeTitle) {
-                (expandedHeight + scrollOffset).roundToInt().coerceIn(compactHeight, expandedHeight)
+        val compactTitle = subcompose(AppleNavigationSlot.CompactTitle) {
+            Box(Modifier.onSizeChanged { measuredCompactTitleHeight = it.height }) {
+                ProvideTextStyle(LiquidGlassCompactNavigationTitle, title)
+            }
+        }.single().measure(
+            Constraints(maxWidth = compactAvailableWidth, maxHeight = Constraints.Infinity),
+        )
+
+        val compactTitleWidth = compactTitle.width
+        val compactTitleHeight = compactTitle.height
+        val compactHeight = max(minimumBarHeight, max(commandHeight, compactTitleHeight) + verticalPadding * 2)
+        val collapseRange = if (largeTitle) checkNotNull(expandedTitle).height + verticalPadding * 2 else compactHeight
+        val expandedHeight = compactHeight + if (largeTitle) collapseRange else 0
+        val currentHeight = if (largeTitle) {
+            (expandedHeight + scrollOffset).roundToInt().coerceIn(compactHeight, expandedHeight)
+        } else {
+            (compactHeight + scrollOffset).roundToInt().coerceIn(0, compactHeight)
+        }
+
+        layout(constraints.maxWidth, currentHeight) {
+            val commandY = (compactHeight - commandHeight) / 2
+            val compactTranslationY = if (largeTitle) 0 else scrollOffset.roundToInt()
+            val compactTitleStart = horizontalPadding + navigationSlot
+            val compactTitleMaxX = (constraints.maxWidth - horizontalPadding - actionSlot - compactTitleWidth)
+                .coerceAtLeast(compactTitleStart)
+            val compactTitleX = when {
+                centerTitle || largeTitle -> (constraints.maxWidth - compactTitleWidth) / 2
+                else -> compactTitleStart
+            }.coerceIn(compactTitleStart, compactTitleMaxX)
+            val compactTitleY = (compactHeight - compactTitleHeight) / 2
+            val expandedTitleX = horizontalPadding
+
+            if (largeTitle) {
+                val expandedTitleY = (compactHeight + verticalPadding + scrollOffset.roundToInt())
+                    .coerceAtLeast(compactHeight)
+                val titleTravel = -scrollOffset
+                val takeoverStart = verticalPadding.toFloat()
+                val takeoverEnd = min(
+                    (compactHeight + verticalPadding - compactTitleY).toFloat(),
+                    collapseRange.toFloat(),
+                )
+                val compactAlpha = (
+                    (titleTravel - takeoverStart) /
+                        (takeoverEnd - takeoverStart).coerceAtLeast(1f)
+                ).coerceIn(0f, 1f)
+                if (compactAlpha < 1f) {
+                    checkNotNull(expandedTitle).placeRelativeWithLayer(expandedTitleX, expandedTitleY) {
+                        alpha = 1f - compactAlpha
+                    }
+                }
+                if (compactAlpha > 0f) {
+                    compactTitle.placeRelativeWithLayer(compactTitleX, compactTitleY) {
+                        alpha = compactAlpha
+                    }
+                }
             } else {
-                (compactHeight + scrollOffset).roundToInt().coerceIn(0, compactHeight)
+                compactTitle.placeRelative(compactTitleX, compactTitleY + compactTranslationY)
             }
 
-            layout(constraints.maxWidth, currentHeight) {
-                val commandY = (compactHeight - commandHeight) / 2
-                val compactTranslationY = if (largeTitle) 0 else scrollOffset.roundToInt()
-                val compactTitleStart = horizontalPadding + navigationSlot
-                val compactTitleMaxX = (constraints.maxWidth - horizontalPadding - actionSlot - compactTitleWidth)
-                    .coerceAtLeast(compactTitleStart)
-                val compactTitleX = when {
-                    centerTitle || largeTitle -> (constraints.maxWidth - compactTitleWidth) / 2
-                    else -> compactTitleStart
-                }.coerceIn(compactTitleStart, compactTitleMaxX)
-                val compactTitleY = (compactHeight - compactTitleHeight) / 2
-                val expandedTitleX = horizontalPadding
-
-                if (largeTitle) {
-                    val expandedTitleY = (compactHeight + verticalPadding + scrollOffset.roundToInt())
-                        .coerceAtLeast(compactHeight)
-                    val titleTravel = -scrollOffset
-                    val takeoverStart = verticalPadding.toFloat()
-                    val takeoverEnd = min(
-                        (compactHeight + verticalPadding - compactTitleY).toFloat(),
-                        collapseRange.toFloat(),
-                    )
-                    val compactAlpha = (
-                        (titleTravel - takeoverStart) /
-                            (takeoverEnd - takeoverStart).coerceAtLeast(1f)
-                    ).coerceIn(0f, 1f)
-                    if (compactAlpha < 1f) {
-                        checkNotNull(expandedTitle).placeRelativeWithLayer(expandedTitleX, expandedTitleY) {
-                            alpha = 1f - compactAlpha
-                        }
-                    }
-                    if (compactAlpha > 0f) {
-                        compactTitle.placeRelativeWithLayer(compactTitleX, compactTitleY) {
-                            alpha = compactAlpha
-                        }
-                    }
-                } else {
-                    compactTitle.placeRelative(compactTitleX, compactTitleY + compactTranslationY)
-                }
-
-                navigation.forEach { it.placeRelative(horizontalPadding, commandY + compactTranslationY) }
-                var actionX = constraints.maxWidth - horizontalPadding - actionWidth
-                actionItems.forEach { item ->
-                    item.placeRelative(actionX, commandY + compactTranslationY)
-                    actionX += item.width
-                }
+            navigation.forEach { it.placeRelative(horizontalPadding, commandY + compactTranslationY) }
+            var actionX = constraints.maxWidth - horizontalPadding - actionWidth
+            actionItems.forEach { item ->
+                item.placeRelative(actionX, commandY + compactTranslationY)
+                actionX += item.width
             }
         }
     }

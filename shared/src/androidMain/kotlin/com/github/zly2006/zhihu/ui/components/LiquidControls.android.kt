@@ -72,6 +72,7 @@ internal actual fun LiquidButton(
     containerColor: Color,
     contentColor: Color,
     contentPadding: PaddingValues,
+    floating: Boolean,
     content: @Composable RowScope.() -> Unit,
 ) {
     val action by rememberUpdatedState(onClick)

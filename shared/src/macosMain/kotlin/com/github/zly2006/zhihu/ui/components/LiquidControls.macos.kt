@@ -20,6 +20,7 @@ internal actual fun LiquidButton(
     containerColor: Color,
     contentColor: Color,
     contentPadding: PaddingValues,
+    floating: Boolean,
     content: @Composable RowScope.() -> Unit,
 ): Unit = error("Native 平台暂不支持 Liquid Glass 按钮渲染")
 

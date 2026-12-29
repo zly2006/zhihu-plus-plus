@@ -125,7 +125,6 @@ import com.github.zly2006.zhihu.platform.isArticleHtmlExportSupported
 import com.github.zly2006.zhihu.platform.isArticleImageExportSupported
 import com.github.zly2006.zhihu.platform.rememberSettingsStore
 import com.github.zly2006.zhihu.platform.rememberUserMessageSink
-import com.github.zly2006.zhihu.theme.LocalLiquidGlassFloating
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.ui.AnswerDoubleTapAction
@@ -827,21 +826,20 @@ fun ArticleScreen(
 
                                 // 最右独立圆形玻璃钮 ( ··· )，复刻原生 Safari 节奏
                                 if (!useDuo3ArticleActions) {
-                                    CompositionLocalProvider(LocalLiquidGlassFloating provides true) {
-                                        LiquidButton(
-                                            onClick = { showActionsMenu = true },
-                                            modifier = Modifier.size(48.dp),
-                                            containerColor = Color.Unspecified,
-                                            contentColor = MaterialTheme.colorScheme.onSurface,
-                                            contentPadding = PaddingValues(0.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.MoreHoriz,
-                                                contentDescription = "更多选项",
-                                                tint = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.size(22.dp),
-                                            )
-                                        }
+                                    LiquidButton(
+                                        onClick = { showActionsMenu = true },
+                                        modifier = Modifier.size(48.dp),
+                                        containerColor = Color.Unspecified,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        contentPadding = PaddingValues(0.dp),
+                                        floating = true,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MoreHoriz,
+                                            contentDescription = "更多选项",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(22.dp),
+                                        )
                                     }
                                 }
                             }

@@ -88,6 +88,7 @@ internal actual fun LiquidButton(
     containerColor: Color,
     contentColor: Color,
     contentPadding: PaddingValues,
+    floating: Boolean,
     content: @Composable RowScope.() -> Unit,
 ) {
     val action by rememberUpdatedState(onClick)
@@ -110,7 +111,7 @@ internal actual fun LiquidButton(
         enabled = enabled,
         onClick = { action() },
         modifier = modifier,
-        floating = LocalLiquidGlassFloating.current,
+        floating = floating || LocalLiquidGlassFloating.current,
     ) {
         CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge) {

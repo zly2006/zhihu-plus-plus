@@ -50,6 +50,7 @@ internal expect fun LiquidButton(
     containerColor: Color,
     contentColor: Color,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    floating: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 )
 
